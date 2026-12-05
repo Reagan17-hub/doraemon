@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (33 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (35 subcommands)
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
 │   ├── concept_to_spec.py               # One-sentence Chinese/English concept -> design_spec.json compiler
@@ -80,6 +80,8 @@ eda-concept-to-fab/
 │   ├── sch_plan_lint.py                 # Offline schematic blueprint linter (pin-short/NC/--parts-geom) & SVG previewer
 │   ├── sch_multipg_audit.py             # Multi-page cross-sheet consistency, rail-split, typo & net-index auditor
 │   ├── sch_bom_extract.py               # Pre-EDA schematic BOM CSV extractor & refdes hygiene/gap auditor
+│   ├── sch_plan_diff.py                 # Declarative schematic diff -> apply_sch_eco.js patch compiler
+│   ├── sch_doc_gen.py                   # Schematic Power Tree, Block Interconnect Mermaid & review pack gen
 │   ├── pcb_calc.py                      # IPC-2221 trace/via, crystal, divider & LED calculator
 │   ├── impedance_calc.py                # JLCPCB 2L/4L 50R RF & 90R USB differential impedance calculator
 │   ├── jlc_stock_check.py               # Concurrent JLC SMT stock/price/search & BOM delta

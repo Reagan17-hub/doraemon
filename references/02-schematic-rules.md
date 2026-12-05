@@ -81,8 +81,9 @@ To avoid hand-coding fragile raw `SCH_Source*` scripts from scratch, follow the 
    python scripts/eda_skill.py sch-lint --plan sch_plans/P1_plan.json --parts-geom parts_geom.json --preview-svg preview_P1.svg
    python scripts/eda_skill.py sch-multipg --plans sch_plans/*_plan.json --parts-geom parts_geom.json --write-index sch_net_index.md
    python scripts/eda_skill.py sch-bom --plans sch_plans/*_plan.json --out-bom pre_bom.csv
+   python scripts/eda_skill.py sch-doc --plans sch_plans/*_plan.json --spec design_spec.json --out sch_review_pack.md
    ```
-   Verify `sch-lint`, `sch-multipg`, and `sch-bom` all return `PASS` (`0` block overlaps, `0` title-block intrusions, `0` colliding NetFlags, `0` pin-short/NoConnect conflicts, `0` cross-page duplicate designators, `0` split `3V3`/`3.3V` power rails, `0` cross-sheet net typos, clean pre-EDA BOM) and inspect `preview_P1.svg` + `sch_net_index.md` before calling `lceda-pro`.
+   Verify `sch-lint`, `sch-multipg`, and `sch-bom` all return `PASS` (`0` block overlaps, `0` title-block intrusions, `0` colliding NetFlags, `0` pin-short/NoConnect conflicts, `0` cross-page duplicate designators, `0` split `3V3`/`3.3V` power rails, `0` cross-sheet net typos, clean pre-EDA BOM) and inspect `preview_P1.svg`, `sch_net_index.md`, and `sch_review_pack.md` before calling `lceda-pro`.
 3. **Build the page declaratively**:
    ```powershell
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/build_sch_sheet.js --config-var __SCH_PLAN__ --config-file sch_page_plan.json --save-evidence evidence/build_P1.json

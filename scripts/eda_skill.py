@@ -34,6 +34,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "sch-lint":    ("sch_plan_lint.py",       "Offline schematic blueprint linter & SVG previewer"),
     "sch-multipg": ("sch_multipg_audit.py",   "Multi-page schematic cross-sheet consistency & typo auditor"),
     "sch-bom":     ("sch_bom_extract.py",     "Pre-EDA schematic BOM extractor & refdes hygiene auditor"),
+    "sch-diff":    ("sch_plan_diff.py",       "Declarative schematic blueprint diff -> surgical ECO JSON"),
+    "sch-doc":     ("sch_doc_gen.py",         "Schematic Power Tree, Block Mermaid & Peer-Review pack gen"),
     "invoke":      ("eda_invoke.py",          "Cross-platform lceda-pro CLI runner & unpacker"),
     "netlist":     ("netlist_audit.py",       "Protel 2.0 netlist auditor & ECO diff guard"),
     "erc":         ("erc_topology_audit.py",  "Real netlist circuit-topology ERC auditor"),

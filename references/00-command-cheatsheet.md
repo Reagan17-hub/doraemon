@@ -20,6 +20,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 3** | Lint blueprint vs real symbols + SVG preview | `python "$S/eda_skill.py" sch-lint --plan sch_plans/P1_plan.json --parts-geom parts_geom.json --preview-svg preview_P1.svg` |
 | **Phase 3** | Multi-page cross-sheet consistency & net index | `python "$S/eda_skill.py" sch-multipg --plans sch_plans/*_plan.json --write-index sch_net_index.md` |
 | **Phase 3** | Pre-EDA BOM CSV extract & refdes hygiene check | `python "$S/eda_skill.py" sch-bom --plans sch_plans/*_plan.json --out-bom pre_bom.csv` |
+| **Phase 3** | Generate Power Tree, Block Mermaid & review doc | `python "$S/eda_skill.py" sch-doc --plans sch_plans/*_plan.json --spec design_spec.json --out sch_review_pack.md` |
 | **Phase 3** | Declaratively build schematic page in EDA | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/build_sch_sheet.js" --config-var __SCH_PLAN__ --config-file sch_page_plan.json` |
 | **Phase 3** | Pre-DRC 10-grid & aesthetic readability check | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/verify_sch_grid.js"` & `... --script "$S/eda/audit_sch_aesthetics.js"` |
 | **Phase 3** | Export SCH PNGs + UID manifest + `.net` | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/export_sch_audit.js" --config-var __SCH_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/` |
@@ -33,6 +34,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 5** | Pack & verify SHA-256 factory release | `python "$S/release_pack.py" pack --name <slug> --rev 1.0.0 --out release.zip --files ... --dirs jlc_smt` & `release_pack.py verify --archive release.zip` |
 | **ECO E2** | Blast-radius plan & lock-conflict check | `python "$S/eco_planner.py" plan --net before.net --lock design_lock.json --touch-components ... --add-nets ...` |
 | **ECO E2** | Audited unlock override (if authorized) | `python "$S/lock_manager.py" override --lock design_lock.json --rev 1.1.0 --summary "..." --unlock-component J1 --refresh-from after_snap.json` |
+| **ECO E3** | Compile blueprint diff into `sch_eco.json` | `python "$S/eda_skill.py" sch-diff --before P1_v1.json --after P1_v2.json --lock design_lock.json --out-eco sch_eco.json` |
 | **ECO E3** | Surgical schematic replace/add/remove | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/apply_sch_eco.js" --config-var __SCH_ECO__ --config-file sch_eco.json` |
 | **ECO E3** | Pre-import `Unique ID` guard | `python "$S/eco_planner.py" check-uids --before before_sch_manifest.json --after after_sch_manifest.json` |
 | **ECO E4** | Find collision-free ECO placement slots | `python "$S/pcb_freezone_finder.py" --snapshot before_pcb_snapshot.json --layer Bottom --need-w 6 --need-h 6 --count 4 --near U1` |

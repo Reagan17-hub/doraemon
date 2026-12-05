@@ -111,7 +111,7 @@ Run [scripts/eco_planner.py](./scripts/eco_planner.py) (`plan --net before_netli
 - **Locked constraint override**: If the user's change conflicts with an entry in `design_lock.json`, explicitly highlight the conflict, confirm unlocking ONLY that specific constraint, and record the override via [scripts/lock_manager.py](./scripts/lock_manager.py) (`override --rev ... --summary ...`).
 
 ### Phase E3 — Surgical Schematic Edit & Netlist Regression
-1. Apply minimal targeted schematic edits via [scripts/eda/apply_sch_eco.js](./scripts/eda/apply_sch_eco.js) (`replace` preserving `Unique ID` + 1.5s async settle, incremental `addComponents`/`addConnections`, targeted `removeDesignators`; never wipe/rebuild unaffected pages or components).
+1. Apply minimal targeted schematic edits: optionally compile `sch_eco.json` declaratively from `before_plan.json` vs `after_plan.json` via [scripts/sch_plan_diff.py](./scripts/sch_plan_diff.py) (`--lock design_lock.json --out-eco sch_eco.json`), then execute [scripts/eda/apply_sch_eco.js](./scripts/eda/apply_sch_eco.js) (`replace` preserving `Unique ID` + 1.5s async settle, incremental `addComponents`/`addConnections`, targeted `removeDesignators`; never wipe/rebuild unaffected pages or components).
 2. Visually inspect rendered PNGs (`renderRegion`) of every modified page.
 3. Run `SCH_Drc.check` (`violationCount === 0`), run [eco_planner.py](./scripts/eco_planner.py) (`check-uids --before ... --after ...`) to prove **0 unaffected components mutated their `Unique ID`** before PCB sync, and run [netlist_audit.py](./scripts/netlist_audit.py) with `--before before_netlist.net --after after_netlist.net` to verify **only intended nets/components changed** and 0 unintended regressions occurred.
 
@@ -149,6 +149,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/sch_plan_lint.py](./scripts/sch_plan_lint.py) | Offline schematic blueprint linter (10-grid, overlaps, flags, pin-short/NC conflicts, `--parts-geom`) & SVG previewer |
 | [scripts/sch_multipg_audit.py](./scripts/sch_multipg_audit.py) | Multi-page schematic cross-sheet auditor (duplicate designators, split power rails, net typos, incomplete buses, Mermaid net index) |
 | [scripts/sch_bom_extract.py](./scripts/sch_bom_extract.py) | Pre-EDA schematic BOM CSV extractor (`jlc_stock_check`-ready) & reference-designator hygiene/gap auditor |
+| [scripts/sch_plan_diff.py](./scripts/sch_plan_diff.py) | Declarative schematic blueprint diff compiling `before/after` plans + lock check into `apply_sch_eco.js` JSON |
+| [scripts/sch_doc_gen.py](./scripts/sch_doc_gen.py) | Generates schematic Power Tree Mermaid, Block Interconnect Mermaid, Signal Matrix & Peer-Review Checklist |
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/release_pack.py](./scripts/release_pack.py) | Packs and cryptographically verifies SHA-256 signed factory release ZIPs (`RELEASE_MANIFEST.json`) |

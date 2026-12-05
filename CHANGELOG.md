@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v1.11.0] - 2026-12-05
+### Added
+- `scripts/sch_plan_diff.py` (`eda_skill.py sch-diff`): Declarative schematic GitOps diff engine comparing `before_plan.json` vs `after_plan.json`, enforcing `design_lock.json` protection (exit 2 on locked replace/remove), and compiling exact `Unique ID`-preserving `__SCH_ECO__` JSON directly for `scripts/eda/apply_sch_eco.js`.
+- `scripts/sch_doc_gen.py` (`eda_skill.py sch-doc`): Automated Schematic Architecture & Peer-Review Pack generator emitting Power Distribution Tree Mermaid diagrams, Functional Block Signal-Interconnect Mermaid diagrams, full multi-sheet signal connectivity matrices, and block-tailored peer-review sign-off checklists.
+- Enhanced `scripts/sch_plan_lint.py --preview-svg`: Now renders orthogonal pin-to-pin `connections`, Power/GND `NetFlag` dots/labels, and `sideStubs`/`staircases` fanout markers directly in offline blueprint SVGs.
+
 ## [v1.10.0] - 2026-12-05
 ### Added
 - **MCU Core & Geometry-Aware Auto-Fanout Compiler** in `scripts/sch_subcircuit_gen.py` (`spec-to-plan --parts-geom`): Automatically places the MCU (`U1`) with exact `odd5`/`even10` parity, routes allocated left/right pins to horizontal `sideStubs`, top/bottom pins to horizontal-first `staircases`, merges `VDD`/`3V3` & `GND` pins into single-flag buses, and marks every unallocated pin in `noConnects`.

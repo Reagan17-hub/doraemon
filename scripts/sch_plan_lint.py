@@ -268,6 +268,12 @@ def render_preview_svg(plan: dict) -> str:
     # Flip Y for SVG (EasyEDA Y increases upward; SVG Y increases downward)
     sy = lambda y: h - float(y)
 
+    comp_xy: dict[str, tuple[float, float]] = {}
+    for c in (plan.get("components") or []):
+        des = str(c.get("designator") or "").strip()
+        if des:
+            comp_xy[des] = (float(c["x"]), float(c["y"]))
+
     elems = [
         f'<rect x="0" y="0" width="{w}" height="{h}" fill="#f8fafc" stroke="#0f172a" stroke-width="4"/>',
         f'<rect x="{w - m - sh["tbW"]}" y="{h - m - sh["tbH"]}" width="{sh["tbW"]}" height="{sh["tbH"]}" '
@@ -279,13 +285,76 @@ def render_preview_svg(plan: dict) -> str:
         elems.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="#ffffff" stroke="#3b82f6" stroke-width="2" rx="6"/>')
         elems.append(f'<text x="{bx + 14}" y="{by + 28}" font-family="sans-serif" font-size="22" font-weight="bold" fill="#1d4ed8">{html.escape(str(b.get("title","")))}</text>')
 
+    # Render orthogonal pin-to-pin connections
+    for conn in (plan.get("connections") or []):
+        d1 = str(conn.get("from", "")).split(".", 1)[0].strip()
+        d2 = str(conn.get("to", "")).split(".", 1)[0].strip()
+        if d1 in comp_xy and d2 in comp_xy:
+            x1, y1 = comp_xy[d1]
+            x2, y2 = comp_xy[d2]
+            route = str(conn.get("route") or "HV").upper()
+            mx, my = (x1, y2) if route == "VH" else (x2, y1)
+            elems.append(
+                f'<polyline points="{x1},{sy(y1)} {mx},{sy(my)} {x2},{sy(y2)}" '
+                f'fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/>'
+            )
+            cnet = str(conn.get("net") or "").strip()
+            if cnet:
+                elems.append(
+                    f'<text x="{(x1 + x2) / 2}" y="{sy((y1 + y2) / 2) - 4}" text-anchor="middle" '
+                    f'font-family="monospace" font-size="11" fill="#4338ca">{html.escape(cnet)}</text>'
+                )
+
+    # Render buses + Power/GND NetFlag markers
     for bus in (plan.get("buses") or []):
         axis = str(bus.get("axis") or "H").upper()
         fixed = float(bus.get("fixed", 0))
+        bnet = str(bus.get("net") or "")
+        is_gnd = bnet.upper() in ("GND", "VSS", "AGND", "DGND")
+        bcolor = "#334155" if is_gnd else "#16a34a"
+        tap_coords = []
+        for t in (bus.get("taps") or []):
+            td = str(t).split(".", 1)[0].strip()
+            if td in comp_xy:
+                tap_coords.append(comp_xy[td])
         if axis == "H":
-            elems.append(f'<line x1="{m+20}" y1="{sy(fixed)}" x2="{w-m-20}" y2="{sy(fixed)}" stroke="#16a34a" stroke-width="2" stroke-dasharray="6,4" opacity="0.6"/>')
+            x_min = min((p[0] for p in tap_coords), default=m + 20)
+            x_max = max((p[0] for p in tap_coords), default=w - m - 20)
+            elems.append(f'<line x1="{x_min}" y1="{sy(fixed)}" x2="{x_max}" y2="{sy(fixed)}" stroke="{bcolor}" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/>')
         else:
-            elems.append(f'<line x1="{fixed}" y1="{m+20}" x2="{fixed}" y2="{h-m-20}" stroke="#16a34a" stroke-width="2" stroke-dasharray="6,4" opacity="0.6"/>')
+            y_min = min((p[1] for p in tap_coords), default=m + 20)
+            y_max = max((p[1] for p in tap_coords), default=h - m - 20)
+            elems.append(f'<line x1="{fixed}" y1="{sy(y_min)}" x2="{fixed}" y2="{sy(y_max)}" stroke="{bcolor}" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/>')
+        fl = bus.get("flag")
+        if fl:
+            fpos = float(fl.get("pos", 0))
+            fdir = float(fl.get("dir", 1))
+            flen = float(fl.get("stubLen", 30))
+            fx, fy = (fpos, fixed + fdir * flen) if axis == "H" else (fixed + fdir * flen, fpos)
+            fcol = "#0f172a" if str(fl.get("type", "")).lower() == "ground" else "#dc2626"
+            elems.append(f'<line x1="{fpos if axis=="H" else fixed}" y1="{sy(fixed if axis=="H" else fpos)}" x2="{fx}" y2="{sy(fy)}" stroke="{fcol}" stroke-width="2"/>')
+            elems.append(f'<circle cx="{fx}" cy="{sy(fy)}" r="6" fill="{fcol}"/>')
+            elems.append(f'<text x="{fx + 9}" y="{sy(fy) + 4}" font-family="monospace" font-size="13" font-weight="bold" fill="{fcol}">{html.escape(bnet)}</text>')
+
+    # Render sideStubs & staircases fanout indicators
+    for ss in (plan.get("sideStubs") or []):
+        des = str(ss.get("comp") or "")
+        if des in comp_xy:
+            cx, cy = comp_xy[des]
+            dir_x = float(ss.get("dirX", 1))
+            cnt = len(ss.get("pins") or [])
+            x2 = cx + dir_x * 75
+            elems.append(f'<line x1="{cx}" y1="{sy(cy)}" x2="{x2}" y2="{sy(cy)}" stroke="#0284c7" stroke-width="3" stroke-dasharray="4,2"/>')
+            elems.append(f'<text x="{x2 + (6 if dir_x > 0 else -6)}" y="{sy(cy) + 4}" text-anchor="{"start" if dir_x > 0 else "end"}" font-family="monospace" font-size="12" fill="#0369a1">{cnt} sideStubs</text>')
+    for sc in (plan.get("staircases") or []):
+        des = str(sc.get("comp") or "")
+        if des in comp_xy:
+            cx, cy = comp_xy[des]
+            dir_y = float(sc.get("dirY", 1))
+            cnt = len(sc.get("pins") or [])
+            y2 = cy + dir_y * 65
+            elems.append(f'<line x1="{cx}" y1="{sy(cy)}" x2="{cx}" y2="{sy(y2)}" stroke="#7c3aed" stroke-width="3" stroke-dasharray="4,2"/>')
+            elems.append(f'<text x="{cx + 8}" y="{sy(y2) + 4}" font-family="monospace" font-size="12" fill="#6d28d9">{cnt} stairs</text>')
 
     for c in (plan.get("components") or []):
         cx, cy = float(c["x"]), sy(c["y"])

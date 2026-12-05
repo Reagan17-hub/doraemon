@@ -620,6 +620,67 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "sch_bom_extract.py"), "--plans", str(gap_plan_f), "--strict-warnings"],
         1,
     )
+
+    # v1.11.0 tests: sch_plan_diff.py (CLEAN ECO patch + LOCK CONFLICT exit 2), sch_doc_gen.py (Mermaid + checklist), enhanced SVG preview
+    p1_v2 = json.loads(p1_gen.read_text(encoding="utf-8"))
+    for comp in p1_v2["components"]:
+        if comp["designator"] == "R1":
+            comp["lcsc"] = "C25879"  # swap R1 part (Unique ID preserved)
+    p1_v2["components"].append({
+        "designator": "BZ1", "lcsc": "C95299", "x": 1460, "y": 540, "rotation": 0,
+        "anchorParityX": "even10", "anchorParityY": "even10",
+    })
+    p1_v2["connections"].append({"net": "BUZZ_PWM", "from": "R1.1", "to": "BZ1.1", "route": "HV"})
+    p1_v2_f = tmp / "p1_v2.json"
+    p1_v2_f.write_text(json.dumps(p1_v2, indent=2), encoding="utf-8")
+    out_eco_f = tmp / "compiled_sch_eco.json"
+    run_cmd(
+        "sch_plan_diff.py CLEAN (compiles replace R1 + add BZ1 -> apply_sch_eco JSON)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_plan_diff.py"),
+            "--before", str(p1_gen), "--after", str(p1_v2_f),
+            "--lock", str(lock_p), "--out-eco", str(out_eco_f),
+        ],
+        0,
+    )
+    eco_obj = json.loads(out_eco_f.read_text(encoding="utf-8"))
+    assert len(eco_obj["replace"]) == 1 and eco_obj["replace"][0]["designator"] == "R1"
+    assert len(eco_obj["addComponents"]) == 1 and eco_obj["addComponents"][0]["designator"] == "BZ1"
+
+    p1_bad_lock = json.loads(p1_gen.read_text(encoding="utf-8"))
+    p1_bad_lock["components"] = [c for c in p1_bad_lock["components"] if c["designator"] != "J1"]
+    p1_bad_lock_f = tmp / "p1_bad_lock.json"
+    p1_bad_lock_f.write_text(json.dumps(p1_bad_lock, indent=2), encoding="utf-8")
+    run_cmd(
+        "sch_plan_diff.py LOCK_CONFLICT (removing locked J1 -> exit 2)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_plan_diff.py"),
+            "--before", str(p1_gen), "--after", str(p1_bad_lock_f), "--lock", str(lock_p),
+        ],
+        2,
+    )
+
+    rev_pack_md = tmp / "sch_review_pack.md"
+    run_cmd(
+        "sch_doc_gen.py PASS (Power Tree + Block Interconnect Mermaid + Review Checklist)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_doc_gen.py"),
+            "--plans", *[str(p) for p in sorted(geom_plans_dir.glob("*_plan.json"))],
+            "--spec", str(example_spec), "--out", str(rev_pack_md),
+        ],
+        0,
+    )
+    rev_txt = rev_pack_md.read_text(encoding="utf-8")
+    assert "```mermaid" in rev_txt and "Power Distribution Tree" in rev_txt and "USB-C Input Hygiene" in rev_txt
+
+    rich_svg = tmp / "rich_preview.svg"
+    run_cmd(
+        "sch_plan_lint.py PASS rich SVG preview (connections + NetFlags + sideStubs)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(geom_plans_dir / "P1_plan.json"), "--preview-svg", str(rich_svg)],
+        0,
+    )
+    svg_txt = rich_svg.read_text(encoding="utf-8")
+    assert "<polyline" in svg_txt and "<circle" in svg_txt and "sideStubs" in svg_txt
     bad_pm = json.loads(spec_tpl.read_text(encoding="utf-8"))
     bad_pm["pin_allocation"]["pins"].append(
         {"mcu_pin": "PB6", "net": "BAD_CONFLICT", "bus": "I2C2", "role": "SCL", "bus_v": 5.0, "ft_5v": False}

@@ -34,7 +34,8 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 4** | Thermal vias, RF keepout & DFT test points | `... --script "$S/eda/pcb_thermal_and_keepout.js"` & `... --script "$S/eda/pcb_add_testpoints.js"` |
 | **Phase 4** | Clean 4L `ULTRA_FAST` route + inner pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_autoroute_clean.js" --config-var __ROUTE_CFG__ --config-json '{"targetLayers":4,"in1Net":"GND","in2Net":"5V"}'` |
 | **Phase 4** | Pre-export PCB rules, SI/PI, PDN IR-drop | `python "$S/eda_skill.py" pcb-route --snapshot pcb_snapshot.json --spec design_spec.json` & `pcb-pdn audit --spec design_spec.json --snapshot pcb_snapshot.json` |
-| **Phase 4** | Clean degenerate/duplicate/slot-bridge DRC | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_clean_drc.js"` & `... --script "$S/eda/pcb_gnd_via_fence.js"` |
+| **Phase 4** | Clean DRC, GND fence & revision silk banner | `... --script "$S/eda/pcb_clean_drc.js"`, `pcb_gnd_via_fence.js` & `pcb_stamp_banner.js` |
+| **Phase 5** | **One-Shot PCB Sign-Off & Handover Pack** | `python "$S/eda_skill.py" pcb-signoff --spec design_spec.json --gerber V1_Gerber.zip --bom V1_BOM.csv --pnp V1_PnP.csv --snapshot pcb_snapshot.json --out-dir pcb_signoff/` |
 | **Phase 5** | IPC-2221B spacing, via AR, Z-height & fab notes | `python "$S/eda_skill.py" pcb-fab via-check --drill-mm 0.3 --pad-mm 0.55` & `pcb-mech --placement pcb_placement_plan.json --max-top-z-mm 9` |
 | **Phase 5** | JLCPCB V-Cut/Tab panelization & edge risk | `python "$S/eda_skill.py" pcb-panel --spec design_spec.json --placement pcb_placement_plan.json --preview-svg panel.svg` |
 | **Phase 5** | Export CAD R12 DXF mechanical interface | `python "$S/eda_skill.py" pcb-dxf --spec design_spec.json --placement pcb_placement_plan.json --out board_mech.dxf` |

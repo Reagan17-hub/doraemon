@@ -81,6 +81,10 @@ Avoid hand-writing fragile PCB API boilerplate; chain the bundled scripts in ord
    python scripts/eda_skill.py pcb-route --snapshot pcb_snapshot.json --spec design_spec.json
    python scripts/eda_skill.py pcb-pdn audit --spec design_spec.json --snapshot pcb_snapshot.json
    ```
+6. **One-Shot Manufacturing Sign-Off & Handover Bundle** (after `export_fab_bundle.js`):
+   ```powershell
+   python scripts/eda_skill.py pcb-signoff --spec design_spec.json --gerber outputs/V1_Gerber.zip --bom outputs/V1_BOM.csv --pnp outputs/V1_PickAndPlace.csv --net outputs/V1_NET.net --snapshot pcb_snapshot.json --out-dir pcb_signoff/
+   ```
 
 ## 5. DRC Zeroing, Visual Audit & Manufacturing Export
 

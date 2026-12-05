@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v2.7.0] - 2026-12-05
+### Added
+- `scripts/pcb_signoff_pack.py` (`eda_skill.py pcb-signoff`): One-shot PCB Manufacturing Sign-Off & Handover Packager running Gerber/Layer DFM, Physical Layout, Copper SI/PI, PDN IR-Drop/Thermal, 3D Z-Height, and Panelization checks while generating `jlc_smt/`, `gerber_viewer.html`, `assembly_map.html`, `board_mech.dxf`, `FAB_SPEC_NOTES.md`, `panel_preview.svg`, and `PCB_SIGNOFF_REPORT.md` in one shot.
+- `scripts/eda/pcb_stamp_banner.js`: Collision-checked silkscreen title/revision/date banner stamper (`>= 42/7 mil`) placing factory-grade board markings in the clearest pad-free silkscreen area.
+
 ## [v2.6.0] - 2026-12-05
 ### Added
 - `scripts/gerber_diff.py` (`eda_skill.py gerber-diff`): Before-vs-After Gerber ZIP copper, pad-flash, drill & `.GKO` board-outline visual diff comparator generating zero-CDN interactive gray/green/red HTML5 diff viewers for Mode B ECO sign-off.

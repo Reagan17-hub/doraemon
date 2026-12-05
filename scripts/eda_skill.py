@@ -51,6 +51,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "pcb-mech":    ("pcb_mech_check.py",      "3D PCB Z-height envelope & enclosure clearance auditor"),
     "pcb-dxf":     ("pcb_dxf_export.py",      "Export CAD-ready AutoCAD R12 DXF board outline & cutouts"),
     "pcb-asm":     ("pcb_assembly_map.py",    "Top & Mirrored-Bottom SMT assembly & Pin-1 polarity map"),
+    "pcb-signoff": ("pcb_signoff_pack.py",    "One-shot PCB Sign-Off auditor & factory handover packager"),
     "freezone":    ("pcb_freezone_finder.py", "2D occupancy-grid collision-free ECO slot finder"),
     "gerber":      ("gerber_dfm_audit.py",    "Gerber GKO/DRL, BOM/PnP DFM & JLCPCB SMT emitter"),
     "layers":      ("gerber_layer_audit.py",  "RS-274X copper min-width, inner pours & paste check"),

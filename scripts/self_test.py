@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 24, f"Expected >= 24 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 25, f"Expected >= 25 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -1148,6 +1148,25 @@ def run_offline_suite(tmp: Path) -> None:
     )
     dxf_txt = out_dxf.read_text(encoding="utf-8")
     assert "AC1009" in dxf_txt and "BOARD_OUTLINE" in dxf_txt and "EDGE_CONNECTORS" in dxf_txt
+
+    # 9k. pcb_signoff_pack.py one-shot PCB manufacturing sign-off & handover bundle
+    signoff_dir = tmp / "pcb_signoff"
+    run_cmd(
+        "eda_skill.py pcb-signoff PASS (11-stage PCB sign-off & full handover bundle)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "pcb-signoff",
+            "--spec", str(spec_tpl), "--gerber", str(g_ok), "--bom", str(bom_ok),
+            "--pnp", str(pnp_ok), "--net", str(net_before), "--snapshot", str(route_ok_snap),
+            "--out-dir", str(signoff_dir),
+        ],
+        0,
+    )
+    for rel in (
+        "PCB_SIGNOFF_REPORT.md", "FAB_SPEC_NOTES.md", "board_mech.dxf",
+        "gerber_viewer.html", "gerber_preview.svg", "assembly_map.html",
+        "panel_preview.svg", "jlc_smt/JLC_BOM.csv", "jlc_smt/JLC_CPL.csv",
+    ):
+        assert (signoff_dir / rel).exists(), f"pcb-signoff missing expected artifact: {rel}"
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

@@ -39,7 +39,7 @@ Determine the operating mode on Turn 1:
 2. Confirm any unspecified user decisions before creating/mutating: project friendly name, `projectName`, target mode/output directory, and whether ordering is desired. Do not invent user-facing project names if unspecified.
 
 ### Phase 1 — Concept Decomposition & Constraint Modeling
-Read [01-spec-and-sourcing.md](./references/01-spec-and-sourcing.md) and [05-circuit-patterns.md](./references/05-circuit-patterns.md), then scaffold the project directory and `design_spec.json`/`design_lock.json` via [scripts/init_project.py](./scripts/init_project.py) (or instantiate [design_spec.template.json](./resources/design_spec.template.json)).
+Read [01-spec-and-sourcing.md](./references/01-spec-and-sourcing.md) and [05-circuit-patterns.md](./references/05-circuit-patterns.md), scaffold the project workspace via [scripts/init_project.py](./scripts/init_project.py), and compile the user's one-sentence product idea into an initial budgeted/pin-muxed `design_spec.json` via [scripts/concept_to_spec.py](./scripts/concept_to_spec.py) (or customize [design_spec.template.json](./resources/design_spec.template.json)).
 1. Decompose the one-sentence product idea into:
    - **Functional blocks & interfaces** (MCU, power tree, sensors/actuators, IO, debug/boot).
    - **Electrical & power budget** (rails, peak/typical current per rail, fuse/LDO headroom, logic-level compatibility & 5V tolerance).
@@ -135,6 +135,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | Asset | Purpose |
 |---|---|
 | [scripts/init_project.py](./scripts/init_project.py) | Scaffolds standardized Mode A/B workspace (`evidence/`, `outputs/`, `jlc_smt/`, `eco/`, `design_spec.json`, `design_lock.json`) |
+| [scripts/concept_to_spec.py](./scripts/concept_to_spec.py) | Compiles a one-sentence Chinese/English hardware idea into a budgeted, pin-muxed `design_spec.json` |
 | [scripts/eda_invoke.py](./scripts/eda_invoke.py) | Cross-platform `lceda-pro` CLI runner (`preflight`, `run`, `doc`), JS config injector, evidence logger & unpacker |
 | [scripts/run_gate.py](./scripts/run_gate.py) | Unified 13-gate closed-loop runner (`fab` & `eco`), unpacker, Markdown/HTML/BringUp report & remediation engine |
 | [scripts/remediation_advisor.py](./scripts/remediation_advisor.py) | Deterministic failure/warning-to-action advisor mapping all 13 gates to concrete CLI/API fixes |

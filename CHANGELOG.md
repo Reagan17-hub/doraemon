@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
+
+## [v1.2.0] - 2026-12-05
+### Added
+- `scripts/concept_to_spec.py`: One-sentence Chinese/English hardware concept compiler generating `spec_budget_audit`-, `pinmux_audit`-, and `sch_layout_planner`-ready `design_spec.json` files + Markdown decomposition summaries.
+- `.gitattributes`: Enforces consistent LF line endings across Windows, macOS, and Linux checkouts.
+- `CHANGELOG.md`: Structured semantic version history.
+
+## [v1.1.0] - 2026-12-05
+### Added
+- `scripts/pcb_freezone_finder.py`: 2D occupancy-grid collision-free placement slot finder for Mode B ECO additions (supports `--near <anchor>` proximity sorting).
+- `scripts/eda/pcb_stitch_islands.js`: Clearance-verified (`>= 23 mil` L1+L4) inner-plane stitching via helper for disconnected power/GND islands.
+
+## [v1.0.0] - 2026-12-05
+### Added
+- Complete Mode A (Concept-to-Fab) & Mode B (Surgical Incremental ECO) Agent Skill orchestrator (`SKILL.md`), 7 reference guides, 1 worked walkthrough, and 3 JSON/Markdown contract templates.
+- 13-dimensional closed-loop self-check & self-healing engine (`run_gate.py`, `remediation_advisor.py`, `erc_topology_audit.py`, `pcb_layout_audit.py`, `gerber_dfm_audit.py`, `gerber_layer_audit.py`, `dft_bringup_audit.py`, `visual_png_audit.py`, `netlist_audit.py`, `lock_diff_guard.py`, `spec_budget_audit.py`, `pinmux_audit.py`, `eco_planner.py`).
+- Construction-time schematic helpers (`inspect_parts_geometry.js`, `sch_geometry_lib.js`, `sch_layout_planner.py`), cross-platform `eda_invoke.py`, interactive HTML5 SVG dashboard (`render_dashboard.py`), BOM cost-at-scale optimizer (`bom_optimizer.py`), and SHA-256 factory release packager (`release_pack.py`).
+- Cross-platform GitHub Actions CI matrix (`ubuntu-latest` + `windows-latest`, Python `3.10` & `3.12`) with zero external Python dependencies.

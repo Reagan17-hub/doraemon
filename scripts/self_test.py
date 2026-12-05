@@ -473,7 +473,7 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
 
-    # 8. init_project.py workspace scaffolder
+    # 8. init_project.py & concept_to_spec.py chained pipeline (Chinese + English one-sentence concepts)
     ws_dir = tmp / "scaffolded_proj"
     run_cmd(
         "init_project.py scaffold workspace",
@@ -485,6 +485,35 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
     assert (ws_dir / "design_spec.json").exists() and (ws_dir / "design_lock.json").exists() and (ws_dir / "jlc_smt").is_dir()
+
+    cn_spec = tmp / "cn_concept_spec.json"
+    run_cmd(
+        "concept_to_spec.py (Chinese ESP32-S3 e-paper + LiPo + buzzer concept)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "concept_to_spec.py"),
+            "--concept", "做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内",
+            "--out", str(cn_spec),
+        ],
+        0,
+    )
+    run_cmd("spec_budget_audit.py PASS on compiled CN concept", [sys.executable, str(SCRIPTS_DIR / "spec_budget_audit.py"), "--spec", str(cn_spec)], 0)
+    run_cmd("pinmux_audit.py PASS on compiled CN concept", [sys.executable, str(SCRIPTS_DIR / "pinmux_audit.py"), "--spec", str(cn_spec)], 0)
+    run_cmd("sch_layout_planner.py PASS on compiled CN concept", [sys.executable, str(SCRIPTS_DIR / "sch_layout_planner.py"), "--spec", str(cn_spec)], 0)
+
+    en_spec = tmp / "en_concept_spec.json"
+    run_cmd(
+        "concept_to_spec.py (English CH32V203 LED matrix + IMU badge concept)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "concept_to_spec.py"),
+            "--concept", "Build a 96.5x49.5mm 4-layer CH32V203 LED matrix badge with 6-axis IMU and 3 buttons under $20",
+            "--out", str(en_spec),
+        ],
+        0,
+    )
+    run_cmd("spec_budget_audit.py PASS on compiled EN concept", [sys.executable, str(SCRIPTS_DIR / "spec_budget_audit.py"), "--spec", str(en_spec)], 0)
+    run_cmd("pinmux_audit.py PASS on compiled EN concept", [sys.executable, str(SCRIPTS_DIR / "pinmux_audit.py"), "--spec", str(en_spec)], 0)
+    p_en_fp = run_cmd("sch_layout_planner.py PASS on compiled EN concept (2 pages)", [sys.executable, str(SCRIPTS_DIR / "sch_layout_planner.py"), "--spec", str(en_spec), "--json"], 0)
+    assert json.loads(p_en_fp.stdout)["pageCount"] == 2, "Expected 2 pages for LED matrix badge concept"
 
     # 9. run_gate.py unified FAB + ECO (with Unique ID guard, JLC SMT emit, report & HTML SVG dashboard) + --unpack-bundle
     fab_md = tmp / "fab_report.md"

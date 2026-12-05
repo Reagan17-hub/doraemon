@@ -7,6 +7,7 @@ Set `$S = "$HOME/.gemini/config/skills/eda-concept-to-fab/scripts"` (PowerShell)
 | **Phase 0** | Preflight client, mode & sessions | `python "$S/eda_invoke.py" preflight --save-evidence evidence/preflight.json` |
 | **Phase 0** | Query authoritative client API doc | `python "$S/eda_invoke.py" doc --class-name SCH_SourcePrimitiveComponent --method-name replace` |
 | **Phase 1** | Scaffold project workspace & contracts | `python "$S/init_project.py" --out-dir <dir> --name "<Name>" --width-mm 70 --height-mm 50 --layers 4 --max-bom-usd 15` |
+| **Phase 1** | Compile one-sentence idea into `design_spec.json` | `python "$S/concept_to_spec.py" --concept "<one-sentence idea>" --out design_spec.json --markdown` |
 | **Phase 1** | IPC-2221 trace / XTAL / divider / LED calc | `python "$S/pcb_calc.py" trace --amps 1.0` / `crystal --cl-pf 20` / `divider --vref 0.6 --vout 3.3` / `led --vsup 5 --vf 2 --ma 10` |
 | **Phase 2** | Verify power, thermal, crystal & pin-mux | `python "$S/spec_budget_audit.py" --spec design_spec.json` & `python "$S/pinmux_audit.py" --spec design_spec.json --markdown` |
 | **Phase 2** | Live JLC SMT stock, price & search | `python "$S/jlc_stock_check.py" --bom BOM.csv --boards 5 --strict-stock` / `--search "10k 0402" --basic-only` |

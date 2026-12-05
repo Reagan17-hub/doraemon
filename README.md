@@ -12,7 +12,7 @@
 ## Core Capabilities
 
 - **Mode A — Concept-to-Fab (Phases 0–5)**
-  - Product concept decomposition → `design_spec.json` & `design_lock.json` scaffolding (`init_project.py`)
+  - One-sentence Chinese/English concept decomposition → budgeted, pin-muxed `design_spec.json` & workspace scaffolding (`concept_to_spec.py`, `init_project.py`)
   - IPC-2221 trace/via sizing, crystal load-cap E12 matching, Buck/LDO feedback dividers & LED resistor sizing (`pcb_calc.py`)
   - MCU pin-mux collision, 5V-tolerance & bus-completeness audit (`pinmux_audit.py`)
   - Concurrent real-time JLCPCB SMT stock, Basic/Extended cost, alternative search & 1–100 pcs landed cost curves (`jlc_stock_check.py`, `bom_optimizer.py`)
@@ -67,6 +67,7 @@ eda-concept-to-fab/
 ├── scripts/
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
+│   ├── concept_to_spec.py               # One-sentence Chinese/English concept -> design_spec.json compiler
 │   ├── run_gate.py                      # Unified 13-gate closed-loop runner & report generator
 │   ├── remediation_advisor.py           # Failure/warning-to-action self-healing engine
 │   ├── render_dashboard.py              # Zero-CDN interactive HTML5 + SVG placement dashboard
@@ -109,6 +110,17 @@ eda-concept-to-fab/
 
 ---
 
+## Quick Demo: One-Sentence Concept → Verified Spec & Floorplan
+
+```bash
+python scripts/concept_to_spec.py --concept "做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内" --out design_spec.json --markdown
+python scripts/spec_budget_audit.py --spec design_spec.json
+python scripts/pinmux_audit.py --spec design_spec.json --markdown
+python scripts/sch_layout_planner.py --spec design_spec.json --out sch_floorplan.json
+```
+
+---
+
 ## Installation
 
 ### Antigravity (Global Auto-Discovery)
@@ -120,6 +132,9 @@ git clone https://github.com/Reagan17-hub/doraemon.git ~/.gemini/config/skills/e
 ```powershell
 git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini\config\skills\eda-concept-to-fab"
 ```
+
+### Claude Code / Codex / Cursor
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 25 Python tools use Python 3.10+ stdlib only.
 
 ---
 

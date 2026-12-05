@@ -90,7 +90,7 @@ Read [03-pcb-dfm-and-fab.md](./references/03-pcb-dfm-and-fab.md) before writing 
    - Schematic PNGs + PCB PNG + Protel2 Netlist + `pcb_snapshot.json`
    - Optional PCB Order URL (`pcb_ManufactureData.getPcbOrderUrl()` — return URL, do not auto-open)
 2. Run the **Unified Closed-Loop Gate** [scripts/run_gate.py](./scripts/run_gate.py) (`--mode fab --images <sch_and_pcb_pngs> --emit-jlc-dir <outDir>/jlc_smt --write-report <outDir>/fab_report.md --write-html <outDir>/review_dashboard.html --write-bringup <outDir>/bringup_checklist.md`) to execute all 13 closed-loop verification gates (`jlc_stock_check`, `gerber_dfm_audit`, `gerber_layer_audit`, `netlist_audit`, `erc_topology_audit`, `dft_bringup_audit`, `pcb_layout_audit`, `visual_png_audit`, `lock_diff_guard`, `spec_budget_audit`, `pinmux_audit`, `cross_artifact_sync`, plus `unique_id_guard` in ECO mode), generate ready-to-upload `JLC_BOM.csv` / `JLC_CPL.csv` / `SMT_POLARITY_CHECKLIST.md`, and emit `fab_report.md`, `review_dashboard.html`, and `bringup_checklist.md` in one shot. Confirm `OVERALL RESULT: PASS`.
-3. Package the verified manufacturing artifacts (`Gerber`, `JLC_BOM/CPL`, `design_spec/lock`, reports, dashboard, PNGs) into an immutable SHA-256 signed release archive via [scripts/release_pack.py](./scripts/release_pack.py) (`pack` + `verify`).
+3. Generate synced firmware pin definitions (`board_pins.h` / `board_pins.py`) via [scripts/gen_board_header.py](./scripts/gen_board_header.py) (`--spec design_spec.json --verify-net <NET.net>`) and package all verified manufacturing artifacts (`Gerber`, `JLC_BOM/CPL`, `design_spec/lock`, `board_pins.h`, reports, dashboard, PNGs) into an immutable SHA-256 signed release archive via [scripts/release_pack.py](./scripts/release_pack.py) (`pack` + `verify`).
 4. Close any CLI-opened session (`session close --session <id> --destroy`) and report project location, BOM/cost/stock table, DRC/DFM results, exported artifact & release archive paths, order URL, and session status.
 
 ---
@@ -134,6 +134,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 
 | Asset | Purpose |
 |---|---|
+| [scripts/eda_skill.py](./scripts/eda_skill.py) | Unified single-entrypoint CLI dispatcher (`list`, `concept`, `gate`, `eco-plan`, `freezone`, `header`, `release`, `test`) |
 | [scripts/init_project.py](./scripts/init_project.py) | Scaffolds standardized Mode A/B workspace (`evidence/`, `outputs/`, `jlc_smt/`, `eco/`, `design_spec.json`, `design_lock.json`) |
 | [scripts/concept_to_spec.py](./scripts/concept_to_spec.py) | Compiles a one-sentence Chinese/English hardware idea into a budgeted, pin-muxed `design_spec.json` |
 | [scripts/eda_invoke.py](./scripts/eda_invoke.py) | Cross-platform `lceda-pro` CLI runner (`preflight`, `run`, `doc`), JS config injector, evidence logger & unpacker |
@@ -146,6 +147,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/release_pack.py](./scripts/release_pack.py) | Packs and cryptographically verifies SHA-256 signed factory release ZIPs (`RELEASE_MANIFEST.json`) |
+| [scripts/gen_board_header.py](./scripts/gen_board_header.py) | Generates synced firmware `board_pins.h` / `board_pins.py` and verifies schematic netlist alignment |
 | [scripts/netlist_audit.py](./scripts/netlist_audit.py) | Protel 2.0 netlist auditor (0 single-pin nets, bus checks) and before/after ECO netlist diff guard |
 | [scripts/erc_topology_audit.py](./scripts/erc_topology_audit.py) | Real netlist circuit-topology ERC (shorted passives, IC decoupling, I2C/CS/BOOT pullups, XTAL, USB-C CC) |
 | [scripts/pcb_layout_audit.py](./scripts/pcb_layout_audit.py) | Physical PCB layout & DFA audit (decoupling/XTAL proximity, MLCC edge clearance, courtyard, dual-side IC) |

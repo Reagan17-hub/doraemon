@@ -1,6 +1,7 @@
 # Quick-Reference CLI Command Cheat Sheet (`eda-concept-to-fab`)
 
 Set `$S = "$HOME/.gemini/config/skills/eda-concept-to-fab/scripts"` (PowerShell) or `S="$HOME/.gemini/config/skills/eda-concept-to-fab/scripts"` (Bash/macOS/Linux).
+Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `gate`, `eco-plan`, `freezone`, `header`, `release`, `test`).
 
 | Phase | Goal | Exact Command |
 | --- | --- | --- |

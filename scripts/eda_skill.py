@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""
+eda_skill.py - Unified single-entrypoint CLI dispatcher for the `eda-concept-to-fab` skill.
+
+Provides short, memorable subcommands forwarding transparently to every specialized script
+in `scripts/` without breaking direct invocation of any individual script.
+
+Usage:
+  python scripts/eda_skill.py list
+  python scripts/eda_skill.py concept --concept "..." --out design_spec.json --markdown
+  python scripts/eda_skill.py gate --mode fab ...
+  python scripts/eda_skill.py header --spec design_spec.json --out-c board_pins.h
+  python scripts/eda_skill.py test [--online]
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+
+COMMANDS: dict[str, tuple[str, str]] = {
+    "init":        ("init_project.py",        "Scaffold Mode A/B workspace & contract JSONs"),
+    "concept":     ("concept_to_spec.py",     "Compile one-sentence CN/EN concept -> design_spec.json"),
+    "calc":        ("pcb_calc.py",            "IPC-2221 trace/via, crystal, divider & LED calculator"),
+    "spec":        ("spec_budget_audit.py",   "Power tree, LDO Tj, crystal CL & ECO metric delta"),
+    "pinmux":      ("pinmux_audit.py",        "MCU pin-mux conflict, 5V-tolerance & bus audit"),
+    "stock":       ("jlc_stock_check.py",     "Concurrent live JLC SMT stock, price & --search"),
+    "bom-opt":     ("bom_optimizer.py",       "1-100 pcs cost curve, feeder-fee & substitute advisor"),
+    "sch-plan":    ("sch_layout_planner.py",  "Generate non-overlapping A4/A3 schematic floorplans"),
+    "invoke":      ("eda_invoke.py",          "Cross-platform lceda-pro CLI runner & unpacker"),
+    "netlist":     ("netlist_audit.py",       "Protel 2.0 netlist auditor & ECO diff guard"),
+    "erc":         ("erc_topology_audit.py",  "Real netlist circuit-topology ERC auditor"),
+    "dft":         ("dft_bringup_audit.py",   "DFT flashability audit & bringup_checklist generator"),
+    "visual":      ("visual_png_audit.py",    "Pure-stdlib PNG render integrity & blank detector"),
+    "layout":      ("pcb_layout_audit.py",    "Physical decoupling/XTAL proximity & DFA auditor"),
+    "freezone":    ("pcb_freezone_finder.py", "2D occupancy-grid collision-free ECO slot finder"),
+    "gerber":      ("gerber_dfm_audit.py",    "Gerber GKO/DRL, BOM/PnP DFM & JLCPCB SMT emitter"),
+    "layers":      ("gerber_layer_audit.py",  "RS-274X copper min-width, inner pours & paste check"),
+    "lock":        ("lock_manager.py",        "Bootstrap design_lock.json & log audited overrides"),
+    "lock-check":  ("lock_diff_guard.py",     "Verify PCB snapshot against design_lock.json"),
+    "eco-plan":    ("eco_planner.py",         "ECO blast-radius planner & Unique ID guard"),
+    "gate":        ("run_gate.py",            "Unified 13-gate closed-loop verification runner"),
+    "remediate":   ("remediation_advisor.py", "Deterministic failure/warning-to-action advisor"),
+    "dashboard":   ("render_dashboard.py",    "Interactive HTML5 + SVG placement review dashboard"),
+    "header":      ("gen_board_header.py",    "Generate firmware board_pins.h / board_pins.py"),
+    "release":     ("release_pack.py",        "Pack & SHA-256 verify factory release ZIPs"),
+    "test":        ("self_test.py",           "Run skill regression self-test suite"),
+}
+
+
+def print_help() -> None:
+    print("eda-concept-to-fab unified CLI (scripts/eda_skill.py)\n")
+    print("Usage: python scripts/eda_skill.py <subcommand> [args...]\n")
+    print("Subcommands:")
+    print(f"  {'list':<12} Show all subcommands and backing scripts")
+    for name, (script, desc) in COMMANDS.items():
+        print(f"  {name:<12} {desc} ({script})")
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if not args or args[0] in ("-h", "--help", "help", "list"):
+        print_help()
+        return 0
+
+    sub = args[0]
+    if sub not in COMMANDS:
+        print(f"[FAIL] Unknown subcommand '{sub}'. Run `python scripts/eda_skill.py list` for options.", file=sys.stderr)
+        return 2
+
+    script_file = SCRIPTS_DIR / COMMANDS[sub][0]
+    proc = subprocess.run([sys.executable, str(script_file), *args[1:]])
+    return proc.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

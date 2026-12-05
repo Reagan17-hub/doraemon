@@ -65,6 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (26 subcommands)
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
 │   ├── concept_to_spec.py               # One-sentence Chinese/English concept -> design_spec.json compiler
@@ -89,6 +90,7 @@ eda-concept-to-fab/
 │   ├── lock_diff_guard.py               # Enforces design_lock.json invariants
 │   ├── eco_planner.py                   # ECO blast-radius planner & Unique ID guard
 │   ├── release_pack.py                  # SHA-256 signed factory release archive pack/verify
+│   ├── gen_board_header.py              # Firmware board_pins.h / board_pins.py generator & netlist sync guard
 │   ├── self_test.py                     # Standalone zero-dependency regression test suite
 │   └── eda/                             # Ready-to-run lceda-pro invoke JS bridge scripts
 │       ├── inspect_parts_geometry.js
@@ -113,10 +115,11 @@ eda-concept-to-fab/
 ## Quick Demo: One-Sentence Concept → Verified Spec & Floorplan
 
 ```bash
-python scripts/concept_to_spec.py --concept "做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内" --out design_spec.json --markdown
-python scripts/spec_budget_audit.py --spec design_spec.json
-python scripts/pinmux_audit.py --spec design_spec.json --markdown
-python scripts/sch_layout_planner.py --spec design_spec.json --out sch_floorplan.json
+python scripts/eda_skill.py concept --concept "做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内" --out design_spec.json --markdown
+python scripts/eda_skill.py spec --spec design_spec.json
+python scripts/eda_skill.py pinmux --spec design_spec.json --markdown
+python scripts/eda_skill.py sch-plan --spec design_spec.json --out sch_floorplan.json
+python scripts/eda_skill.py header --spec design_spec.json --out-c board_pins.h --out-py board_pins.py
 ```
 
 ---
@@ -134,7 +137,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 25 Python tools use Python 3.10+ stdlib only.
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 27 Python tools use Python 3.10+ stdlib only.
 
 ---
 

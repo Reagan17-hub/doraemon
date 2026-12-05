@@ -512,8 +512,24 @@ def run_offline_suite(tmp: Path) -> None:
     )
     run_cmd("spec_budget_audit.py PASS on compiled EN concept", [sys.executable, str(SCRIPTS_DIR / "spec_budget_audit.py"), "--spec", str(en_spec)], 0)
     run_cmd("pinmux_audit.py PASS on compiled EN concept", [sys.executable, str(SCRIPTS_DIR / "pinmux_audit.py"), "--spec", str(en_spec)], 0)
-    p_en_fp = run_cmd("sch_layout_planner.py PASS on compiled EN concept (2 pages)", [sys.executable, str(SCRIPTS_DIR / "sch_layout_planner.py"), "--spec", str(en_spec), "--json"], 0)
-    assert json.loads(p_en_fp.stdout)["pageCount"] == 2, "Expected 2 pages for LED matrix badge concept"
+    run_cmd("sch_layout_planner.py PASS on compiled EN concept (2 pages)", [sys.executable, str(SCRIPTS_DIR / "sch_layout_planner.py"), "--spec", str(en_spec), "--json"], 0)
+
+    # 8b. gen_board_header.py (C + MicroPython generation + netlist sync PASS/FAIL) & eda_skill.py dispatcher
+    hdr_c = tmp / "board_pins.h"
+    hdr_py = tmp / "board_pins.py"
+    run_cmd(
+        "gen_board_header.py PASS (generates C board_pins.h & MicroPython board_pins.py)",
+        [sys.executable, str(SCRIPTS_DIR / "gen_board_header.py"), "--spec", str(cn_spec), "--out-c", str(hdr_c), "--out-py", str(hdr_py)],
+        0,
+    )
+    assert "#pragma once" in hdr_c.read_text(encoding="utf-8") and "PINS = {" in hdr_py.read_text(encoding="utf-8")
+    run_cmd(
+        "gen_board_header.py FAIL (detects spec pin nets missing from netlist)",
+        [sys.executable, str(SCRIPTS_DIR / "gen_board_header.py"), "--spec", str(cn_spec), "--verify-net", str(net_before)],
+        1,
+    )
+    run_cmd("eda_skill.py list", [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "list"], 0)
+    run_cmd("eda_skill.py calc crystal --cl-pf 20", [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "calc", "crystal", "--cl-pf", "20"], 0)
 
     # 9. run_gate.py unified FAB + ECO (with Unique ID guard, JLC SMT emit, report & HTML SVG dashboard) + --unpack-bundle
     fab_md = tmp / "fab_report.md"

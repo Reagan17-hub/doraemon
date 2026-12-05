@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v1.3.0] - 2026-12-05
+### Added
+- `scripts/gen_board_header.py`: Hardware-to-Firmware pinout generator (`board_pins.h` C/C++ header + `board_pins.py` MicroPython module) with `--verify-net` cross-checking against real exported Protel 2.0 `.net` netlists to eliminate hardware/firmware pin drift across ECO revisions.
+- `scripts/eda_skill.py`: Unified single-entrypoint CLI dispatcher (`list` + 26 short subcommands forwarding to every underlying script).
+
 ## [v1.2.0] - 2026-12-05
 ### Added
 - `scripts/concept_to_spec.py`: One-sentence Chinese/English hardware concept compiler generating `spec_budget_audit`-, `pinmux_audit`-, and `sch_layout_planner`-ready `design_spec.json` files + Markdown decomposition summaries.

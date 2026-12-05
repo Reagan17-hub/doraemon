@@ -67,10 +67,46 @@ Passing `SCH_Drc.check()` alone is **NOT** sufficient — a schematic that passe
 ### 3.6 Known `lceda-pro` Schematic Pitfall (`v4.1.126`)
 - **`SCH_SourcePrimitiveComponent.update`** can strip `Device`/`Footprint` binding (`MISSDEVICE`/`MISSFOOTPRINT`) if called without full device context. Always run `SCH_Drc.check()` after any `update`; for part swaps prefer `SCH_SourcePrimitiveComponent.replace` (which preserves `Unique ID`), or remove + re-add during initial greenfield builds before PCB import.
 
-## 4. Mandatory Verification Gate Before PCB
+## 4. Declarative Schematic Pipeline & Anti-Pattern Gallery
+
+To avoid hand-coding fragile raw `SCH_Source*` scripts from scratch, follow the **4-step declarative pipeline**:
+
+1. **Pre-inspect pinout & 10-grid parity**:
+   ```powershell
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/inspect_parts_geometry.js --config-var __LCSC_IDS__ --config-json '["C3001172","C165948"]' --save-value parts_geom.json
+   ```
+2. **Plan non-overlapping functional blocks & author `sch_page_plan.json`** (from `../resources/sch_page_plan.template.json`):
+   ```powershell
+   python scripts/eda_skill.py sch-plan --spec design_spec.json --out sch_floorplan.json
+   python scripts/eda_skill.py sch-lint --plan sch_page_plan.json --preview-svg preview_P1.svg
+   ```
+   Verify `sch-lint` returns `PASS` (`0` block overlaps, `0` title-block intrusions, `0` colliding NetFlags, `0` dangling pin refs) and inspect `preview_P1.svg` before calling `lceda-pro`.
+3. **Build the page declaratively**:
+   ```powershell
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/build_sch_sheet.js --config-var __SCH_PLAN__ --config-file sch_page_plan.json --save-evidence evidence/build_P1.json
+   ```
+4. **Run the 5-Gate Schematic Self-Check**:
+   - `verify_sch_grid.js` (`0` off-10-grid pins, `0` missing LCSC/footprint bindings)
+   - `audit_sch_aesthetics.js` (`0` stacked flags, `0` title-block intrusions, low stub ratio, horizontal labels)
+   - `export_sch_audit.js` + `visual_png_audit.py` + `read_file` visual inspection of every 2400px `renderRegion` PNG
+   - `netlist_audit.py` + `erc_topology_audit.py` (`0` dangling nets, `0` shorted passives, decoupling/I2C/CS/XTAL verified)
+   - `SCH_Drc.check(true, false, true)` -> `violationCount === 0`
+
+### Anti-Pattern vs Golden-Pattern Quick Reference
+
+| Anti-Pattern (REJECT) | Golden Pattern (REQUIRED) |
+| --- | --- |
+| Stub-only floating islands (every pin gets a 20-unit stub + net label) | Wire components in the same block with **real orthogonal wires** (`connections` / `buses`); reserve net labels only for cross-block / cross-page buses |
+| Stacking separate `GND` / `5V` flags on adjacent 10-unit IC pins | Merge adjacent same-rail pins into ONE horizontal/vertical split bus ending in **ONE upright flag** spaced `>= 40` units from neighbors |
+| Vertical short stubs with net labels on top/bottom LQFP pins (90° text collisions) | Horizontal L-shaped staircase (`buildHorizontalStaircase`, `pitchY = 20`, **horizontal segment FIRST**) |
+| Multiple separate `SCH_SourcePrimitiveWire.add` calls touching mid-segment (`SHOWFLOATING`) | ONE unified `line: [[...], [...]]` call with trunk split at every T-junction (`buildSplitBus`) |
+| Showing full MPN strings on 64–256 identical matrix LEDs | Set `hideName: true` on homogeneous arrays so crisp designators (`D1..D256`) stay readable |
+
+## 5. Mandatory Verification Gate Before PCB
 
 1. Save & sync: `await eda.sch_Document.save(); await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 });`
-2. **Visual Audit via `SCH_Document.renderRegion`** (fast, works offline/online, never black):
+2. **Grid & Aesthetic Hygiene**: Run `scripts/eda/verify_sch_grid.js` AND `scripts/eda/audit_sch_aesthetics.js`.
+3. **Visual Audit via `SCH_Document.renderRegion`** (fast, works offline/online, never black):
    ```javascript
    const rImg = await eda.sch_Document.renderRegion({
      ...ctx,
@@ -79,6 +115,6 @@ Passing `SCH_Drc.check()` alone is **NOT** sufficient — a schematic that passe
      format: 'png'
    });
    ```
-   Decode and inspect EVERY page PNG visually using `read_file`. Fix any overlapping text, clipped flags, or messy crossing before proceeding.
-3. **Netlist Audit**: Export Protel2 netlist (`getNetlistFile`) and run `../scripts/netlist_audit.py`. Confirm exact component count, `0` single-pin nets, and every critical rail/bus.
-4. **SCH DRC = 0**: Confirm `drcPassed === true` and `drcVerbose.length === 0`.
+   Run `../scripts/visual_png_audit.py` AND inspect EVERY page PNG visually using `read_file`. Fix any overlapping text, clipped flags, or messy crossing before proceeding.
+4. **Netlist & Topology ERC Audit**: Export Protel2 netlist (`getNetlistFile`) and run `../scripts/netlist_audit.py` + `../scripts/erc_topology_audit.py`. Confirm exact component count, `0` single-pin nets, and every critical rail/bus.
+5. **SCH DRC = 0**: Confirm `drcPassed === true` and `drcVerbose.length === 0`.

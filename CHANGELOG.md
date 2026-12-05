@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v1.7.0] - 2026-12-05
+### Added
+- `resources/sch_page_plan.template.json` & `scripts/sch_plan_lint.py` (`eda_skill.py sch-lint`): Declarative schematic page-plan contract, offline linter (10-grid, overlaps, title-block intrusion, NetFlag collisions, pin ref integrity), and instant SVG blueprint previewer.
+- `scripts/eda/build_sch_sheet.js`: Data-driven EasyEDA Pro schematic page builder executing chunked placement, parity alignment, pin readback, orthogonal wiring, T-junction-split buses, horizontal staircases, `hideName`, and `setNoConnect`.
+- `scripts/eda/audit_sch_aesthetics.js`: Live schematic readability & aesthetic self-checker catching stacked flags, symbol overlaps, title-block intrusion, vertical label rotation risks, and stub-only island ratios.
+- Expanded `references/02-schematic-rules.md` with the 4-step declarative schematic pipeline and Anti-Pattern vs Golden-Pattern gallery.
+
 ## [v1.6.0] - 2026-12-05
 ### Added
 - `scripts/impedance_calc.py` (`eda_skill.py imp`): Hammerstad-Jensen / edge-coupled microstrip controlled-impedance calculator preloaded with official JLCPCB 2L/4L stackups (`JLC3313`, `JLC2116`, `JLC7628`, `JLC2L`) for 50 Ω RF, 90 Ω USB 2.0, and 100 Ω differential pairs.

@@ -56,8 +56,8 @@ Read [01-spec-and-sourcing.md](./references/01-spec-and-sourcing.md).
 
 ### Phase 3 — Editable Schematic Generation & Visual Gate
 Read [02-schematic-rules.md](./references/02-schematic-rules.md) before writing schematic scripts.
-1. Generate a guaranteed non-overlapping multi-page A4/A3 functional-block floorplan via [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py) (`--spec design_spec.json --out sch_floorplan.json`), and size sheets via `DMT_Schematic.modifySchematicPageTitleBlock`.
-2. Build clean, framed functional blocks using `SCH_Source*` APIs and the deterministic geometry primitives in [scripts/eda/sch_geometry_lib.js](./scripts/eda/sch_geometry_lib.js) (`alignAnchor`, `buildSplitBus`, `buildHorizontalStaircase`):
+1. Generate a guaranteed non-overlapping multi-page A4/A3 functional-block floorplan via [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py), author each page's declarative blueprint from [sch_page_plan.template.json](./resources/sch_page_plan.template.json), and lint + preview it offline via [scripts/sch_plan_lint.py](./scripts/sch_plan_lint.py) (`--preview-svg`) before touching `lceda-pro`.
+2. Build clean, framed functional blocks via [scripts/eda/build_sch_sheet.js](./scripts/eda/build_sch_sheet.js) (or custom `SCH_Source*` scripts using [scripts/eda/sch_geometry_lib.js](./scripts/eda/sch_geometry_lib.js)):
    - Batch placement in chunks of 20–25 components; read back exact pin coordinates via `SCH_SourcePin.getGeometry()`.
    - Align component anchor parity so every pin lands on the exact 10-grid (`0 NETOBJECTONGRID`).
    - Connect same-module pins with **real orthogonal wires** and **merged power/GND buses** (one upright flag per bus; never stack flags on adjacent 10-unit pins).
@@ -65,7 +65,7 @@ Read [02-schematic-rules.md](./references/02-schematic-rules.md) before writing 
    - Use horizontal staircase fanouts for top/bottom IC pins so net labels never overlap or rotate 90° into each other.
    - Hide verbose MPN `Name` attributes on large homogeneous arrays (`updateAttribute(..., key: 'Name', valueVisible: false)`).
    - Explicitly set `SCH_SourcePin.setNoConnect()` on intentional NC pins, and never leave boot/CS/reset pins floating (`BOOT1` pulldown, `SPI CS` pullup, `NRST` RC).
-3. Run [scripts/eda/verify_sch_grid.js](./scripts/eda/verify_sch_grid.js) (10-grid parity & binding hygiene) followed by [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) (and unpack via `python scripts/run_gate.py --unpack-bundle <json> --out-dir <outDir>`) to execute the complete schematic audit gate in one call:
+3. Run [scripts/eda/verify_sch_grid.js](./scripts/eda/verify_sch_grid.js) (10-grid parity & binding hygiene), [scripts/eda/audit_sch_aesthetics.js](./scripts/eda/audit_sch_aesthetics.js) (flag/symbol overlap, title-block intrusion & stub-ratio check), and [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) (unpacked via `python scripts/run_gate.py --unpack-bundle <json> --out-dir <outDir>`) to execute the complete schematic audit gate:
    - **Visual Audit**: Run [visual_png_audit.py](./scripts/visual_png_audit.py) on every rendered page PNG (`renderRegion`, width `2400px`) to mathematically reject blank/black/clipped renders, then inspect every PNG visually with `read_file`. Fix any overlap/clipping immediately.
    - **Electrical & Topology Audit**: Run [netlist_audit.py](./scripts/netlist_audit.py) AND [erc_topology_audit.py](./scripts/erc_topology_audit.py) on the exported Protel 2.0 netlist to verify component count, 0 single-pin nets, 0 shorted passives/unbuffered LEDs, IC decoupling, I2C pullups, SPI CS/BOOT/NRST strapping, crystal caps, and independent USB-C CC pulldowns.
    - **DRC Gate**: `SCH_Drc.check(true, false, true)` MUST reach `violationCount === 0` (`drcPassed: true`).
@@ -145,6 +145,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/spec_budget_audit.py](./scripts/spec_budget_audit.py) | Power tree, LDO thermal `T_j`, crystal `C_L`, 5V-tolerance, area/density, and ECO key-metric delta verifier |
 | [scripts/pinmux_audit.py](./scripts/pinmux_audit.py) | MCU pin-mux duplicate-pin conflict, 5V-tolerance, bus completeness & Markdown pinout generator |
 | [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py) | Generates non-overlapping A4/A3 multi-page schematic functional-block floorplans from `design_spec.json` |
+| [scripts/sch_plan_lint.py](./scripts/sch_plan_lint.py) | Offline schematic page-plan linter (10-grid, overlaps, flags, refs) & SVG blueprint previewer |
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/release_pack.py](./scripts/release_pack.py) | Packs and cryptographically verifies SHA-256 signed factory release ZIPs (`RELEASE_MANIFEST.json`) |
@@ -166,7 +167,9 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/self_test.py](./scripts/self_test.py) | Zero-dependency skill regression harness (offline by default; `--online` adds live JLC SMT tests) |
 | [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |
 | [scripts/eda/sch_geometry_lib.js](./scripts/eda/sch_geometry_lib.js) | Construction-time schematic helpers (`alignAnchor`, `buildSplitBus`, `buildHorizontalStaircase`) |
+| [scripts/eda/build_sch_sheet.js](./scripts/eda/build_sch_sheet.js) | Declarative data-driven schematic page builder consuming a linted `sch_page_plan.json` |
 | [scripts/eda/verify_sch_grid.js](./scripts/eda/verify_sch_grid.js) | Pre-DRC schematic 10-grid parity, LCSC C-number, and footprint binding verifier |
+| [scripts/eda/audit_sch_aesthetics.js](./scripts/eda/audit_sch_aesthetics.js) | Live schematic readability auditor (stacked flags, symbol overlap, title-block intrusion, stub ratio) |
 | [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) | Ready-to-run `lceda-pro invoke` schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
 | [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |
 | [scripts/eda/apply_pcb_locks.js](./scripts/eda/apply_pcb_locks.js) | Ready-to-run `lceda-pro invoke` ECO protector locking unaffected PCB components, tracks, and vias |
@@ -182,3 +185,4 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [resources/design_spec.template.json](./resources/design_spec.template.json) | Structured product spec, power/LDO thermal budget, bus/crystal checks, cost & mechanical template |
 | [resources/design_lock.template.json](./resources/design_lock.template.json) | Persistent constraint lock schema for safe incremental ECO |
 | [resources/eco_report.template.md](./resources/eco_report.template.md) | Closed-loop ECO verification report template |
+| [resources/sch_page_plan.template.json](./resources/sch_page_plan.template.json) | Declarative schematic page blueprint schema consumed by `sch_plan_lint.py` & `build_sch_sheet.js` |

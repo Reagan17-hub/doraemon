@@ -76,6 +76,7 @@ eda-concept-to-fab/
 │   ├── spec_budget_audit.py             # Power, LDO thermal Tj, crystal CL & ECO metric delta
 │   ├── pinmux_audit.py                  # MCU pin-mux & bus completeness verifier
 │   ├── sch_layout_planner.py            # Non-overlapping A4/A3 multi-page schematic floorplanner
+│   ├── sch_plan_lint.py                 # Offline schematic blueprint linter & SVG previewer
 │   ├── pcb_calc.py                      # IPC-2221 trace/via, crystal, divider & LED calculator
 │   ├── impedance_calc.py                # JLCPCB 2L/4L 50R RF & 90R USB differential impedance calculator
 │   ├── jlc_stock_check.py               # Concurrent JLC SMT stock/price/search & BOM delta
@@ -98,7 +99,9 @@ eda-concept-to-fab/
 │   └── eda/                             # Ready-to-run lceda-pro invoke JS bridge scripts
 │       ├── inspect_parts_geometry.js
 │       ├── sch_geometry_lib.js
+│       ├── build_sch_sheet.js
 │       ├── verify_sch_grid.js
+│       ├── audit_sch_aesthetics.js
 │       ├── export_sch_audit.js
 │       ├── snapshot_pcb.js
 │       ├── apply_pcb_locks.js
@@ -109,6 +112,7 @@ eda-concept-to-fab/
 ├── resources/
 │   ├── design_spec.template.json
 │   ├── design_lock.template.json
+│   ├── sch_page_plan.template.json
 │   └── eco_report.template.md
 └── examples/
     ├── prompt-badge-walkthrough.md      # Real 4L 296-part Mode A + V2->V2.1 ECO walkthrough
@@ -142,7 +146,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 30 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 31 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

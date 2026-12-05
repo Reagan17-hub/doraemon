@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 10, f"Expected >= 10 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 12, f"Expected >= 12 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -397,6 +397,28 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
     assert json.loads(p_arr.stdout)["pageCount"] == 2, "Expected 2 pages when matrix array block is present"
+
+    # 4c. sch_plan_lint.py (PASS template + SVG preview, FAIL overlapping block + colliding flags + unknown ref)
+    sch_tpl = SKILL_DIR / "resources" / "sch_page_plan.template.json"
+    sch_svg = tmp / "preview_P1.svg"
+    run_cmd(
+        "sch_plan_lint.py PASS (sch_page_plan.template.json + SVG blueprint preview)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(sch_tpl), "--preview-svg", str(sch_svg)],
+        0,
+    )
+    assert sch_svg.exists() and "<svg" in sch_svg.read_text(encoding="utf-8")
+
+    bad_sch = json.loads(sch_tpl.read_text(encoding="utf-8"))
+    bad_sch["blocks"].append({"id": "B_OVERLAP", "title": "Overlap", "x": 100, "y": 700, "width": 200, "height": 200})
+    bad_sch["connections"].append({"net": "BAD", "from": "U999.1", "to": "F1.1"})
+    bad_sch["buses"].append({"net": "BAD_FLAG", "axis": "H", "fixed": 740, "taps": ["J1.GND"], "flag": {"type": "Ground", "pos": 350, "dir": -1, "stubLen": 30}})
+    bad_sch_p = tmp / "bad_sch_plan.json"
+    bad_sch_p.write_text(json.dumps(bad_sch, indent=2), encoding="utf-8")
+    run_cmd(
+        "sch_plan_lint.py FAIL (block overlap + colliding flags + unknown U999 ref)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(bad_sch_p)],
+        1,
+    )
     bad_pm = json.loads(spec_tpl.read_text(encoding="utf-8"))
     bad_pm["pin_allocation"]["pins"].append(
         {"mcu_pin": "PB6", "net": "BAD_CONFLICT", "bus": "I2C2", "role": "SCL", "bus_v": 5.0, "ft_5v": False}

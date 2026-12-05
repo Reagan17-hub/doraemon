@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "pageName": "P1",
+  "sheetSize": "A3",
+  "blocks": [
+    { "id": "B1", "title": "1. USB-C & Power Tree (5V -> 3V3)", "x": 40, "y": 660, "width": 520, "height": 460 },
+    { "id": "B2", "title": "2. MCU Core, Clock & SWD", "x": 600, "y": 660, "width": 1000, "height": 460 }
+  ],
+  "components": [
+    { "designator": "J1", "lcsc": "C165948", "x": 140, "y": 900, "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10", "block": "B1" },
+    { "designator": "F1", "lcsc": "C883111", "x": 280, "y": 940, "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10", "block": "B1" },
+    { "designator": "U4", "lcsc": "C82942",  "x": 400, "y": 900, "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10", "block": "B1" },
+    { "designator": "C1", "lcsc": "C96446",  "x": 340, "y": 820, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10", "block": "B1" },
+    { "designator": "C2", "lcsc": "C96446",  "x": 480, "y": 820, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10", "block": "B1" },
+    { "designator": "U1", "lcsc": "C3001172","x": 1080,"y": 880, "rotation": 0, "anchorParityX": "odd5",   "anchorParityY": "odd5",   "block": "B2" },
+    { "designator": "Y1", "lcsc": "C9002",   "x": 760, "y": 880, "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10", "block": "B2" }
+  ],
+  "connections": [
+    { "net": "VBUS", "from": "J1.VBUS", "to": "F1.1", "route": "HV" },
+    { "net": "5V",   "from": "F1.2",    "to": "U4.VIN", "route": "HV" }
+  ],
+  "buses": [
+    {
+      "net": "GND",
+      "axis": "H",
+      "fixed": 740,
+      "taps": ["J1.GND", "C1.2", "U4.VSS", "C2.2"],
+      "flag": { "type": "Ground", "pos": 340, "dir": -1, "stubLen": 30 }
+    },
+    {
+      "net": "3V3",
+      "axis": "H",
+      "fixed": 980,
+      "taps": ["U4.VOUT", "C2.1"],
+      "flag": { "type": "Power", "pos": 480, "dir": 1, "stubLen": 30 }
+    }
+  ],
+  "staircases": [
+    {
+      "comp": "U1",
+      "dirY": 1,
+      "dirX": 1,
+      "startOffset": 20,
+      "pitchY": 20,
+      "stubLenX": 70,
+      "pins": [
+        { "pin": "42", "net": "I2C1_SCL" },
+        { "pin": "43", "net": "I2C1_SDA" }
+      ]
+    }
+  ],
+  "noConnects": []
+}

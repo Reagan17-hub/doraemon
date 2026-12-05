@@ -16,7 +16,9 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 2** | Batch cost curve & feeder-fee optimizer | `python "$S/bom_optimizer.py" --bom BOM.csv --boards 5 --find-alternatives` |
 | **Phase 2** | Pre-placement symbol pinout & 10-grid parity | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/inspect_parts_geometry.js" --config-var __LCSC_IDS__ --config-json '["C3001172","C165948"]' --save-value parts_geom.json` |
 | **Phase 3** | Plan non-overlapping A4/A3 schematic blocks | `python "$S/sch_layout_planner.py" --spec design_spec.json --out sch_floorplan.json` |
-| **Phase 3** | Pre-DRC 10-grid & binding check | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/verify_sch_grid.js"` |
+| **Phase 3** | Lint schematic blueprint & emit SVG preview | `python "$S/eda_skill.py" sch-lint --plan sch_page_plan.json --preview-svg preview_P1.svg` |
+| **Phase 3** | Declaratively build schematic page in EDA | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/build_sch_sheet.js" --config-var __SCH_PLAN__ --config-file sch_page_plan.json` |
+| **Phase 3** | Pre-DRC 10-grid & aesthetic readability check | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/verify_sch_grid.js"` & `... --script "$S/eda/audit_sch_aesthetics.js"` |
 | **Phase 3** | Export SCH PNGs + UID manifest + `.net` | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/export_sch_audit.js" --config-var __SCH_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/` |
 | **Phase 3** | Visual PNG + Netlist + Topology ERC | `python "$S/visual_png_audit.py" --images outputs/V1_P*.png` & `python "$S/erc_topology_audit.py" --net outputs/V1_NET.net` |
 | **Phase 4** | Restore 4L stackup & uncut In1/In2 pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_4layer_finalize.js" --config-var __L4_CFG__ --config-json '{"in1Net":"GND","in2Net":"5V"}'` |

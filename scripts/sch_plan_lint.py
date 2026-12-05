@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""
+sch_plan_lint.py - Offline declarative schematic page-plan linter & SVG blueprint previewer.
+
+Validates a `sch_page_plan.json` (feeding `scripts/eda/build_sch_sheet.js`) BEFORE
+invoking `lceda-pro` to prevent layout/DRC defects upfront:
+  1. Sheet bounds & bottom-right title-block keepout verification (A4 1170x825 / A3 1655x1170)
+  2. Functional block rectangle non-overlap & 10-grid alignment
+  3. Duplicate designators, missing/pseudo (`C99*`) LCSC IDs, and anchor parity sanity
+  4. Component-to-component minimum spacing check (flags colliding symbol anchors)
+  5. Wiring reference integrity: every `connections`, `buses`, `staircases`, and `noConnects`
+     endpoint must reference an existing declared component designator
+  6. Power/GND NetFlag spacing check (flags colliding flags < 40 units apart)
+  7. Optional `--preview-svg <out.svg>`: emits an instant visual schematic blueprint SVG
+
+Usage:
+  python scripts/sch_plan_lint.py --plan sch_page_plan.json [--preview-svg preview_P1.svg] [--json]
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import math
+import sys
+from pathlib import Path
+
+SHEETS = {
+    "A4": {"width": 1170, "height": 825, "margin": 30, "tbW": 360, "tbH": 120},
+    "A3": {"width": 1655, "height": 1170, "margin": 30, "tbW": 380, "tbH": 130},
+}
+
+
+def _overlap(a: dict, b: dict) -> bool:
+    return not (
+        a["x"] + a["width"] <= b["x"]
+        or b["x"] + b["width"] <= a["x"]
+        or a["y"] + a["height"] <= b["y"]
+        or b["y"] + b["height"] <= a["y"]
+    )
+
+
+def _in_rect(x: float, y: float, r: dict) -> bool:
+    return r["x"] <= x <= r["x"] + r["width"] and r["y"] <= y <= r["y"] + r["height"]
+
+
+def lint_plan(plan: dict, min_comp_spacing: float = 50.0, min_flag_spacing: float = 40.0) -> dict:
+    failures: list[str] = []
+    warnings: list[str] = []
+
+    sheet_size = str(plan.get("sheetSize") or "A3").upper()
+    if sheet_size not in SHEETS:
+        failures.append(f"Unsupported sheetSize '{sheet_size}' (use A4 or A3)")
+        sheet_size = "A3"
+    sh = SHEETS[sheet_size]
+    w, h, m = sh["width"], sh["height"], sh["margin"]
+    tb = {"x": w - m - sh["tbW"], "y": m, "width": sh["tbW"], "height": sh["tbH"]}
+
+    # 1. Blocks validation
+    blocks = plan.get("blocks") or []
+    for b in blocks:
+        bid = b.get("id") or b.get("title") or "block"
+        for k in ("x", "y", "width", "height"):
+            if int(b.get(k, 0)) % 10 != 0:
+                failures.append(f"Block '{bid}' {k}={b.get(k)} is not on 10-grid")
+        if b["x"] < m or b["y"] < m or b["x"] + b["width"] > w - m or b["y"] + b["height"] > h - m:
+            failures.append(f"Block '{bid}' exceeds {sheet_size} safe margins ({m}..{w-m}, {m}..{h-m})")
+        if _overlap(b, tb):
+            failures.append(f"Block '{bid}' overlaps bottom-right title block keepout")
+    for i in range(len(blocks)):
+        for j in range(i + 1, len(blocks)):
+            if _overlap(blocks[i], blocks[j]):
+                failures.append(f"Blocks '{blocks[i].get('id')}' and '{blocks[j].get('id')}' overlap")
+
+    # 2. Components validation
+    comps = plan.get("components") or []
+    comp_map: dict[str, dict] = {}
+    for c in comps:
+        des = str(c.get("designator") or "").strip()
+        lcsc = str(c.get("lcsc") or "").strip().upper()
+        x = float(c.get("x", 0))
+        y = float(c.get("y", 0))
+        if not des:
+            failures.append(f"Component missing designator: {c}")
+            continue
+        if des in comp_map:
+            failures.append(f"Duplicate component designator '{des}' on page")
+        comp_map[des] = c
+
+        if not lcsc or not lcsc.startswith("C") or lcsc.startswith("C99"):
+            failures.append(f"Component '{des}' has invalid/pseudo LCSC ID '{lcsc}'")
+        if not (m <= x <= w - m and m <= y <= h - m):
+            failures.append(f"Component '{des}' anchor ({x},{y}) outside {sheet_size} safe area")
+        if _in_rect(x, y, tb):
+            failures.append(f"Component '{des}' anchor ({x},{y}) lands inside title block keepout")
+
+        px = str(c.get("anchorParityX") or "even10")
+        py = str(c.get("anchorParityY") or "even10")
+        if px == "even10" and abs(x % 10) > 1e-6:
+            warnings.append(f"Component '{des}' x={x} does not match declared anchorParityX='even10'")
+        elif px == "odd5" and abs((x % 10) - 5) > 1e-6:
+            warnings.append(f"Component '{des}' x={x} does not match declared anchorParityX='odd5'")
+        if py == "even10" and abs(y % 10) > 1e-6:
+            warnings.append(f"Component '{des}' y={y} does not match declared anchorParityY='even10'")
+        elif py == "odd5" and abs((y % 10) - 5) > 1e-6:
+            warnings.append(f"Component '{des}' y={y} does not match declared anchorParityY='odd5'")
+
+    # Component anchor proximity check
+    comp_list = list(comp_map.values())
+    for i in range(len(comp_list)):
+        a = comp_list[i]
+        for j in range(i + 1, len(comp_list)):
+            b = comp_list[j]
+            d = math.hypot(float(a["x"]) - float(b["x"]), float(a["y"]) - float(b["y"]))
+            if d < min_comp_spacing:
+                warnings.append(
+                    f"Components '{a['designator']}' and '{b['designator']}' anchors are only {d:.1f} units apart (< {min_comp_spacing})"
+                )
+
+    # 3. Connections, buses, staircases, noConnects reference integrity
+    def _check_ref(ref: str, ctx: str) -> None:
+        if "." not in ref:
+            failures.append(f"{ctx}: pin reference '{ref}' must use 'DESIGNATOR.PIN' format")
+            return
+        des = ref.split(".", 1)[0].strip()
+        if des not in comp_map:
+            failures.append(f"{ctx}: references unknown component '{des}' (ref='{ref}')")
+
+    for idx, conn in enumerate(plan.get("connections") or []):
+        _check_ref(str(conn.get("from", "")), f"connection[{idx}].from")
+        _check_ref(str(conn.get("to", "")), f"connection[{idx}].to")
+
+    flag_positions: list[tuple[str, float, float]] = []
+    for idx, bus in enumerate(plan.get("buses") or []):
+        bnet = bus.get("net") or f"bus[{idx}]"
+        axis = str(bus.get("axis") or "H").upper()
+        fixed = float(bus.get("fixed", 0))
+        if int(fixed) % 10 != 0:
+            failures.append(f"Bus '{bnet}' fixed={fixed} is not on 10-grid")
+        taps = bus.get("taps") or []
+        if len(taps) < 2 and not bus.get("flag"):
+            warnings.append(f"Bus '{bnet}' has < 2 taps and no flag (potential dangling net)")
+        for t in taps:
+            _check_ref(str(t), f"bus '{bnet}'")
+        fl = bus.get("flag")
+        if fl:
+            fpos = float(fl.get("pos", 0))
+            fdir = float(fl.get("dir", 1))
+            flen = float(fl.get("stubLen", 30))
+            if int(fpos) % 10 != 0:
+                failures.append(f"Bus '{bnet}' flag pos={fpos} is not on 10-grid")
+            fx, fy = (fpos, fixed + fdir * flen) if axis == "H" else (fixed + fdir * flen, fpos)
+            flag_positions.append((bnet, fx, fy))
+            if _in_rect(fx, fy, tb):
+                failures.append(f"Bus '{bnet}' flag ({fx},{fy}) collides with title block")
+
+    for i in range(len(flag_positions)):
+        n1, x1, y1 = flag_positions[i]
+        for j in range(i + 1, len(flag_positions)):
+            n2, x2, y2 = flag_positions[j]
+            d = math.hypot(x1 - x2, y1 - y2)
+            if d < min_flag_spacing:
+                failures.append(f"NetFlags for '{n1}' and '{n2}' collide ({d:.1f} < {min_flag_spacing} units)")
+
+    for idx, sc in enumerate(plan.get("staircases") or []):
+        c_des = str(sc.get("comp") or "")
+        if c_des not in comp_map:
+            failures.append(f"staircase[{idx}] references unknown component '{c_des}'")
+        if int(sc.get("pitchY", 20)) < 20:
+            warnings.append(f"staircase[{idx}] ({c_des}) pitchY={sc.get('pitchY')} < 20 risks horizontal label overlap")
+
+    for nc in (plan.get("noConnects") or []):
+        _check_ref(str(nc), "noConnects")
+
+    return {
+        "ok": len(failures) == 0,
+        "pageName": plan.get("pageName", "P1"),
+        "sheetSize": sheet_size,
+        "blockCount": len(blocks),
+        "componentCount": len(comp_map),
+        "connectionCount": len(plan.get("connections") or []),
+        "busCount": len(plan.get("buses") or []),
+        "staircaseCount": len(plan.get("staircases") or []),
+        "warnings": warnings,
+        "failures": failures,
+    }
+
+
+def render_preview_svg(plan: dict) -> str:
+    sheet_size = str(plan.get("sheetSize") or "A3").upper()
+    sh = SHEETS.get(sheet_size, SHEETS["A3"])
+    w, h, m = sh["width"], sh["height"], sh["margin"]
+    # Flip Y for SVG (EasyEDA Y increases upward; SVG Y increases downward)
+    sy = lambda y: h - float(y)
+
+    elems = [
+        f'<rect x="0" y="0" width="{w}" height="{h}" fill="#f8fafc" stroke="#0f172a" stroke-width="4"/>',
+        f'<rect x="{w - m - sh["tbW"]}" y="{h - m - sh["tbH"]}" width="{sh["tbW"]}" height="{sh["tbH"]}" '
+        f'fill="#e2e8f0" stroke="#64748b" stroke-dasharray="8,4" stroke-width="2"/>',
+        f'<text x="{w - m - sh["tbW"] + 16}" y="{h - m - sh["tbH"]/2}" font-family="sans-serif" font-size="22" fill="#475569">Title Block Keepout ({sheet_size})</text>',
+    ]
+    for b in (plan.get("blocks") or []):
+        bx, by, bw, bh = b["x"], sy(b["y"] + b["height"]), b["width"], b["height"]
+        elems.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="#ffffff" stroke="#3b82f6" stroke-width="2" rx="6"/>')
+        elems.append(f'<text x="{bx + 14}" y="{by + 28}" font-family="sans-serif" font-size="22" font-weight="bold" fill="#1d4ed8">{html.escape(str(b.get("title","")))}</text>')
+
+    for bus in (plan.get("buses") or []):
+        axis = str(bus.get("axis") or "H").upper()
+        fixed = float(bus.get("fixed", 0))
+        if axis == "H":
+            elems.append(f'<line x1="{m+20}" y1="{sy(fixed)}" x2="{w-m-20}" y2="{sy(fixed)}" stroke="#16a34a" stroke-width="2" stroke-dasharray="6,4" opacity="0.6"/>')
+        else:
+            elems.append(f'<line x1="{fixed}" y1="{m+20}" x2="{fixed}" y2="{h-m-20}" stroke="#16a34a" stroke-width="2" stroke-dasharray="6,4" opacity="0.6"/>')
+
+    for c in (plan.get("components") or []):
+        cx, cy = float(c["x"]), sy(c["y"])
+        des = html.escape(str(c.get("designator", "")))
+        elems.append(f'<rect x="{cx - 28}" y="{cy - 18}" width="56" height="36" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/>')
+        elems.append(f'<text x="{cx}" y="{cy + 6}" text-anchor="middle" font-family="monospace" font-size="16" font-weight="bold" fill="#78350f">{des}</text>')
+
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">' + "".join(elems) + "</svg>\n"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Offline schematic page-plan linter and SVG blueprint previewer")
+    ap.add_argument("--plan", type=Path, required=True, help="Path to sch_page_plan.json")
+    ap.add_argument("--preview-svg", type=Path, default=None, help="Optional output path for blueprint SVG preview")
+    ap.add_argument("--min-comp-spacing", type=float, default=50.0)
+    ap.add_argument("--min-flag-spacing", type=float, default=40.0)
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args()
+
+    plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
+    report = lint_plan(plan, min_comp_spacing=args.min_comp_spacing, min_flag_spacing=args.min_flag_spacing)
+
+    if args.preview_svg:
+        args.preview_svg.parent.mkdir(parents=True, exist_ok=True)
+        args.preview_svg.write_text(render_preview_svg(plan), encoding="utf-8")
+
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(
+            f"Schematic Plan Lint ({report['pageName']} {report['sheetSize']}): "
+            f"blocks={report['blockCount']}, comps={report['componentCount']}, "
+            f"conns={report['connectionCount']}, buses={report['busCount']}, staircases={report['staircaseCount']}"
+        )
+        for w_msg in report["warnings"]:
+            print(f"  [WARN] {w_msg}")
+        for f_msg in report["failures"]:
+            print(f"  [FAIL] {f_msg}")
+        if args.preview_svg:
+            print(f"Blueprint SVG preview written: {args.preview_svg}")
+        print(f"RESULT: {'PASS' if report['ok'] else 'FAIL'}")
+
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

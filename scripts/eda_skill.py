@@ -30,6 +30,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "stock":       ("jlc_stock_check.py",     "Concurrent live JLC SMT stock, price & --search"),
     "bom-opt":     ("bom_optimizer.py",       "1-100 pcs cost curve, feeder-fee & substitute advisor"),
     "sch-plan":    ("sch_layout_planner.py",  "Generate non-overlapping A4/A3 schematic floorplans"),
+    "sch-lint":    ("sch_plan_lint.py",       "Offline schematic blueprint linter & SVG previewer"),
     "invoke":      ("eda_invoke.py",          "Cross-platform lceda-pro CLI runner & unpacker"),
     "netlist":     ("netlist_audit.py",       "Protel 2.0 netlist auditor & ECO diff guard"),
     "erc":         ("erc_topology_audit.py",  "Real netlist circuit-topology ERC auditor"),

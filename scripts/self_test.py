@@ -537,6 +537,89 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "sch_multipg_audit.py"), "--plans", str(mp_p1_f), str(mp_p2_f)],
         1,
     )
+
+    # v1.10.0 tests: pin-short & NoConnect conflict lint, geometry-aware MCU fanout spec-to-plan, and sch_bom_extract -> bom_optimizer
+    short_plan = json.loads(sch_tpl.read_text(encoding="utf-8"))
+    short_plan["sideStubs"][0]["pins"].append({"pin": "5", "net": "BAD_SHORT"})
+    short_plan["noConnects"].append("U1.42")
+    short_plan_f = tmp / "short_plan.json"
+    short_plan_f.write_text(json.dumps(short_plan, indent=2), encoding="utf-8")
+    run_cmd(
+        "sch_plan_lint.py FAIL (pin multi-net short U1.5 & NoConnect conflict U1.42)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(short_plan_f)],
+        1,
+    )
+
+    # Geometry-aware MCU auto-fanout + auto-NoConnects via spec-to-plan --parts-geom
+    mcu_geom_f = tmp / "mcu_geom.json"
+    mcu_geom_f.write_text(json.dumps({
+        "parts": [{
+            "lcsc": "C2913202",
+            "name": "ESP32-S3-WROOM-1-N16R8",
+            "anchorParityX": "odd5",
+            "anchorParityY": "even10",
+            "pins": [
+                {"pinNumber": "1",  "pinName": "GND",    "dx": 0,   "dy": -90},
+                {"pinNumber": "2",  "pinName": "3V3",    "dx": 0,   "dy": 90},
+                {"pinNumber": "3",  "pinName": "EN",     "dx": -85, "dy": 40},
+                {"pinNumber": "13", "pinName": "GPIO19", "dx": -85, "dy": 20},
+                {"pinNumber": "14", "pinName": "GPIO20", "dx": -85, "dy": 0},
+                {"pinNumber": "15", "pinName": "GPIO8",  "dx": 85,  "dy": 20},
+                {"pinNumber": "16", "pinName": "GPIO9",  "dx": 0,   "dy": 90},
+                {"pinNumber": "40", "pinName": "GPIO47", "dx": 85,  "dy": -40},
+            ],
+        }]
+    }), encoding="utf-8")
+    geom_plans_dir = tmp / "spec_plans_geom"
+    run_cmd(
+        "sch_subcircuit_gen.py spec-to-plan --parts-geom (MCU sideStubs/staircases/noConnects)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "spec-to-plan",
+            "--spec", str(example_spec), "--parts-geom", str(mcu_geom_f), "--out-dir", str(geom_plans_dir),
+        ],
+        0,
+    )
+    geom_p1 = json.loads((geom_plans_dir / "P1_plan.json").read_text(encoding="utf-8"))
+    assert "U1.40" in geom_p1.get("noConnects", []), "Expected unallocated MCU pin U1.40 in noConnects"
+    assert len(geom_p1.get("sideStubs", [])) >= 1 and len(geom_p1.get("staircases", [])) >= 1
+    run_cmd(
+        "sch_multipg_audit.py PASS on geometry-aware spec-to-plan sheets",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_multipg_audit.py"),
+            "--plans", *[str(p) for p in sorted(geom_plans_dir.glob("*_plan.json"))],
+            "--parts-geom", str(mcu_geom_f),
+        ],
+        0,
+    )
+
+    pre_bom_csv = tmp / "pre_eda_bom.csv"
+    run_cmd(
+        "sch_bom_extract.py PASS (pre-EDA BOM CSV + refdes hygiene)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_bom_extract.py"),
+            "--plans", *[str(p) for p in sorted(geom_plans_dir.glob("*_plan.json"))],
+            "--out-bom", str(pre_bom_csv),
+        ],
+        0,
+    )
+    assert pre_bom_csv.exists() and "C2913202" in pre_bom_csv.read_text(encoding="utf-8")
+    sys.path.insert(0, str(SCRIPTS_DIR))
+    import jlc_stock_check as _jsc
+    parsed_pre = _jsc.parse_bom_csv(pre_bom_csv)
+    assert any(code == "C2913202" for code, _qty, _des in parsed_pre), "jlc_stock_check failed to parse sch_bom_extract CSV"
+    print(f"[PASS] jlc_stock_check.parse_bom_csv ingests sch_bom_extract CSV ({len(parsed_pre)} unique SKUs)")
+    gap_plan = json.loads(p1_gen.read_text(encoding="utf-8"))
+    gap_plan["components"].append({
+        "designator": "R99", "lcsc": "C25744", "x": 1500, "y": 1000, "rotation": 90,
+        "anchorParityX": "even10", "anchorParityY": "even10",
+    })
+    gap_plan_f = tmp / "gap_plan.json"
+    gap_plan_f.write_text(json.dumps(gap_plan, indent=2), encoding="utf-8")
+    run_cmd(
+        "sch_bom_extract.py FAIL (--strict-warnings catches R99 numbering gap)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_bom_extract.py"), "--plans", str(gap_plan_f), "--strict-warnings"],
+        1,
+    )
     bad_pm = json.loads(spec_tpl.read_text(encoding="utf-8"))
     bad_pm["pin_allocation"]["pins"].append(
         {"mcu_pin": "PB6", "net": "BAD_CONFLICT", "bus": "I2C2", "role": "SCL", "bus_v": 5.0, "ft_5v": False}

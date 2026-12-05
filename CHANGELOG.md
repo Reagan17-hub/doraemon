@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v1.10.0] - 2026-12-05
+### Added
+- **MCU Core & Geometry-Aware Auto-Fanout Compiler** in `scripts/sch_subcircuit_gen.py` (`spec-to-plan --parts-geom`): Automatically places the MCU (`U1`) with exact `odd5`/`even10` parity, routes allocated left/right pins to horizontal `sideStubs`, top/bottom pins to horizontal-first `staircases`, merges `VDD`/`3V3` & `GND` pins into single-flag buses, and marks every unallocated pin in `noConnects`.
+- **Safe Multi-Page Creation & `sideStubs` Rendering** in `scripts/eda/build_sch_sheet.js`: Automatically creates missing target pages (`P2+`) instead of clobbering `P1`, draws crisp horizontal `sideStubs`, and reports full placement/wiring/NC metrics.
+- **Pin-Short & NoConnect Conflict Detection** in `scripts/sch_plan_lint.py`: Catches same `DESIGNATOR.PIN` driven by multiple distinct nets or simultaneously wired and marked `noConnect` offline before calling `lceda-pro`.
+- `scripts/sch_bom_extract.py` (`eda_skill.py sch-bom`): Pre-EDA schematic BOM CSV extractor (`jlc_stock_check.py` / `bom_optimizer.py` ready) and reference-designator hygiene/numbering-gap auditor across multi-page schematic blueprints.
+
 ## [v1.9.0] - 2026-12-05
 ### Added
 - `scripts/sch_multipg_audit.py` (`eda_skill.py sch-multipg`): Multi-page schematic cross-sheet consistency auditor catching duplicate designators across pages, split power-rail aliases (`3V3` vs `3.3V`), near-miss cross-sheet signal typos (`L_COM0` vs `L_CMO0`), and incomplete cross-sheet indexed buses, plus Markdown + Mermaid sheet-interconnect index generation (`--write-index`).

@@ -153,31 +153,38 @@ def lint_plan(
                     f"Components '{a['designator']}' and '{b['designator']}' anchors are only {d:.1f} units apart (< {min_comp_spacing})"
                 )
 
-    # 3. Connections, buses, staircases, noConnects reference integrity
-    def _check_ref(ref: str, ctx: str) -> None:
+    # 3. Connections, buses, sideStubs, staircases, noConnects reference integrity & pin-short check
+    pin_nets: dict[str, set[str]] = {}
+
+    def _check_ref(ref: str, ctx: str, net_name: str = "") -> str | None:
         if "." not in ref:
             failures.append(f"{ctx}: pin reference '{ref}' must use 'DESIGNATOR.PIN' format")
-            return
+            return None
         des, pin_key = ref.split(".", 1)
         des = des.strip()
         pin_key = pin_key.strip().upper()
         if des not in comp_map:
             failures.append(f"{ctx}: references unknown component '{des}' (ref='{ref}')")
-            return
+            return None
         lcsc = str(comp_map[des].get("lcsc") or "").upper()
         if lcsc in geom_by_lcsc and geom_by_lcsc[lcsc]["pinKeys"] and pin_key not in geom_by_lcsc[lcsc]["pinKeys"]:
             failures.append(
                 f"{ctx}: pin '{pin_key}' does not exist on real symbol {des} ({lcsc}); "
                 f"valid pins include {sorted(geom_by_lcsc[lcsc]['pinKeys'])[:10]}"
             )
+        norm_ref = f"{des}.{pin_key}"
+        if net_name:
+            pin_nets.setdefault(norm_ref, set()).add(net_name)
+        return norm_ref
 
     for idx, conn in enumerate(plan.get("connections") or []):
-        _check_ref(str(conn.get("from", "")), f"connection[{idx}].from")
-        _check_ref(str(conn.get("to", "")), f"connection[{idx}].to")
+        cnet = str(conn.get("net") or "").strip()
+        _check_ref(str(conn.get("from", "")), f"connection[{idx}].from", cnet)
+        _check_ref(str(conn.get("to", "")), f"connection[{idx}].to", cnet)
 
     flag_positions: list[tuple[str, float, float]] = []
     for idx, bus in enumerate(plan.get("buses") or []):
-        bnet = bus.get("net") or f"bus[{idx}]"
+        bnet = str(bus.get("net") or f"bus[{idx}]").strip()
         axis = str(bus.get("axis") or "H").upper()
         fixed = float(bus.get("fixed", 0))
         if int(fixed) % 10 != 0:
@@ -186,7 +193,7 @@ def lint_plan(
         if len(taps) < 2 and not bus.get("flag"):
             warnings.append(f"Bus '{bnet}' has < 2 taps and no flag (potential dangling net)")
         for t in taps:
-            _check_ref(str(t), f"bus '{bnet}'")
+            _check_ref(str(t), f"bus '{bnet}'", bnet)
         fl = bus.get("flag")
         if fl:
             fpos = float(fl.get("pos", 0))
@@ -207,15 +214,36 @@ def lint_plan(
             if d < min_flag_spacing:
                 failures.append(f"NetFlags for '{n1}' and '{n2}' collide ({d:.1f} < {min_flag_spacing} units)")
 
+    for idx, ss in enumerate(plan.get("sideStubs") or []):
+        c_des = str(ss.get("comp") or "")
+        if c_des not in comp_map:
+            failures.append(f"sideStubs[{idx}] references unknown component '{c_des}'")
+            continue
+        for p in (ss.get("pins") or []):
+            _check_ref(f"{c_des}.{p.get('pin', '')}", f"sideStubs[{idx}]", str(p.get("net") or "").strip())
+
     for idx, sc in enumerate(plan.get("staircases") or []):
         c_des = str(sc.get("comp") or "")
         if c_des not in comp_map:
             failures.append(f"staircase[{idx}] references unknown component '{c_des}'")
+            continue
         if int(sc.get("pitchY", 20)) < 20:
             warnings.append(f"staircase[{idx}] ({c_des}) pitchY={sc.get('pitchY')} < 20 risks horizontal label overlap")
+        for p in (sc.get("pins") or []):
+            _check_ref(f"{c_des}.{p.get('pin', '')}", f"staircase[{idx}]", str(p.get("net") or "").strip())
 
+    nc_refs: set[str] = set()
     for nc in (plan.get("noConnects") or []):
-        _check_ref(str(nc), "noConnects")
+        norm = _check_ref(str(nc), "noConnects")
+        if norm:
+            nc_refs.add(norm)
+
+    # Pin short-circuit & NoConnect conflict checks
+    for pref, nset in sorted(pin_nets.items()):
+        if len(nset) > 1:
+            failures.append(f"Pin short-circuit conflict: '{pref}' assigned to multiple distinct nets {sorted(nset)}")
+        if pref in nc_refs:
+            failures.append(f"NoConnect conflict: '{pref}' is marked noConnect AND wired to net(s) {sorted(nset)}")
 
     return {
         "ok": len(failures) == 0,
@@ -225,7 +253,9 @@ def lint_plan(
         "componentCount": len(comp_map),
         "connectionCount": len(plan.get("connections") or []),
         "busCount": len(plan.get("buses") or []),
+        "sideStubCount": sum(len(s.get("pins") or []) for s in (plan.get("sideStubs") or [])),
         "staircaseCount": len(plan.get("staircases") or []),
+        "noConnectCount": len(nc_refs),
         "warnings": warnings,
         "failures": failures,
     }

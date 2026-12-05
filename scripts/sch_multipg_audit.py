@@ -52,6 +52,12 @@ def _extract_page_nets(plan: dict) -> dict[str, list[str]]:
         n = str(bus.get("net") or "").strip()
         if n:
             nets.setdefault(n, []).extend([str(t) for t in (bus.get("taps") or [])])
+    for ss in (plan.get("sideStubs") or []):
+        comp = str(ss.get("comp") or "").strip()
+        for p in (ss.get("pins") or []):
+            n = str(p.get("net") or "").strip()
+            if n:
+                nets.setdefault(n, []).append(f"{comp}.{p.get('pin', '')}")
     for sc in (plan.get("staircases") or []):
         comp = str(sc.get("comp") or "").strip()
         for p in (sc.get("pins") or []):

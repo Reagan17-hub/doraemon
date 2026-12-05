@@ -403,6 +403,155 @@ def gen_rs485_can(bx: int, by: int, refs: RefCounter, bus_name: str = "RS485") -
     }
 
 
+MCU_DEFAULT_LCSC = {
+    "CH32V203": "C3001172",
+    "ESP32-S3": "C2913202",
+    "STM32F103": "C8734",
+    "RP2040": "C2040",
+}
+
+
+def _resolve_mcu_info(spec: dict) -> tuple[str, str]:
+    mcu_name = str(spec.get("pin_allocation", {}).get("mcu") or "MCU")
+    lcsc = ""
+    for fb in (spec.get("functional_blocks") or []):
+        nm = str(fb.get("name") or "").upper()
+        if "MCU" in nm or "CONTROL" in nm:
+            lcsc = str(fb.get("lcsc_id") or "").strip().upper()
+            if fb.get("part_model"):
+                mcu_name = str(fb["part_model"])
+            break
+    if not lcsc:
+        up = mcu_name.upper()
+        for k, code in MCU_DEFAULT_LCSC.items():
+            if k in up:
+                lcsc = code
+                break
+    return mcu_name, lcsc
+
+
+def gen_mcu_block(bx: int, by: int, refs: RefCounter, spec: dict, parts_geom: dict | None = None) -> dict:
+    """Auto-compile the MCU block with sideStubs, staircases, power/GND buses, and NoConnects."""
+    mcu_name, lcsc = _resolve_mcu_info(spec)
+    if not lcsc:
+        lcsc = "C3001172"
+    u_mcu = refs.next("U")
+
+    # Look up real symbol geometry if provided
+    geom = None
+    if parts_geom:
+        for p in (parts_geom.get("parts") or []):
+            if str(p.get("lcsc") or "").upper() == lcsc:
+                geom = p
+                break
+
+    px = (geom or {}).get("anchorParityX", "even10")
+    py = (geom or {}).get("anchorParityY", "even10")
+    cx = _snap10(bx + 260) + (5 if px == "odd5" else 0)
+    cy = _snap10(by + 230) + (5 if py == "odd5" else 0)
+
+    comps = [{
+        "designator": u_mcu,
+        "lcsc": lcsc,
+        "x": cx,
+        "y": cy,
+        "rotation": 0,
+        "anchorParityX": px,
+        "anchorParityY": py,
+    }]
+
+    alloc_pins = (spec.get("pin_allocation") or {}).get("pins") or []
+    alloc_by_key: dict[str, dict] = {}
+    for ap in alloc_pins:
+        k = str(ap.get("mcu_pin") or "").strip().upper()
+        if k:
+            alloc_by_key[k] = ap
+
+    side_left: list[dict] = []
+    side_right: list[dict] = []
+    stair_top: list[dict] = []
+    stair_bot: list[dict] = []
+    vdd_taps: list[str] = []
+    gnd_taps: list[str] = []
+    no_connects: list[str] = []
+
+    if geom and geom.get("pins"):
+        for gp in geom["pins"]:
+            pnum = str(gp.get("pinNumber") or "").strip()
+            pname = str(gp.get("pinName") or "").strip()
+            pnum_u = pnum.upper()
+            pname_u = pname.upper()
+            dx = float(gp.get("dx", 0))
+            dy = float(gp.get("dy", 0))
+
+            # Classify power/GND pins first
+            if re.match(r"^(GND|VSS|AGND|DGND|EP|EPAD)\d*$", pname_u):
+                gnd_taps.append(f"{u_mcu}.{pnum or pname}")
+                continue
+            if re.match(r"^(VDD|VDDA|VCC|3V3|3\.3V|VBAT)\d*$", pname_u):
+                vdd_taps.append(f"{u_mcu}.{pnum or pname}")
+                continue
+
+            matched = alloc_by_key.get(pname_u) or alloc_by_key.get(pnum_u)
+            if not matched:
+                # Try prefix match (e.g. "PA11/USBDM" matches "PA11")
+                for ak, av in alloc_by_key.items():
+                    if pname_u.startswith(ak + "/") or pname_u.startswith(ak + "_"):
+                        matched = av
+                        break
+
+            if matched:
+                entry = {"pin": pnum or pname, "net": str(matched.get("net") or "")}
+                if abs(dx) >= abs(dy):
+                    (side_left if dx < 0 else side_right).append(entry)
+                else:
+                    (stair_top if dy > 0 else stair_bot).append(entry)
+            else:
+                if pnum or pname:
+                    no_connects.append(f"{u_mcu}.{pnum or pname}")
+    else:
+        # Offline spec-driven fanout: group system/clock/USB/SWD on left, peripheral buses on right
+        for ap in alloc_pins:
+            mp = str(ap.get("mcu_pin") or "").strip()
+            net = str(ap.get("net") or "").strip()
+            bus = str(ap.get("bus") or "").upper()
+            if not mp or not net:
+                continue
+            entry = {"pin": mp, "net": net}
+            if bus in ("SYS", "XTAL", "USB", "SWD", "POWER"):
+                side_left.append(entry)
+            else:
+                side_right.append(entry)
+
+    side_stubs = []
+    if side_left:
+        side_stubs.append({"comp": u_mcu, "dirX": -1, "stubLen": 70, "pins": side_left})
+    if side_right:
+        side_stubs.append({"comp": u_mcu, "dirX": 1, "stubLen": 70, "pins": side_right})
+
+    staircases = []
+    if stair_top:
+        staircases.append({"comp": u_mcu, "dirY": 1, "dirX": 1, "startOffset": 20, "pitchY": 20, "stubLenX": 70, "pins": stair_top})
+    if stair_bot:
+        staircases.append({"comp": u_mcu, "dirY": -1, "dirX": 1, "startOffset": 20, "pitchY": 20, "stubLenX": 70, "pins": stair_bot})
+
+    buses = []
+    if vdd_taps:
+        buses.append({"net": "3V3", "axis": "H", "fixed": by + 390, "taps": vdd_taps, "flag": {"type": "Power", "pos": bx + 260, "dir": 1, "stubLen": 30}})
+    if gnd_taps:
+        buses.append({"net": "GND", "axis": "H", "fixed": by + 70, "taps": gnd_taps, "flag": {"type": "Ground", "pos": bx + 260, "dir": -1, "stubLen": 30}})
+
+    return {
+        "block": {"id": "BLK_MCU", "title": f"MCU Core & Auto-Fanout ({mcu_name})", "x": bx, "y": by, "width": 520, "height": 460},
+        "components": comps,
+        "connections": [],
+        "buses": buses,
+        "sideStubs": side_stubs,
+        "staircases": staircases,
+        "noConnects": no_connects,
+    }
+
+
 def gen_led_matrix_page(rows: int, cols: int, prefix: str, start_ref: int, page_name: str, lcsc: str) -> dict:
     """Generate a full A3 homogeneous R x C LED matrix page with hideName=true and unified row/col buses."""
     pitch_x = 80
@@ -507,6 +656,8 @@ def compose_sheets(
     rail: str = "3V3",
     dec_count: int = 4,
     refs: RefCounter | None = None,
+    spec: dict | None = None,
+    parts_geom: dict | None = None,
 ) -> list[dict]:
     """Pack an arbitrary list of hardware blocks onto 1 or more non-overlapping A3 sheets."""
     refs = refs or RefCounter()
@@ -519,6 +670,9 @@ def compose_sheets(
     cur_comps: list[dict] = []
     cur_conns: list[dict] = []
     cur_buses: list[dict] = []
+    cur_stubs: list[dict] = []
+    cur_stairs: list[dict] = []
+    cur_ncs: list[str] = []
 
     cursor_x = x_min
     row_top = y_max
@@ -526,7 +680,7 @@ def compose_sheets(
     page_idx = start_page
 
     def _flush() -> None:
-        nonlocal cur_blocks, cur_comps, cur_conns, cur_buses, page_idx
+        nonlocal cur_blocks, cur_comps, cur_conns, cur_buses, cur_stubs, cur_stairs, cur_ncs, page_idx
         if not cur_blocks:
             return
         sheets.append({
@@ -537,14 +691,15 @@ def compose_sheets(
             "components": cur_comps,
             "connections": cur_conns,
             "buses": cur_buses,
-            "staircases": [],
-            "noConnects": [],
+            "sideStubs": cur_stubs,
+            "staircases": cur_stairs,
+            "noConnects": cur_ncs,
         })
         page_idx += 1
-        cur_blocks, cur_comps, cur_conns, cur_buses = [], [], [], []
+        cur_blocks, cur_comps, cur_conns, cur_buses, cur_stubs, cur_stairs, cur_ncs = [], [], [], [], [], [], []
 
     for bname in block_names:
-        bw, bh = _block_size_hint(bname, dec_count)
+        bw, bh = (520, 460) if bname == "mcu_core" else _block_size_hint(bname, dec_count)
         if cursor_x + bw > x_max and cursor_x > x_min:
             row_top = _snap10(row_top - row_max_h - gap)
             cursor_x = x_min
@@ -557,11 +712,17 @@ def compose_sheets(
 
         bx = _snap10(cursor_x)
         by = _snap10(row_top - bh)
-        part = _build_block(bname, bx, by, refs, rail=rail, dec_count=dec_count)
+        if bname == "mcu_core":
+            part = gen_mcu_block(bx, by, refs, spec or {}, parts_geom=parts_geom)
+        else:
+            part = _build_block(bname, bx, by, refs, rail=rail, dec_count=dec_count)
         cur_blocks.append(part["block"])
         cur_comps.extend(part["components"])
         cur_conns.extend(part["connections"])
         cur_buses.extend(part["buses"])
+        cur_stubs.extend(part.get("sideStubs") or [])
+        cur_stairs.extend(part.get("staircases") or [])
+        cur_ncs.extend(part.get("noConnects") or [])
 
         cursor_x = _snap10(cursor_x + bw + gap)
         row_max_h = max(row_max_h, bh)
@@ -581,11 +742,13 @@ def compose_blocks(block_names: list[str], page_name: str, rail: str, dec_count:
     return sheets[0]
 
 
-def compile_spec_to_plans(spec: dict) -> list[dict]:
+def compile_spec_to_plans(spec: dict, parts_geom: dict | None = None) -> list[dict]:
     """Inspect a design_spec.json and emit a conflict-free multi-page set of sch_page_plan.json."""
     text_blob = json.dumps(spec, ensure_ascii=False).lower()
     blocks: list[str] = []
 
+    if (spec.get("pin_allocation") or {}).get("pins"):
+        blocks.append("mcu_core")
     if "usb" in text_blob or "type-c" in text_blob or "5v" in text_blob:
         blocks.append("usbc_power")
     if any(k in text_blob for k in ("lipo", "tp4056", "battery", "锂电")):
@@ -607,7 +770,10 @@ def compile_spec_to_plans(spec: dict) -> list[dict]:
         blocks.append("rs485_can")
 
     refs = RefCounter()
-    sheets = compose_sheets(blocks, page_prefix="P", start_page=1, rail="3V3", dec_count=4, refs=refs)
+    sheets = compose_sheets(
+        blocks, page_prefix="P", start_page=1, rail="3V3", dec_count=4,
+        refs=refs, spec=spec, parts_geom=parts_geom,
+    )
 
     # Auto-add dedicated A3 LED matrix page if spec mentions a matrix
     if re.search(r"led\s*matrix|矩阵|16x8|8x16|16×8", text_blob):
@@ -648,12 +814,14 @@ def main() -> int:
 
     p_spec = sub.add_parser("spec-to-plan", help="Compile design_spec.json directly into multi-page sch_page_plan.json files")
     p_spec.add_argument("--spec", type=Path, required=True, help="Input design_spec.json")
+    p_spec.add_argument("--parts-geom", type=Path, help="Optional parts_geom.json for geometry-aware MCU sideStubs/staircases/noConnects")
     p_spec.add_argument("--out-dir", type=Path, required=True, help="Output directory for P1_plan.json, P2_plan.json, ...")
 
     args = ap.parse_args()
     if args.cmd == "spec-to-plan":
         spec = json.loads(args.spec.read_text(encoding="utf-8"))
-        sheets = compile_spec_to_plans(spec)
+        pgeom = json.loads(args.parts_geom.read_text(encoding="utf-8")) if args.parts_geom else None
+        sheets = compile_spec_to_plans(spec, parts_geom=pgeom)
         args.out_dir.mkdir(parents=True, exist_ok=True)
         written = []
         for s in sheets:
@@ -663,7 +831,9 @@ def main() -> int:
             print(
                 f"Generated {out_path}: page={s['pageName']} ({s['sheetSize']}), "
                 f"blocks={len(s['blocks'])}, components={len(s['components'])}, "
-                f"connections={len(s['connections'])}, buses={len(s['buses'])}"
+                f"connections={len(s['connections'])}, buses={len(s['buses'])}, "
+                f"sideStubs={sum(len(x.get('pins') or []) for x in s.get('sideStubs') or [])}, "
+                f"noConnects={len(s.get('noConnects') or [])}"
             )
         print(f"Total sheets generated: {len(written)}")
         return 0

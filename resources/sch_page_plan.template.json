@@ -35,6 +35,17 @@
       "flag": { "type": "Power", "pos": 480, "dir": 1, "stubLen": 30 }
     }
   ],
+  "sideStubs": [
+    {
+      "comp": "U1",
+      "dirX": -1,
+      "stubLen": 70,
+      "pins": [
+        { "pin": "5", "net": "OSC_IN" },
+        { "pin": "6", "net": "OSC_OUT" }
+      ]
+    }
+  ],
   "staircases": [
     {
       "comp": "U1",

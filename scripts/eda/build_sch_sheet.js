@@ -29,13 +29,37 @@ const SHEETS = {
 const snap10 = (v) => Math.round(Number(v) / 10) * 10;
 const alignAnchor = (v, parity) => (parity === 'odd5' ? snap10(v) + 5 : snap10(v));
 
-// 1. Resolve target schematic page UUID
+// 1. Resolve (or safely create) target schematic page UUID — NEVER clobber P1 when targeting P2+
 const pages = (await eda.dmt_Schematic.getAllSchematicPagesInfo()) || [];
-let targetPage = pages.find((p) => (p.name || '') === plan.pageName) || pages[0];
+let targetPage = plan.pageName
+  ? pages.find((p) => (p.name || '') === plan.pageName)
+  : pages[0];
+let pageCreated = false;
+if (!targetPage && plan.pageName && plan.createPageIfMissing !== false) {
+  if (typeof eda.dmt_Schematic.createSchematicPage === 'function') {
+    const created = await eda.dmt_Schematic.createSchematicPage(plan.pageName);
+    const refreshed = (await eda.dmt_Schematic.getAllSchematicPagesInfo()) || [];
+    targetPage = refreshed.find((p) => (p.name || '') === plan.pageName)
+      || (created?.uuid ? { uuid: created.uuid, name: plan.pageName } : refreshed[refreshed.length - 1]);
+    pageCreated = Boolean(targetPage);
+  }
+}
 if (!targetPage) {
-  return { ok: false, error: 'No schematic page found in active project.' };
+  if (!plan.pageName && pages[0]) {
+    targetPage = pages[0];
+  } else {
+    return {
+      ok: false,
+      error: `Target schematic page '${plan.pageName}' not found and could not be auto-created (existing: ${pages.map((p) => p.name).join(', ')}).`,
+    };
+  }
 }
 const pageUuid = targetPage.uuid || targetPage.schematicPageUuid || targetPage.pageUuid;
+if (typeof eda.dmt_EditorControl?.openDocument === 'function') {
+  try {
+    await eda.dmt_EditorControl.openDocument(pageUuid);
+  } catch (_) {}
+}
 const ctx = { schematicPageUuid: pageUuid };
 
 // Resize sheet if requested
@@ -219,7 +243,35 @@ for (const bus of (plan.buses || [])) {
   }
 }
 
-// 6. Horizontal staircase fanouts for IC top/bottom pins (horizontal segment FIRST)
+// 6. Horizontal side stubs for Left/Right IC pins (crisp horizontal net labels, zero rotation)
+let sideStubCount = 0;
+for (const ss of (plan.sideStubs || [])) {
+  const comp = placedMap[ss.comp];
+  if (!comp) {
+    errors.push(`Unresolved sideStubs component: ${ss.comp}`);
+    continue;
+  }
+  const dirX = Number(ss.dirX ?? 1);
+  const stubLen = snap10(ss.stubLen ?? 70);
+  for (const item of (ss.pins || [])) {
+    const pt = comp.pins[String(item.pin).toUpperCase()];
+    if (!pt) {
+      errors.push(`Unresolved sideStub pin: ${ss.comp}.${item.pin}`);
+      continue;
+    }
+    const xEnd = snap10(pt.x + dirX * stubLen);
+    await eda.sch_SourcePrimitiveWire.add({
+      ...ctx,
+      net: item.net,
+      line: [[pt.x, pt.y, xEnd, pt.y]],
+    });
+    wireGroupsCreated++;
+    sideStubCount++;
+  }
+}
+
+// 7. Horizontal staircase fanouts for IC top/bottom pins (horizontal segment FIRST)
+let staircaseCount = 0;
 for (const sc of (plan.staircases || [])) {
   const comp = placedMap[sc.comp];
   if (!comp) {
@@ -250,10 +302,11 @@ for (const sc of (plan.staircases || [])) {
       ],
     });
     wireGroupsCreated++;
+    staircaseCount++;
   }
 }
 
-// 7. Explicit No-Connect markers
+// 8. Explicit No-Connect markers
 let noConnectCount = 0;
 for (const ncRef of (plan.noConnects || [])) {
   const [des, pinKey] = String(ncRef).split('.');
@@ -275,10 +328,13 @@ if (typeof eda.sch_Document.waitForAllDocsConsistent === 'function') {
 return {
   ok: errors.length === 0,
   pageName: plan.pageName || targetPage.name,
+  pageCreated,
   sheetSize: sheetKey,
   blocksDrawn,
   componentsPlaced: Object.keys(placedMap).length,
   wireGroupsCreated,
+  sideStubCount,
+  staircaseCount,
   noConnectCount,
   errors,
 };

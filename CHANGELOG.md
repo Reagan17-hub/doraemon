@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v2.5.0] - 2026-12-05
+### Added
+- `scripts/pcb_fab_rules.py` (`eda_skill.py pcb-fab`): IPC-2221B Table 6-1 voltage clearance calculator (`5V`–`500V+`), via annular-ring & drill aspect-ratio DFM checker against JLCPCB tiers, and factory-ready `FAB_SPEC_NOTES.md` generator.
+- `scripts/pcb_mech_check.py` (`eda_skill.py pcb-mech`): 3D PCB Z-height envelope & mechanical enclosure clearance auditor computing per-side and total stack heights and flagging tall governing components.
+- `scripts/eda/pcb_gnd_via_fence.js`: Clearance-verified EMI perimeter `GND` via-fence stitcher (`pitch = 5.0mm < λ/20 @ 2.4GHz`) automatically avoiding pads, tracks, holes, and RF antenna keepouts.
+
 ## [v2.4.0] - 2026-12-05
 ### Added
 - `scripts/gerber_svg_preview.py` (`eda_skill.py gerber-view`): Zero-CDN offline RS-274X Gerber (`D01`/`D03`/`G36`) & Excellon `.DRL` multi-layer visual viewer outputting interactive HTML5 layer-toggle inspectors and composite SVGs directly from real manufacturing Gerber ZIPs.

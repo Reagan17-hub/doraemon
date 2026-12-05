@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 22, f"Expected >= 22 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 23, f"Expected >= 23 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -1072,6 +1072,42 @@ def run_offline_suite(tmp: Path) -> None:
     )
     asm_txt = asm_html.read_text(encoding="utf-8")
     assert "Mirrored (Bench Flip)" in asm_txt and "PIN-1 / POL" in asm_txt
+
+    # 9i. pcb_fab_rules.py (IPC-2221B clearance, via AR/aspect PASS & FAIL, fab-notes) & pcb_mech_check.py (3D Z-height PASS & FAIL)
+    run_cmd(
+        "pcb_fab_rules.py clearance PASS (230V AC IPC-2221B spacing)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_fab_rules.py"), "clearance", "--voltage-v", "230"],
+        0,
+    )
+    run_cmd(
+        "pcb_fab_rules.py via-check PASS (0.30/0.55mm 4L standard)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_fab_rules.py"), "via-check", "--drill-mm", "0.30", "--pad-mm", "0.55", "--layers", "4"],
+        0,
+    )
+    run_cmd(
+        "pcb_fab_rules.py via-check FAIL (0.12/0.25mm microvia & thin AR)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_fab_rules.py"), "via-check", "--drill-mm", "0.12", "--pad-mm", "0.25", "--layers", "4"],
+        1,
+    )
+    fab_notes_md = tmp / "FAB_SPEC_NOTES.md"
+    run_cmd(
+        "pcb_fab_rules.py fab-notes PASS (generates factory FAB_SPEC_NOTES.md)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_fab_rules.py"), "fab-notes", "--spec", str(ex_spec), "--out", str(fab_notes_md)],
+        0,
+    )
+    assert fab_notes_md.exists() and "IPC-A-600 Class 2" in fab_notes_md.read_text(encoding="utf-8")
+
+    ex_pcb_place = SKILL_DIR / "examples" / "esp32-s3-epaper" / "pcb_placement_plan.json"
+    run_cmd(
+        "pcb_mech_check.py PASS (3D Z-height within 9.0mm Top ceiling)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_mech_check.py"), "--placement", str(ex_pcb_place), "--max-top-z-mm", "9.0"],
+        0,
+    )
+    run_cmd(
+        "pcb_mech_check.py FAIL (tall header exceeds 4.0mm slim enclosure ceiling)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_mech_check.py"), "--placement", str(ex_pcb_place), "--max-top-z-mm", "4.0"],
+        1,
+    )
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

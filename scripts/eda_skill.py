@@ -47,6 +47,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "pcb-route":   ("pcb_route_audit.py",     "Routed copper SI/PI auditor (IPC-2221 rails, diff skew, XTAL)"),
     "pcb-pdn":     ("pcb_pdn_thermal.py",     "PDN IR-drop, copper resistance & thermal via-array Tj solver"),
     "pcb-panel":   ("pcb_panel_calc.py",      "JLCPCB V-Cut/Tab-Route panelizer & depaneling edge-risk calc"),
+    "pcb-fab":     ("pcb_fab_rules.py",       "IPC-2221B voltage spacing, via AR/aspect & FAB_SPEC_NOTES gen"),
+    "pcb-mech":    ("pcb_mech_check.py",      "3D PCB Z-height envelope & enclosure clearance auditor"),
     "pcb-asm":     ("pcb_assembly_map.py",    "Top & Mirrored-Bottom SMT assembly & Pin-1 polarity map"),
     "freezone":    ("pcb_freezone_finder.py", "2D occupancy-grid collision-free ECO slot finder"),
     "gerber":      ("gerber_dfm_audit.py",    "Gerber GKO/DRL, BOM/PnP DFM & JLCPCB SMT emitter"),

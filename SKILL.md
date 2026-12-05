@@ -163,6 +163,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_route_audit.py](./scripts/pcb_route_audit.py) | Routed copper SI/PI auditor (IPC-2221 power-rail width/vias, USB/RS485/CAN diff skew, crystal length/via cap, 4L plane purity) |
 | [scripts/pcb_pdn_thermal.py](./scripts/pcb_pdn_thermal.py) | PDN DC IR-drop (`<=2%`), copper resistance, and thermal via-array `T_j` reduction calculator & snapshot auditor |
 | [scripts/pcb_panel_calc.py](./scripts/pcb_panel_calc.py) | JLCPCB V-Cut / Tab-Route panelization solver, area utilization, depaneling edge-hazard check & 2D SVG panel drawing |
+| [scripts/pcb_fab_rules.py](./scripts/pcb_fab_rules.py) | IPC-2221B voltage clearance, via annular-ring/aspect-ratio DFM checker & factory `FAB_SPEC_NOTES.md` generator |
+| [scripts/pcb_mech_check.py](./scripts/pcb_mech_check.py) | 3D PCB Z-height envelope & mechanical enclosure clearance auditor flagging tall components per face |
 | [scripts/pcb_assembly_map.py](./scripts/pcb_assembly_map.py) | Interactive Top & Mirrored-Bottom SMT assembly drawing with Pin-1/Cathode polarity arrows & live part search |
 | [scripts/gerber_svg_preview.py](./scripts/gerber_svg_preview.py) | Zero-CDN offline RS-274X Gerber & Excellon Drill multi-layer interactive HTML5/SVG viewer |
 | [scripts/pcb_freezone_finder.py](./scripts/pcb_freezone_finder.py) | 2D occupancy-grid free-zone placement finder for ECO additions (supports `--near <anchor>` proximity sorting) |
@@ -194,6 +196,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/pcb_thermal_and_keepout.js](./scripts/eda/pcb_thermal_and_keepout.js) | Hot power-IC thermal via-array stitcher (`2×2`/`3×3` `GND` vias) & RF antenna keepout zone copper intrusion auditor |
 | [scripts/eda/pcb_add_testpoints.js](./scripts/eda/pcb_add_testpoints.js) | Collision-free bottom-side DFT SMD test-point (`TP*`) auto-placer for power, `NRST`, `SWD`, and `I2C` probing |
 | [scripts/eda/pcb_clean_drc.js](./scripts/eda/pcb_clean_drc.js) | Safe degenerate-track, duplicate-copper & `Slot Region` redundant-bridge DRC cleaner preserving locked copper |
+| [scripts/eda/pcb_gnd_via_fence.js](./scripts/eda/pcb_gnd_via_fence.js) | Clearance-verified EMI perimeter `GND` via-fence stitcher (`pitch = 5mm`, skips obstacles & RF antenna keepouts) |
 | [scripts/eda/apply_pcb_locks.js](./scripts/eda/apply_pcb_locks.js) | Ready-to-run `lceda-pro invoke` ECO protector locking unaffected PCB components, tracks, and vias |
 | [scripts/eda/pcb_4layer_finalize.js](./scripts/eda/pcb_4layer_finalize.js) | Idempotent 4-layer restore, `In1`/`In2` inset copper pours, inner-track hygiene, and ratline/DRC audit |
 | [scripts/eda/pcb_stitch_islands.js](./scripts/eda/pcb_stitch_islands.js) | Clearance-verified (`>= 23 mil` L1+L4) inner-plane stitching via placer for remaining power/GND islands |

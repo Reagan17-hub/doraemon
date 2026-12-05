@@ -86,10 +86,22 @@ RULES: list[tuple[str, str, str, str]] = [
         "Restore locked geometry/nets, OR if user explicitly authorized this change, log it via `python scripts/lock_manager.py override --lock design_lock.json --rev <X.Y.Z> --summary \"...\"`.",
     ),
     (
-        r"Inner plane layer.*0 polygon pours|Inner plane layers contain.*signal tracks",
+        r"Inner plane layer.*0 polygon pours|Inner plane layers contain.*signal tracks|signal track\(s\) cutting inner planes",
         "4-Layer PCB",
         "HIGH",
-        "Route on 2 layers with `ULTRA_FAST` (`KEEP`), then run `python scripts/eda_invoke.py run --session <SID> --script scripts/eda/pcb_4layer_finalize.js` to restore uncut In1/In2 solid pours.",
+        "Run `scripts/eda/pcb_autoroute_clean.js` (or `pcb_4layer_finalize.js`) to route strictly on L1/L4 and restore uncut solid In1/In2 pours.",
+    ),
+    (
+        r"max trace width .* < IPC-2221 min",
+        "Power Integrity (PI)",
+        "HIGH",
+        "Widen the flagged power-rail copper traces or route the rail on a dedicated inner plane (`In2`); check `python scripts/eda_skill.py calc trace --amps <I>`.",
+    ),
+    (
+        r"Differential pair .* length skew|Crystal net .* length .* > max|Crystal net .* uses .* vias",
+        "Signal Integrity (SI)",
+        "HIGH",
+        "Length-match the differential pair (add serpentine meander on the shorter leg to <=2.0mm skew) or shorten crystal traces (`<=15mm`, `<=1` via) directly beside MCU pins.",
     ),
     (
         r"Gerber GKO board size mismatch|Missing required Gerber|min feature.*< fab limit|Min drill.*< fab limit",

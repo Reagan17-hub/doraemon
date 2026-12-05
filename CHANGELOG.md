@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v2.2.0] - 2026-12-05
+### Added
+- `scripts/eda/pcb_preroute_matrix.js`: Deterministic R×C LED/keypad matrix pre-router creating locked L1 horizontal rows + clearance-offset `12/24mil` fanout vias + locked L4 vertical columns prior to `KEEP` autorouting.
+- `scripts/eda/pcb_add_fiducials.js`: Collision-checked 3-point asymmetric SMT optical fiducial placer (`1.0mm` bare copper pad, `>= 4.2mm` inside outline) per JLCPCB SMT guidelines.
+- `scripts/pcb_panel_calc.py` (`eda_skill.py pcb-panel`): JLCPCB V-Cut vs Tab-Route panelization calculator checking `100×100mm` promo eligibility, panel area utilization, overhanging connector & brittle MLCC V-cut depaneling hazards, and emitting 2D SVG panel drawings.
+- Wired `pcb_route_audit.py` automatically into `scripts/run_gate.py` (14th closed-loop gate when `pcb_snapshot.json` includes `netTrackStats`) plus targeted PI/SI remediation rules in `scripts/remediation_advisor.py`.
+
 ## [v2.1.0] - 2026-12-05
 ### Added
 - `scripts/eda/pcb_autoroute_clean.js`: Turnkey 2L/4L `ULTRA_FAST` autorouting orchestrator automating the EasyEDA Pro v4.1.x 4-layer workaround (clear inner layers -> temporary 2L drop -> L1/L4 `KEEP` routing + polling -> 4L restore + solid inset `In1`/`In2` copper pours + ratline/DRC summary).

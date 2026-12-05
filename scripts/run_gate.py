@@ -346,6 +346,18 @@ def main() -> int:
         if rc != 0:
             all_ok = False
 
+    # 4b. Routed Copper SI/PI Audit (runs automatically when snapshot contains netTrackStats)
+    if args.snapshot and args.snapshot.exists():
+        snap_preview = json.loads(args.snapshot.read_text(encoding="utf-8-sig"))
+        if snap_preview.get("netTrackStats"):
+            rt_args = ["--snapshot", str(args.snapshot)]
+            if args.spec:
+                rt_args.extend(["--spec", str(args.spec)])
+            rc_rt, rep_rt = _run_py("pcb_route_audit.py", rt_args)
+            gates["pcb_route_audit"] = rep_rt
+            if rc_rt != 0:
+                all_ok = False
+
     # 5. Schematic Unique ID Preservation Guard (ECO)
     if args.before_manifest and args.after_manifest:
         u_args = ["check-uids", "--before", str(args.before_manifest), "--after", str(args.after_manifest)]

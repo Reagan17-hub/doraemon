@@ -161,6 +161,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_layout_audit.py](./scripts/pcb_layout_audit.py) | Physical PCB layout & DFA audit (decoupling/XTAL proximity, MLCC edge clearance, courtyard, dual-side IC) |
 | [scripts/pcb_place_planner.py](./scripts/pcb_place_planner.py) | Collision-free PCB placement solver (edge connectors, mounting keepouts, MCU/XTAL/decoupling clustering) & SVG previewer |
 | [scripts/pcb_route_audit.py](./scripts/pcb_route_audit.py) | Routed copper SI/PI auditor (IPC-2221 power-rail width/vias, USB/RS485/CAN diff skew, crystal length/via cap, 4L plane purity) |
+| [scripts/pcb_panel_calc.py](./scripts/pcb_panel_calc.py) | JLCPCB V-Cut / Tab-Route panelization solver, area utilization, depaneling edge-hazard check & 2D SVG panel drawing |
 | [scripts/pcb_freezone_finder.py](./scripts/pcb_freezone_finder.py) | 2D occupancy-grid free-zone placement finder for ECO additions (supports `--near <anchor>` proximity sorting) |
 | [scripts/visual_png_audit.py](./scripts/visual_png_audit.py) | Pure-stdlib PNG render integrity checker rejecting all-black, blank, or low-res schematic/PCB PNGs |
 | [scripts/gerber_dfm_audit.py](./scripts/gerber_dfm_audit.py) | Gerber layers, GKO dimensions, DRL min-drill, BOM LCSC, PnP overlaps & JLCPCB SMT BOM/CPL/polarity export |
@@ -185,6 +186,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/apply_pcb_placement.js](./scripts/eda/apply_pcb_placement.js) | Lock-safe declarative PCB placement executor consuming `pcb_placement_plan.json` (`mm -> mil`, auto-lock mechanical parts) |
 | [scripts/eda/pcb_silk_and_orient.js](./scripts/eda/pcb_silk_and_orient.js) | Edge-connector inward-pad orientation verifier (anti-reversed USB-C/JST) & JLCPCB silkscreen DFM checker/auto-fixer |
 | [scripts/eda/pcb_autoroute_clean.js](./scripts/eda/pcb_autoroute_clean.js) | Turnkey 2L/4L `ULTRA_FAST` autorouter with automatic 4L layer-swap workaround, polling & inset inner-plane restore |
+| [scripts/eda/pcb_preroute_matrix.js](./scripts/eda/pcb_preroute_matrix.js) | Deterministic R×C LED/keypad matrix pre-router (locked L1 rows + 12/24mil vias + locked L4 columns before `KEEP` autoroute) |
+| [scripts/eda/pcb_add_fiducials.js](./scripts/eda/pcb_add_fiducials.js) | Collision-checked 3-point asymmetric SMT optical fiducial placer (`1.0mm` copper / `2.0mm` mask) per JLCPCB SMT guidelines |
 | [scripts/eda/apply_pcb_locks.js](./scripts/eda/apply_pcb_locks.js) | Ready-to-run `lceda-pro invoke` ECO protector locking unaffected PCB components, tracks, and vias |
 | [scripts/eda/pcb_4layer_finalize.js](./scripts/eda/pcb_4layer_finalize.js) | Idempotent 4-layer restore, `In1`/`In2` inset copper pours, inner-track hygiene, and ratline/DRC audit |
 | [scripts/eda/pcb_stitch_islands.js](./scripts/eda/pcb_stitch_islands.js) | Clearance-verified (`>= 23 mil` L1+L4) inner-plane stitching via placer for remaining power/GND islands |

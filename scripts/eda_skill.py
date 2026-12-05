@@ -45,6 +45,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "layout":      ("pcb_layout_audit.py",    "Physical decoupling/XTAL proximity & DFA auditor"),
     "pcb-place":   ("pcb_place_planner.py",   "Collision-free PCB placement planner & SVG floorplan preview"),
     "pcb-route":   ("pcb_route_audit.py",     "Routed copper SI/PI auditor (IPC-2221 rails, diff skew, XTAL)"),
+    "pcb-panel":   ("pcb_panel_calc.py",      "JLCPCB V-Cut/Tab-Route panelizer & depaneling edge-risk calc"),
     "freezone":    ("pcb_freezone_finder.py", "2D occupancy-grid collision-free ECO slot finder"),
     "gerber":      ("gerber_dfm_audit.py",    "Gerber GKO/DRL, BOM/PnP DFM & JLCPCB SMT emitter"),
     "layers":      ("gerber_layer_audit.py",  "RS-274X copper min-width, inner pours & paste check"),

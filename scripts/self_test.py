@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 17, f"Expected >= 17 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 19, f"Expected >= 19 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -984,6 +984,34 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "pcb_route_audit.py"), "--snapshot", str(route_bad_snap), "--spec", str(ex_spec)],
         1,
     )
+
+    # 9f. pcb_panel_calc.py (JLCPCB V-cut panelization + edge-connector hazard detection + SVG) & run_gate 14th gate
+    panel_svg = tmp / "panel_preview.svg"
+    p_panel = run_cmd(
+        "pcb_panel_calc.py PASS (panel array + V-cut edge-connector warning + SVG)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "pcb_panel_calc.py"),
+            "--spec", str(ex_spec), "--placement", str(SKILL_DIR / "examples" / "esp32-s3-epaper" / "pcb_placement_plan.json"),
+            "--preview-svg", str(panel_svg), "--json",
+        ],
+        0,
+    )
+    panel_obj = json.loads(p_panel.stdout)
+    assert panel_obj["array"]["boardsPerPanel"] >= 4 and panel_svg.exists()
+    assert len(panel_obj["vcutHazards"]) >= 1, "Expected V-cut hazard warning for edge-mounted USB-C"
+
+    p_gate14 = run_cmd(
+        "run_gate.py FAIL (14th gate pcb_route_audit triggers PI/SI remediation)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "run_gate.py"),
+            "--mode", "fab", "--skip-online-stock", "--json",
+            "--spec", str(ex_spec), "--snapshot", str(route_bad_snap),
+        ],
+        1,
+    )
+    gate14_obj = json.loads(p_gate14.stdout)
+    assert "pcb_route_audit" in gate14_obj.get("gates", {})
+    assert any(a["category"] in ("Power Integrity (PI)", "Signal Integrity (SI)") for a in gate14_obj.get("remediationActions", []))
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

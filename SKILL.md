@@ -78,7 +78,7 @@ Read [03-pcb-dfm-and-fab.md](./references/03-pcb-dfm-and-fab.md) before writing 
 4. Route cleanly:
    - Pre-route deterministic regular structures (e.g. LED matrices) with locked tracks and DRC-compliant vias (`>= 12mil/24mil` default).
    - **4-Layer ULTRA_FAST Workaround**: To keep inner planes (`In1`, `In2`) 100% uncut and avoid layer-mapping bugs, route signals strictly on L1/L4 while temporarily at 2 copper layers (`optimization: ULTRA_FAST`, `existingPrimitiveMode: KEEP`), then run [scripts/eda/pcb_4layer_finalize.js](./scripts/eda/pcb_4layer_finalize.js) to restore 4 layers, create solid `In1`/`In2` inset copper pours, rebuild copper regions, and verify `0` inner signal tracks.
-   - If isolated power/GND islands remain, stitch them into inner planes using clearance-verified vias (check distance to all L1/L4 other-net tracks, pads, and vias before placing).
+   - If isolated power/GND islands remain, run [scripts/eda/pcb_stitch_islands.js](./scripts/eda/pcb_stitch_islands.js) to stitch them into `In1`/`In2` using clearance-verified `12/24mil` vias (`>= 23 mil` distance from every other-net L1/L4 track, pad, and via).
    - Check for any track violating connector `Slot Region` clearance.
 5. **PCB DRC Gate & Visual Audit**: `PCB_Drc.check(true, false, false)` MUST return `true` and `checkDetailed().totalCount === 0`. Inspect `pcb_final.png` visually.
 
@@ -118,7 +118,7 @@ Run [scripts/eco_planner.py](./scripts/eco_planner.py) (`plan --net before_netli
 ### Phase E4 — Incremental PCB Sync & Constrained Re-Routing
 1. Before `importChanges`, run [scripts/eda/apply_pcb_locks.js](./scripts/eda/apply_pcb_locks.js) (configuring `globalThis.__ECO_UNLOCK__` with ONLY the affected designators/nets) to lock (`primitiveLock: true`) every unaffected component, track, and via.
 2. Run `pcb_Document.importChanges(undefined, true)`.
-3. Place only newly added/changed footprints inside free zones without moving locked components.
+3. Use [scripts/pcb_freezone_finder.py](./scripts/pcb_freezone_finder.py) (`--snapshot before_pcb_snapshot.json --layer Bottom --need-w ... --need-h ... --near <anchor>`) to compute guaranteed collision-free `(x_mm, y_mm)` slots, and place only newly added/changed footprints there without moving locked components.
 4. Delete only invalidated tracks on affected nets, run `startAutoRouting` with `existingPrimitiveMode: KEEP` (preserving all locked copper!), rebuild inner/outer pours, and clear `PCB_Drc` to `totalCount === 0`.
 
 ### Phase E5 — Closed-Loop ECO Verification & Report
@@ -148,6 +148,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/netlist_audit.py](./scripts/netlist_audit.py) | Protel 2.0 netlist auditor (0 single-pin nets, bus checks) and before/after ECO netlist diff guard |
 | [scripts/erc_topology_audit.py](./scripts/erc_topology_audit.py) | Real netlist circuit-topology ERC (shorted passives, IC decoupling, I2C/CS/BOOT pullups, XTAL, USB-C CC) |
 | [scripts/pcb_layout_audit.py](./scripts/pcb_layout_audit.py) | Physical PCB layout & DFA audit (decoupling/XTAL proximity, MLCC edge clearance, courtyard, dual-side IC) |
+| [scripts/pcb_freezone_finder.py](./scripts/pcb_freezone_finder.py) | 2D occupancy-grid free-zone placement finder for ECO additions (supports `--near <anchor>` proximity sorting) |
 | [scripts/visual_png_audit.py](./scripts/visual_png_audit.py) | Pure-stdlib PNG render integrity checker rejecting all-black, blank, or low-res schematic/PCB PNGs |
 | [scripts/gerber_dfm_audit.py](./scripts/gerber_dfm_audit.py) | Gerber layers, GKO dimensions, DRL min-drill, BOM LCSC, PnP overlaps & JLCPCB SMT BOM/CPL/polarity export |
 | [scripts/gerber_layer_audit.py](./scripts/gerber_layer_audit.py) | Deep RS-274X copper min-aperture width, 4L inner-plane `G36` solid pour, and `.GTP`/`.GBP` paste flash check |
@@ -164,6 +165,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |
 | [scripts/eda/apply_pcb_locks.js](./scripts/eda/apply_pcb_locks.js) | Ready-to-run `lceda-pro invoke` ECO protector locking unaffected PCB components, tracks, and vias |
 | [scripts/eda/pcb_4layer_finalize.js](./scripts/eda/pcb_4layer_finalize.js) | Idempotent 4-layer restore, `In1`/`In2` inset copper pours, inner-track hygiene, and ratline/DRC audit |
+| [scripts/eda/pcb_stitch_islands.js](./scripts/eda/pcb_stitch_islands.js) | Clearance-verified (`>= 23 mil` L1+L4) inner-plane stitching via placer for remaining power/GND islands |
 | [scripts/eda/export_fab_bundle.js](./scripts/eda/export_fab_bundle.js) | Ready-to-run `lceda-pro invoke` Gerber/BOM/PnP/PNG/DRC/OrderURL exporter (`ONLINE` & `half_offline`) |
 | [references/00-command-cheatsheet.md](./references/00-command-cheatsheet.md) | One-page phase-indexed CLI cheat sheet for Mode A, Mode B ECO, and skill self-test |
 | [references/05-circuit-patterns.md](./references/05-circuit-patterns.md) | Proven sub-circuit checklists (USB-C, LDO/Buck, LiPo, MCU/XTAL, I2C/SPI) & live-verified JLC golden parts |

@@ -82,6 +82,7 @@ eda-concept-to-fab/
 │   ├── gerber_dfm_audit.py              # Gerber GKO/DRL, BOM/PnP DFM & JLCPCB SMT exporter
 │   ├── gerber_layer_audit.py            # RS-274X copper aperture, inner-plane & paste auditor
 │   ├── pcb_layout_audit.py              # Physical decoupling/XTAL proximity & DFA auditor
+│   ├── pcb_freezone_finder.py           # 2D occupancy-grid free-zone ECO placement finder
 │   ├── visual_png_audit.py              # Pure-stdlib PNG render integrity & blank detector
 │   ├── lock_manager.py                  # design_lock.json bootstrap & audited ECO override
 │   ├── lock_diff_guard.py               # Enforces design_lock.json invariants
@@ -96,6 +97,7 @@ eda-concept-to-fab/
 │       ├── snapshot_pcb.js
 │       ├── apply_pcb_locks.js
 │       ├── pcb_4layer_finalize.js
+│       ├── pcb_stitch_islands.js
 │       └── export_fab_bundle.js
 ├── resources/
 │   ├── design_spec.template.json

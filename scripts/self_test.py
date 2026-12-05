@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 8, f"Expected >= 8 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 9, f"Expected >= 9 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -335,6 +335,15 @@ def run_offline_suite(tmp: Path) -> None:
         "pcb_layout_audit.py FAIL (same-layer courtyard collision)",
         [sys.executable, str(SCRIPTS_DIR / "pcb_layout_audit.py"), "--pnp", str(pnp_ov), "--gerber", str(g_ov)],
         1,
+    )
+    run_cmd(
+        "pcb_freezone_finder.py PASS (finds 3 collision-free slots near U1)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "pcb_freezone_finder.py"),
+            "--pnp", str(pnp_ok), "--gerber", str(g_ok),
+            "--layer", "Bottom", "--need-w", "6", "--need-h", "6", "--count", "3", "--near", "U1",
+        ],
+        0,
     )
 
     def _write_png(path: Path, w: int, h: int, blank: bool) -> None:

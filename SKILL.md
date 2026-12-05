@@ -165,8 +165,10 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_panel_calc.py](./scripts/pcb_panel_calc.py) | JLCPCB V-Cut / Tab-Route panelization solver, area utilization, depaneling edge-hazard check & 2D SVG panel drawing |
 | [scripts/pcb_fab_rules.py](./scripts/pcb_fab_rules.py) | IPC-2221B voltage clearance, via annular-ring/aspect-ratio DFM checker & factory `FAB_SPEC_NOTES.md` generator |
 | [scripts/pcb_mech_check.py](./scripts/pcb_mech_check.py) | 3D PCB Z-height envelope & mechanical enclosure clearance auditor flagging tall components per face |
+| [scripts/pcb_dxf_export.py](./scripts/pcb_dxf_export.py) | Exports CAD-ready AutoCAD R12 (`.DXF`) board outline, mounting holes & edge-connector cutouts for SolidWorks/Fusion 360 |
 | [scripts/pcb_assembly_map.py](./scripts/pcb_assembly_map.py) | Interactive Top & Mirrored-Bottom SMT assembly drawing with Pin-1/Cathode polarity arrows & live part search |
 | [scripts/gerber_svg_preview.py](./scripts/gerber_svg_preview.py) | Zero-CDN offline RS-274X Gerber & Excellon Drill multi-layer interactive HTML5/SVG viewer |
+| [scripts/gerber_diff.py](./scripts/gerber_diff.py) | Before-vs-After Gerber ZIP copper, drill & `.GKO` outline visual diff comparator (gray/green/red HTML5 viewer) |
 | [scripts/pcb_freezone_finder.py](./scripts/pcb_freezone_finder.py) | 2D occupancy-grid free-zone placement finder for ECO additions (supports `--near <anchor>` proximity sorting) |
 | [scripts/visual_png_audit.py](./scripts/visual_png_audit.py) | Pure-stdlib PNG render integrity checker rejecting all-black, blank, or low-res schematic/PCB PNGs |
 | [scripts/gerber_dfm_audit.py](./scripts/gerber_dfm_audit.py) | Gerber layers, GKO dimensions, DRL min-drill, BOM LCSC, PnP overlaps & JLCPCB SMT BOM/CPL/polarity export |
@@ -188,6 +190,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) | Ready-to-run `lceda-pro invoke` schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
 | [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |
 | [scripts/eda/create_pcb_outline.js](./scripts/eda/create_pcb_outline.js) | Declarative PCB board outline (`layerId = 11`), copper layer count & mounting-hole initializer from `design_spec.json` |
+| [scripts/eda/pcb_set_rules.js](./scripts/eda/pcb_set_rules.js) | Declarative JLCPCB 2L/4L PCB DRC rule preset injector (`JLC_4L_STD` / `JLC_2L_STD`) before autorouting |
 | [scripts/eda/apply_pcb_placement.js](./scripts/eda/apply_pcb_placement.js) | Lock-safe declarative PCB placement executor consuming `pcb_placement_plan.json` (`mm -> mil`, auto-lock mechanical parts) |
 | [scripts/eda/pcb_silk_and_orient.js](./scripts/eda/pcb_silk_and_orient.js) | Edge-connector inward-pad orientation verifier (anti-reversed USB-C/JST) & JLCPCB silkscreen DFM checker/auto-fixer |
 | [scripts/eda/pcb_autoroute_clean.js](./scripts/eda/pcb_autoroute_clean.js) | Turnkey 2L/4L `ULTRA_FAST` autorouter with automatic 4L layer-swap workaround, polling & inset inner-plane restore |

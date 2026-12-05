@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 23, f"Expected >= 23 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 24, f"Expected >= 24 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -1108,6 +1108,46 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "pcb_mech_check.py"), "--placement", str(ex_pcb_place), "--max-top-z-mm", "4.0"],
         1,
     )
+
+    # 9j. gerber_diff.py (ECO copper/drill diff PASS + outline drift FAIL) & pcb_dxf_export.py (AutoCAD R12 DXF)
+    g_eco = tmp / "eco_after_gerber.zip"
+    with zipfile.ZipFile(g_ok, "r") as zin, zipfile.ZipFile(g_eco, "w") as zout:
+        for item in zin.infolist():
+            raw = zin.read(item.filename)
+            if item.filename.upper().endswith(".GTL"):
+                raw = raw.replace(b"M02*", b"X100000Y100000D02*\nX250000Y100000D01*\nM02*")
+            zout.writestr(item, raw)
+    gdiff_html = tmp / "gerber_diff.html"
+    p_gd = run_cmd(
+        "gerber_diff.py PASS (same outline + added ECO copper track + HTML5 viewer)",
+        [sys.executable, str(SCRIPTS_DIR / "gerber_diff.py"), "--before", str(g_ok), "--after", str(g_eco), "--out-html", str(gdiff_html), "--json"],
+        0,
+    )
+    gd_obj = json.loads(p_gd.stdout)
+    assert gd_obj["layers"][".GTL"]["linesAdded"] == 1 and gdiff_html.exists()
+    assert 'id="gerber-diff-svg"' in gdiff_html.read_text(encoding="utf-8")
+
+    g_drift = tmp / "drift_gerber.zip"
+    with zipfile.ZipFile(g_ok, "r") as zin, zipfile.ZipFile(g_drift, "w") as zout:
+        for item in zin.infolist():
+            raw = zin.read(item.filename)
+            if item.filename.upper().endswith(".GKO"):
+                raw = b"%MOMM*%\n%FSLAX44Y44*%\n%ADD10C,0.2000*%\nD10*\nX0Y0D02*\nX1050000Y0D01*\nX1050000Y550000D01*\nX0Y550000D01*\nX0Y0D01*\nM02*\n"
+            zout.writestr(item, raw)
+    run_cmd(
+        "gerber_diff.py FAIL (detects unauthorized .GKO board outline drift)",
+        [sys.executable, str(SCRIPTS_DIR / "gerber_diff.py"), "--before", str(g_ok), "--after", str(g_drift)],
+        1,
+    )
+
+    out_dxf = tmp / "board_mech.dxf"
+    run_cmd(
+        "pcb_dxf_export.py PASS (exports AutoCAD R12 AC1009 DXF outline & connectors)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_dxf_export.py"), "--spec", str(ex_spec), "--placement", str(ex_pcb_place), "--out", str(out_dxf)],
+        0,
+    )
+    dxf_txt = out_dxf.read_text(encoding="utf-8")
+    assert "AC1009" in dxf_txt and "BOARD_OUTLINE" in dxf_txt and "EDGE_CONNECTORS" in dxf_txt
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

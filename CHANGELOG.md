@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v2.6.0] - 2026-12-05
+### Added
+- `scripts/gerber_diff.py` (`eda_skill.py gerber-diff`): Before-vs-After Gerber ZIP copper, pad-flash, drill & `.GKO` board-outline visual diff comparator generating zero-CDN interactive gray/green/red HTML5 diff viewers for Mode B ECO sign-off.
+- `scripts/pcb_dxf_export.py` (`eda_skill.py pcb-dxf`): Zero-dependency AutoCAD R12 (`AC1009`) ASCII `.DXF` mechanical interface exporter emitting `BOARD_OUTLINE`, `MOUNTING_HOLES`, `EDGE_CONNECTORS`, and `COMPONENTS_TOP`/`BOT` layers for SolidWorks/Fusion 360/FreeCAD enclosure design.
+- `scripts/eda/pcb_set_rules.js`: Declarative JLCPCB 2L/4L PCB DRC rule preset injector (`JLC_4L_STD` / `JLC_2L_STD`) configuring trace, clearance, via, and board-edge rules before autorouting.
+
 ## [v2.5.0] - 2026-12-05
 ### Added
 - `scripts/pcb_fab_rules.py` (`eda_skill.py pcb-fab`): IPC-2221B Table 6-1 voltage clearance calculator (`5V`–`500V+`), via annular-ring & drill aspect-ratio DFM checker against JLCPCB tiers, and factory-ready `FAB_SPEC_NOTES.md` generator.

@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (44 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (46 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -93,6 +93,7 @@ eda-concept-to-fab/
 │   ├── gerber_dfm_audit.py              # Gerber GKO/DRL, BOM/PnP DFM & JLCPCB SMT exporter
 │   ├── gerber_layer_audit.py            # RS-274X copper aperture, inner-plane & paste auditor
 │   ├── gerber_svg_preview.py            # Zero-CDN offline RS-274X Gerber & Excellon HTML5/SVG layer viewer
+│   ├── gerber_diff.py                   # Before-vs-After Gerber ZIP copper, outline & drill visual diff viewer
 │   ├── pcb_layout_audit.py              # Physical decoupling/XTAL proximity & DFA auditor
 │   ├── pcb_place_planner.py             # Collision-free PCB placement solver & SVG floorplan previewer
 │   ├── pcb_route_audit.py               # Routed copper SI/PI auditor (IPC-2221 rails, diff skew, XTAL)
@@ -100,6 +101,7 @@ eda-concept-to-fab/
 │   ├── pcb_panel_calc.py                # JLCPCB V-Cut/Tab-Route panelizer & depaneling edge-risk analyzer
 │   ├── pcb_fab_rules.py                 # IPC-2221B voltage spacing, via AR/aspect & FAB_SPEC_NOTES.md generator
 │   ├── pcb_mech_check.py                # 3D PCB Z-height envelope & enclosure clearance auditor
+│   ├── pcb_dxf_export.py                # CAD-ready AutoCAD R12 DXF mechanical outline & cutout exporter
 │   ├── pcb_assembly_map.py              # Interactive Top & Mirrored-Bottom SMT assembly & Pin-1 polarity map
 │   ├── pcb_freezone_finder.py           # 2D occupancy-grid free-zone ECO placement finder
 │   ├── visual_png_audit.py              # Pure-stdlib PNG render integrity & blank detector
@@ -120,6 +122,7 @@ eda-concept-to-fab/
 │       ├── export_sch_audit.js
 │       ├── snapshot_pcb.js
 │       ├── create_pcb_outline.js
+│       ├── pcb_set_rules.js
 │       ├── apply_pcb_placement.js
 │       ├── pcb_silk_and_orient.js
 │       ├── pcb_autoroute_clean.js
@@ -171,7 +174,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 45 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 47 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

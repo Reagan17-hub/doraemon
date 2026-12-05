@@ -18,6 +18,7 @@ import csv
 import io
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -67,16 +68,25 @@ def parse_bom_csv(bom_path: Path) -> list[tuple[str, int, str]]:
     return items
 
 
-def _post_jlc(payload_dict: dict, timeout: float = 10.0) -> dict:
+def _post_jlc(payload_dict: dict, timeout: float = 12.0, retries: int = 2) -> dict:
     payload = json.dumps(payload_dict).encode("utf-8")
-    req = urllib.request.Request(
-        JLC_SMT_URL,
-        data=payload,
-        headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    last_exc: Exception | None = None
+    for attempt in range(retries + 1):
+        req = urllib.request.Request(
+            JLC_SMT_URL,
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_exc = exc
+            if attempt < retries:
+                time.sleep(0.8 * (attempt + 1))
+    assert last_exc is not None
+    raise last_exc
 
 
 def _format_part(m: dict) -> dict:

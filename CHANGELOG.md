@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v2.0.0] - 2026-12-05
+### Added
+- `scripts/concept_pipeline.py` (`eda_skill.py pipeline`): One-shot end-to-end Pre-EDA Hardware Compiler turning a single Chinese/English product concept (or `design_spec.json`) into a complete verified hardware workspace (`design_spec.json`, audited multi-page `sch_plans/*_plan.json` + rich SVGs, `sch_net_index.md`, `sch_review_pack.md`, `pre_eda_bom.csv`, collision-free `pcb_placement_plan.json` + SVG floorplan, synced `firmware/board_pins.h`/`.py`, and `PIPELINE_SUMMARY.md`).
+- `scripts/eda/create_pcb_outline.js`: Declarative EasyEDA Pro PCB board-outline (`layerId = 11`, optional chamfered corners), copper-layer count (`2`/`4`), and mounting-hole initializer consuming `design_spec.json` directly.
+
 ## [v1.12.0] - 2026-12-05
 ### Added
 - `scripts/pcb_place_planner.py` (`eda_skill.py pcb-place`): Collision-free 2D PCB placement solver honoring `edge_connectors` (`lock: true`), mounting-hole keepouts, MCU core placement, XTAL/USB-frontend/decoupling proximity clustering, and `>= 2.0 mm` MLCC board-edge clearance, plus instant 2D SVG floorplan previews.

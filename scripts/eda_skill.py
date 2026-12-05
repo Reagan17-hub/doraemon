@@ -22,6 +22,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 
 COMMANDS: dict[str, tuple[str, str]] = {
     "init":        ("init_project.py",        "Scaffold Mode A/B workspace & contract JSONs"),
+    "pipeline":    ("concept_pipeline.py",    "One-shot Concept -> Spec, Sch Plans, Pre-BOM, PCB Plan & FW"),
     "concept":     ("concept_to_spec.py",     "Compile one-sentence CN/EN concept -> design_spec.json"),
     "calc":        ("pcb_calc.py",            "IPC-2221 trace/via, crystal, divider & LED calculator"),
     "imp":         ("impedance_calc.py",      "JLCPCB 2L/4L 50R RF & 90R USB differential impedance calc"),

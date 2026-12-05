@@ -65,7 +65,8 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (36 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (37 subcommands)
+│   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
 │   ├── concept_to_spec.py               # One-sentence Chinese/English concept -> design_spec.json compiler
@@ -111,6 +112,7 @@ eda-concept-to-fab/
 │       ├── audit_sch_aesthetics.js
 │       ├── export_sch_audit.js
 │       ├── snapshot_pcb.js
+│       ├── create_pcb_outline.js
 │       ├── apply_pcb_placement.js
 │       ├── apply_pcb_locks.js
 │       ├── pcb_4layer_finalize.js
@@ -129,14 +131,14 @@ eda-concept-to-fab/
 
 ---
 
-## Quick Demo: One-Sentence Concept → Verified Spec & Floorplan
+## Quick Demo: One-Sentence Concept → Full Verified Hardware Blueprint
 
 ```bash
-python scripts/eda_skill.py concept --concept "做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内" --out design_spec.json --markdown
-python scripts/eda_skill.py spec --spec design_spec.json
-python scripts/eda_skill.py pinmux --spec design_spec.json --markdown
-python scripts/eda_skill.py sch-plan --spec design_spec.json --out sch_floorplan.json
-python scripts/eda_skill.py header --spec design_spec.json --out-c board_pins.h --out-py board_pins.py
+# Single command compiles Concept -> design_spec.json, audited multi-page sch_plans/*.json + SVGs,
+# sch_review_pack.md, pre_eda_bom.csv, collision-free pcb_placement_plan.json + SVG, and board_pins.h/.py:
+python scripts/eda_skill.py pipeline \
+  --concept "做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内" \
+  --out-dir ./epaper-desk-widget
 ```
 
 ---
@@ -154,7 +156,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 32 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 38 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

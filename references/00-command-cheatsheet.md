@@ -7,6 +7,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | --- | --- | --- |
 | **Phase 0** | Preflight client, mode & sessions | `python "$S/eda_invoke.py" preflight --save-evidence evidence/preflight.json` |
 | **Phase 0** | Query authoritative client API doc | `python "$S/eda_invoke.py" doc --class-name SCH_SourcePrimitiveComponent --method-name replace` |
+| **Phase 1–4** | **One-Shot Concept → Full Pre-EDA Pack** | `python "$S/eda_skill.py" pipeline --concept "<one-sentence idea>" --out-dir ./my_board [--online-stock]` |
 | **Phase 1** | Scaffold project workspace & contracts | `python "$S/init_project.py" --out-dir <dir> --name "<Name>" --width-mm 70 --height-mm 50 --layers 4 --max-bom-usd 15` |
 | **Phase 1** | Compile one-sentence idea into `design_spec.json` | `python "$S/concept_to_spec.py" --concept "<one-sentence idea>" --out design_spec.json --markdown` |
 | **Phase 1** | IPC-2221 trace / XTAL / divider / LED calc | `python "$S/pcb_calc.py" trace --amps 1.0` / `crystal --cl-pf 20` / `divider --vref 0.6 --vout 3.3` / `led --vsup 5 --vf 2 --ma 10` |
@@ -25,6 +26,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 3** | Pre-DRC 10-grid & aesthetic readability check | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/verify_sch_grid.js"` & `... --script "$S/eda/audit_sch_aesthetics.js"` |
 | **Phase 3** | Export SCH PNGs + UID manifest + `.net` | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/export_sch_audit.js" --config-var __SCH_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/` |
 | **Phase 3** | Visual PNG + Netlist + Topology ERC | `python "$S/visual_png_audit.py" --images outputs/V1_P*.png` & `python "$S/erc_topology_audit.py" --net outputs/V1_NET.net` |
+| **Phase 4** | Initialize board outline, layers & holes in EDA | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/create_pcb_outline.js" --config-var __BOARD_SPEC__ --config-file design_spec.json` |
 | **Phase 4** | Plan collision-free PCB placement + SVG preview | `python "$S/eda_skill.py" pcb-place --spec design_spec.json --plans sch_plans/*_plan.json --out pcb_placement_plan.json --preview-svg pcb_plan.svg` |
 | **Phase 4** | Apply PCB placement lock-safely in EDA | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/apply_pcb_placement.js" --config-var __PCB_PLACE__ --config-file pcb_placement_plan.json` |
 | **Phase 4** | Restore 4L stackup & uncut In1/In2 pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_4layer_finalize.js" --config-var __L4_CFG__ --config-json '{"in1Net":"GND","in2Net":"5V"}'` |

@@ -72,7 +72,7 @@ Read [02-schematic-rules.md](./references/02-schematic-rules.md) before writing 
 
 ### Phase 4 — PCB Generation, Placement, Routing & DRC Zeroing
 Read [03-pcb-dfm-and-fab.md](./references/03-pcb-dfm-and-fab.md) before writing PCB scripts.
-1. Open `PCB1`, configure copper layers (`setTheNumberOfCopperLayers`), draw exact board outline (`layerId = 11`), and run `pcb_Document.importChanges(undefined, true)`.
+1. Open `PCB1`, run [scripts/eda/create_pcb_outline.js](./scripts/eda/create_pcb_outline.js) (`--config-var __BOARD_SPEC__ --config-file design_spec.json`) to configure copper layers (`2`/`4`), draw the exact board outline (`layerId = 11`), and place mounting holes, then run `pcb_Document.importChanges(undefined, true)`.
 2. Generate a collision-free placement blueprint (`pcb_placement_plan.json` + SVG preview) via [scripts/pcb_place_planner.py](./scripts/pcb_place_planner.py) and apply it lock-safely via [scripts/eda/apply_pcb_placement.js](./scripts/eda/apply_pcb_placement.js) (placing edge connectors flush & locked, MCU at core, crystal/decoupling tight, MLCCs `>= 2mm` from edges), then inspect actual pad coordinates via `getAllPinsByPrimitiveId` to verify connector opening orientation.
 3. Capture `pcb_snapshot.json` via [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) and lock baseline mechanical/stackup/budget constraints into `design_lock.json` via [scripts/lock_manager.py](./scripts/lock_manager.py) (`init`).
 4. Route cleanly:
@@ -134,7 +134,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 
 | Asset | Purpose |
 |---|---|
-| [scripts/eda_skill.py](./scripts/eda_skill.py) | Unified single-entrypoint CLI dispatcher (`list`, `concept`, `gate`, `eco-plan`, `freezone`, `header`, `release`, `test`) |
+| [scripts/eda_skill.py](./scripts/eda_skill.py) | Unified single-entrypoint CLI dispatcher (`list`, `pipeline`, `concept`, `sch-gen`, `pcb-place`, `gate`, `eco-plan`, `header`, `release`, `test`) |
+| [scripts/concept_pipeline.py](./scripts/concept_pipeline.py) | One-shot Pre-EDA hardware compiler chaining Concept → Spec → Audits → Multi-Page Sch → Pre-BOM → Review Pack → PCB Plan → Firmware Headers |
 | [scripts/init_project.py](./scripts/init_project.py) | Scaffolds standardized Mode A/B workspace (`evidence/`, `outputs/`, `jlc_smt/`, `eco/`, `design_spec.json`, `design_lock.json`) |
 | [scripts/concept_to_spec.py](./scripts/concept_to_spec.py) | Compiles a one-sentence Chinese/English hardware idea into a budgeted, pin-muxed `design_spec.json` |
 | [scripts/eda_invoke.py](./scripts/eda_invoke.py) | Cross-platform `lceda-pro` CLI runner (`preflight`, `run`, `doc`), JS config injector, evidence logger & unpacker |
@@ -179,6 +180,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/audit_sch_aesthetics.js](./scripts/eda/audit_sch_aesthetics.js) | Live schematic readability auditor (stacked flags, symbol overlap, title-block intrusion, stub ratio) |
 | [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) | Ready-to-run `lceda-pro invoke` schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
 | [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |
+| [scripts/eda/create_pcb_outline.js](./scripts/eda/create_pcb_outline.js) | Declarative PCB board outline (`layerId = 11`), copper layer count & mounting-hole initializer from `design_spec.json` |
 | [scripts/eda/apply_pcb_placement.js](./scripts/eda/apply_pcb_placement.js) | Lock-safe declarative PCB placement executor consuming `pcb_placement_plan.json` (`mm -> mil`, auto-lock mechanical parts) |
 | [scripts/eda/apply_pcb_locks.js](./scripts/eda/apply_pcb_locks.js) | Ready-to-run `lceda-pro invoke` ECO protector locking unaffected PCB components, tracks, and vias |
 | [scripts/eda/pcb_4layer_finalize.js](./scripts/eda/pcb_4layer_finalize.js) | Idempotent 4-layer restore, `In1`/`In2` inset copper pours, inner-track hygiene, and ratline/DRC audit |

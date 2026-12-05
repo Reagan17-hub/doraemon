@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 14, f"Expected >= 14 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 15, f"Expected >= 15 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -933,6 +933,24 @@ def run_offline_suite(tmp: Path) -> None:
     pp_obj = json.loads(pcb_plan_out.read_text(encoding="utf-8"))
     assert pp_obj["stats"]["placedCount"] == pp_obj["stats"]["totalComponents"] >= 30
     assert pcb_svg_out.exists() and "PCB Placement Plan" in pcb_svg_out.read_text(encoding="utf-8")
+
+    # 9d. concept_pipeline.py one-shot end-to-end compiler (Chinese concept -> full verified hardware workspace)
+    pipe_dir = tmp / "oneshot_pipe"
+    run_cmd(
+        "eda_skill.py pipeline PASS (one-shot Concept -> Spec, Sch, Pre-BOM, Review, PCB Plan & FW)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "pipeline",
+            "--concept", "做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内",
+            "--out-dir", str(pipe_dir),
+        ],
+        0,
+    )
+    for rel in (
+        "design_spec.json", "sch_net_index.md", "sch_review_pack.md", "pre_eda_bom.csv",
+        "pcb_placement_plan.json", "pcb_plan_preview.svg", "PIPELINE_SUMMARY.md",
+        "firmware/board_pins.h", "firmware/board_pins.py", "sch_plans/P1_plan.json", "sch_plans/P1_preview.svg",
+    ):
+        assert (pipe_dir / rel).exists(), f"Pipeline missing expected artifact: {rel}"
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

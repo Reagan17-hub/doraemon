@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -30,7 +31,8 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 
 
 def _run_stage(name: str, cmd: list[str], quiet: bool = False) -> tuple[bool, str]:
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     combined = (proc.stdout or "") + (proc.stderr or "")
     ok = proc.returncode == 0
     if not quiet:

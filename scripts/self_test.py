@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 import re
 import shutil
 import struct
@@ -29,7 +30,8 @@ SCRIPTS_DIR = SKILL_DIR / "scripts"
 
 
 def run_cmd(label: str, cmd: list[str], expect_rc: int = 0) -> subprocess.CompletedProcess:
-    p = subprocess.run(cmd, capture_output=True, text=True)
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     if p.returncode != expect_rc:
         print(f"[FAIL] {label}: exit {p.returncode}, expected {expect_rc}")
         if p.stdout:

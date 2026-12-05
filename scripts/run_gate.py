@@ -20,6 +20,7 @@ import argparse
 import base64
 import datetime
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -29,7 +30,8 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 
 def _run_py(script_name: str, extra_args: list[str]) -> tuple[int, dict]:
     cmd = [sys.executable, str(SCRIPTS_DIR / script_name), *extra_args, "--json"]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     data = {}
     if proc.stdout.strip():
         try:

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -32,12 +33,14 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 
 
 def _run(script: str, args: list[str]) -> tuple[bool, str]:
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     proc = subprocess.run(
         [sys.executable, str(SCRIPTS_DIR / script), *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=env,
     )
     out = ((proc.stdout or "") + (proc.stderr or "")).strip()
     return proc.returncode == 0, out

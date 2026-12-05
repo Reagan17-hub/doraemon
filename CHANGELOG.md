@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v2.7.1] - 2026-12-05
+### Fixed
+- Enforced UTF-8 subprocess decoding (`encoding="utf-8"`, `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`) in `self_test.py`, `run_gate.py`, `concept_pipeline.py`, and `pcb_signoff_pack.py` so `windows-latest` runners with non-UTF-8 `cp1252` default locales never hit `UnicodeDecodeError`.
+
 ## [v2.7.0] - 2026-12-05
 ### Added
 - `scripts/pcb_signoff_pack.py` (`eda_skill.py pcb-signoff`): One-shot PCB Manufacturing Sign-Off & Handover Packager running Gerber/Layer DFM, Physical Layout, Copper SI/PI, PDN IR-Drop/Thermal, 3D Z-Height, and Panelization checks while generating `jlc_smt/`, `gerber_viewer.html`, `assembly_map.html`, `board_mech.dxf`, `FAB_SPEC_NOTES.md`, `panel_preview.svg`, and `PCB_SIGNOFF_REPORT.md` in one shot.

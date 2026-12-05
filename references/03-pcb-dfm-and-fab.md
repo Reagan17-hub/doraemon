@@ -71,7 +71,7 @@ Avoid hand-writing fragile PCB API boilerplate; chain the bundled scripts in ord
    ```powershell
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_autoroute_clean.js --config-var __ROUTE_CFG__ --config-json '{"targetLayers":4,"in1Net":"GND","in2Net":"5V"}'
    ```
-   If disconnected power/GND islands remain, run `scripts/eda/pcb_stitch_islands.js`.
+   If disconnected power/GND islands remain, run `scripts/eda/pcb_stitch_islands.js`; for residual degenerate stubs or `Slot Region` redundant outer bridges, run `scripts/eda/pcb_clean_drc.js`.
 5. **Pre-Export Copper SI/PI, PDN Thermal, Rules & DRC Gate**:
    ```powershell
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_thermal_and_keepout.js --config-var __THERMAL_RF_CFG__ --config-file thermal_rf.json

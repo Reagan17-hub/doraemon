@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v2.4.0] - 2026-12-05
+### Added
+- `scripts/gerber_svg_preview.py` (`eda_skill.py gerber-view`): Zero-CDN offline RS-274X Gerber (`D01`/`D03`/`G36`) & Excellon `.DRL` multi-layer visual viewer outputting interactive HTML5 layer-toggle inspectors and composite SVGs directly from real manufacturing Gerber ZIPs.
+- `scripts/pcb_assembly_map.py` (`eda_skill.py pcb-asm`): Interactive Top & Mirrored-Bottom SMT Assembly Drawing & Pin-1/Cathode polarity inspection sheet with live designator/LCSC filtering and rotated orientation arrows.
+- `scripts/eda/pcb_clean_drc.js`: Safe residual DRC auto-cleaner removing degenerate micro-stubs (`< 1 mil`), duplicate overlapping copper tracks, and redundant outer-layer `Slot Region` bridges on inner-plane nets while preserving locked copper.
+
 ## [v2.3.0] - 2026-12-05
 ### Added
 - `scripts/eda/pcb_thermal_and_keepout.js`: Automated thermal via-array stitcher (`2×2`/`3×3` `GND` vias under hot power ICs) and RF antenna keepout zone copper/via intrusion auditor (protecting ESP32-S3 / BLE PCB antennas).

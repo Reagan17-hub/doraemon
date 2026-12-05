@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 21, f"Expected >= 21 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 22, f"Expected >= 22 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -1049,6 +1049,29 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "pcb_pdn_thermal.py"), "audit", "--spec", str(ex_spec), "--snapshot", str(pdn_bad_snap)],
         1,
     )
+
+    # 9h. gerber_svg_preview.py (offline RS-274X + Excellon HTML5/SVG viewer) & pcb_assembly_map.py (Top/Mirrored-Bottom polarity map)
+    gerb_html = tmp / "gerber_viewer.html"
+    gerb_svg = tmp / "gerber_preview.svg"
+    run_cmd(
+        "gerber_svg_preview.py PASS (RS-274X + Excellon HTML5 layer viewer & SVG)",
+        [sys.executable, str(SCRIPTS_DIR / "gerber_svg_preview.py"), "--gerber", str(g_ok), "--out-html", str(gerb_html), "--out-svg", str(gerb_svg)],
+        0,
+    )
+    assert gerb_html.exists() and "toggleLayer" in gerb_html.read_text(encoding="utf-8")
+    assert gerb_svg.exists() and 'id="gerber-svg"' in gerb_svg.read_text(encoding="utf-8")
+
+    asm_html = tmp / "assembly_map.html"
+    run_cmd(
+        "pcb_assembly_map.py PASS (Top & Mirrored-Bottom SMT polarity map from PnP/BOM/Gerber)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "pcb_assembly_map.py"),
+            "--pnp", str(pnp_ok), "--bom", str(bom_ok), "--gerber", str(g_ok), "--out-html", str(asm_html),
+        ],
+        0,
+    )
+    asm_txt = asm_html.read_text(encoding="utf-8")
+    assert "Mirrored (Bench Flip)" in asm_txt and "PIN-1 / POL" in asm_txt
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

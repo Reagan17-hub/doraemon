@@ -124,7 +124,7 @@ Run [scripts/eco_planner.py](./scripts/eco_planner.py) (`plan --net before_netli
 ### Phase E5 — Closed-Loop ECO Verification & Report
 Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/export_fab_bundle.js) and capture `after_pcb_snapshot.json` via [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js), then run the **Unified ECO Gate** [scripts/run_gate.py](./scripts/run_gate.py) (`--mode eco --write-eco-report <outDir>/eco_report.md`) to verify all five pillars in one closed loop:
 1. **Electrical**: `SCH DRC = 0`, `PCB DRC = 0`, and `netlist_audit.py --before/--after` diff matches ECO intent with 0 locked-net regressions.
-2. **Locked Constraints**: `lock_diff_guard.py` confirms 0 unauthorized drift on board outline, stackup, inner planes, locked component `(x, y, layer, rotation)`, locked nets, and budgets.
+2. **Locked Constraints**: `lock_diff_guard.py` confirms 0 unauthorized drift on board outline, stackup, inner planes, locked component `(x, y, layer, rotation)`, locked nets, and budgets; optionally render a visual before/after displacement overlay via [scripts/eco_visual_diff.py](./scripts/eco_visual_diff.py) (`--out-html eco_visual_diff.html`).
 3. **DFM & Sourcing**: `jlc_stock_check.py --compare-before` + `gerber_dfm_audit.py` (layers, GKO size, DRL min drill, BOM LCSC, PnP overlaps).
 4. **Impacted Key Metrics**: `spec_budget_audit.py --before/--spec` recomputes power/fuse headroom, LDO `T_j`, crystal `C_L`, bus tolerance, and BOM delta, writing the verified report into `eco_report.md`.
 
@@ -160,6 +160,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/lock_diff_guard.py](./scripts/lock_diff_guard.py) | Enforces `design_lock.json` invariants (outline, stackup, inner planes, locked coords, nets, budgets) |
 | [scripts/lock_manager.py](./scripts/lock_manager.py) | Bootstraps `design_lock.json` from `pcb_snapshot.json` (`init`) and logs audited ECO overrides (`override`) |
 | [scripts/eco_planner.py](./scripts/eco_planner.py) | Computes ECO blast radius, flags lock conflicts, emits `__ECO_UNLOCK__`, and guards schematic `Unique ID`s |
+| [scripts/eco_visual_diff.py](./scripts/eco_visual_diff.py) | Compares pre/post ECO PCB placements with displacement vector arrows in an interactive HTML5 SVG overlay |
 | [scripts/pcb_calc.py](./scripts/pcb_calc.py) | Engineering calculator for IPC-2221 trace/via width, crystal `C1/C2`, feedback dividers, and LED resistors |
 | [scripts/self_test.py](./scripts/self_test.py) | Zero-dependency skill regression harness (offline by default; `--online` adds live JLC SMT tests) |
 | [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |

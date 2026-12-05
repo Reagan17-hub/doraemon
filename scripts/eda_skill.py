@@ -41,6 +41,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "lock":        ("lock_manager.py",        "Bootstrap design_lock.json & log audited overrides"),
     "lock-check":  ("lock_diff_guard.py",     "Verify PCB snapshot against design_lock.json"),
     "eco-plan":    ("eco_planner.py",         "ECO blast-radius planner & Unique ID guard"),
+    "eco-diff":    ("eco_visual_diff.py",     "Before/after PCB ECO SVG placement overlay comparator"),
     "gate":        ("run_gate.py",            "Unified 13-gate closed-loop verification runner"),
     "score":       ("design_review_score.py", "Compute 0-100 5-pillar Hardware Readiness Score"),
     "remediate":   ("remediation_advisor.py", "Deterministic failure/warning-to-action advisor"),

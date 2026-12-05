@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v1.5.0] - 2026-12-05
+### Added
+- `scripts/eco_visual_diff.py` (`eda_skill.py eco-diff`): Before-vs-After PCB ECO placement displacement comparator generating an interactive HTML5 SVG overlay map with amber displacement vector arrows, green added markers, red removed markers, and gold locked-part verification rings.
+
 ## [v1.4.0] - 2026-12-05
 ### Added
 - `scripts/design_review_score.py`: Transparent 0–100 5-pillar Hardware Readiness & Design-Margin Scorecard (`A+`..`F`), integrated into `run_gate.py`, Markdown reports, HTML5 review dashboard, and `eda_skill.py score`.

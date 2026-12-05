@@ -572,6 +572,28 @@ def run_offline_suite(tmp: Path) -> None:
     )
     assert eco_md.exists() and "unique_id_guard" in eco_md.read_text(encoding="utf-8")
 
+    # 9b. eco_visual_diff.py (PASS with added BZ1 + FAIL on locked J1 drift)
+    eco_diff_html = tmp / "eco_diff.html"
+    run_cmd(
+        "eco_visual_diff.py PASS (added BZ1, 0 locked drift + SVG HTML)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "eco_visual_diff.py"),
+            "--before-pnp", str(pnp_ok), "--after-pnp", str(pnp_after),
+            "--gerber", str(g_ok), "--lock", str(lock_p), "--out-html", str(eco_diff_html),
+        ],
+        0,
+    )
+    assert eco_diff_html.exists() and '<svg id="eco-diff-svg"' in eco_diff_html.read_text(encoding="utf-8")
+    run_cmd(
+        "eco_visual_diff.py FAIL (locked J1 displaced between snap_v1 and snap_v2)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "eco_visual_diff.py"),
+            "--before-snapshot", str(snap_v1_p), "--after-snapshot", str(snap_v2_p),
+            "--lock", str(lock_p),
+        ],
+        1,
+    )
+
     # Stale artifact test: 4-part net_after paired with 3-part bom_ok -> cross_artifact_sync MUST FAIL + emit remediation
     p_stale = run_cmd(
         "run_gate.py FAIL (cross_artifact_sync detects stale BOM vs netlist + emits remediation)",

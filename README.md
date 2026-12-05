@@ -90,6 +90,7 @@ eda-concept-to-fab/
 │   ├── lock_manager.py                  # design_lock.json bootstrap & audited ECO override
 │   ├── lock_diff_guard.py               # Enforces design_lock.json invariants
 │   ├── eco_planner.py                   # ECO blast-radius planner & Unique ID guard
+│   ├── eco_visual_diff.py               # Before/after PCB ECO SVG displacement overlay comparator
 │   ├── release_pack.py                  # SHA-256 signed factory release archive pack/verify
 │   ├── gen_board_header.py              # Firmware board_pins.h / board_pins.py generator & netlist sync guard
 │   ├── self_test.py                     # Standalone zero-dependency regression test suite
@@ -139,7 +140,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 28 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 29 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

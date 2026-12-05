@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 15, f"Expected >= 15 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 17, f"Expected >= 17 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -951,6 +951,39 @@ def run_offline_suite(tmp: Path) -> None:
         "firmware/board_pins.h", "firmware/board_pins.py", "sch_plans/P1_plan.json", "sch_plans/P1_preview.svg",
     ):
         assert (pipe_dir / rel).exists(), f"Pipeline missing expected artifact: {rel}"
+
+    # 9e. pcb_route_audit.py (PASS on clean 4L snapshot + FAIL on thin rail, USB diff skew, long XTAL & inner tracks)
+    route_ok_snap = tmp / "route_ok_snap.json"
+    route_ok_snap.write_text(json.dumps({
+        "stackup": {"copper_layers": 4, "inner_planes": {"In1": "GND", "In2": "5V"}, "inner_signal_track_count": 0},
+        "netTrackStats": {
+            "3V3": {"length_mm": 42.0, "min_width_mm": 0.30, "max_width_mm": 0.40, "track_count": 8, "via_count": 2, "layers": [1, 2]},
+            "USB_DP": {"length_mm": 18.4, "min_width_mm": 0.20, "max_width_mm": 0.20, "track_count": 3, "via_count": 0, "layers": [1]},
+            "USB_DM": {"length_mm": 18.9, "min_width_mm": 0.20, "max_width_mm": 0.20, "track_count": 3, "via_count": 0, "layers": [1]},
+            "OSC_IN": {"length_mm": 6.2, "min_width_mm": 0.20, "max_width_mm": 0.20, "track_count": 2, "via_count": 0, "layers": [1]},
+            "OSC_OUT": {"length_mm": 6.8, "min_width_mm": 0.20, "max_width_mm": 0.20, "track_count": 2, "via_count": 0, "layers": [1]},
+        },
+    }), encoding="utf-8")
+    run_cmd(
+        "pcb_route_audit.py PASS (4L planes, 3V3 IPC-2221 width, 0.5mm USB skew, tight XTAL)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_route_audit.py"), "--snapshot", str(route_ok_snap), "--spec", str(ex_spec)],
+        0,
+    )
+    route_bad_snap = tmp / "route_bad_snap.json"
+    route_bad_snap.write_text(json.dumps({
+        "stackup": {"copper_layers": 4, "inner_planes": {"In1": "GND", "In2": "5V"}, "inner_signal_track_count": 2},
+        "netTrackStats": {
+            "3V3": {"length_mm": 42.0, "min_width_mm": 0.10, "max_width_mm": 0.10, "track_count": 8, "via_count": 1, "layers": [1]},
+            "USB_DP": {"length_mm": 18.0, "min_width_mm": 0.20, "max_width_mm": 0.20, "track_count": 3, "via_count": 0, "layers": [1]},
+            "USB_DM": {"length_mm": 24.5, "min_width_mm": 0.20, "max_width_mm": 0.20, "track_count": 3, "via_count": 0, "layers": [1]},
+            "OSC_IN": {"length_mm": 22.0, "min_width_mm": 0.20, "max_width_mm": 0.20, "track_count": 4, "via_count": 3, "layers": [1, 2]},
+        },
+    }), encoding="utf-8")
+    run_cmd(
+        "pcb_route_audit.py FAIL (inner tracks + thin 3V3 + 6.5mm USB skew + 22mm XTAL)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_route_audit.py"), "--snapshot", str(route_bad_snap), "--spec", str(ex_spec)],
+        1,
+    )
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

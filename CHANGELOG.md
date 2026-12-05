@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v2.1.0] - 2026-12-05
+### Added
+- `scripts/eda/pcb_autoroute_clean.js`: Turnkey 2L/4L `ULTRA_FAST` autorouting orchestrator automating the EasyEDA Pro v4.1.x 4-layer workaround (clear inner layers -> temporary 2L drop -> L1/L4 `KEEP` routing + polling -> 4L restore + solid inset `In1`/`In2` copper pours + ratline/DRC summary).
+- `scripts/eda/pcb_silk_and_orient.js`: Live PCB verifier catching backwards edge connectors (`J*` SMD pads facing outward instead of inward) and auditing/auto-fixing JLCPCB minimum silkscreen stroke/height (`>= 6 / 32 mil`) and out-of-board clipping.
+- `scripts/pcb_route_audit.py` (`eda_skill.py pcb-route`) + upgraded `scripts/eda/snapshot_pcb.js` (`netTrackStats`): Per-net routed copper SI/PI auditor verifying IPC-2221 power-rail width & via count, differential pair length-matching skew (`USB_DP`/`USB_DM`, `RS485_A`/`B`, `CAN_H`/`L`), crystal `OSC_IN`/`OSC_OUT` track length & via budget, SPI skew, and 4L inner-plane purity.
+
 ## [v2.0.0] - 2026-12-05
 ### Added
 - `scripts/concept_pipeline.py` (`eda_skill.py pipeline`): One-shot end-to-end Pre-EDA Hardware Compiler turning a single Chinese/English product concept (or `design_spec.json`) into a complete verified hardware workspace (`design_spec.json`, audited multi-page `sch_plans/*_plan.json` + rich SVGs, `sch_net_index.md`, `sch_review_pack.md`, `pre_eda_bom.csv`, collision-free `pcb_placement_plan.json` + SVG floorplan, synced `firmware/board_pins.h`/`.py`, and `PIPELINE_SUMMARY.md`).

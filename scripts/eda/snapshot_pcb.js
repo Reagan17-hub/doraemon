@@ -102,11 +102,54 @@ for (const p of pours) {
 let inner_signal_track_count = 0;
 const linesAll = (await eda.pcb_PrimitiveLine.getAll()) || [];
 const netsSet = new Set();
+const netTrackStats = {};
+const ensureNetStat = (net) => {
+  if (!netTrackStats[net]) {
+    netTrackStats[net] = {
+      length_mm: 0,
+      min_width_mm: Infinity,
+      max_width_mm: 0,
+      track_count: 0,
+      via_count: 0,
+      layers: [],
+    };
+  }
+  return netTrackStats[net];
+};
 for (const t of linesAll) {
-  const lid = typeof t.getState_Layer === 'function' ? t.getState_Layer() : t.layer;
+  const lid = Number(typeof t.getState_Layer === 'function' ? t.getState_Layer() : t.layer);
   const net = typeof t.getState_Net === 'function' ? t.getState_Net() : t.net;
   if (net) netsSet.add(net);
   if (lid >= 15 && lid <= 46) inner_signal_track_count++;
+  if (net && (lid === 1 || lid === 2 || (lid >= 15 && lid <= 46))) {
+    const x1 = Number(typeof t.getState_StartX === 'function' ? t.getState_StartX() : (t.startX || 0));
+    const y1 = Number(typeof t.getState_StartY === 'function' ? t.getState_StartY() : (t.startY || 0));
+    const x2 = Number(typeof t.getState_EndX === 'function' ? t.getState_EndX() : (t.endX || 0));
+    const y2 = Number(typeof t.getState_EndY === 'function' ? t.getState_EndY() : (t.endY || 0));
+    const wMil = Number(typeof t.getState_LineWidth === 'function' ? t.getState_LineWidth() : (t.lineWidth ?? t.width ?? 0));
+    const lenMm = toMm(Math.hypot(x2 - x1, y2 - y1));
+    const wMm = toMm(wMil);
+    const st = ensureNetStat(net);
+    st.length_mm = Math.round((st.length_mm + lenMm) * 1000) / 1000;
+    if (wMm > 0 && wMm < st.min_width_mm) st.min_width_mm = wMm;
+    if (wMm > st.max_width_mm) st.max_width_mm = wMm;
+    st.track_count++;
+    if (!st.layers.includes(lid)) st.layers.push(lid);
+  }
+}
+if (eda.pcb_PrimitiveVia && typeof eda.pcb_PrimitiveVia.getAll === 'function') {
+  const viasAll = (await eda.pcb_PrimitiveVia.getAll()) || [];
+  for (const v of viasAll) {
+    const net = typeof v.getState_Net === 'function' ? v.getState_Net() : v.net;
+    if (net) {
+      netsSet.add(net);
+      ensureNetStat(net).via_count++;
+    }
+  }
+}
+for (const st of Object.values(netTrackStats)) {
+  if (!Number.isFinite(st.min_width_mm)) st.min_width_mm = 0;
+  st.layers.sort((a, b) => a - b);
 }
 
 // 3. Components with exact mm coordinates, layer, rotation, lock state
@@ -161,6 +204,7 @@ return {
   },
   components,
   nets: Array.from(netsSet).sort(),
+  netTrackStats,
   drc,
   summary: {
     componentCount: components.length,

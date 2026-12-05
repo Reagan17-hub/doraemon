@@ -51,7 +51,35 @@ In EasyEDA Pro v4.1.x, when layers `15` (`INNER_1`) and `16` (`INNER_2`) are act
 - **USB-C / Mounting Slot Clearance**: Check `checkDetailed()` for `Safe Spacing` against `Slot Region` (often caused by a redundant L1 `GND` bridge between two through-hole USB-C shield legs that are already tied through `In1_GND`). Delete that redundant bridge and rebuild pours.
 - **Disconnected Power/GND Islands**: If any `GND` or `5V` island remains disconnected (`getRatlines()`), walk that exact island (`track.getEntireTrack()`) and scan for a `12/24mil` via position with `>= 23 mil` distance from every other-net track, via, and pad on BOTH L1 and L4. Drop the via (or short clear stub + via) and rebuild pours so the island stitches straight into `In1_GND` / `In2_5V` with **0 spacing violations**.
 
-## 4. DRC Zeroing, Visual Audit & Manufacturing Export
+## 4. Turnkey Declarative PCB Pipeline (Phase 4 Scripts)
+
+Avoid hand-writing fragile PCB API boilerplate; chain the bundled scripts in order:
+1. **Board Outline, Stackup & Mounting Holes**:
+   ```powershell
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/create_pcb_outline.js --config-var __BOARD_SPEC__ --config-file design_spec.json
+   ```
+2. **Collision-Free Placement Plan & Lock-Safe Execution** (after `importChanges`):
+   ```powershell
+   python scripts/eda_skill.py pcb-place --spec design_spec.json --plans sch_plans/*_plan.json --out pcb_placement_plan.json --preview-svg pcb_plan.svg
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/apply_pcb_placement.js --config-var __PCB_PLACE__ --config-file pcb_placement_plan.json
+   ```
+3. **Edge-Connector Orientation & Silkscreen DFM Gate**:
+   ```powershell
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_silk_and_orient.js --config-var __SILK_CFG__ --config-json '{"autoFix":true}' --save-value pcb_silk_orient.json
+   ```
+4. **Clean 4-Layer `ULTRA_FAST` Autorouting + Inner Plane Restore** (automatically handles 2L drop → route → 4L restore + inset pours):
+   ```powershell
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_autoroute_clean.js --config-var __ROUTE_CFG__ --config-json '{"targetLayers":4,"in1Net":"GND","in2Net":"5V"}'
+   ```
+   If disconnected power/GND islands remain, run `scripts/eda/pcb_stitch_islands.js`.
+5. **Pre-Export Copper SI/PI, Rules & DRC Gate**:
+   ```powershell
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/audit_pcb_rules.js --save-value pcb_rules_audit.json
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/snapshot_pcb.js --save-value pcb_snapshot.json
+   python scripts/eda_skill.py pcb-route --snapshot pcb_snapshot.json --spec design_spec.json
+   ```
+
+## 5. DRC Zeroing, Visual Audit & Manufacturing Export
 
 1. **DRC Gate**: Both `await eda.pcb_Drc.check(true, false, false) === true` AND `(await eda.pcb_Drc.checkDetailed()).totalCount === 0`.
 2. **Visual Audit**: Call `zoomToBoardOutline()` + `getCurrentRenderedAreaImage()`, save `pcb_final.png`, and visually inspect it with `read_file`.

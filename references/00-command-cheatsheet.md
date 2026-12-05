@@ -1,0 +1,27 @@
+# Quick-Reference CLI Command Cheat Sheet (`eda-concept-to-fab`)
+
+Set `$S = "$HOME/.gemini/config/skills/eda-concept-to-fab/scripts"` (PowerShell) or `S="$HOME/.gemini/config/skills/eda-concept-to-fab/scripts"` (Bash/macOS/Linux).
+
+| Phase | Goal | Exact Command |
+| --- | --- | --- |
+| **Phase 0** | Preflight client, mode & sessions | `python "$S/eda_invoke.py" preflight --save-evidence evidence/preflight.json` |
+| **Phase 0** | Query authoritative client API doc | `python "$S/eda_invoke.py" doc --class-name SCH_SourcePrimitiveComponent --method-name replace` |
+| **Phase 1** | Scaffold project workspace & contracts | `python "$S/init_project.py" --out-dir <dir> --name "<Name>" --width-mm 70 --height-mm 50 --layers 4 --max-bom-usd 15` |
+| **Phase 1** | IPC-2221 trace / XTAL / divider / LED calc | `python "$S/pcb_calc.py" trace --amps 1.0` / `crystal --cl-pf 20` / `divider --vref 0.6 --vout 3.3` / `led --vsup 5 --vf 2 --ma 10` |
+| **Phase 2** | Verify power, thermal, crystal & pin-mux | `python "$S/spec_budget_audit.py" --spec design_spec.json` & `python "$S/pinmux_audit.py" --spec design_spec.json --markdown` |
+| **Phase 2** | Live JLC SMT stock, price & search | `python "$S/jlc_stock_check.py" --bom BOM.csv --boards 5 --strict-stock` / `--search "10k 0402" --basic-only` |
+| **Phase 2** | Batch cost curve & feeder-fee optimizer | `python "$S/bom_optimizer.py" --bom BOM.csv --boards 5 --find-alternatives` |
+| **Phase 3** | Pre-DRC 10-grid & binding check | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/verify_sch_grid.js"` |
+| **Phase 3** | Export SCH PNGs + UID manifest + `.net` | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/export_sch_audit.js" --config-var __SCH_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/` |
+| **Phase 3** | Visual PNG + Netlist + Topology ERC | `python "$S/visual_png_audit.py" --images outputs/V1_P*.png` & `python "$S/erc_topology_audit.py" --net outputs/V1_NET.net` |
+| **Phase 4** | Restore 4L stackup & uncut In1/In2 pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_4layer_finalize.js" --config-var __L4_CFG__ --config-json '{"in1Net":"GND","in2Net":"5V"}'` |
+| **Phase 4** | Capture PCB snapshot & bootstrap lock | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/snapshot_pcb.js" --save-value pcb_snapshot.json` & `python "$S/lock_manager.py" init --snapshot pcb_snapshot.json --spec design_spec.json --lock-components J1 --out design_lock.json` |
+| **Phase 5** | Export Gerber/BOM/PnP/PNG/OrderURL | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/export_fab_bundle.js" --config-var __FAB_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/` |
+| **Phase 5** | **13-Gate Fab Audit + SMT + Dashboard + BringUp** | `python "$S/run_gate.py" --mode fab --spec design_spec.json --lock design_lock.json --snapshot pcb_snapshot.json --net outputs/V1_NET.net --gerber outputs/V1_Gerber.zip --bom outputs/V1_BOM.csv --pnp outputs/V1_PickAndPlace.csv --images outputs/V1_*.png --emit-jlc-dir jlc_smt --write-report outputs/fab_report.md --write-html outputs/dashboard.html --write-bringup outputs/bringup.md` |
+| **Phase 5** | Pack & verify SHA-256 factory release | `python "$S/release_pack.py" pack --name <slug> --rev 1.0.0 --out release.zip --files ... --dirs jlc_smt` & `release_pack.py verify --archive release.zip` |
+| **ECO E2** | Blast-radius plan & lock-conflict check | `python "$S/eco_planner.py" plan --net before.net --lock design_lock.json --touch-components ... --add-nets ...` |
+| **ECO E2** | Audited unlock override (if authorized) | `python "$S/lock_manager.py" override --lock design_lock.json --rev 1.1.0 --summary "..." --unlock-component J1 --refresh-from after_snap.json` |
+| **ECO E3** | Pre-import `Unique ID` guard | `python "$S/eco_planner.py" check-uids --before before_sch_manifest.json --after after_sch_manifest.json` |
+| **ECO E4** | Lock unaffected PCB copper before sync | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/apply_pcb_locks.js" --config-var __ECO_UNLOCK__ --config-json '{"designators":[...],"nets":[...]}'` |
+| **ECO E5** | **13-Gate ECO Regression + Auto Report** | `python "$S/run_gate.py" --mode eco --spec spec_v2.json --before-spec spec_v1.json --lock design_lock.json --snapshot after_snap.json --net after.net --before-net before.net --before-manifest before_m.json --after-manifest after_m.json --gerber V2_Gerber.zip --bom V2_BOM.csv --before-bom V1_BOM.csv --pnp V2_PnP.csv --write-report eco_report.md --write-html eco_dashboard.html` |
+| **Health** | Verify entire skill installation | `python "$S/self_test.py" [--online]` |

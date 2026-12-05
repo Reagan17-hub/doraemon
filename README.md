@@ -1,0 +1,142 @@
+# `eda-concept-to-fab` — End-to-End Hardware Engineering & Incremental ECO Agent Skill
+
+[![CI Self-Test](https://img.shields.io/badge/self--test-74%2F74%20PASS-brightgreen)](#verification)
+[![Dependencies](https://img.shields.io/badge/python-stdlib%20only%20(3.10%2B)-blue)](#requirements)
+[![EDA](https://img.shields.io/badge/EDA-JLCEDA%20Pro%20%2F%20EasyEDA%20Pro%20CLI-orange)](#requirements)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+
+从一句产品构想出发，自动拆解功能指标、引脚复用、器件选型（实时嘉立创 SMT 库存与成本）、电热与结构约束，通过 **嘉立创 EDA 专业版 / EasyEDA Pro CLI (`lceda-pro` / `easyeda-pro`)** 端到端生成可编辑的原理图、PCB、BOM 与全套可制造文件；并在用户追加或变更需求后，在原工程上精准完成**增量改版（ECO）**，完整保留已锁定约束，闭环复验 13 维电气规则、几何 DFM、可测性与受影响的关键指标。
+
+---
+
+## Core Capabilities
+
+- **Mode A — Concept-to-Fab (Phases 0–5)**
+  - Product concept decomposition → `design_spec.json` & `design_lock.json` scaffolding (`init_project.py`)
+  - IPC-2221 trace/via sizing, crystal load-cap E12 matching, Buck/LDO feedback dividers & LED resistor sizing (`pcb_calc.py`)
+  - MCU pin-mux collision, 5V-tolerance & bus-completeness audit (`pinmux_audit.py`)
+  - Concurrent real-time JLCPCB SMT stock, Basic/Extended cost, alternative search & 1–100 pcs landed cost curves (`jlc_stock_check.py`, `bom_optimizer.py`)
+  - Clean A3/A4 editable schematic generation, 10-grid parity check (`verify_sch_grid.js`), high-res `renderRegion` PNG visual audit (`export_sch_audit.js`, `visual_png_audit.py`)
+  - 2/4-layer PCB placement, `ULTRA_FAST` 4L layer-swap workaround & uncut inner planes (`pcb_4layer_finalize.js`), Gerber/BOM/PnP export (`export_fab_bundle.js`)
+  - JLCPCB-ready `JLC_BOM.csv`, `JLC_CPL.csv`, `SMT_POLARITY_CHECKLIST.md`, tailored `bringup_checklist.md`, interactive HTML5 SVG Review Dashboard (`render_dashboard.py`), and SHA-256 signed release archiving (`release_pack.py`)
+
+- **Mode B — Surgical Incremental ECO (Phases E1–E5)**
+  - Persistent `design_lock.json` lifecycle (`lock_manager.py init` & audited `override`)
+  - Netlist blast-radius planner, lock-conflict detector & `apply_pcb_locks.js` config generator (`eco_planner.py plan`)
+  - Pre-`importChanges` schematic `Unique ID` guard preventing accidental PCB footprint deletion (`eco_planner.py check-uids`)
+  - Locked-copper incremental routing (`apply_pcb_locks.js` + `KEEP` mode)
+  - Full 13-gate before/after regression + automated remediation advice (`remediation_advisor.py`) + Markdown/HTML ECO report
+
+---
+
+## 13-Dimensional Closed-Loop Self-Check Engine (`scripts/run_gate.py`)
+
+| # | Gate | What It Catches |
+| ---: | --- | --- |
+| 1 | `jlc_stock_check` | Real-time JLC SMT stockout, pseudo `C99*` IDs, BOM budget overrun, ECO BOM cost delta |
+| 2 | `gerber_dfm_audit` | Missing Gerber layers, `.GKO` board dimension drift, `.DRL` micro-drill `< 0.15 mm`, stacked PnP overlaps, JLCPCB BOM/CPL emission |
+| 3 | `gerber_layer_audit` | RS-274X copper min aperture width, empty 4L `.G1`/`.G2` inner planes (`G36`), missing `.GTP`/`.GBP` paste flashes |
+| 4 | `netlist_audit` | Single-pin dangling nets, required bus pin counts, ECO locked-net pin loss |
+| 5 | `erc_topology_audit` | Shorted 2-pin passives, unbuffered power→GND LEDs, missing IC decoupling, missing I2C/SPI-CS/BOOT/NRST pullups, XTAL caps, USB-C dual-CC |
+| 6 | `dft_bringup_audit` | Trapped SWD/debug pins (unflashable board!), rail probeability, generates tailored `bringup_checklist.md` |
+| 7 | `pcb_layout_audit` | Decoupling cap-to-IC distance, XTAL-to-MCU distance, MLCC edge clearance, courtyard collisions, dual-side IC reflow |
+| 8 | `visual_png_audit` | Pure-stdlib PNG scanline inspector catching all-black/blank/low-res schematic & PCB renders |
+| 9 | `lock_diff_guard` | Unauthorized outline/stackup/inner-plane/locked-component `(x,y,layer,rot)`/net/budget drift |
+| 10 | `spec_budget_audit` | Power tree vs PPTC hold, regulator derating, LDO junction temp `T_j`, crystal `C_L`, 5V tolerance, ECO metric delta |
+| 11 | `pinmux_audit` | Duplicate MCU pin assignments, voltage-domain violations, incomplete I2C/SPI/USB/SWD buses |
+| 12 | `unique_id_guard` | Accidental schematic `Unique ID` mutation before `importChanges` (ECO mode) |
+| 13 | `cross_artifact_sync` | Stale/mixed-revision mismatches across `.net` ↔ `BOM.csv` ↔ `PnP.csv` |
+
+Every failure or warning automatically triggers deterministic CLI/API fix suggestions via `scripts/remediation_advisor.py`.
+
+---
+
+## Repository Structure
+
+```text
+eda-concept-to-fab/
+├── SKILL.md                             # Master Agent Skill orchestrator (Mode A & Mode B)
+├── references/
+│   ├── 00-command-cheatsheet.md         # Phase-indexed CLI quick-reference matrix
+│   ├── 01-spec-and-sourcing.md          # Concept decomposition & live JLC SMT sourcing
+│   ├── 02-schematic-rules.md            # A3/A4 clean schematic & 10-grid parity rules
+│   ├── 03-pcb-dfm-and-fab.md            # 2/4-layer PCB routing, ULTRA_FAST workaround & fab export
+│   ├── 04-incremental-eco.md            # Surgical ECO & Unique ID / lock regression workflow
+│   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
+│   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
+├── scripts/
+│   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
+│   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
+│   ├── run_gate.py                      # Unified 13-gate closed-loop runner & report generator
+│   ├── remediation_advisor.py           # Failure/warning-to-action self-healing engine
+│   ├── render_dashboard.py              # Zero-CDN interactive HTML5 + SVG placement dashboard
+│   ├── spec_budget_audit.py             # Power, LDO thermal Tj, crystal CL & ECO metric delta
+│   ├── pinmux_audit.py                  # MCU pin-mux & bus completeness verifier
+│   ├── pcb_calc.py                      # IPC-2221 trace/via, crystal, divider & LED calculator
+│   ├── jlc_stock_check.py               # Concurrent JLC SMT stock/price/search & BOM delta
+│   ├── bom_optimizer.py                 # 1–100 pcs cost curve, feeder-fee & substitute advisor
+│   ├── netlist_audit.py                 # Protel 2.0 netlist auditor & ECO diff guard
+│   ├── erc_topology_audit.py            # Real netlist circuit-topology ERC auditor
+│   ├── dft_bringup_audit.py             # DFT flashability auditor & bringup_checklist generator
+│   ├── gerber_dfm_audit.py              # Gerber GKO/DRL, BOM/PnP DFM & JLCPCB SMT exporter
+│   ├── gerber_layer_audit.py            # RS-274X copper aperture, inner-plane & paste auditor
+│   ├── pcb_layout_audit.py              # Physical decoupling/XTAL proximity & DFA auditor
+│   ├── visual_png_audit.py              # Pure-stdlib PNG render integrity & blank detector
+│   ├── lock_manager.py                  # design_lock.json bootstrap & audited ECO override
+│   ├── lock_diff_guard.py               # Enforces design_lock.json invariants
+│   ├── eco_planner.py                   # ECO blast-radius planner & Unique ID guard
+│   ├── release_pack.py                  # SHA-256 signed factory release archive pack/verify
+│   ├── self_test.py                     # Standalone zero-dependency regression test suite
+│   └── eda/                             # Ready-to-run lceda-pro invoke JS bridge scripts
+│       ├── verify_sch_grid.js
+│       ├── export_sch_audit.js
+│       ├── snapshot_pcb.js
+│       ├── apply_pcb_locks.js
+│       ├── pcb_4layer_finalize.js
+│       └── export_fab_bundle.js
+├── resources/
+│   ├── design_spec.template.json
+│   ├── design_lock.template.json
+│   └── eco_report.template.md
+└── examples/
+    └── prompt-badge-walkthrough.md      # Real 4L 296-part Mode A + V2->V2.1 ECO walkthrough
+```
+
+---
+
+## Installation
+
+### Antigravity (Global Auto-Discovery)
+```bash
+git clone https://github.com/Reagan17-hub/doraemon.git ~/.gemini/config/skills/eda-concept-to-fab
+```
+
+### Windows PowerShell
+```powershell
+git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini\config\skills\eda-concept-to-fab"
+```
+
+---
+
+## Requirements
+
+- **Python 3.10+** (100% Python standard library — zero `pip install` needed)
+- **JLCEDA Pro / EasyEDA Pro Desktop Client** with `lceda-pro` / `easyeda-pro` CLI enabled (for live EDA execution)
+- Optional: **Node.js** (used by `self_test.py` to syntax-check `scripts/eda/*.js` via `node --check`)
+
+---
+
+## Verification
+
+Run the built-in self-test harness (runs completely offline in ~3 seconds; pass `--online` to also verify live JLCPCB SMT API lookups):
+
+```bash
+python scripts/self_test.py
+python scripts/self_test.py --online
+```
+
+---
+
+## License
+
+[MIT](./LICENSE)

@@ -1,0 +1,596 @@
+#!/usr/bin/env python3
+"""
+self_test.py - Standalone regression test harness for the `eda-concept-to-fab` skill.
+
+Runs completely offline in < 2 seconds using temporary synthetic fixtures (zero workspace clutter).
+Pass `--online` to additionally verify live JLC SMT API queries and alternative part search.
+
+Usage:
+  python scripts/self_test.py
+  python scripts/self_test.py --online
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zipfile
+import zlib
+from pathlib import Path
+
+SKILL_DIR = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = SKILL_DIR / "scripts"
+
+
+def run_cmd(label: str, cmd: list[str], expect_rc: int = 0) -> subprocess.CompletedProcess:
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    if p.returncode != expect_rc:
+        print(f"[FAIL] {label}: exit {p.returncode}, expected {expect_rc}")
+        if p.stdout:
+            print("  STDOUT:", p.stdout.strip())
+        if p.stderr:
+            print("  STDERR:", p.stderr.strip())
+        raise AssertionError(label)
+    print(f"[PASS] {label}")
+    return p
+
+
+def check_docs_and_js(tmp: Path) -> None:
+    # 1. SKILL.md YAML frontmatter + relative links across SKILL.md and references/*.md
+    skill_md = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    assert skill_md.startswith("---\n"), "SKILL.md missing YAML frontmatter"
+    fm = skill_md.split("---", 2)[1]
+    assert "name: eda-concept-to-fab" in fm and "description:" in fm, "Invalid SKILL.md frontmatter"
+
+    md_files = [
+        SKILL_DIR / "SKILL.md",
+        *sorted((SKILL_DIR / "references").glob("*.md")),
+        *sorted((SKILL_DIR / "examples").glob("*.md")),
+    ]
+    checked_links = 0
+    for md in md_files:
+        txt = md.read_text(encoding="utf-8")
+        for target in re.findall(r"\]\(([^)]+)\)", txt):
+            if target.startswith(("http://", "https://", "file://", "#")):
+                continue
+            resolved = (md.parent / target).resolve()
+            assert resolved.exists(), f"Broken relative link in {md.name}: {target}"
+            checked_links += 1
+    print(f"[PASS] Markdown frontmatter & {checked_links} relative links across {len(md_files)} docs")
+
+    # 2. JSON templates
+    for jp in sorted((SKILL_DIR / "resources").glob("*.json")):
+        json.loads(jp.read_text(encoding="utf-8"))
+    print("[PASS] JSON templates parse cleanly")
+
+    # 3. JS bridges syntax check
+    node = shutil.which("node")
+    js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
+    assert len(js_files) >= 6, f"Expected >= 6 JS bridge files, found {len(js_files)}"
+    for js in js_files:
+        src = js.read_text(encoding="utf-8")
+        if node:
+            chk = tmp / f"_chk_{js.name}"
+            chk.write_text(f"async function __eda_entry__(eda) {{\n{src}\n}}\n", encoding="utf-8")
+            run_cmd(f"JS syntax (node --check): {js.name}", [node, "--check", str(chk)], 0)
+        else:
+            assert "return" in src and src.count("{") == src.count("}"), f"JS check failed: {js.name}"
+            print(f"[PASS] JS syntax (brace check): {js.name}")
+
+    # 4. Every Python CLI script cleanly responds to --help
+    for py in sorted(SCRIPTS_DIR.glob("*.py")):
+        run_cmd(f"CLI --help: {py.name}", [sys.executable, str(py), "--help"], 0)
+
+
+def make_synthetic_fab_fixtures(tmp: Path, drill_mm: float = 0.30, overlap: bool = False, extra_comp: bool = False) -> tuple[Path, Path, Path]:
+    g_zip = tmp / f"board_{drill_mm}_{overlap}_{extra_comp}.zip"
+    gko = "%MOMM*%\n%FSLAX34Y34*%\nG04 Outline 96.5x49.5mm*\nX000000Y000000D02*\nX965000Y000000D01*\nX965000Y495000D01*\nX000000Y495000D01*\nX000000Y000000D01*\nM02*\n"
+    drl = f"M48\nMETRIC,TZ\nT01C{drill_mm:.4f}\n%\nT01\nX10000Y10000\nX20000Y20000\nM30\n"
+    copper_sig = "%MOMM*%\n%ADD10C,0.2032*%\nD10*\nX10000Y10000D02*\nX20000Y10000D01*\nM02*\n"
+    copper_plane = "%MOMM*%\n%ADD10C,0.2540*%\nG36*\nX5000Y5000D02*\nX90000Y5000D01*\nG37*\nM02*\n"
+    paste_layer = "%MOMM*%\n%ADD10R,0.6X0.5*%\nD10*\nX10000Y10000D03*\nM02*\n"
+    with zipfile.ZipFile(g_zip, "w") as zf:
+        for ext in ("GTL", "GBL"):
+            zf.writestr(f"Gerber_{ext}.{ext}", copper_sig)
+        for ext in ("G1", "G2"):
+            zf.writestr(f"Gerber_{ext}.{ext}", copper_plane)
+        for ext in ("GTP", "GBP"):
+            zf.writestr(f"Gerber_{ext}.{ext}", paste_layer)
+        for ext in ("GTS", "GBS", "GTO", "GBO"):
+            zf.writestr(f"Gerber_{ext}.{ext}", "G04 mask/silk*\nM02*\n")
+        zf.writestr("Gerber_BoardOutlineLayer.GKO", gko)
+        zf.writestr("Drill_PTH_Through.DRL", drl)
+
+    bom = tmp / f"bom_{overlap}_{extra_comp}.csv"
+    bom_rows = "Designator,Supplier Part,Quantity\nU1,C3001172,1\nR1,C25744,1\nC1,C307331,1\n"
+    if extra_comp:
+        bom_rows += "BZ1,C264407,1\n"
+    bom.write_text(bom_rows, encoding="utf-8")
+
+    pnp = tmp / f"pnp_{overlap}_{extra_comp}.csv"
+    c1_xy = "48.25,45.60" if overlap else "10.00,10.00"
+    pnp_rows = f"Designator,Layer,Mid X,Mid Y,Rotation\nU1,B,48.25,45.60,0\nR1,B,20.00,20.00,90\nC1,{'B' if overlap else 'T'},{c1_xy},0\n"
+    if extra_comp:
+        pnp_rows += "BZ1,B,30.00,30.00,0\n"
+    pnp.write_text(pnp_rows, encoding="utf-8")
+    return g_zip, bom, pnp
+
+
+def run_offline_suite(tmp: Path) -> None:
+    # 1. lock_manager init -> lock_diff_guard PASS -> drift FAIL -> lock_manager override -> PASS
+    snap_v1 = {
+        "board_outline": {"width_mm": 96.5, "height_mm": 49.5},
+        "stackup": {"copper_layers": 4, "inner_planes": {"In1": "GND", "In2": "5V"}, "inner_signal_track_count": 0},
+        "components": [
+            {"designator": "J1", "layer": 2, "x_mm": 48.25, "y_mm": 45.6, "rotation": 0},
+            {"designator": "D1", "layer": 1, "x_mm": 10.0, "y_mm": 10.0, "rotation": 90},
+            {"designator": "R1", "layer": 2, "x_mm": 20.0, "y_mm": 20.0, "rotation": 0},
+        ],
+        "nets": ["5V", "3V3", "GND", "USB_DP", "USB_DM", "SWDIO", "SWCLK"],
+        "metrics": {"bom_cost_usd": 12.5, "peak_5v_ma": 500, "peak_3v3_ma": 150},
+    }
+    snap_v1_p = tmp / "snap_v1.json"
+    snap_v1_p.write_text(json.dumps(snap_v1, indent=2), encoding="utf-8")
+    lock_p = tmp / "design_lock.json"
+    spec_tpl = SKILL_DIR / "resources" / "design_spec.template.json"
+
+    run_cmd(
+        "lock_manager.py init",
+        [
+            sys.executable, str(SCRIPTS_DIR / "lock_manager.py"), "init",
+            "--snapshot", str(snap_v1_p), "--spec", str(spec_tpl),
+            "--lock-components", "J1", "--lock-prefix", "D", "--out", str(lock_p),
+        ],
+        0,
+    )
+    run_cmd(
+        "lock_diff_guard.py PASS on baseline",
+        [sys.executable, str(SCRIPTS_DIR / "lock_diff_guard.py"), "--lock", str(lock_p), "--snapshot", str(snap_v1_p)],
+        0,
+    )
+
+    # Move J1 -> must FAIL until explicit override
+    snap_v2 = json.loads(json.dumps(snap_v1))
+    snap_v2["components"][0]["x_mm"] = 12.0
+    snap_v2["components"][0]["rotation"] = 90
+    snap_v2_p = tmp / "snap_v2.json"
+    snap_v2_p.write_text(json.dumps(snap_v2, indent=2), encoding="utf-8")
+    run_cmd(
+        "lock_diff_guard.py FAIL on unauthorized J1 move",
+        [sys.executable, str(SCRIPTS_DIR / "lock_diff_guard.py"), "--lock", str(lock_p), "--snapshot", str(snap_v2_p)],
+        1,
+    )
+    run_cmd(
+        "lock_manager.py override (authorized J1 relocate + re-lock)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "lock_manager.py"), "override",
+            "--lock", str(lock_p), "--rev", "1.1.0", "--summary", "Relocate J1 to left edge",
+            "--unlock-component", "J1", "--refresh-from", str(snap_v2_p),
+        ],
+        0,
+    )
+    run_cmd(
+        "lock_diff_guard.py PASS after audited override",
+        [sys.executable, str(SCRIPTS_DIR / "lock_diff_guard.py"), "--lock", str(lock_p), "--snapshot", str(snap_v2_p)],
+        0,
+    )
+
+    # 2. netlist_audit.py & erc_topology_audit.py (Protel 2.0 KV format + ECO diff + ERC PASS/FAIL)
+    net_before = tmp / "before.net"
+    net_before.write_text(
+        "PROTEL NETLIST 2.0\n"
+        "[\nDESIGNATOR\nU1\nFOOTPRINT\nLQFP48\nPARTTYPE\nMCU\nSupplier Part\nC3001172\n]\n"
+        "[\nDESIGNATOR\nR1\nFOOTPRINT\n0402\nPARTTYPE\n10K\nSupplier Part\nC25744\n]\n"
+        "[\nDESIGNATOR\nC1\nFOOTPRINT\n0402\nPARTTYPE\n100nF\nSupplier Part\nC307331\n]\n"
+        "(\n3V3\nU1-1 X Passive\nR1-1 X Passive\nC1-1 X Passive\n)\n"
+        "(\nGND\nU1-2 X Passive\nR1-2 X Passive\nC1-2 X Passive\n)\n",
+        encoding="utf-8",
+    )
+    net_after = tmp / "after.net"
+    net_after.write_text(
+        net_before.read_text(encoding="utf-8")
+        + "[\nDESIGNATOR\nBZ1\nFOOTPRINT\nBUZZ\nPARTTYPE\nMLT\nSupplier Part\nC99999\n]\n"
+        + "(\nBUZZ_PWM\nU1-5 X Passive\nBZ1-1 X Passive\n)\n",
+        encoding="utf-8",
+    )
+    run_cmd(
+        "netlist_audit.py ECO PASS",
+        [
+            sys.executable, str(SCRIPTS_DIR / "netlist_audit.py"),
+            "--before", str(net_before), "--after", str(net_after), "--locked-net", "3V3", "GND",
+        ],
+        0,
+    )
+    net_broken = tmp / "broken.net"
+    net_broken.write_text(net_before.read_text(encoding="utf-8").replace("R1-1 X Passive\n", ""), encoding="utf-8")
+    run_cmd(
+        "netlist_audit.py FAIL (single-pin + locked-net loss)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "netlist_audit.py"),
+            "--before", str(net_before), "--after", str(net_broken), "--locked-net", "3V3",
+        ],
+        1,
+    )
+    run_cmd(
+        "erc_topology_audit.py PASS",
+        [sys.executable, str(SCRIPTS_DIR / "erc_topology_audit.py"), "--net", str(net_before)],
+        0,
+    )
+    net_erc_bad = tmp / "erc_bad.net"
+    net_erc_bad.write_text(
+        "PROTEL NETLIST 2.0\n"
+        "[\nDESIGNATOR\nU1\nFOOTPRINT\nLQFP48\nPARTTYPE\nMCU\n]\n"
+        "[\nDESIGNATOR\nR9\nFOOTPRINT\n0402\nPARTTYPE\n10K\n]\n"
+        "(\n3V3\nU1-1 X Passive\nR9-1 X Passive\nR9-2 X Passive\n)\n"
+        "(\nI2C1_SCL\nU1-2 X Passive\nU1-3 X Passive\n)\n",
+        encoding="utf-8",
+    )
+    run_cmd(
+        "erc_topology_audit.py FAIL (shorted R9 + no decoupling + no I2C pullup)",
+        [sys.executable, str(SCRIPTS_DIR / "erc_topology_audit.py"), "--net", str(net_erc_bad)],
+        1,
+    )
+
+    # 3. gerber_dfm_audit.py (PASS + --emit-jlc-dir, stacked PnP FAIL, micro-drill FAIL)
+    g_ok, bom_ok, pnp_ok = make_synthetic_fab_fixtures(tmp, drill_mm=0.30, overlap=False)
+    jlc_out = tmp / "jlc_smt"
+    run_cmd(
+        "gerber_dfm_audit.py PASS (4L + 96.5x49.5 + 0.30mm drill + JLC SMT emit)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "gerber_dfm_audit.py"),
+            "--gerber", str(g_ok), "--bom", str(bom_ok), "--pnp", str(pnp_ok),
+            "--layers", "4", "--width-mm", "96.5", "--height-mm", "49.5",
+            "--emit-jlc-dir", str(jlc_out),
+        ],
+        0,
+    )
+    assert (jlc_out / "JLC_BOM.csv").exists() and (jlc_out / "JLC_CPL.csv").exists()
+    assert "C3001172" in (jlc_out / "SMT_POLARITY_CHECKLIST.md").read_text(encoding="utf-8")
+
+    # 3a2. gerber_layer_audit.py (PASS + empty inner plane / missing paste FAIL) & dft_bringup_audit.py
+    run_cmd(
+        "gerber_layer_audit.py PASS (RS-274X copper/pours/paste)",
+        [sys.executable, str(SCRIPTS_DIR / "gerber_layer_audit.py"), "--gerber", str(g_ok), "--layers", "4", "--pnp", str(pnp_ok)],
+        0,
+    )
+    bad_g_zip = tmp / "bad_layers.zip"
+    with zipfile.ZipFile(bad_g_zip, "w") as zf:
+        zf.writestr("Gerber_GTL.GTL", "%MOMM*%\n%ADD10C,0.0500*%\nX0Y0D01*\nM02*\n")  # 0.05mm < 0.0889mm
+        zf.writestr("Gerber_GBL.GBL", "%MOMM*%\n%ADD10C,0.2000*%\nX0Y0D01*\nM02*\n")
+        zf.writestr("Gerber_G1.G1", "%MOMM*%\nM02*\n")  # empty inner plane
+        zf.writestr("Gerber_G2.G2", "%MOMM*%\nM02*\n")
+    run_cmd(
+        "gerber_layer_audit.py FAIL (0.05mm trace + empty G1/G2 + missing GTP/GBP)",
+        [sys.executable, str(SCRIPTS_DIR / "gerber_layer_audit.py"), "--gerber", str(bad_g_zip), "--layers", "4", "--pnp", str(pnp_ok)],
+        1,
+    )
+
+    net_swd_trapped = tmp / "swd_trapped.net"
+    net_swd_trapped.write_text(
+        net_before.read_text(encoding="utf-8")
+        + "(\nSWDIO\nU1-34 X Passive\nR1-1 X Passive\n)\n(\nSWCLK\nU1-37 X Passive\nR1-2 X Passive\n)\n",
+        encoding="utf-8",
+    )
+    run_cmd(
+        "dft_bringup_audit.py FAIL (SWD trapped without header/TP)",
+        [sys.executable, str(SCRIPTS_DIR / "dft_bringup_audit.py"), "--net", str(net_swd_trapped)],
+        1,
+    )
+    bringup_md = tmp / "bringup.md"
+    run_cmd(
+        "dft_bringup_audit.py PASS + bringup_checklist.md",
+        [sys.executable, str(SCRIPTS_DIR / "dft_bringup_audit.py"), "--net", str(net_before), "--write-checklist", str(bringup_md)],
+        0,
+    )
+    assert bringup_md.exists() and "Step 1" in bringup_md.read_text(encoding="utf-8")
+    g_ov, bom_ov, pnp_ov = make_synthetic_fab_fixtures(tmp, drill_mm=0.30, overlap=True)
+    run_cmd(
+        "gerber_dfm_audit.py FAIL (stacked PnP coordinates)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "gerber_dfm_audit.py"),
+            "--gerber", str(g_ov), "--bom", str(bom_ov), "--pnp", str(pnp_ov), "--layers", "4",
+        ],
+        1,
+    )
+    g_micro, bom_m, pnp_m = make_synthetic_fab_fixtures(tmp, drill_mm=0.10, overlap=False)
+    run_cmd(
+        "gerber_dfm_audit.py FAIL (0.10mm micro-drill < 0.15mm)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "gerber_dfm_audit.py"),
+            "--gerber", str(g_micro), "--bom", str(bom_m), "--pnp", str(pnp_m), "--layers", "4",
+        ],
+        1,
+    )
+
+    # 3b. pcb_layout_audit.py (PASS + courtyard collision FAIL) & visual_png_audit.py (PASS + black PNG FAIL)
+    run_cmd(
+        "pcb_layout_audit.py PASS",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_layout_audit.py"), "--pnp", str(pnp_ok), "--net", str(net_before), "--gerber", str(g_ok)],
+        0,
+    )
+    run_cmd(
+        "pcb_layout_audit.py FAIL (same-layer courtyard collision)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_layout_audit.py"), "--pnp", str(pnp_ov), "--gerber", str(g_ov)],
+        1,
+    )
+
+    def _write_png(path: Path, w: int, h: int, blank: bool) -> None:
+        def _chunk(tag: bytes, payload: bytes) -> bytes:
+            return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", zlib.crc32(tag + payload) & 0xFFFFFFFF)
+        rows = bytearray()
+        for y in range(h):
+            rows.append(0)
+            if blank:
+                rows.extend(b"\x00\x00\x00" * w)
+            else:
+                # White canvas with dark blue circuit band across middle 20%
+                px = b"\x10\x40\x90" if (h // 3 <= y <= h // 2) else b"\xff\xff\xff"
+                rows.extend(px * w)
+        ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+        raw = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(bytes(rows))) + _chunk(b"IEND", b"")
+        path.write_bytes(raw)
+
+    good_png = tmp / "good_sch.png"
+    black_png = tmp / "black_sch.png"
+    _write_png(good_png, 800, 500, blank=False)
+    _write_png(black_png, 800, 500, blank=True)
+    run_cmd("visual_png_audit.py PASS (non-blank 800x500 PNG)", [sys.executable, str(SCRIPTS_DIR / "visual_png_audit.py"), "--images", str(good_png)], 0)
+    run_cmd("visual_png_audit.py FAIL (all-black PNG detected)", [sys.executable, str(SCRIPTS_DIR / "visual_png_audit.py"), "--images", str(black_png)], 1)
+
+    # 4. spec_budget_audit.py & pinmux_audit.py (PASS + FAIL)
+    run_cmd(
+        "spec_budget_audit.py PASS",
+        [sys.executable, str(SCRIPTS_DIR / "spec_budget_audit.py"), "--spec", str(spec_tpl), "--bom-cost", "12.5"],
+        0,
+    )
+    run_cmd(
+        "pinmux_audit.py PASS (design_spec.template.json)",
+        [sys.executable, str(SCRIPTS_DIR / "pinmux_audit.py"), "--spec", str(spec_tpl)],
+        0,
+    )
+    bad_pm = json.loads(spec_tpl.read_text(encoding="utf-8"))
+    bad_pm["pin_allocation"]["pins"].append(
+        {"mcu_pin": "PB6", "net": "BAD_CONFLICT", "bus": "I2C2", "role": "SCL", "bus_v": 5.0, "ft_5v": False}
+    )
+    bad_pm_p = tmp / "bad_pinmux.json"
+    bad_pm_p.write_text(json.dumps(bad_pm, indent=2), encoding="utf-8")
+    run_cmd(
+        "pinmux_audit.py FAIL (duplicate PB6 + non-5V-tolerant + incomplete I2C2)",
+        [sys.executable, str(SCRIPTS_DIR / "pinmux_audit.py"), "--spec", str(bad_pm_p)],
+        1,
+    )
+
+    # 5. eco_planner.py (plan PASS + lock conflict + check-uids PASS/FAIL)
+    run_cmd(
+        "eco_planner.py plan CLEAN (unlocked R1 + new BZ1)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "eco_planner.py"), "plan",
+            "--net", str(net_before), "--lock", str(lock_p),
+            "--touch-components", "R1", "--add-components", "BZ1", "--add-nets", "BUZZ_PWM",
+        ],
+        0,
+    )
+    run_cmd(
+        "eco_planner.py plan CONFLICT (locked J1 touched -> exit 2)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "eco_planner.py"), "plan",
+            "--net", str(net_before), "--lock", str(lock_p), "--touch-components", "J1",
+        ],
+        2,
+    )
+
+    man_before = tmp / "before_manifest.json"
+    man_after_ok = tmp / "after_manifest_ok.json"
+    man_after_bad = tmp / "after_manifest_bad.json"
+    man_before.write_text(json.dumps({"components": [
+        {"designator": "U1", "uniqueId": "gge100"},
+        {"designator": "R1", "uniqueId": "gge101"},
+    ]}), encoding="utf-8")
+    man_after_ok.write_text(json.dumps({"components": [
+        {"designator": "U1", "uniqueId": "gge100"},
+        {"designator": "R1", "uniqueId": "gge101"},
+        {"designator": "BZ1", "uniqueId": "gge200"},
+    ]}), encoding="utf-8")
+    man_after_bad.write_text(json.dumps({"components": [
+        {"designator": "U1", "uniqueId": "gge999"},
+        {"designator": "R1", "uniqueId": "gge101"},
+    ]}), encoding="utf-8")
+    run_cmd(
+        "eco_planner.py check-uids PASS",
+        [sys.executable, str(SCRIPTS_DIR / "eco_planner.py"), "check-uids", "--before", str(man_before), "--after", str(man_after_ok)],
+        0,
+    )
+    run_cmd(
+        "eco_planner.py check-uids FAIL (U1 mutated Unique ID)",
+        [sys.executable, str(SCRIPTS_DIR / "eco_planner.py"), "check-uids", "--before", str(man_before), "--after", str(man_after_bad)],
+        1,
+    )
+
+    # 6. pcb_calc.py (IPC-2221 trace, crystal, divider, LED)
+    run_cmd("pcb_calc.py trace (1.5A external)", [sys.executable, str(SCRIPTS_DIR / "pcb_calc.py"), "trace", "--amps", "1.5"], 0)
+    run_cmd("pcb_calc.py crystal (20pF, 4pF stray)", [sys.executable, str(SCRIPTS_DIR / "pcb_calc.py"), "crystal", "--cl-pf", "20", "--stray-pf", "4"], 0)
+    run_cmd("pcb_calc.py divider (0.6V -> 3.3V)", [sys.executable, str(SCRIPTS_DIR / "pcb_calc.py"), "divider", "--vref", "0.6", "--vout", "3.3"], 0)
+    run_cmd("pcb_calc.py led (5V, 2V, 10mA)", [sys.executable, str(SCRIPTS_DIR / "pcb_calc.py"), "led", "--vsup", "5.0", "--vf", "2.0", "--ma", "10"], 0)
+
+    # 7. eda_invoke.py (dry-run config injection for JS bridges)
+    run_cmd(
+        "eda_invoke.py run --dry-run (config injection into export_fab_bundle.js)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "eda_invoke.py"), "run",
+            "--script", str(SCRIPTS_DIR / "eda" / "export_fab_bundle.js"),
+            "--config-var", "__FAB_CFG__", "--config-json", '{"prefix":"SelfTest"}',
+            "--dry-run", "--json",
+        ],
+        0,
+    )
+
+    # 8. init_project.py workspace scaffolder
+    ws_dir = tmp / "scaffolded_proj"
+    run_cmd(
+        "init_project.py scaffold workspace",
+        [
+            sys.executable, str(SCRIPTS_DIR / "init_project.py"),
+            "--out-dir", str(ws_dir), "--name", "Demo Sensor", "--concept", "USB-C sensor",
+            "--width-mm", "70", "--height-mm", "50", "--layers", "4", "--max-bom-usd", "12",
+        ],
+        0,
+    )
+    assert (ws_dir / "design_spec.json").exists() and (ws_dir / "design_lock.json").exists() and (ws_dir / "jlc_smt").is_dir()
+
+    # 9. run_gate.py unified FAB + ECO (with Unique ID guard, JLC SMT emit, report & HTML SVG dashboard) + --unpack-bundle
+    fab_md = tmp / "fab_report.md"
+    fab_html = tmp / "fab_dashboard.html"
+    run_cmd(
+        "run_gate.py unified FAB PASS (with --emit-jlc-dir, --write-report & --write-html)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "run_gate.py"),
+            "--mode", "fab", "--title", "SelfTest Fab", "--skip-online-stock",
+            "--spec", str(spec_tpl),
+            "--lock", str(lock_p), "--snapshot", str(snap_v2_p),
+            "--net", str(net_before),
+            "--gerber", str(g_ok), "--bom", str(bom_ok), "--pnp", str(pnp_ok),
+            "--emit-jlc-dir", str(tmp / "gate_jlc"),
+            "--write-report", str(fab_md),
+            "--write-html", str(fab_html),
+        ],
+        0,
+    )
+    assert fab_md.exists() and "Manufacturing Readiness" in fab_md.read_text(encoding="utf-8")
+    assert fab_html.exists() and "<svg id=\"pcb-svg\"" in fab_html.read_text(encoding="utf-8")
+    assert (tmp / "gate_jlc" / "JLC_BOM.csv").exists()
+
+    g_after, bom_after, pnp_after = make_synthetic_fab_fixtures(tmp, drill_mm=0.30, overlap=False, extra_comp=True)
+    eco_md = tmp / "eco_report.md"
+    run_cmd(
+        "run_gate.py unified ECO PASS (all offline gates incl. Unique ID & cross_artifact_sync)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "run_gate.py"),
+            "--mode", "eco", "--title", "SelfTest ECO", "--skip-online-stock",
+            "--spec", str(spec_tpl), "--before-spec", str(spec_tpl),
+            "--lock", str(lock_p), "--snapshot", str(snap_v2_p),
+            "--net", str(net_after), "--before-net", str(net_before),
+            "--before-manifest", str(man_before), "--after-manifest", str(man_after_ok),
+            "--gerber", str(g_after), "--bom", str(bom_after), "--pnp", str(pnp_after),
+            "--images", str(good_png),
+            "--write-eco-report", str(eco_md),
+        ],
+        0,
+    )
+    assert eco_md.exists() and "unique_id_guard" in eco_md.read_text(encoding="utf-8")
+
+    # Stale artifact test: 4-part net_after paired with 3-part bom_ok -> cross_artifact_sync MUST FAIL + emit remediation
+    p_stale = run_cmd(
+        "run_gate.py FAIL (cross_artifact_sync detects stale BOM vs netlist + emits remediation)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "run_gate.py"),
+            "--mode", "fab", "--skip-online-stock", "--json",
+            "--net", str(net_after),
+            "--gerber", str(g_ok), "--bom", str(bom_ok), "--pnp", str(pnp_ok),
+        ],
+        1,
+    )
+    stale_json = json.loads(p_stale.stdout)
+    assert any(a["category"] == "Cross-Artifact Sync" for a in stale_json.get("remediationActions", [])), "Missing Cross-Artifact Sync remediation"
+
+    stale_file = tmp / "stale_gate.json"
+    stale_file.write_text(p_stale.stdout, encoding="utf-8")
+    run_cmd(
+        "remediation_advisor.py CLI on failing gate JSON",
+        [sys.executable, str(SCRIPTS_DIR / "remediation_advisor.py"), "--gate-json", str(stale_file)],
+        0,
+    )
+
+    # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
+    mock_stock = tmp / "mock_stock.json"
+    mock_stock.write_text(json.dumps({
+        "ok": True, "singleBoardBomUsd": 10.0, "basicPartTypes": 2, "extendedPartTypes": 2,
+        "items": [
+            {"code": "C25744", "qty": 5, "stock": 100000, "libraryType": "base", "model": "10K", "package": "0402", "status": "OK", "lineCostUsd": 0.01},
+            {"code": "C3001172", "qty": 1, "stock": 5000, "libraryType": "expand", "model": "CH32V203", "package": "LQFP-48", "status": "OK", "lineCostUsd": 1.0},
+        ],
+    }), encoding="utf-8")
+    run_cmd(
+        "bom_optimizer.py offline cost-curve PASS",
+        [sys.executable, str(SCRIPTS_DIR / "bom_optimizer.py"), "--stock-json", str(mock_stock), "--boards", "5"],
+        0,
+    )
+
+    rel_zip = tmp / "demo_v1.0.0_release.zip"
+    run_cmd(
+        "release_pack.py pack",
+        [
+            sys.executable, str(SCRIPTS_DIR / "release_pack.py"), "pack",
+            "--name", "demo-board", "--rev", "1.0.0", "--out", str(rel_zip),
+            "--files", str(g_ok), str(bom_ok), str(lock_p), str(fab_md), str(fab_html),
+            "--dirs", str(tmp / "gate_jlc"),
+        ],
+        0,
+    )
+    run_cmd(
+        "release_pack.py verify PASS",
+        [sys.executable, str(SCRIPTS_DIR / "release_pack.py"), "verify", "--archive", str(rel_zip)],
+        0,
+    )
+    # Tamper with one file in a copy of the archive -> must FAIL SHA-256 check
+    tampered_zip = tmp / "tampered.zip"
+    with zipfile.ZipFile(rel_zip, "r") as zin, zipfile.ZipFile(tampered_zip, "w") as zout:
+        for info in zin.infolist():
+            data = zin.read(info.filename)
+            if info.filename.endswith("fab_report.md"):
+                data += b"\nTAMPERED\n"
+            zout.writestr(info, data)
+    run_cmd(
+        "release_pack.py verify FAIL (SHA-256 tamper detected)",
+        [sys.executable, str(SCRIPTS_DIR / "release_pack.py"), "verify", "--archive", str(tampered_zip)],
+        1,
+    )
+
+    bundle = tmp / "bundle.json"
+    bundle.write_text(
+        json.dumps({"value": {"files": {"a.bin": {"encoding": "base64", "data": base64.b64encode(b"OK").decode()}}}}),
+        encoding="utf-8",
+    )
+    run_cmd(
+        "run_gate.py --unpack-bundle",
+        [sys.executable, str(SCRIPTS_DIR / "run_gate.py"), "--unpack-bundle", str(bundle), "--out-dir", str(tmp / "out")],
+        0,
+    )
+    assert (tmp / "out" / "a.bin").read_bytes() == b"OK"
+
+
+def run_online_suite() -> None:
+    run_cmd(
+        "jlc_stock_check.py LIVE strict-stock PASS (Basic passives)",
+        [sys.executable, str(SCRIPTS_DIR / "jlc_stock_check.py"), "--parts", "C25744:5", "C307331:10", "--strict-stock"],
+        0,
+    )
+    run_cmd(
+        "jlc_stock_check.py LIVE --search Basic resistors",
+        [sys.executable, str(SCRIPTS_DIR / "jlc_stock_check.py"), "--search", "10k 0402", "--basic-only", "--limit", "3"],
+        0,
+    )
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Self-test suite for eda-concept-to-fab skill")
+    ap.add_argument("--online", action="store_true", help="Also test live JLCPCB SMT API queries")
+    args = ap.parse_args()
+
+    with tempfile.TemporaryDirectory(prefix="eda_skill_test_") as td:
+        tmp = Path(td)
+        check_docs_and_js(tmp)
+        run_offline_suite(tmp)
+    if args.online:
+        run_online_suite()
+    print("=== ALL SKILL SELF-TESTS PASSED ===")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

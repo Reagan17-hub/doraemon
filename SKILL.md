@@ -1,0 +1,171 @@
+---
+name: eda-concept-to-fab
+description: >-
+  End-to-end hardware engineering and incremental ECO skill driven by EasyEDA Pro / JLCEDA Pro CLI (`lceda-pro` / `easyeda-pro`).
+  Use when the user starts from a one-sentence product idea to decompose functional specs, component selection (LCSC / JLC SMT stock & BOM cost), mechanical and stackup constraints, and generate editable schematics, PCB, BOM, Pick-and-Place, and Gerber manufacturing files; OR when the user requests incremental revisions / feature additions / BOM swaps (ECO) on an existing EDA project while strictly preserving locked constraints and running closed-loop electrical (DRC/netlist), DFM, and key-metric regression verification.
+---
+
+# EDA Concept-to-Fab & Incremental ECO Skill
+
+Turn a product concept into a verified, manufacturable PCB project in EasyEDA Pro / JLCEDA Pro (`lceda-pro`), and execute surgical incremental revisions (ECO) on existing projects without breaking locked constraints.
+
+## Core Principles & Hard Gates
+
+1. **Authoritative CLI Discovery**: Never guess API signatures. Always verify installed client behavior with `lceda-pro --help` and `lceda-pro doc api --class-name <Class> [--method-name <Method>]`.
+2. **PowerShell Output Rule (Windows)**: Direct capture (`$x = & lceda-pro ...` or `> out.txt`) yields empty stdout on Windows GUI binaries. Prefer [scripts/eda_invoke.py](./scripts/eda_invoke.py) (which captures stdout reliably cross-platform, injects JS configs, saves evidence, and unpacks bundles automatically), or pipe direct PowerShell commands through `| Out-String`.
+3. **Zero Silent Failures**: Inspect the top-level JSON `ok` field on every command, inspect `value` on every `invoke`, persist step JSON evidence under `<work>/evidence/`, and verify all output files on disk.
+4. **Mandatory Visual Self-Audit**: Never declare a schematic or PCB complete on DRC alone. Render every schematic page with `SCH_Document.renderRegion` and the PCB with `DMT_EditorControl.getCurrentRenderedAreaImage`, and inspect every image before proceeding.
+5. **Constraint Lock Discipline**: Every project maintains a persistent `design_lock.json` recording locked board outline, stackup, mounting/interface coordinates, power/cost budgets, and locked primitives. Incremental revisions MUST pass `scripts/lock_diff_guard.py`.
+6. **Session & Order Safety**: Close every CLI-created session with `session close --session <id> --destroy`. **Never** close or abort a user-opened session (`origin: "user"`). For ordering (`getPcbOrderUrl`), return the URL and wait for explicit user confirmation before opening it.
+
+---
+
+## Mode Selection
+
+Determine the operating mode on Turn 1:
+
+- **Mode A — End-to-End Creation (`Concept → Fab`)**: User describes a new hardware product / board idea from scratch. Follow **Workflow A (Phases 0–5)**.
+- **Mode B — Incremental Revision (`ECO on Existing Project`)**: User adds features, changes specs/parts/interfaces, or modifies an existing design. Follow **Workflow B (Phases E1–E5)**.
+
+---
+
+## Workflow A: Concept-to-Fab (End-to-End)
+
+### Phase 0 — Environment & User Confirmation
+1. Run `python scripts/eda_invoke.py preflight --save-evidence <work>/evidence/preflight.json` (which executes `doctor`, `mode query`, and `session list` in one call).
+   - If `connected: false`, ask the user to launch the desktop client (online browser edition is unsupported).
+   - Note client mode (`half_offline` supports local `.eprj3` folders; `ONLINE` saves to cloud and supports `toB64` local file export; do not call `getProjectsPaths()` in `ONLINE` mode).
+   - **Cloud single-window lock**: In `ONLINE` mode, do not open the same cloud project in two windows simultaneously; if the target project is already open in the user's window, either operate in that active session (without closing it) or create a clean new project in a CLI session.
+2. Confirm any unspecified user decisions before creating/mutating: project friendly name, `projectName`, target mode/output directory, and whether ordering is desired. Do not invent user-facing project names if unspecified.
+
+### Phase 1 — Concept Decomposition & Constraint Modeling
+Read [01-spec-and-sourcing.md](./references/01-spec-and-sourcing.md) and [05-circuit-patterns.md](./references/05-circuit-patterns.md), then scaffold the project directory and `design_spec.json`/`design_lock.json` via [scripts/init_project.py](./scripts/init_project.py) (or instantiate [design_spec.template.json](./resources/design_spec.template.json)).
+1. Decompose the one-sentence product idea into:
+   - **Functional blocks & interfaces** (MCU, power tree, sensors/actuators, IO, debug/boot).
+   - **Electrical & power budget** (rails, peak/typical current per rail, fuse/LDO headroom, logic-level compatibility & 5V tolerance).
+   - **Mechanical & stackup constraints** (board dimensions, layer stackup e.g. 2-layer vs 4-layer L1/In1/In2/L4, edge connector & button/display faces, mounting holes).
+   - **BOM cost & sourcing constraints** (target unit BOM cost, JLC SMT Basic preference, minimum stock threshold).
+
+### Phase 2 — Component Selection & Live JLC SMT Verification
+Read [01-spec-and-sourcing.md](./references/01-spec-and-sourcing.md).
+1. Use `LIB_Device.batchSearchDevices({ uid: 'lcsc', queries: [...] })` to discover candidate parts with real LCSC C-numbers (reject community pseudo-IDs like `C99xxxxxxx`).
+2. Run [jlc_stock_check.py](./scripts/jlc_stock_check.py) on all candidate C-numbers to verify **real-time JLC SMT stock** (concurrent queries), Basic vs Extended class, package, and unit price, and compute single-board BOM cost against budget. If any part is out-of-stock or low-stock, use `jlc_stock_check.py --search "<keyword>" [--basic-only]` or [bom_optimizer.py](./scripts/bom_optimizer.py) (`--find-alternatives`) to optimize extended feeder fees, evaluate 1/5/10/50/100 batch landed cost, and discover in-stock JLC SMT substitutes.
+3. Run [spec_budget_audit.py](./scripts/spec_budget_audit.py) and [pinmux_audit.py](./scripts/pinmux_audit.py) on `<outDir>/design_spec.json` to mathematically verify power-rail headroom vs fuse/LDO ratings, LDO junction temperature `T_j`, crystal `C_L` match, zero MCU pin-mux collisions, 5V-tolerant bus compatibility, and BOM budget before drawing schematics. Use [pcb_calc.py](./scripts/pcb_calc.py) for exact IPC-2221 trace/via current widths, crystal `C1/C2` E12 selection, Buck/LDO feedback dividers, and LED resistor wattage sizing.
+4. Verify every selected part's exact symbol pinout & geometry via `LIB_Device.getByLcscIds()` + `LIB_Symbol.getGeometry()` before drawing a single wire.
+5. Initialize [design_lock.template.json](./resources/design_lock.template.json) as `<outDir>/design_lock.json` capturing the agreed baseline constraints.
+
+### Phase 3 — Editable Schematic Generation & Visual Gate
+Read [02-schematic-rules.md](./references/02-schematic-rules.md) before writing schematic scripts.
+1. Choose sheet size (`A4` for small circuits, `A3` `1655×1170` for dense MCU/matrix pages) via `DMT_Schematic.modifySchematicPageTitleBlock`.
+2. Build clean, framed functional blocks using `SCH_Source*` APIs:
+   - Batch placement in chunks of 20–25 components; read back exact pin coordinates via `SCH_SourcePin.getGeometry()`.
+   - Align component anchor parity so every pin lands on the exact 10-grid (`0 NETOBJECTONGRID`).
+   - Connect same-module pins with **real orthogonal wires** and **merged power/GND buses** (one upright flag per bus; never stack flags on adjacent 10-unit pins).
+   - Bundle every multi-segment net into **one unified `WIRE` group** (`line: [[...], [...]]`).
+   - Use horizontal staircase fanouts for top/bottom IC pins so net labels never overlap or rotate 90° into each other.
+   - Hide verbose MPN `Name` attributes on large homogeneous arrays (`updateAttribute(..., key: 'Name', valueVisible: false)`).
+   - Explicitly set `SCH_SourcePin.setNoConnect()` on intentional NC pins, and never leave boot/CS/reset pins floating (`BOOT1` pulldown, `SPI CS` pullup, `NRST` RC).
+3. Run [scripts/eda/verify_sch_grid.js](./scripts/eda/verify_sch_grid.js) (10-grid parity & binding hygiene) followed by [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) (and unpack via `python scripts/run_gate.py --unpack-bundle <json> --out-dir <outDir>`) to execute the complete schematic audit gate in one call:
+   - **Visual Audit**: Run [visual_png_audit.py](./scripts/visual_png_audit.py) on every rendered page PNG (`renderRegion`, width `2400px`) to mathematically reject blank/black/clipped renders, then inspect every PNG visually with `read_file`. Fix any overlap/clipping immediately.
+   - **Electrical & Topology Audit**: Run [netlist_audit.py](./scripts/netlist_audit.py) AND [erc_topology_audit.py](./scripts/erc_topology_audit.py) on the exported Protel 2.0 netlist to verify component count, 0 single-pin nets, 0 shorted passives/unbuffered LEDs, IC decoupling, I2C pullups, SPI CS/BOOT/NRST strapping, crystal caps, and independent USB-C CC pulldowns.
+   - **DRC Gate**: `SCH_Drc.check(true, false, true)` MUST reach `violationCount === 0` (`drcPassed: true`).
+
+### Phase 4 — PCB Generation, Placement, Routing & DRC Zeroing
+Read [03-pcb-dfm-and-fab.md](./references/03-pcb-dfm-and-fab.md) before writing PCB scripts.
+1. Open `PCB1`, configure copper layers (`setTheNumberOfCopperLayers`), draw exact board outline (`layerId = 11`), and run `pcb_Document.importChanges(undefined, true)`.
+2. Place mechanical/edge-constrained parts first (display arrays, USB-C flush to edge, buttons, headers, mounting holes), inspect actual pad coordinates via `getAllPinsByPrimitiveId` to verify connector opening orientation, then place ICs and decoupling passives near their pins.
+3. Capture `pcb_snapshot.json` via [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) and lock baseline mechanical/stackup/budget constraints into `design_lock.json` via [scripts/lock_manager.py](./scripts/lock_manager.py) (`init`).
+4. Route cleanly:
+   - Pre-route deterministic regular structures (e.g. LED matrices) with locked tracks and DRC-compliant vias (`>= 12mil/24mil` default).
+   - **4-Layer ULTRA_FAST Workaround**: To keep inner planes (`In1`, `In2`) 100% uncut and avoid layer-mapping bugs, route signals strictly on L1/L4 while temporarily at 2 copper layers (`optimization: ULTRA_FAST`, `existingPrimitiveMode: KEEP`), then run [scripts/eda/pcb_4layer_finalize.js](./scripts/eda/pcb_4layer_finalize.js) to restore 4 layers, create solid `In1`/`In2` inset copper pours, rebuild copper regions, and verify `0` inner signal tracks.
+   - If isolated power/GND islands remain, stitch them into inner planes using clearance-verified vias (check distance to all L1/L4 other-net tracks, pads, and vias before placing).
+   - Check for any track violating connector `Slot Region` clearance.
+5. **PCB DRC Gate & Visual Audit**: `PCB_Drc.check(true, false, false)` MUST return `true` and `checkDetailed().totalCount === 0`. Inspect `pcb_final.png` visually.
+
+### Phase 5 — Manufacturing Export, DFM Audit & Handover
+1. Save PCB and export using [scripts/eda/export_fab_bundle.js](./scripts/eda/export_fab_bundle.js) (decoded to disk via `python scripts/run_gate.py --unpack-bundle <json> --out-dir <outDir>`) + [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js):
+   - Gerber ZIP (`pcb_ManufactureData.getGerberFile`)
+   - BOM XLSX + UTF-8 CSV (`pcb_ManufactureData.getBomFile`)
+   - Pick-and-Place XLSX + UTF-8 CSV in `mm` (`pcb_ManufactureData.getPickAndPlaceFile`)
+   - Schematic PNGs + PCB PNG + Protel2 Netlist + `pcb_snapshot.json`
+   - Optional PCB Order URL (`pcb_ManufactureData.getPcbOrderUrl()` — return URL, do not auto-open)
+2. Run the **Unified Closed-Loop Gate** [scripts/run_gate.py](./scripts/run_gate.py) (`--mode fab --images <sch_and_pcb_pngs> --emit-jlc-dir <outDir>/jlc_smt --write-report <outDir>/fab_report.md --write-html <outDir>/review_dashboard.html --write-bringup <outDir>/bringup_checklist.md`) to execute all 13 closed-loop verification gates (`jlc_stock_check`, `gerber_dfm_audit`, `gerber_layer_audit`, `netlist_audit`, `erc_topology_audit`, `dft_bringup_audit`, `pcb_layout_audit`, `visual_png_audit`, `lock_diff_guard`, `spec_budget_audit`, `pinmux_audit`, `cross_artifact_sync`, plus `unique_id_guard` in ECO mode), generate ready-to-upload `JLC_BOM.csv` / `JLC_CPL.csv` / `SMT_POLARITY_CHECKLIST.md`, and emit `fab_report.md`, `review_dashboard.html`, and `bringup_checklist.md` in one shot. Confirm `OVERALL RESULT: PASS`.
+3. Package the verified manufacturing artifacts (`Gerber`, `JLC_BOM/CPL`, `design_spec/lock`, reports, dashboard, PNGs) into an immutable SHA-256 signed release archive via [scripts/release_pack.py](./scripts/release_pack.py) (`pack` + `verify`).
+4. Close any CLI-opened session (`session close --session <id> --destroy`) and report project location, BOM/cost/stock table, DRC/DFM results, exported artifact & release archive paths, order URL, and session status.
+
+---
+
+## Workflow B: Incremental Revision (ECO on Existing Project)
+
+Read [04-incremental-eco.md](./references/04-incremental-eco.md) in full before modifying any existing project.
+
+### Phase E1 — Load Baseline & Lock Snapshot
+1. Open or attach to the target project and load `<outDir>/design_lock.json` and `design_spec.json`. If `design_lock.json` is absent, capture `before_pcb_snapshot.json` via [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) and bootstrap `design_lock.json` via [scripts/lock_manager.py](./scripts/lock_manager.py) (`init --lock-all` or `--lock-components ...`) before making any edit.
+2. Save pre-ECO snapshots: `before_spec.json`, `before_netlist.net` + `Unique ID` manifest (via [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js)), `before_pcb_snapshot.json`, and `before_bom.csv`.
+
+### Phase E2 — ECO Impact Analysis
+Run [scripts/eco_planner.py](./scripts/eco_planner.py) (`plan --net before_netlist.net --lock design_lock.json ...`) to compute the exact netlist blast radius, detect conflicts with locked components/nets, and generate the `globalThis.__ECO_UNLOCK__` header for `apply_pcb_locks.js`. Classify every requested change before touching the design:
+- **Part swap (same footprint/pinout)**: Use `SCH_SourcePrimitiveComponent.replace` to **preserve `Unique ID`** so PCB footprint position and routing remain linked.
+- **Parameter / passive value change**: Replace or update value with verified LCSC C-number; re-verify power/thermal/RC timing impact.
+- **Circuit addition / interface change**: Consult [05-circuit-patterns.md](./references/05-circuit-patterns.md) and add new primitives on spare sheet space or a dedicated new page without moving or deleting unaffected components.
+- **Locked constraint override**: If the user's change conflicts with an entry in `design_lock.json`, explicitly highlight the conflict, confirm unlocking ONLY that specific constraint, and record the override via [scripts/lock_manager.py](./scripts/lock_manager.py) (`override --rev ... --summary ...`).
+
+### Phase E3 — Surgical Schematic Edit & Netlist Regression
+1. Apply minimal targeted schematic edits via `SCH_Source*` APIs (never wipe/rebuild unaffected pages or components).
+2. Visually inspect rendered PNGs (`renderRegion`) of every modified page.
+3. Run `SCH_Drc.check` (`violationCount === 0`), run [eco_planner.py](./scripts/eco_planner.py) (`check-uids --before ... --after ...`) to prove **0 unaffected components mutated their `Unique ID`** before PCB sync, and run [netlist_audit.py](./scripts/netlist_audit.py) with `--before before_netlist.net --after after_netlist.net` to verify **only intended nets/components changed** and 0 unintended regressions occurred.
+
+### Phase E4 — Incremental PCB Sync & Constrained Re-Routing
+1. Before `importChanges`, run [scripts/eda/apply_pcb_locks.js](./scripts/eda/apply_pcb_locks.js) (configuring `globalThis.__ECO_UNLOCK__` with ONLY the affected designators/nets) to lock (`primitiveLock: true`) every unaffected component, track, and via.
+2. Run `pcb_Document.importChanges(undefined, true)`.
+3. Place only newly added/changed footprints inside free zones without moving locked components.
+4. Delete only invalidated tracks on affected nets, run `startAutoRouting` with `existingPrimitiveMode: KEEP` (preserving all locked copper!), rebuild inner/outer pours, and clear `PCB_Drc` to `totalCount === 0`.
+
+### Phase E5 — Closed-Loop ECO Verification & Report
+Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/export_fab_bundle.js) and capture `after_pcb_snapshot.json` via [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js), then run the **Unified ECO Gate** [scripts/run_gate.py](./scripts/run_gate.py) (`--mode eco --write-eco-report <outDir>/eco_report.md`) to verify all five pillars in one closed loop:
+1. **Electrical**: `SCH DRC = 0`, `PCB DRC = 0`, and `netlist_audit.py --before/--after` diff matches ECO intent with 0 locked-net regressions.
+2. **Locked Constraints**: `lock_diff_guard.py` confirms 0 unauthorized drift on board outline, stackup, inner planes, locked component `(x, y, layer, rotation)`, locked nets, and budgets.
+3. **DFM & Sourcing**: `jlc_stock_check.py --compare-before` + `gerber_dfm_audit.py` (layers, GKO size, DRL min drill, BOM LCSC, PnP overlaps).
+4. **Impacted Key Metrics**: `spec_budget_audit.py --before/--spec` recomputes power/fuse headroom, LDO `T_j`, crystal `C_L`, bus tolerance, and BOM delta, writing the verified report into `eco_report.md`.
+
+---
+
+## Bundled Scripts, EDA Bridges & Templates
+
+| Asset | Purpose |
+|---|---|
+| [scripts/init_project.py](./scripts/init_project.py) | Scaffolds standardized Mode A/B workspace (`evidence/`, `outputs/`, `jlc_smt/`, `eco/`, `design_spec.json`, `design_lock.json`) |
+| [scripts/eda_invoke.py](./scripts/eda_invoke.py) | Cross-platform `lceda-pro` CLI runner (`preflight`, `run`, `doc`), JS config injector, evidence logger & unpacker |
+| [scripts/run_gate.py](./scripts/run_gate.py) | Unified 13-gate closed-loop runner (`fab` & `eco`), unpacker, Markdown/HTML/BringUp report & remediation engine |
+| [scripts/remediation_advisor.py](./scripts/remediation_advisor.py) | Deterministic failure/warning-to-action advisor mapping all 13 gates to concrete CLI/API fixes |
+| [scripts/render_dashboard.py](./scripts/render_dashboard.py) | Renders single-file interactive HTML5 review dashboard with Top/Bottom SVG PCB component placement map |
+| [scripts/spec_budget_audit.py](./scripts/spec_budget_audit.py) | Power tree, LDO thermal `T_j`, crystal `C_L`, 5V-tolerance, area/density, and ECO key-metric delta verifier |
+| [scripts/pinmux_audit.py](./scripts/pinmux_audit.py) | MCU pin-mux duplicate-pin conflict, 5V-tolerance, bus completeness & Markdown pinout generator |
+| [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
+| [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
+| [scripts/release_pack.py](./scripts/release_pack.py) | Packs and cryptographically verifies SHA-256 signed factory release ZIPs (`RELEASE_MANIFEST.json`) |
+| [scripts/netlist_audit.py](./scripts/netlist_audit.py) | Protel 2.0 netlist auditor (0 single-pin nets, bus checks) and before/after ECO netlist diff guard |
+| [scripts/erc_topology_audit.py](./scripts/erc_topology_audit.py) | Real netlist circuit-topology ERC (shorted passives, IC decoupling, I2C/CS/BOOT pullups, XTAL, USB-C CC) |
+| [scripts/pcb_layout_audit.py](./scripts/pcb_layout_audit.py) | Physical PCB layout & DFA audit (decoupling/XTAL proximity, MLCC edge clearance, courtyard, dual-side IC) |
+| [scripts/visual_png_audit.py](./scripts/visual_png_audit.py) | Pure-stdlib PNG render integrity checker rejecting all-black, blank, or low-res schematic/PCB PNGs |
+| [scripts/gerber_dfm_audit.py](./scripts/gerber_dfm_audit.py) | Gerber layers, GKO dimensions, DRL min-drill, BOM LCSC, PnP overlaps & JLCPCB SMT BOM/CPL/polarity export |
+| [scripts/gerber_layer_audit.py](./scripts/gerber_layer_audit.py) | Deep RS-274X copper min-aperture width, 4L inner-plane `G36` solid pour, and `.GTP`/`.GBP` paste flash check |
+| [scripts/dft_bringup_audit.py](./scripts/dft_bringup_audit.py) | Design-for-Testability flashability/probeability auditor & tailored lab `bringup_checklist.md` generator |
+| [scripts/lock_diff_guard.py](./scripts/lock_diff_guard.py) | Enforces `design_lock.json` invariants (outline, stackup, inner planes, locked coords, nets, budgets) |
+| [scripts/lock_manager.py](./scripts/lock_manager.py) | Bootstraps `design_lock.json` from `pcb_snapshot.json` (`init`) and logs audited ECO overrides (`override`) |
+| [scripts/eco_planner.py](./scripts/eco_planner.py) | Computes ECO blast radius, flags lock conflicts, emits `__ECO_UNLOCK__`, and guards schematic `Unique ID`s |
+| [scripts/pcb_calc.py](./scripts/pcb_calc.py) | Engineering calculator for IPC-2221 trace/via width, crystal `C1/C2`, feedback dividers, and LED resistors |
+| [scripts/self_test.py](./scripts/self_test.py) | Zero-dependency skill regression harness (offline by default; `--online` adds live JLC SMT tests) |
+| [scripts/eda/verify_sch_grid.js](./scripts/eda/verify_sch_grid.js) | Pre-DRC schematic 10-grid parity, LCSC C-number, and footprint binding verifier |
+| [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) | Ready-to-run `lceda-pro invoke` schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
+| [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |
+| [scripts/eda/apply_pcb_locks.js](./scripts/eda/apply_pcb_locks.js) | Ready-to-run `lceda-pro invoke` ECO protector locking unaffected PCB components, tracks, and vias |
+| [scripts/eda/pcb_4layer_finalize.js](./scripts/eda/pcb_4layer_finalize.js) | Idempotent 4-layer restore, `In1`/`In2` inset copper pours, inner-track hygiene, and ratline/DRC audit |
+| [scripts/eda/export_fab_bundle.js](./scripts/eda/export_fab_bundle.js) | Ready-to-run `lceda-pro invoke` Gerber/BOM/PnP/PNG/DRC/OrderURL exporter (`ONLINE` & `half_offline`) |
+| [references/00-command-cheatsheet.md](./references/00-command-cheatsheet.md) | One-page phase-indexed CLI cheat sheet for Mode A, Mode B ECO, and skill self-test |
+| [references/05-circuit-patterns.md](./references/05-circuit-patterns.md) | Proven sub-circuit checklists (USB-C, LDO/Buck, LiPo, MCU/XTAL, I2C/SPI) & live-verified JLC golden parts |
+| [references/06-troubleshooting-and-recovery.md](./references/06-troubleshooting-and-recovery.md) | Symptom → Root Cause → Deterministic Fix runbook for `lceda-pro` v4.1.x & JLCPCB SMT pitfalls |
+| [examples/prompt-badge-walkthrough.md](./examples/prompt-badge-walkthrough.md) | End-to-end worked example covering Mode A (4L 296-part Prompt Badge) and Mode B (V2→V2.1 buzzer ECO) |
+| [resources/design_spec.template.json](./resources/design_spec.template.json) | Structured product spec, power/LDO thermal budget, bus/crystal checks, cost & mechanical template |
+| [resources/design_lock.template.json](./resources/design_lock.template.json) | Persistent constraint lock schema for safe incremental ECO |
+| [resources/eco_report.template.md](./resources/eco_report.template.md) | Closed-loop ECO verification report template |

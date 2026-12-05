@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "version": "1.0.0",
+  "project_uuid": "",
+  "project_name": "",
+  "board_outline": {
+    "width_mm": 96.5,
+    "height_mm": 49.5,
+    "tolerance_mm": 0.05
+  },
+  "stackup": {
+    "copper_layers": 4,
+    "inner_planes": {
+      "In1": "GND",
+      "In2": "5V"
+    },
+    "forbid_inner_signal_tracks": true
+  },
+  "locked_components": [
+    {
+      "designator": "J1",
+      "layer": 2,
+      "x_mm": 48.25,
+      "y_mm": 45.6,
+      "rotation": 0,
+      "tolerance_mm": 0.1,
+      "reason": "Top-edge USB-C mechanical cutout alignment"
+    }
+  ],
+  "locked_nets": [
+    "5V",
+    "3V3",
+    "GND",
+    "USB_DP",
+    "USB_DM",
+    "SWDIO",
+    "SWCLK"
+  ],
+  "budgets": {
+    "max_bom_cost_usd": 20.0,
+    "max_5v_ma": 750,
+    "max_3v3_ma": 350
+  },
+  "eco_history": [
+    {
+      "rev": "1.0.0",
+      "date": "YYYY-MM-DD",
+      "summary": "Initial baseline lock after DRC=0 and DFM pass",
+      "unlocked_overrides": []
+    }
+  ]
+}

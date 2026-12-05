@@ -1170,6 +1170,45 @@ def run_offline_suite(tmp: Path) -> None:
     ):
         assert (signoff_dir / rel).exists(), f"pcb-signoff missing expected artifact: {rel}"
 
+    # 9l. bom_risk_audit.py (PASS + insufficient-stock FAIL) & bringup_fw_gen.py (MicroPython & Arduino smoke test)
+    bom_risk_md = tmp / "bom_risk.md"
+    run_cmd(
+        "bom_risk_audit.py PASS on examples/esp32-s3-epaper pre_eda_bom.csv",
+        [
+            sys.executable, str(SCRIPTS_DIR / "bom_risk_audit.py"),
+            "--bom", str(SKILL_DIR / "examples" / "esp32-s3-epaper" / "pre_eda_bom.csv"),
+            "--boards", "50", "--write-md", str(bom_risk_md),
+        ],
+        0,
+    )
+    assert bom_risk_md.exists() and "Readiness Score" in bom_risk_md.read_text(encoding="utf-8")
+
+    bad_stock_f = tmp / "bad_stock.json"
+    bad_stock_f.write_text(json.dumps({
+        "parts": [{"code": "C2913202", "stock": 5, "libraryType": "expand", "unitPriceUsd": 4.2, "package": "WROOM"}]
+    }), encoding="utf-8")
+    run_cmd(
+        "bom_risk_audit.py FAIL (insufficient stock for 50-board production run)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "bom_risk_audit.py"),
+            "--bom", str(SKILL_DIR / "examples" / "esp32-s3-epaper" / "pre_eda_bom.csv"),
+            "--stock-json", str(bad_stock_f), "--boards", "50",
+        ],
+        1,
+    )
+
+    smoke_py = tmp / "bringup_smoke.py"
+    smoke_ino = tmp / "bringup_smoke.ino"
+    run_cmd(
+        "bringup_fw_gen.py PASS (generates MicroPython & Arduino bring-up self-tests)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "bringup_fw_gen.py"),
+            "--spec", str(ex_spec), "--out-py", str(smoke_py), "--out-ino", str(smoke_ino),
+        ],
+        0,
+    )
+    assert "SoftI2C" in smoke_py.read_text(encoding="utf-8") and "scanI2C" in smoke_ino.read_text(encoding="utf-8")
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

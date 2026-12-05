@@ -14,7 +14,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1** | JLCPCB 4L 50Ω RF & 90Ω USB impedance calc | `python "$S/eda_skill.py" imp presets` / `imp diff --zdiff 90 --gap-mm 0.15 --stackup JLC3313` |
 | **Phase 2** | Verify power, thermal, crystal & pin-mux | `python "$S/spec_budget_audit.py" --spec design_spec.json` & `python "$S/pinmux_audit.py" --spec design_spec.json --markdown` |
 | **Phase 2** | Live JLC SMT stock, price & search | `python "$S/jlc_stock_check.py" --bom BOM.csv --boards 5 --strict-stock` / `--search "10k 0402" --basic-only` |
-| **Phase 2** | Batch cost curve & feeder-fee optimizer | `python "$S/bom_optimizer.py" --bom BOM.csv --boards 5 --find-alternatives` |
+| **Phase 2** | Batch cost curve, feeder-fee & supply-risk audit | `python "$S/bom_optimizer.py" --bom BOM.csv --boards 5 --find-alternatives` & `eda_skill.py bom-risk --bom BOM.csv --boards 50` |
 | **Phase 2** | Pre-placement symbol pinout & 10-grid parity | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/inspect_parts_geometry.js" --config-var __LCSC_IDS__ --config-json '["C3001172","C165948"]' --save-value parts_geom.json` |
 | **Phase 3** | Plan non-overlapping A4/A3 schematic blocks | `python "$S/sch_layout_planner.py" --spec design_spec.json --out sch_floorplan.json` |
 | **Phase 3** | Auto-compile MCU + 10 sub-circuits (`spec-to-plan`) | `python "$S/eda_skill.py" sch-gen spec-to-plan --spec design_spec.json --parts-geom parts_geom.json --out-dir sch_plans/` |
@@ -46,6 +46,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 4** | Capture PCB snapshot & bootstrap lock | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/snapshot_pcb.js" --save-value pcb_snapshot.json` & `python "$S/lock_manager.py" init --snapshot pcb_snapshot.json --spec design_spec.json --lock-components J1 --out design_lock.json` |
 | **Phase 5** | Export Gerber/BOM/PnP/PNG/OrderURL | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/export_fab_bundle.js" --config-var __FAB_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/` |
 | **Phase 5** | **13-Gate Fab Audit + SMT + Dashboard + BringUp** | `python "$S/run_gate.py" --mode fab --spec design_spec.json --lock design_lock.json --snapshot pcb_snapshot.json --net outputs/V1_NET.net --gerber outputs/V1_Gerber.zip --bom outputs/V1_BOM.csv --pnp outputs/V1_PickAndPlace.csv --images outputs/V1_*.png --emit-jlc-dir jlc_smt --write-report outputs/fab_report.md --write-html outputs/dashboard.html --write-bringup outputs/bringup.md` |
+| **Phase 5** | Generate bring-up smoke-test firmware (Py/INO) | `python "$S/eda_skill.py" fw-smoke --spec design_spec.json --out-py bringup_smoke.py --out-ino bringup_smoke.ino` |
 | **Phase 5** | Pack & verify SHA-256 factory release | `python "$S/release_pack.py" pack --name <slug> --rev 1.0.0 --out release.zip --files ... --dirs jlc_smt` & `release_pack.py verify --archive release.zip` |
 | **ECO E2** | Blast-radius plan & lock-conflict check | `python "$S/eco_planner.py" plan --net before.net --lock design_lock.json --touch-components ... --add-nets ...` |
 | **ECO E2** | Audited unlock override (if authorized) | `python "$S/lock_manager.py" override --lock design_lock.json --rev 1.1.0 --summary "..." --unlock-component J1 --refresh-from after_snap.json` |

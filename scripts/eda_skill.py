@@ -30,6 +30,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "pinmux":      ("pinmux_audit.py",        "MCU pin-mux conflict, 5V-tolerance & bus audit"),
     "stock":       ("jlc_stock_check.py",     "Concurrent live JLC SMT stock, price & --search"),
     "bom-opt":     ("bom_optimizer.py",       "1-100 pcs cost curve, feeder-fee & substitute advisor"),
+    "bom-risk":    ("bom_risk_audit.py",      "Supply-chain concentration, package-DFA & THT-cost auditor"),
     "sch-plan":    ("sch_layout_planner.py",  "Generate non-overlapping A4/A3 schematic floorplans"),
     "sch-gen":     ("sch_subcircuit_gen.py",  "Auto-compile 10 sub-circuits, LED matrices & spec-to-plan"),
     "sch-lint":    ("sch_plan_lint.py",       "Offline schematic blueprint linter & SVG previewer"),
@@ -66,6 +67,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "remediate":   ("remediation_advisor.py", "Deterministic failure/warning-to-action advisor"),
     "dashboard":   ("render_dashboard.py",    "Interactive HTML5 + SVG placement review dashboard"),
     "header":      ("gen_board_header.py",    "Generate firmware board_pins.h / board_pins.py"),
+    "fw-smoke":    ("bringup_fw_gen.py",      "Generate MicroPython & Arduino bring-up smoke-test firmware"),
     "release":     ("release_pack.py",        "Pack & SHA-256 verify factory release ZIPs"),
     "test":        ("self_test.py",           "Run skill regression self-test suite"),
 }

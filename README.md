@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (47 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (49 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -87,6 +87,7 @@ eda-concept-to-fab/
 │   ├── impedance_calc.py                # JLCPCB 2L/4L 50R RF & 90R USB differential impedance calculator
 │   ├── jlc_stock_check.py               # Concurrent JLC SMT stock/price/search & BOM delta
 │   ├── bom_optimizer.py                 # 1–100 pcs cost curve, feeder-fee & substitute advisor
+│   ├── bom_risk_audit.py                # Supply-chain concentration, package-DFA & THT-cost auditor
 │   ├── netlist_audit.py                 # Protel 2.0 netlist auditor & ECO diff guard
 │   ├── erc_topology_audit.py            # Real netlist circuit-topology ERC auditor
 │   ├── dft_bringup_audit.py             # DFT flashability auditor & bringup_checklist generator
@@ -112,6 +113,7 @@ eda-concept-to-fab/
 │   ├── eco_visual_diff.py               # Before/after PCB ECO SVG displacement overlay comparator
 │   ├── release_pack.py                  # SHA-256 signed factory release archive pack/verify
 │   ├── gen_board_header.py              # Firmware board_pins.h / board_pins.py generator & netlist sync guard
+│   ├── bringup_fw_gen.py                # MicroPython & Arduino first-power-on bring-up smoke-test firmware gen
 │   ├── self_test.py                     # Standalone zero-dependency regression test suite
 │   └── eda/                             # Ready-to-run lceda-pro invoke JS bridge scripts
 │       ├── inspect_parts_geometry.js
@@ -176,7 +178,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 48 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 50 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

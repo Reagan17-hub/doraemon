@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v2.8.0] - 2026-12-05
+### Added
+- `scripts/bom_risk_audit.py` (`eda_skill.py bom-risk`): Production supply-chain & assembly DFA risk auditor scoring stock buffers (`5×`), single-SKU cost concentration, blind-joint BGA/LGA/0201 packages, and mixed THT+SMD wave/hand-solder surcharges.
+- `scripts/bringup_fw_gen.py` (`eda_skill.py fw-smoke`): Tailored MicroPython (`bringup_smoke.py`) & Arduino C++ (`bringup_smoke.ino`) first-power-on smoke-test generator automatically exercising every declared I2C bus scan, SPI CS idle-high state, buzzer PWM chime, and serial heartbeat.
+- Enriched `examples/esp32-s3-epaper/` with live-generated `board_mech.dxf`, `FAB_SPEC_NOTES.md`, `panel_preview.svg`, `BOM_RISK_REPORT.md`, `bringup_smoke.py`, and `bringup_smoke.ino` (17 end-to-end showcase artifacts).
+
 ## [v2.7.1] - 2026-12-05
 ### Fixed
 - Enforced UTF-8 subprocess decoding (`encoding="utf-8"`, `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`) in `self_test.py`, `run_gate.py`, `concept_pipeline.py`, and `pcb_signoff_pack.py` so `windows-latest` runners with non-UTF-8 `cp1252` default locales never hit `UnicodeDecodeError`.

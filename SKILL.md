@@ -56,7 +56,7 @@ Read [01-spec-and-sourcing.md](./references/01-spec-and-sourcing.md).
 
 ### Phase 3 — Editable Schematic Generation & Visual Gate
 Read [02-schematic-rules.md](./references/02-schematic-rules.md) before writing schematic scripts.
-1. Generate a guaranteed non-overlapping multi-page A4/A3 functional-block floorplan via [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py), auto-compile standard hardware sub-circuits (`usbc_power`, `xtal_hse`, `decoupling_bank`, `swd_reset_boot`, `i2c_pullups`, `led-matrix`) via [scripts/sch_subcircuit_gen.py](./scripts/sch_subcircuit_gen.py) (or customize [sch_page_plan.template.json](./resources/sch_page_plan.template.json)), and lint + preview offline with real symbol geometry via [scripts/sch_plan_lint.py](./scripts/sch_plan_lint.py) (`--parts-geom parts_geom.json --preview-svg`) before touching `lceda-pro`.
+1. Generate a guaranteed non-overlapping multi-page A4/A3 functional-block floorplan via [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py), auto-compile standard hardware sub-circuits (`usbc_power`, `lipo_charger`, `buck_dcdc`, `xtal_hse`, `decoupling_bank`, `swd_reset_boot`, `i2c_pullups`, `mosfet_driver`, `rs485_can`, `led-matrix`, or end-to-end `spec-to-plan`) via [scripts/sch_subcircuit_gen.py](./scripts/sch_subcircuit_gen.py), lint + preview offline with real symbol geometry via [scripts/sch_plan_lint.py](./scripts/sch_plan_lint.py) (`--parts-geom parts_geom.json --preview-svg`), and audit multi-page cross-sheet consistency via [scripts/sch_multipg_audit.py](./scripts/sch_multipg_audit.py) before touching `lceda-pro`.
 2. Build clean, framed functional blocks via [scripts/eda/build_sch_sheet.js](./scripts/eda/build_sch_sheet.js) (or custom `SCH_Source*` scripts using [scripts/eda/sch_geometry_lib.js](./scripts/eda/sch_geometry_lib.js)):
    - Batch placement in chunks of 20–25 components; read back exact pin coordinates via `SCH_SourcePin.getGeometry()`.
    - Align component anchor parity so every pin lands on the exact 10-grid (`0 NETOBJECTONGRID`).
@@ -145,14 +145,15 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/spec_budget_audit.py](./scripts/spec_budget_audit.py) | Power tree, LDO thermal `T_j`, crystal `C_L`, 5V-tolerance, area/density, and ECO key-metric delta verifier |
 | [scripts/pinmux_audit.py](./scripts/pinmux_audit.py) | MCU pin-mux duplicate-pin conflict, 5V-tolerance, bus completeness & Markdown pinout generator |
 | [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py) | Generates non-overlapping A4/A3 multi-page schematic functional-block floorplans from `design_spec.json` |
-| [scripts/sch_subcircuit_gen.py](./scripts/sch_subcircuit_gen.py) | Auto-compiles 6 parametric schematic sub-circuits (`usbc_power`, `xtal_hse`, `decoupling_bank`, `swd_reset_boot`, `i2c_pullups`, `led-matrix`) |
+| [scripts/sch_subcircuit_gen.py](./scripts/sch_subcircuit_gen.py) | Auto-compiles 10 parametric schematic sub-circuits (`usbc_power`, `lipo_charger`, `buck_dcdc`, `xtal_hse`, `decoupling_bank`, `swd_reset_boot`, `i2c_pullups`, `mosfet_driver`, `rs485_can`, `led-matrix`) + `spec-to-plan` |
 | [scripts/sch_plan_lint.py](./scripts/sch_plan_lint.py) | Offline schematic blueprint linter (10-grid, overlaps, flags, `--parts-geom` real pins/parity) & SVG previewer |
+| [scripts/sch_multipg_audit.py](./scripts/sch_multipg_audit.py) | Multi-page schematic cross-sheet auditor (duplicate designators, split power rails, net typos, incomplete buses, Mermaid net index) |
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/release_pack.py](./scripts/release_pack.py) | Packs and cryptographically verifies SHA-256 signed factory release ZIPs (`RELEASE_MANIFEST.json`) |
 | [scripts/gen_board_header.py](./scripts/gen_board_header.py) | Generates synced firmware `board_pins.h` / `board_pins.py` and verifies schematic netlist alignment |
 | [scripts/netlist_audit.py](./scripts/netlist_audit.py) | Protel 2.0 netlist auditor (0 single-pin nets, bus checks) and before/after ECO netlist diff guard |
-| [scripts/erc_topology_audit.py](./scripts/erc_topology_audit.py) | Real netlist circuit-topology ERC (shorted passives, IC decoupling, I2C/CS/BOOT pullups, XTAL, USB-C CC) |
+| [scripts/erc_topology_audit.py](./scripts/erc_topology_audit.py) | Real netlist circuit-topology ERC (shorted passives, decoupling, I2C/CS/BOOT pullups, XTAL, USB-C CC, split rails, typos, MOSFET gate, USB ESD) |
 | [scripts/pcb_layout_audit.py](./scripts/pcb_layout_audit.py) | Physical PCB layout & DFA audit (decoupling/XTAL proximity, MLCC edge clearance, courtyard, dual-side IC) |
 | [scripts/pcb_freezone_finder.py](./scripts/pcb_freezone_finder.py) | 2D occupancy-grid free-zone placement finder for ECO additions (supports `--near <anchor>` proximity sorting) |
 | [scripts/visual_png_audit.py](./scripts/visual_png_audit.py) | Pure-stdlib PNG render integrity checker rejecting all-black, blank, or low-res schematic/PCB PNGs |

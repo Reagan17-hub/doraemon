@@ -11,6 +11,10 @@ Catches "DRC=0 yet dead board" design defects automatically:
   5. SPI CS / NRST / BOOT strapping verification (pull resistor present, not floating)
   6. Crystal oscillator topology (every Y* crystal has load capacitors to GND on its osc nets)
   7. USB-C CC1/CC2 independence check (if CC1/CC2 nets present, verifies separate pulldown resistors to GND)
+  8. Split power-rail alias detector (catches `3V3` + `3.3V` / `+3V3` coexisting in the same netlist)
+  9. Near-miss net-name typo detector (catches `SPI1_MOSI` vs `SPI1_MSOI` while ignoring bus indices)
+ 10. MOSFET (`Q*`) gate pulldown/bias resistor hygiene (prevents load glitch-ON during MCU reset)
+ 11. USB differential pair (`USB_DP`/`USB_DM`) ESD & short-circuit hygiene
 
 Usage:
   python scripts/erc_topology_audit.py --net PromptBadge_NET.net [--strict-warnings] [--json]
@@ -18,6 +22,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import re
 import sys
@@ -28,6 +33,15 @@ from netlist_audit import parse_protel2  # noqa: E402
 
 GND_NETS = {"GND", "AGND", "DGND", "PGND", "VSS"}
 POS_RAIL_PAT = re.compile(r"^(\+?3V3|\+?3\.3V|\+?5V|\+?1V8|\+?2V5|\+?12V|VBUS|VBAT|VDD|VCC|AVDD)$", re.I)
+RAIL_CANONICAL = {
+    "3V3": "3V3", "+3V3": "3V3", "3.3V": "3V3", "+3.3V": "3V3", "VCC_3V3": "3V3", "VDD_3V3": "3V3",
+    "5V": "5V", "+5V": "5V", "5.0V": "5V", "+5.0V": "5V", "VCC_5V": "5V",
+    "1V8": "1V8", "+1V8": "1V8", "1.8V": "1V8", "+1.8V": "1V8",
+    "12V": "12V", "+12V": "12V",
+    "VBUS": "VBUS", "USB_VBUS": "VBUS", "VBUS_5V": "VBUS",
+    "VBAT": "VBAT", "V_BAT": "VBAT",
+}
+BUS_IDX_RE = re.compile(r"^(.+?)(\d+)$")
 
 
 def _prefix(des: str) -> str:
@@ -191,6 +205,94 @@ def run_erc(data: dict) -> dict:
             failures.append(f"USB-C CC1/CC2 appear to share a single resistor {sorted(cc_resistors)} (must be independent 5.1k)")
         else:
             checks_passed.append(f"USB-C CC1/CC2 have independent pulldown resistors ({sorted(cc_resistors)})")
+
+    # 8. Split power-rail alias detector (e.g. 3V3 and 3.3V both present in same netlist)
+    canon_groups: dict[str, set[str]] = {}
+    for n in nets:
+        c = RAIL_CANONICAL.get(n.upper())
+        if c:
+            canon_groups.setdefault(c, set()).add(n)
+    split_rails = {c: sorted(vs) for c, vs in sorted(canon_groups.items()) if len(vs) > 1}
+    if split_rails:
+        failures.append(f"Split power-rail aliases detected (unify net names!): {split_rails}")
+    else:
+        checks_passed.append("Zero split power-rail aliases (e.g. 3V3 vs 3.3V)")
+
+    # 9. Near-miss net-name typo detector (ignores auto-named $1N*, bus indices, and complementary pairs)
+    named_nets = sorted(
+        n for n in nets
+        if len(n) >= 4
+        and not n.startswith("$")
+        and not re.match(r"^NET[A-Z0-9_]+_\d+$", n, re.I)
+        and n.upper() not in RAIL_CANONICAL
+        and not _is_gnd(n)
+    )
+    typo_suspects = []
+    for i in range(len(named_nets)):
+        a = named_nets[i]
+        au = a.upper()
+        ma = BUS_IDX_RE.match(au)
+        for j in range(i + 1, len(named_nets)):
+            b = named_nets[j]
+            bu = b.upper()
+            mb = BUS_IDX_RE.match(bu)
+            if ma and mb and ma.group(1) == mb.group(1) and ma.group(2) != mb.group(2):
+                continue
+            if {au[-2:], bu[-2:]} in ({"TX", "RX"}, {"DP", "DM"}, {"_P", "_N"}, {"D+", "D-"}):
+                continue
+            if {au[-3:], bu[-3:]} in ({"SCL", "SDA"}, {"CC1", "CC2"}, {"SCK", "SDA"}):
+                continue
+            if (au.endswith("MOSI") and bu.endswith("MISO")) or (au.endswith("MISO") and bu.endswith("MOSI")):
+                continue
+            if (au.endswith("_IN") and bu.endswith("_OUT")) or (au.endswith("_OUT") and bu.endswith("_IN")):
+                continue
+            ratio = difflib.SequenceMatcher(None, au, bu).ratio()
+            # Flag when at least one side has tiny fanout (classic typo orphan) and high similarity
+            if ratio >= 0.86 and (len(nets[a]) <= 2 or len(nets[b]) <= 2):
+                typo_suspects.append(f"'{a}'({len(nets[a])}p) vs '{b}'({len(nets[b])}p)")
+    if typo_suspects:
+        warnings.append(f"Suspected net-name typo pair(s): {typo_suspects[:10]}")
+    else:
+        checks_passed.append("Zero suspected near-miss net-name typos")
+
+    # 10. MOSFET (Q*) gate pulldown / bias resistor hygiene
+    q_parts = [d for d in sorted(comps) if _prefix(d) == "Q"]
+    floating_q = []
+    for q in q_parts:
+        q_sig_nets = [n for n in sorted(comp_nets.get(q, set())) if not _is_gnd(n) and not _is_pos_rail(n)]
+        if not q_sig_nets:
+            continue
+        has_gate_res = any(
+            any(_prefix(d) == "R" for d in net_comps.get(sn, set()))
+            for sn in q_sig_nets
+        )
+        if not has_gate_res:
+            floating_q.append(f"{q}({q_sig_nets})")
+    if floating_q:
+        warnings.append(f"MOSFET/transistor(s) have no resistor on any signal pin (verify gate pulldown/bias): {floating_q}")
+    elif q_parts:
+        checks_passed.append(f"All {len(q_parts)} MOSFET/transistor(s) have gate/bias resistors")
+
+    # 11. USB differential pair & ESD hygiene
+    usb_dp_nets = [n for n in sorted(nets) if re.search(r"(^USB_?D[P\+]$|^D\+$|^USBD_?P$)", n, re.I)]
+    usb_dm_nets = [n for n in sorted(nets) if re.search(r"(^USB_?D[M\-]$|^D\-$|^USBD_?M$)", n, re.I)]
+    if usb_dp_nets and usb_dm_nets:
+        dp_comps = set().union(*(net_comps.get(n, set()) for n in usb_dp_nets))
+        dm_comps = set().union(*(net_comps.get(n, set()) for n in usb_dm_nets))
+        usb_all_comps = dp_comps | dm_comps
+        has_esd_or_r = any(
+            _prefix(d) in ("D", "R", "TVS", "ESD")
+            or "ESD" in (comps.get(d) or {}).get("value", "").upper()
+            or "USBLC" in (comps.get(d) or {}).get("value", "").upper()
+            or "SR05" in (comps.get(d) or {}).get("value", "").upper()
+            for d in usb_all_comps
+        )
+        if not has_esd_or_r:
+            warnings.append(
+                f"USB differential pair ({usb_dp_nets}/{usb_dm_nets}) has no detected ESD/TVS or series resistor on {sorted(usb_all_comps)}"
+            )
+        else:
+            checks_passed.append(f"USB differential pair ({usb_dp_nets}/{usb_dm_nets}) includes ESD/series protection")
 
     return {
         "ok": len(failures) == 0,

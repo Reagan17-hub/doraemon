@@ -1,28 +1,47 @@
 #!/usr/bin/env python3
 """
-sch_subcircuit_gen.py - Parametric schematic sub-circuit & full-sheet blueprint generator.
+sch_subcircuit_gen.py - Parametric schematic sub-circuit & multi-page blueprint compiler.
 
-Auto-compiles proven, 10-grid-aligned, `sch_plan_lint.py`-verified `sch_page_plan.json`
-blocks (consuming verified JLC SMT Golden Parts from `references/05-circuit-patterns.md`):
-  - `usbc_power`      USB-C + dual 5.1k CC1/CC2 + USBLC6 ESD + PPTC + 10uF + ME6211 3V3 LDO
-  - `xtal_hse`        12MHz SMD3225 crystal + dual 33pF C0G load capacitors + GND bus
-  - `decoupling_bank` N x 100nF + 10uF bulk bank with merged Power/GND rails (1 upright flag each)
-  - `swd_reset_boot`  1x4 SWD header + RESET/BOOT tactile buttons + 10k pulls + 100nF NRST RC
-  - `i2c_pullups`     Dual I2C SCL/SDA pull-up resistors (4.7k or 2.2k) tied to 3V3/5V rail
-  - `led_matrix`      Parameterized R x C homogeneous 0402 LED matrix on dedicated A3 page (`hideName: true`)
+Auto-compiles 10 proven, 10-grid-aligned, `sch_plan_lint.py`-verified `sch_page_plan.json`
+building blocks (consuming verified JLC SMT Golden Parts from `references/05-circuit-patterns.md`):
+  1. `usbc_power`      USB-C + dual 5.1k CC1/CC2 + USBLC6 ESD + PPTC + 10uF + ME6211 3V3 LDO
+  2. `lipo_charger`    TP4056 1S LiPo charger + JST-PH + R_prog + AO3401A/SS34 USB power-path ORing
+  3. `buck_dcdc`       SY8089AAAC synchronous buck + 2.2uH inductor + 10uF/22uF + FB resistor divider
+  4. `xtal_hse`        12MHz SMD3225 crystal + dual 33pF C0G load capacitors + merged GND bus
+  5. `decoupling_bank` N x 100nF + 10uF bulk bank with merged Power/GND rails (1 upright flag each)
+  6. `swd_reset_boot`  1x4 SWD header + RESET/BOOT tactile buttons + 10k pulls + 100nF NRST RC
+  7. `i2c_pullups`     Dual I2C SCL/SDA pull-up resistors (4.7k or 2.2k) tied to 3V3/5V rail
+  8. `mosfet_driver`   Low-side AO3400A NMOS buzzer/relay/motor stage + 100R gate + 10k PD + 1N4148WS flyback
+  9. `rs485_can`       SP3485EN transceiver + 120R termination + SM712 TVS ESD + 100nF + 3-pin bus header
+ 10. `led_matrix`      Parameterized R x C homogeneous 0402 LED matrix on dedicated A3 page (`hideName: true`)
 
-Can emit a single block OR compose multiple blocks cleanly onto one non-overlapping A3 sheet.
+Also provides `spec-to-plan` to compile a `design_spec.json` directly into lint-clean,
+conflict-free multi-page `sch_page_plan.json` files (`P1_plan.json`, `P2_matrix_plan.json`, ...).
 
 Usage:
-  python scripts/sch_subcircuit_gen.py compose --blocks usbc_power xtal_hse decoupling_bank swd_reset_boot i2c_pullups --out P1_plan.json
+  python scripts/sch_subcircuit_gen.py compose --blocks usbc_power lipo_charger buck_dcdc xtal_hse decoupling_bank swd_reset_boot i2c_pullups mosfet_driver --out P1_plan.json
   python scripts/sch_subcircuit_gen.py led-matrix --rows 8 --cols 16 --prefix L --start-ref 1 --out P2_matrix_plan.json
+  python scripts/sch_subcircuit_gen.py spec-to-plan --spec design_spec.json --out-dir sch_plans/
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
+
+ALL_COMPOSABLE_BLOCKS = [
+    "usbc_power",
+    "lipo_charger",
+    "buck_dcdc",
+    "xtal_hse",
+    "decoupling_bank",
+    "swd_reset_boot",
+    "i2c_pullups",
+    "mosfet_driver",
+    "rs485_can",
+]
 
 
 def _snap10(v: float) -> int:
@@ -90,6 +109,119 @@ def gen_usbc_power(bx: int, by: int, refs: RefCounter) -> dict:
     ]
     return {
         "block": {"id": "BLK_PWR", "title": "USB-C, Protection & 3V3 LDO Power Tree", "x": bx, "y": by, "width": 540, "height": 460},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+    }
+
+
+def gen_lipo_charger(bx: int, by: int, refs: RefCounter) -> dict:
+    c_in = refs.next("C")
+    u_chg = refs.next("U")
+    r_prog = refs.next("R")
+    c_bat = refs.next("C")
+    j_bat = refs.next("J")
+    q_pp = refs.next("Q")
+    d_pp = refs.next("D")
+    r_gpd = refs.next("R")
+
+    comps = [
+        {"designator": c_in,   "lcsc": "C96446",  "x": bx + 70,  "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_chg,  "lcsc": "C16581",  "x": bx + 160, "y": by + 250, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_prog, "lcsc": "C25879",  "x": bx + 160, "y": by + 140, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_bat,  "lcsc": "C96446",  "x": bx + 260, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_bat,  "lcsc": "C131337", "x": bx + 260, "y": by + 140, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": q_pp,   "lcsc": "C15127",  "x": bx + 370, "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": d_pp,   "lcsc": "C8678",   "x": bx + 370, "y": by + 350, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_gpd,  "lcsc": "C25741",  "x": bx + 460, "y": by + 190, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "CHG_PROG", "from": f"{u_chg}.2", "to": f"{r_prog}.1", "route": "VH"},
+    ]
+    buses = [
+        {
+            "net": "VBUS",
+            "axis": "H",
+            "fixed": by + 380,
+            "taps": [f"{c_in}.1", f"{u_chg}.4", f"{u_chg}.8", f"{d_pp}.1", f"{q_pp}.1", f"{r_gpd}.1"],
+            "flag": {"type": "Power", "pos": bx + 120, "dir": 1, "stubLen": 30},
+        },
+        {
+            "net": "VBAT",
+            "axis": "H",
+            "fixed": by + 310,
+            "taps": [f"{u_chg}.5", f"{c_bat}.1", f"{j_bat}.1", f"{q_pp}.2"],
+            "flag": {"type": "Power", "pos": bx + 260, "dir": 1, "stubLen": 30},
+        },
+        {
+            "net": "VSYS",
+            "axis": "H",
+            "fixed": by + 380,
+            "taps": [f"{d_pp}.2", f"{q_pp}.3"],
+            "flag": {"type": "Power", "pos": bx + 440, "dir": 1, "stubLen": 30},
+        },
+        {
+            "net": "GND",
+            "axis": "H",
+            "fixed": by + 70,
+            "taps": [f"{c_in}.2", f"{u_chg}.1", f"{u_chg}.3", f"{r_prog}.2", f"{c_bat}.2", f"{j_bat}.2", f"{r_gpd}.2"],
+            "flag": {"type": "Ground", "pos": bx + 260, "dir": -1, "stubLen": 30},
+        },
+    ]
+    return {
+        "block": {"id": "BLK_LIPO", "title": "TP4056 LiPo Charger & USB Power-Path", "x": bx, "y": by, "width": 520, "height": 440},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+    }
+
+
+def gen_buck_dcdc(bx: int, by: int, refs: RefCounter, vin: str = "5V", vout: str = "3V3") -> dict:
+    c_in = refs.next("C")
+    u_buck = refs.next("U")
+    l_sw = refs.next("L")
+    r_top = refs.next("R")
+    r_bot = refs.next("R")
+    c_out = refs.next("C")
+
+    comps = [
+        {"designator": c_in,   "lcsc": "C96446",  "x": bx + 70,  "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_buck, "lcsc": "C78989",  "x": bx + 170, "y": by + 240, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": l_sw,   "lcsc": "C167220", "x": bx + 280, "y": by + 280, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_top,  "lcsc": "C25741",  "x": bx + 340, "y": by + 210, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_bot,  "lcsc": "C25768",  "x": bx + 340, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_out,  "lcsc": "C159801", "x": bx + 420, "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "BUCK_SW", "from": f"{u_buck}.3", "to": f"{l_sw}.1",  "route": "HV"},
+        {"net": "BUCK_FB", "from": f"{u_buck}.5", "to": f"{r_top}.2", "route": "HV"},
+        {"net": "BUCK_FB", "from": f"{r_top}.2",  "to": f"{r_bot}.1", "route": "VH"},
+    ]
+    buses = [
+        {
+            "net": vin,
+            "axis": "H",
+            "fixed": by + 350,
+            "taps": [f"{c_in}.1", f"{u_buck}.4", f"{u_buck}.1"],
+            "flag": {"type": "Power", "pos": bx + 120, "dir": 1, "stubLen": 30},
+        },
+        {
+            "net": vout,
+            "axis": "H",
+            "fixed": by + 350,
+            "taps": [f"{l_sw}.2", f"{r_top}.1", f"{c_out}.1"],
+            "flag": {"type": "Power", "pos": bx + 380, "dir": 1, "stubLen": 30},
+        },
+        {
+            "net": "GND",
+            "axis": "H",
+            "fixed": by + 70,
+            "taps": [f"{c_in}.2", f"{u_buck}.2", f"{r_bot}.2", f"{c_out}.2"],
+            "flag": {"type": "Ground", "pos": bx + 240, "dir": -1, "stubLen": 30},
+        },
+    ]
+    return {
+        "block": {"id": f"BLK_BUCK_{vout}", "title": f"Sync Buck DC-DC ({vin} -> {vout})", "x": bx, "y": by, "width": 480, "height": 420},
         "components": comps,
         "connections": conns,
         "buses": buses,
@@ -211,6 +343,66 @@ def gen_i2c_pullups(bx: int, by: int, refs: RefCounter, bus_name: str = "I2C1", 
     }
 
 
+def gen_mosfet_driver(bx: int, by: int, refs: RefCounter, ctrl_net: str = "BUZZER_PWM", load_rail: str = "5V") -> dict:
+    r_gate = refs.next("R")
+    r_pd = refs.next("R")
+    q_drv = refs.next("Q")
+    d_fly = refs.next("D")
+    j_load = refs.next("J")
+
+    comps = [
+        {"designator": r_gate, "lcsc": "C25077",  "x": bx + 80,  "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_pd,   "lcsc": "C25744",  "x": bx + 150, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": q_drv,  "lcsc": "C20917",  "x": bx + 220, "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": d_fly,  "lcsc": "C2128",   "x": bx + 220, "y": by + 280, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_load, "lcsc": "C131337", "x": bx + 300, "y": by + 280, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": f"{ctrl_net}_G",   "from": f"{r_gate}.2", "to": f"{q_drv}.1",  "route": "HV"},
+        {"net": f"{ctrl_net}_DRN", "from": f"{q_drv}.3",  "to": f"{d_fly}.1",  "route": "VH"},
+        {"net": f"{ctrl_net}_DRN", "from": f"{d_fly}.1",  "to": f"{j_load}.2", "route": "HV"},
+    ]
+    buses = [
+        {"net": ctrl_net,  "axis": "H", "fixed": by + 190, "taps": [f"{r_gate}.1", f"{r_pd}.1"]},
+        {"net": load_rail, "axis": "H", "fixed": by + 330, "taps": [f"{d_fly}.2", f"{j_load}.1"], "flag": {"type": "Power", "pos": bx + 260, "dir": 1, "stubLen": 30}},
+        {"net": "GND",     "axis": "H", "fixed": by + 70,  "taps": [f"{r_pd}.2", f"{q_drv}.2"],   "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
+    ]
+    return {
+        "block": {"id": "BLK_MOSFET", "title": f"Low-Side NMOS Driver ({ctrl_net})", "x": bx, "y": by, "width": 360, "height": 380},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+    }
+
+
+def gen_rs485_can(bx: int, by: int, refs: RefCounter, bus_name: str = "RS485") -> dict:
+    c_byp = refs.next("C")
+    u_txrx = refs.next("U")
+    r_term = refs.next("R")
+    d_tvs = refs.next("D")
+    j_bus = refs.next("J")
+
+    comps = [
+        {"designator": c_byp,  "lcsc": "C307331", "x": bx + 70,  "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_txrx, "lcsc": "C8963",   "x": bx + 160, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_term, "lcsc": "C25079",  "x": bx + 260, "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": d_tvs,  "lcsc": "C113367", "x": bx + 260, "y": by + 130, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_bus,  "lcsc": "C131338", "x": bx + 360, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    buses = [
+        {"net": "3V3",           "axis": "H", "fixed": by + 320, "taps": [f"{c_byp}.1", f"{u_txrx}.8"], "flag": {"type": "Power", "pos": bx + 120, "dir": 1, "stubLen": 30}},
+        {"net": f"{bus_name}_A", "axis": "H", "fixed": by + 260, "taps": [f"{u_txrx}.6", f"{r_term}.1", f"{d_tvs}.1", f"{j_bus}.1"]},
+        {"net": f"{bus_name}_B", "axis": "H", "fixed": by + 180, "taps": [f"{u_txrx}.7", f"{r_term}.2", f"{d_tvs}.2", f"{j_bus}.2"]},
+        {"net": "GND",           "axis": "H", "fixed": by + 70,  "taps": [f"{c_byp}.2", f"{u_txrx}.5", f"{d_tvs}.3", f"{j_bus}.3"], "flag": {"type": "Ground", "pos": bx + 210, "dir": -1, "stubLen": 30}},
+    ]
+    return {
+        "block": {"id": f"BLK_{bus_name}", "title": f"{bus_name} Transceiver, 120R & TVS ESD", "x": bx, "y": by, "width": 420, "height": 380},
+        "components": comps,
+        "connections": [],
+        "buses": buses,
+    }
+
+
 def gen_led_matrix_page(rows: int, cols: int, prefix: str, start_ref: int, page_name: str, lcsc: str) -> dict:
     """Generate a full A3 homogeneous R x C LED matrix page with hideName=true and unified row/col buses."""
     pitch_x = 80
@@ -269,67 +461,179 @@ def gen_led_matrix_page(rows: int, cols: int, prefix: str, start_ref: int, page_
     }
 
 
-def compose_blocks(block_names: list[str], page_name: str, rail: str, dec_count: int) -> dict:
-    refs = RefCounter()
-    # Clean non-overlapping 2-row A3 shelf packing (above title block keepout y >= 190)
-    slots = [
-        (40,  660),
-        (610, 660),
-        (1000, 660),
-        (40,  190),
-        (530, 190),
-        (920, 190),
-    ]
-    blocks = []
-    comps = []
-    conns = []
-    buses = []
-
-    for idx, bname in enumerate(block_names):
-        bx, by = slots[idx % len(slots)]
-        if bname == "usbc_power":
-            part = gen_usbc_power(bx, by, refs)
-        elif bname == "xtal_hse":
-            part = gen_xtal_hse(bx, by, refs)
-        elif bname == "decoupling_bank":
-            part = gen_decoupling_bank(bx, by, refs, count=dec_count, rail=rail)
-        elif bname == "swd_reset_boot":
-            part = gen_swd_reset_boot(bx, by, refs)
-        elif bname == "i2c_pullups":
-            part = gen_i2c_pullups(bx, by, refs, bus_name="I2C1", rail=rail)
-        else:
-            raise ValueError(f"Unknown block '{bname}'")
-        blocks.append(part["block"])
-        comps.extend(part["components"])
-        conns.extend(part["connections"])
-        buses.extend(part["buses"])
-
-    return {
-        "schema_version": "1.0",
-        "pageName": page_name,
-        "sheetSize": "A3",
-        "blocks": blocks,
-        "components": comps,
-        "connections": conns,
-        "buses": buses,
-        "staircases": [],
-        "noConnects": [],
+def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
+    sizes = {
+        "usbc_power": (540, 460),
+        "lipo_charger": (520, 440),
+        "buck_dcdc": (480, 420),
+        "xtal_hse": (360, 360),
+        "decoupling_bank": (_snap10(120 + dec_count * 70), 360),
+        "swd_reset_boot": (460, 420),
+        "i2c_pullups": (270, 320),
+        "mosfet_driver": (360, 380),
+        "rs485_can": (420, 380),
     }
+    if bname not in sizes:
+        raise ValueError(f"Unknown block '{bname}'")
+    return sizes[bname]
+
+
+def _build_block(bname: str, bx: int, by: int, refs: RefCounter, rail: str, dec_count: int) -> dict:
+    if bname == "usbc_power":
+        return gen_usbc_power(bx, by, refs)
+    if bname == "lipo_charger":
+        return gen_lipo_charger(bx, by, refs)
+    if bname == "buck_dcdc":
+        return gen_buck_dcdc(bx, by, refs, vin="5V", vout=rail)
+    if bname == "xtal_hse":
+        return gen_xtal_hse(bx, by, refs)
+    if bname == "decoupling_bank":
+        return gen_decoupling_bank(bx, by, refs, count=dec_count, rail=rail)
+    if bname == "swd_reset_boot":
+        return gen_swd_reset_boot(bx, by, refs)
+    if bname == "i2c_pullups":
+        return gen_i2c_pullups(bx, by, refs, bus_name="I2C1", rail=rail)
+    if bname == "mosfet_driver":
+        return gen_mosfet_driver(bx, by, refs)
+    if bname == "rs485_can":
+        return gen_rs485_can(bx, by, refs)
+    raise ValueError(f"Unknown block '{bname}'")
+
+
+def compose_sheets(
+    block_names: list[str],
+    page_prefix: str = "P",
+    start_page: int = 1,
+    rail: str = "3V3",
+    dec_count: int = 4,
+    refs: RefCounter | None = None,
+) -> list[dict]:
+    """Pack an arbitrary list of hardware blocks onto 1 or more non-overlapping A3 sheets."""
+    refs = refs or RefCounter()
+    x_min, x_max = 40, 1610
+    y_min, y_max = 190, 1130  # y >= 190 clears A3 bottom-right title block keepout (y <= 160)
+    gap = 30
+
+    sheets: list[dict] = []
+    cur_blocks: list[dict] = []
+    cur_comps: list[dict] = []
+    cur_conns: list[dict] = []
+    cur_buses: list[dict] = []
+
+    cursor_x = x_min
+    row_top = y_max
+    row_max_h = 0
+    page_idx = start_page
+
+    def _flush() -> None:
+        nonlocal cur_blocks, cur_comps, cur_conns, cur_buses, page_idx
+        if not cur_blocks:
+            return
+        sheets.append({
+            "schema_version": "1.0",
+            "pageName": f"{page_prefix}{page_idx}",
+            "sheetSize": "A3",
+            "blocks": cur_blocks,
+            "components": cur_comps,
+            "connections": cur_conns,
+            "buses": cur_buses,
+            "staircases": [],
+            "noConnects": [],
+        })
+        page_idx += 1
+        cur_blocks, cur_comps, cur_conns, cur_buses = [], [], [], []
+
+    for bname in block_names:
+        bw, bh = _block_size_hint(bname, dec_count)
+        if cursor_x + bw > x_max and cursor_x > x_min:
+            row_top = _snap10(row_top - row_max_h - gap)
+            cursor_x = x_min
+            row_max_h = 0
+        if row_top - bh < y_min:
+            _flush()
+            cursor_x = x_min
+            row_top = y_max
+            row_max_h = 0
+
+        bx = _snap10(cursor_x)
+        by = _snap10(row_top - bh)
+        part = _build_block(bname, bx, by, refs, rail=rail, dec_count=dec_count)
+        cur_blocks.append(part["block"])
+        cur_comps.extend(part["components"])
+        cur_conns.extend(part["connections"])
+        cur_buses.extend(part["buses"])
+
+        cursor_x = _snap10(cursor_x + bw + gap)
+        row_max_h = max(row_max_h, bh)
+
+    _flush()
+    return sheets
+
+
+def compose_blocks(block_names: list[str], page_name: str, rail: str, dec_count: int) -> dict:
+    sheets = compose_sheets(block_names, page_prefix=page_name, start_page=1, rail=rail, dec_count=dec_count)
+    if len(sheets) > 1:
+        raise ValueError(
+            f"{len(block_names)} blocks overflow a single A3 sheet ({len(sheets)} sheets needed); "
+            "use `spec-to-plan` or split blocks across pages"
+        )
+    sheets[0]["pageName"] = page_name
+    return sheets[0]
+
+
+def compile_spec_to_plans(spec: dict) -> list[dict]:
+    """Inspect a design_spec.json and emit a conflict-free multi-page set of sch_page_plan.json."""
+    text_blob = json.dumps(spec, ensure_ascii=False).lower()
+    blocks: list[str] = []
+
+    if "usb" in text_blob or "type-c" in text_blob or "5v" in text_blob:
+        blocks.append("usbc_power")
+    if any(k in text_blob for k in ("lipo", "tp4056", "battery", "锂电")):
+        blocks.append("lipo_charger")
+    if any(
+        str(r.get("regulator_type", "")).upper() == "BUCK"
+        for r in (spec.get("power_budget", {}).get("rails") or [])
+    ):
+        blocks.append("buck_dcdc")
+    if spec.get("crystals") or "xtal" in text_blob or "osc_in" in text_blob:
+        blocks.append("xtal_hse")
+    blocks.append("decoupling_bank")
+    blocks.append("swd_reset_boot")
+    if "i2c" in text_blob:
+        blocks.append("i2c_pullups")
+    if any(k in text_blob for k in ("buzzer", "mosfet", "motor", "relay", "蜂鸣器")):
+        blocks.append("mosfet_driver")
+    if any(k in text_blob for k in ("rs485", "rs-485", "can_h", "canh", "max3485", "sp3485")):
+        blocks.append("rs485_can")
+
+    refs = RefCounter()
+    sheets = compose_sheets(blocks, page_prefix="P", start_page=1, rail="3V3", dec_count=4, refs=refs)
+
+    # Auto-add dedicated A3 LED matrix page if spec mentions a matrix
+    if re.search(r"led\s*matrix|矩阵|16x8|8x16|16×8", text_blob):
+        # Start LED designator index strictly past any D* already allocated on earlier pages
+        start_d = refs.counts.get("D", 0) + 1
+        mat_page = gen_led_matrix_page(
+            rows=8,
+            cols=16,
+            prefix="L",
+            start_ref=start_d,
+            page_name=f"P{len(sheets) + 1}_Matrix",
+            lcsc="C264407",
+        )
+        sheets.append(mat_page)
+
+    return sheets
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Parametric schematic sub-circuit & A3 LED matrix blueprint compiler")
+    ap = argparse.ArgumentParser(description="Parametric schematic sub-circuit & multi-page blueprint compiler")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_cmp = sub.add_parser("compose", help="Compose standard hardware sub-circuit blocks onto one A3 sch_page_plan.json")
-    p_cmp.add_argument(
-        "--blocks",
-        nargs="+",
-        choices=["usbc_power", "xtal_hse", "decoupling_bank", "swd_reset_boot", "i2c_pullups"],
-        required=True,
-    )
+    p_cmp.add_argument("--blocks", nargs="+", choices=ALL_COMPOSABLE_BLOCKS, required=True)
     p_cmp.add_argument("--page-name", default="P1")
-    p_cmp.add_argument("--rail", default="3V3", help="Rail for decoupling_bank & i2c_pullups (default 3V3)")
+    p_cmp.add_argument("--rail", default="3V3", help="Rail for buck_dcdc, decoupling_bank & i2c_pullups (default 3V3)")
     p_cmp.add_argument("--dec-count", type=int, default=4, help="Number of 100nF caps in decoupling_bank (default 4)")
     p_cmp.add_argument("--out", type=Path, required=True)
 
@@ -342,7 +646,28 @@ def main() -> int:
     p_mat.add_argument("--lcsc", default="C264407", help="LED LCSC ID (default C264407 0402 red)")
     p_mat.add_argument("--out", type=Path, required=True)
 
+    p_spec = sub.add_parser("spec-to-plan", help="Compile design_spec.json directly into multi-page sch_page_plan.json files")
+    p_spec.add_argument("--spec", type=Path, required=True, help="Input design_spec.json")
+    p_spec.add_argument("--out-dir", type=Path, required=True, help="Output directory for P1_plan.json, P2_plan.json, ...")
+
     args = ap.parse_args()
+    if args.cmd == "spec-to-plan":
+        spec = json.loads(args.spec.read_text(encoding="utf-8"))
+        sheets = compile_spec_to_plans(spec)
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        written = []
+        for s in sheets:
+            out_path = args.out_dir / f"{s['pageName']}_plan.json"
+            out_path.write_text(json.dumps(s, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            written.append(out_path)
+            print(
+                f"Generated {out_path}: page={s['pageName']} ({s['sheetSize']}), "
+                f"blocks={len(s['blocks'])}, components={len(s['components'])}, "
+                f"connections={len(s['connections'])}, buses={len(s['buses'])}"
+            )
+        print(f"Total sheets generated: {len(written)}")
+        return 0
+
     if args.cmd == "compose":
         plan = compose_blocks(args.blocks, args.page_name, args.rail, args.dec_count)
     else:

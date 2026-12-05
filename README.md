@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (26 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (32 subcommands)
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
 │   ├── concept_to_spec.py               # One-sentence Chinese/English concept -> design_spec.json compiler
@@ -76,8 +76,9 @@ eda-concept-to-fab/
 │   ├── spec_budget_audit.py             # Power, LDO thermal Tj, crystal CL & ECO metric delta
 │   ├── pinmux_audit.py                  # MCU pin-mux & bus completeness verifier
 │   ├── sch_layout_planner.py            # Non-overlapping A4/A3 multi-page schematic floorplanner
-│   ├── sch_subcircuit_gen.py            # Parametric schematic sub-circuit & A3 LED matrix compiler
+│   ├── sch_subcircuit_gen.py            # Parametric 10-block sub-circuit, LED matrix & spec-to-plan compiler
 │   ├── sch_plan_lint.py                 # Offline schematic blueprint linter (--parts-geom) & SVG previewer
+│   ├── sch_multipg_audit.py             # Multi-page cross-sheet consistency, rail-split, typo & net-index auditor
 │   ├── pcb_calc.py                      # IPC-2221 trace/via, crystal, divider & LED calculator
 │   ├── impedance_calc.py                # JLCPCB 2L/4L 50R RF & 90R USB differential impedance calculator
 │   ├── jlc_stock_check.py               # Concurrent JLC SMT stock/price/search & BOM delta

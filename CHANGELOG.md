@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v1.9.0] - 2026-12-05
+### Added
+- `scripts/sch_multipg_audit.py` (`eda_skill.py sch-multipg`): Multi-page schematic cross-sheet consistency auditor catching duplicate designators across pages, split power-rail aliases (`3V3` vs `3.3V`), near-miss cross-sheet signal typos (`L_COM0` vs `L_CMO0`), and incomplete cross-sheet indexed buses, plus Markdown + Mermaid sheet-interconnect index generation (`--write-index`).
+- Expanded `scripts/sch_subcircuit_gen.py` from 6 to **10 verified hardware sub-circuits** (adding `lipo_charger` TP4056 + P-MOS/SS34 power-path, `buck_dcdc` SY8089AAAC synchronous buck, `mosfet_driver` AO3400A + flyback + 10k gate PD, and `rs485_can` SP3485EN + 120R + SM712 TVS), with automatic multi-sheet 2D shelf packing and a new `spec-to-plan` compiler turning `design_spec.json` directly into conflict-free multi-page `sch_page_plan.json` files.
+- Upgraded `scripts/erc_topology_audit.py` with 4 deeper netlist checks (Checks 8–11): split power-rail alias detection, near-miss net-name typo detection, MOSFET (`Q*`) gate pulldown/bias hygiene, and USB differential pair ESD/series-protection verification.
+
 ## [v1.8.0] - 2026-12-05
 ### Added
 - `scripts/sch_subcircuit_gen.py` (`eda_skill.py sch-gen`): Parametric schematic sub-circuit compiler auto-generating 6 standard blocks (`usbc_power`, `xtal_hse`, `decoupling_bank`, `swd_reset_boot`, `i2c_pullups`, and full A3 `led-matrix` pages) ready for `sch_plan_lint.py` and `build_sch_sheet.js`.

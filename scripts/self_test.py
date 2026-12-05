@@ -253,6 +253,28 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "erc_topology_audit.py"), "--net", str(net_erc_bad)],
         1,
     )
+    net_erc_v19 = tmp / "erc_v19.net"
+    net_erc_v19.write_text(
+        "PROTEL NETLIST 2.0\n"
+        "[\nDESIGNATOR\nU1\nFOOTPRINT\nLQFP48\nPARTTYPE\nMCU\n]\n"
+        "[\nDESIGNATOR\nC1\nFOOTPRINT\n0402\nPARTTYPE\n100nF\n]\n"
+        "[\nDESIGNATOR\nQ1\nFOOTPRINT\nSOT23\nPARTTYPE\nAO3400A\n]\n"
+        "[\nDESIGNATOR\nJ1\nFOOTPRINT\nUSBC\nPARTTYPE\nTYPE-C\n]\n"
+        "(\n3V3\nU1-1 X Passive\nC1-1 X Passive\n)\n"
+        "(\n3.3V\nU1-9 X Passive\n)\n"
+        "(\nGND\nU1-2 X Passive\nC1-2 X Passive\nQ1-2 X Passive\n)\n"
+        "(\nSPI1_MOSI\nU1-7 X Passive\nJ1-5 X Passive\n)\n"
+        "(\nSPI1_MSOI\nU1-8 X Passive\n)\n"
+        "(\nBUZZ_GATE\nU1-10 X Passive\nQ1-1 X Passive\n)\n"
+        "(\nUSB_DP\nU1-11 X Passive\nJ1-6 X Passive\n)\n"
+        "(\nUSB_DM\nU1-12 X Passive\nJ1-7 X Passive\n)\n",
+        encoding="utf-8",
+    )
+    run_cmd(
+        "erc_topology_audit.py FAIL (split 3V3/3.3V + strict typo/MOSFET/USB ESD)",
+        [sys.executable, str(SCRIPTS_DIR / "erc_topology_audit.py"), "--net", str(net_erc_v19), "--strict-warnings"],
+        1,
+    )
 
     # 3. gerber_dfm_audit.py (PASS + --emit-jlc-dir, stacked PnP FAIL, micro-drill FAIL)
     g_ok, bom_ok, pnp_ok = make_synthetic_fab_fixtures(tmp, drill_mm=0.30, overlap=False)
@@ -457,6 +479,62 @@ def run_offline_suite(tmp: Path) -> None:
     run_cmd(
         "sch_plan_lint.py FAIL (--parts-geom catches U4.VIN typo & odd5 parity mismatch)",
         [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(sch_tpl), "--parts-geom", str(mock_geom)],
+        1,
+    )
+
+    # New v1.9.0 sub-circuits (lipo_charger, buck_dcdc, mosfet_driver, rs485_can) + spec-to-plan + sch_multipg_audit
+    p1_ext = tmp / "gen_P1_ext.json"
+    run_cmd(
+        "sch_subcircuit_gen.py compose (lipo + buck + mosfet + rs485 -> A3)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "compose",
+            "--blocks", "lipo_charger", "buck_dcdc", "mosfet_driver", "rs485_can",
+            "--out", str(p1_ext),
+        ],
+        0,
+    )
+    run_cmd("sch_plan_lint.py PASS on composed power/driver/RS485 A3 sheet", [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(p1_ext)], 0)
+
+    spec_plans_dir = tmp / "spec_plans"
+    example_spec = SCRIPTS_DIR.parent / "examples" / "esp32-s3-epaper" / "design_spec.json"
+    run_cmd(
+        "sch_subcircuit_gen.py spec-to-plan (examples/esp32-s3-epaper)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "spec-to-plan",
+            "--spec", str(example_spec), "--out-dir", str(spec_plans_dir),
+        ],
+        0,
+    )
+    gen_plan_files = sorted(spec_plans_dir.glob("*_plan.json"))
+    assert len(gen_plan_files) >= 1, "spec-to-plan produced no sheet plans"
+    net_index_md = tmp / "sch_net_index.md"
+    run_cmd(
+        "sch_multipg_audit.py PASS on spec-to-plan sheets + net index MD",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_multipg_audit.py"),
+            "--plans", *[str(p) for p in gen_plan_files],
+            "--write-index", str(net_index_md),
+        ],
+        0,
+    )
+    assert net_index_md.exists() and "Multi-Page Schematic Net Index" in net_index_md.read_text(encoding="utf-8")
+
+    # Multi-page negative check: duplicate designator + split 3V3/3.3V rail + cross-sheet net typo
+    mp_p1 = json.loads(p1_gen.read_text(encoding="utf-8"))
+    mp_p2 = json.loads(p2_mat.read_text(encoding="utf-8"))
+    mp_p2["components"].append({
+        "designator": "R1", "lcsc": "C25744", "x": 1500, "y": 1000, "rotation": 90,
+        "anchorParityX": "even10", "anchorParityY": "even10",
+    })
+    mp_p2["buses"].append({"net": "3.3V", "axis": "H", "fixed": 220, "taps": ["R1.1", "D1.1"]})
+    mp_p1["buses"].append({"net": "L_CMO0", "axis": "H", "fixed": 240, "taps": ["R1.1", "R2.1"]})
+    mp_p1_f = tmp / "mp_bad_p1.json"
+    mp_p2_f = tmp / "mp_bad_p2.json"
+    mp_p1_f.write_text(json.dumps(mp_p1, indent=2), encoding="utf-8")
+    mp_p2_f.write_text(json.dumps(mp_p2, indent=2), encoding="utf-8")
+    run_cmd(
+        "sch_multipg_audit.py FAIL (dup R1 + split 3V3/3.3V + L_CMO0/L_COM0 typo)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_multipg_audit.py"), "--plans", str(mp_p1_f), str(mp_p2_f)],
         1,
     )
     bad_pm = json.loads(spec_tpl.read_text(encoding="utf-8"))

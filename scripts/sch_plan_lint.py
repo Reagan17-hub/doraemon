@@ -44,9 +44,33 @@ def _in_rect(x: float, y: float, r: dict) -> bool:
     return r["x"] <= x <= r["x"] + r["width"] and r["y"] <= y <= r["y"] + r["height"]
 
 
-def lint_plan(plan: dict, min_comp_spacing: float = 50.0, min_flag_spacing: float = 40.0) -> dict:
+def lint_plan(
+    plan: dict,
+    min_comp_spacing: float = 50.0,
+    min_flag_spacing: float = 40.0,
+    parts_geom: dict | None = None,
+) -> dict:
     failures: list[str] = []
     warnings: list[str] = []
+
+    # Optional real symbol geometry lookup by LCSC ID (from inspect_parts_geometry.js)
+    geom_by_lcsc: dict[str, dict] = {}
+    if parts_geom:
+        for p in (parts_geom.get("parts") or []):
+            code = str(p.get("lcsc") or "").upper().strip()
+            if code:
+                pin_keys: set[str] = set()
+                for pin in (p.get("pins") or []):
+                    if pin.get("pinNumber"):
+                        pin_keys.add(str(pin["pinNumber"]).upper())
+                    if pin.get("pinName"):
+                        pin_keys.add(str(pin["pinName"]).upper())
+                geom_by_lcsc[code] = {
+                    "pinKeys": pin_keys,
+                    "anchorParityX": p.get("anchorParityX", "even10"),
+                    "anchorParityY": p.get("anchorParityY", "even10"),
+                    "name": p.get("name", ""),
+                }
 
     sheet_size = str(plan.get("sheetSize") or "A3").upper()
     if sheet_size not in SHEETS:
@@ -105,6 +129,18 @@ def lint_plan(plan: dict, min_comp_spacing: float = 50.0, min_flag_spacing: floa
         elif py == "odd5" and abs((y % 10) - 5) > 1e-6:
             warnings.append(f"Component '{des}' y={y} does not match declared anchorParityY='odd5'")
 
+        # Cross-check against real EasyEDA symbol parity if --parts-geom provided
+        if lcsc in geom_by_lcsc:
+            g = geom_by_lcsc[lcsc]
+            if g["anchorParityX"] in ("odd5", "even10") and px != g["anchorParityX"]:
+                failures.append(
+                    f"Component '{des}' ({lcsc}) anchorParityX='{px}' mismatches real symbol parity '{g['anchorParityX']}'"
+                )
+            if g["anchorParityY"] in ("odd5", "even10") and py != g["anchorParityY"]:
+                failures.append(
+                    f"Component '{des}' ({lcsc}) anchorParityY='{py}' mismatches real symbol parity '{g['anchorParityY']}'"
+                )
+
     # Component anchor proximity check
     comp_list = list(comp_map.values())
     for i in range(len(comp_list)):
@@ -122,9 +158,18 @@ def lint_plan(plan: dict, min_comp_spacing: float = 50.0, min_flag_spacing: floa
         if "." not in ref:
             failures.append(f"{ctx}: pin reference '{ref}' must use 'DESIGNATOR.PIN' format")
             return
-        des = ref.split(".", 1)[0].strip()
+        des, pin_key = ref.split(".", 1)
+        des = des.strip()
+        pin_key = pin_key.strip().upper()
         if des not in comp_map:
             failures.append(f"{ctx}: references unknown component '{des}' (ref='{ref}')")
+            return
+        lcsc = str(comp_map[des].get("lcsc") or "").upper()
+        if lcsc in geom_by_lcsc and geom_by_lcsc[lcsc]["pinKeys"] and pin_key not in geom_by_lcsc[lcsc]["pinKeys"]:
+            failures.append(
+                f"{ctx}: pin '{pin_key}' does not exist on real symbol {des} ({lcsc}); "
+                f"valid pins include {sorted(geom_by_lcsc[lcsc]['pinKeys'])[:10]}"
+            )
 
     for idx, conn in enumerate(plan.get("connections") or []):
         _check_ref(str(conn.get("from", "")), f"connection[{idx}].from")
@@ -224,6 +269,7 @@ def render_preview_svg(plan: dict) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description="Offline schematic page-plan linter and SVG blueprint previewer")
     ap.add_argument("--plan", type=Path, required=True, help="Path to sch_page_plan.json")
+    ap.add_argument("--parts-geom", type=Path, default=None, help="Optional parts_geom.json from inspect_parts_geometry.js for real pin & parity check")
     ap.add_argument("--preview-svg", type=Path, default=None, help="Optional output path for blueprint SVG preview")
     ap.add_argument("--min-comp-spacing", type=float, default=50.0)
     ap.add_argument("--min-flag-spacing", type=float, default=40.0)
@@ -231,7 +277,8 @@ def main() -> int:
     args = ap.parse_args()
 
     plan = json.loads(args.plan.read_text(encoding="utf-8-sig"))
-    report = lint_plan(plan, min_comp_spacing=args.min_comp_spacing, min_flag_spacing=args.min_flag_spacing)
+    p_geom = json.loads(args.parts_geom.read_text(encoding="utf-8-sig")) if args.parts_geom and args.parts_geom.exists() else None
+    report = lint_plan(plan, min_comp_spacing=args.min_comp_spacing, min_flag_spacing=args.min_flag_spacing, parts_geom=p_geom)
 
     if args.preview_svg:
         args.preview_svg.parent.mkdir(parents=True, exist_ok=True)

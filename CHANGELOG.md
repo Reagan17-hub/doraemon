@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v1.8.0] - 2026-12-05
+### Added
+- `scripts/sch_subcircuit_gen.py` (`eda_skill.py sch-gen`): Parametric schematic sub-circuit compiler auto-generating 6 standard blocks (`usbc_power`, `xtal_hse`, `decoupling_bank`, `swd_reset_boot`, `i2c_pullups`, and full A3 `led-matrix` pages) ready for `sch_plan_lint.py` and `build_sch_sheet.js`.
+- `scripts/sch_plan_lint.py --parts-geom`: Offline cross-check of every `DESIGNATOR.PIN` reference and `odd5`/`even10` anchor parity against real EasyEDA symbol geometry from `inspect_parts_geometry.js`.
+- `scripts/eda/apply_sch_eco.js`: Surgical Mode B schematic ECO executor (`replace` preserving `Unique ID` + 1.5s async settle + incremental add/remove + inline UID drift check).
+
 ## [v1.7.0] - 2026-12-05
 ### Added
 - `resources/sch_page_plan.template.json` & `scripts/sch_plan_lint.py` (`eda_skill.py sch-lint`): Declarative schematic page-plan contract, offline linter (10-grid, overlaps, title-block intrusion, NetFlag collisions, pin ref integrity), and instant SVG blueprint previewer.

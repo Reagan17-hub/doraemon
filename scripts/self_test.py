@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 12, f"Expected >= 12 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 13, f"Expected >= 13 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -417,6 +417,46 @@ def run_offline_suite(tmp: Path) -> None:
     run_cmd(
         "sch_plan_lint.py FAIL (block overlap + colliding flags + unknown U999 ref)",
         [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(bad_sch_p)],
+        1,
+    )
+
+    # 4d. sch_subcircuit_gen.py (5-block A3 sheet + 8x16 128-LED A3 matrix) -> sch_plan_lint PASS + --parts-geom mismatch FAIL
+    p1_gen = tmp / "gen_P1.json"
+    run_cmd(
+        "sch_subcircuit_gen.py compose (5 blocks -> A3 P1)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "compose",
+            "--blocks", "usbc_power", "xtal_hse", "decoupling_bank", "swd_reset_boot", "i2c_pullups",
+            "--out", str(p1_gen),
+        ],
+        0,
+    )
+    run_cmd("sch_plan_lint.py PASS on composed 5-block A3 sheet", [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(p1_gen)], 0)
+
+    p2_mat = tmp / "gen_P2_matrix.json"
+    run_cmd(
+        "sch_subcircuit_gen.py led-matrix (8x16 = 128 LEDs on A3)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "led-matrix", "--rows", "8", "--cols", "16", "--out", str(p2_mat)],
+        0,
+    )
+    run_cmd("sch_plan_lint.py PASS on 128-LED matrix page", [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(p2_mat)], 0)
+
+    # --parts-geom real pin-name & parity mismatch check
+    mock_geom = tmp / "parts_geom.json"
+    mock_geom.write_text(json.dumps({
+        "parts": [
+            {
+                "lcsc": "C82942",
+                "name": "ME6211C33M5G-N",
+                "anchorParityX": "odd5",
+                "anchorParityY": "even10",
+                "pins": [{"pinNumber": "1", "pinName": "IN"}, {"pinNumber": "2", "pinName": "VSS"}, {"pinNumber": "5", "pinName": "OUT"}],
+            }
+        ]
+    }), encoding="utf-8")
+    run_cmd(
+        "sch_plan_lint.py FAIL (--parts-geom catches U4.VIN typo & odd5 parity mismatch)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(sch_tpl), "--parts-geom", str(mock_geom)],
         1,
     )
     bad_pm = json.loads(spec_tpl.read_text(encoding="utf-8"))

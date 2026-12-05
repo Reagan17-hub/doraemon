@@ -11,6 +11,8 @@ Set `$S = "$HOME/.gemini/config/skills/eda-concept-to-fab/scripts"` (PowerShell)
 | **Phase 2** | Verify power, thermal, crystal & pin-mux | `python "$S/spec_budget_audit.py" --spec design_spec.json` & `python "$S/pinmux_audit.py" --spec design_spec.json --markdown` |
 | **Phase 2** | Live JLC SMT stock, price & search | `python "$S/jlc_stock_check.py" --bom BOM.csv --boards 5 --strict-stock` / `--search "10k 0402" --basic-only` |
 | **Phase 2** | Batch cost curve & feeder-fee optimizer | `python "$S/bom_optimizer.py" --bom BOM.csv --boards 5 --find-alternatives` |
+| **Phase 2** | Pre-placement symbol pinout & 10-grid parity | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/inspect_parts_geometry.js" --config-var __LCSC_IDS__ --config-json '["C3001172","C165948"]' --save-value parts_geom.json` |
+| **Phase 3** | Plan non-overlapping A4/A3 schematic blocks | `python "$S/sch_layout_planner.py" --spec design_spec.json --out sch_floorplan.json` |
 | **Phase 3** | Pre-DRC 10-grid & binding check | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/verify_sch_grid.js"` |
 | **Phase 3** | Export SCH PNGs + UID manifest + `.net` | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/export_sch_audit.js" --config-var __SCH_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/` |
 | **Phase 3** | Visual PNG + Netlist + Topology ERC | `python "$S/visual_png_audit.py" --images outputs/V1_P*.png` & `python "$S/erc_topology_audit.py" --net outputs/V1_NET.net` |

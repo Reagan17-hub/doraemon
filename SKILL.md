@@ -51,13 +51,13 @@ Read [01-spec-and-sourcing.md](./references/01-spec-and-sourcing.md).
 1. Use `LIB_Device.batchSearchDevices({ uid: 'lcsc', queries: [...] })` to discover candidate parts with real LCSC C-numbers (reject community pseudo-IDs like `C99xxxxxxx`).
 2. Run [jlc_stock_check.py](./scripts/jlc_stock_check.py) on all candidate C-numbers to verify **real-time JLC SMT stock** (concurrent queries), Basic vs Extended class, package, and unit price, and compute single-board BOM cost against budget. If any part is out-of-stock or low-stock, use `jlc_stock_check.py --search "<keyword>" [--basic-only]` or [bom_optimizer.py](./scripts/bom_optimizer.py) (`--find-alternatives`) to optimize extended feeder fees, evaluate 1/5/10/50/100 batch landed cost, and discover in-stock JLC SMT substitutes.
 3. Run [spec_budget_audit.py](./scripts/spec_budget_audit.py) and [pinmux_audit.py](./scripts/pinmux_audit.py) on `<outDir>/design_spec.json` to mathematically verify power-rail headroom vs fuse/LDO ratings, LDO junction temperature `T_j`, crystal `C_L` match, zero MCU pin-mux collisions, 5V-tolerant bus compatibility, and BOM budget before drawing schematics. Use [pcb_calc.py](./scripts/pcb_calc.py) for exact IPC-2221 trace/via current widths, crystal `C1/C2` E12 selection, Buck/LDO feedback dividers, and LED resistor wattage sizing.
-4. Verify every selected part's exact symbol pinout & geometry via `LIB_Device.getByLcscIds()` + `LIB_Symbol.getGeometry()` before drawing a single wire.
+4. Verify every selected part's exact symbol pinout, footprint, and required 10-grid anchor parity (`odd5` vs `even10`) via [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) before drawing a single wire.
 5. Initialize [design_lock.template.json](./resources/design_lock.template.json) as `<outDir>/design_lock.json` capturing the agreed baseline constraints.
 
 ### Phase 3 — Editable Schematic Generation & Visual Gate
 Read [02-schematic-rules.md](./references/02-schematic-rules.md) before writing schematic scripts.
-1. Choose sheet size (`A4` for small circuits, `A3` `1655×1170` for dense MCU/matrix pages) via `DMT_Schematic.modifySchematicPageTitleBlock`.
-2. Build clean, framed functional blocks using `SCH_Source*` APIs:
+1. Generate a guaranteed non-overlapping multi-page A4/A3 functional-block floorplan via [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py) (`--spec design_spec.json --out sch_floorplan.json`), and size sheets via `DMT_Schematic.modifySchematicPageTitleBlock`.
+2. Build clean, framed functional blocks using `SCH_Source*` APIs and the deterministic geometry primitives in [scripts/eda/sch_geometry_lib.js](./scripts/eda/sch_geometry_lib.js) (`alignAnchor`, `buildSplitBus`, `buildHorizontalStaircase`):
    - Batch placement in chunks of 20–25 components; read back exact pin coordinates via `SCH_SourcePin.getGeometry()`.
    - Align component anchor parity so every pin lands on the exact 10-grid (`0 NETOBJECTONGRID`).
    - Connect same-module pins with **real orthogonal wires** and **merged power/GND buses** (one upright flag per bus; never stack flags on adjacent 10-unit pins).
@@ -141,6 +141,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/render_dashboard.py](./scripts/render_dashboard.py) | Renders single-file interactive HTML5 review dashboard with Top/Bottom SVG PCB component placement map |
 | [scripts/spec_budget_audit.py](./scripts/spec_budget_audit.py) | Power tree, LDO thermal `T_j`, crystal `C_L`, 5V-tolerance, area/density, and ECO key-metric delta verifier |
 | [scripts/pinmux_audit.py](./scripts/pinmux_audit.py) | MCU pin-mux duplicate-pin conflict, 5V-tolerance, bus completeness & Markdown pinout generator |
+| [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py) | Generates non-overlapping A4/A3 multi-page schematic functional-block floorplans from `design_spec.json` |
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/release_pack.py](./scripts/release_pack.py) | Packs and cryptographically verifies SHA-256 signed factory release ZIPs (`RELEASE_MANIFEST.json`) |
@@ -156,6 +157,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eco_planner.py](./scripts/eco_planner.py) | Computes ECO blast radius, flags lock conflicts, emits `__ECO_UNLOCK__`, and guards schematic `Unique ID`s |
 | [scripts/pcb_calc.py](./scripts/pcb_calc.py) | Engineering calculator for IPC-2221 trace/via width, crystal `C1/C2`, feedback dividers, and LED resistors |
 | [scripts/self_test.py](./scripts/self_test.py) | Zero-dependency skill regression harness (offline by default; `--online` adds live JLC SMT tests) |
+| [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |
+| [scripts/eda/sch_geometry_lib.js](./scripts/eda/sch_geometry_lib.js) | Construction-time schematic helpers (`alignAnchor`, `buildSplitBus`, `buildHorizontalStaircase`) |
 | [scripts/eda/verify_sch_grid.js](./scripts/eda/verify_sch_grid.js) | Pre-DRC schematic 10-grid parity, LCSC C-number, and footprint binding verifier |
 | [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) | Ready-to-run `lceda-pro invoke` schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
 | [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |

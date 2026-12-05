@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 6, f"Expected >= 6 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 8, f"Expected >= 8 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -82,6 +82,23 @@ def check_docs_and_js(tmp: Path) -> None:
         else:
             assert "return" in src and src.count("{") == src.count("}"), f"JS check failed: {js.name}"
             print(f"[PASS] JS syntax (brace check): {js.name}")
+
+    # 3b. Functional unit test for sch_geometry_lib.js under Node.js (when available)
+    if node:
+        geom_src = (SCRIPTS_DIR / "eda" / "sch_geometry_lib.js").read_text(encoding="utf-8")
+        unit_js = tmp / "_unit_sch_geom.js"
+        unit_js.write_text(
+            f"const lib = (() => {{\n{geom_src}\n}})();\n"
+            "if (lib.alignAnchor(172, 'odd5') !== 175) throw new Error('odd5 failed');\n"
+            "if (lib.alignAnchor(172, 'even10') !== 170) throw new Error('even10 failed');\n"
+            "const segs = lib.buildSplitBus('H', 100, [{pos:100,tap:120},{pos:130,tap:120},{pos:160,tap:80}]);\n"
+            "if (segs.length !== 5) throw new Error('Expected 2 split trunk + 3 branch segs, got ' + segs.length);\n"
+            "const st = lib.buildHorizontalStaircase([{x:200,y:500,net:'PA0'},{x:210,y:500,net:'PA1'}], 1, 20, 20, 1, 70);\n"
+            "if (st[0].line[0][1] !== 520 || st[1].line[0][1] !== 540 || st[0].line[0][1] !== st[0].line[0][3]) throw new Error('staircase failed');\n"
+            "console.log('sch_geometry_lib unit OK');\n",
+            encoding="utf-8",
+        )
+        run_cmd("JS unit test (node): sch_geometry_lib.js", [node, str(unit_js)], 0)
 
     # 4. Every Python CLI script cleanly responds to --help
     for py in sorted(SCRIPTS_DIR.glob("*.py")):
@@ -354,6 +371,23 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "pinmux_audit.py"), "--spec", str(spec_tpl)],
         0,
     )
+    # 4b. sch_layout_planner.py (single-page + multi-page array split)
+    fp_out = tmp / "floorplan.json"
+    run_cmd(
+        "sch_layout_planner.py PASS (design_spec.template.json)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_layout_planner.py"), "--spec", str(spec_tpl), "--out", str(fp_out)],
+        0,
+    )
+    arr_spec = json.loads(spec_tpl.read_text(encoding="utf-8"))
+    arr_spec["functional_blocks"].append({"name": "32x8 LED Matrix Array", "part_model": "16-213/R6C"})
+    arr_spec_p = tmp / "arr_spec.json"
+    arr_spec_p.write_text(json.dumps(arr_spec, indent=2), encoding="utf-8")
+    p_arr = run_cmd(
+        "sch_layout_planner.py PASS (auto-splits matrix onto P2)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_layout_planner.py"), "--spec", str(arr_spec_p), "--json"],
+        0,
+    )
+    assert json.loads(p_arr.stdout)["pageCount"] == 2, "Expected 2 pages when matrix array block is present"
     bad_pm = json.loads(spec_tpl.read_text(encoding="utf-8"))
     bad_pm["pin_allocation"]["pins"].append(
         {"mcu_pin": "PB6", "net": "BAD_CONFLICT", "bus": "I2C2", "role": "SCL", "bus_v": 5.0, "ft_5v": False}

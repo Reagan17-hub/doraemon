@@ -1,6 +1,6 @@
 # `eda-concept-to-fab` — End-to-End Hardware Engineering & Incremental ECO Agent Skill
 
-[![CI Self-Test](https://img.shields.io/badge/self--test-74%2F74%20PASS-brightgreen)](#verification)
+[![Skill Self-Test CI](https://github.com/Reagan17-hub/doraemon/actions/workflows/ci.yml/badge.svg)](https://github.com/Reagan17-hub/doraemon/actions/workflows/ci.yml)
 [![Dependencies](https://img.shields.io/badge/python-stdlib%20only%20(3.10%2B)-blue)](#requirements)
 [![EDA](https://img.shields.io/badge/EDA-JLCEDA%20Pro%20%2F%20EasyEDA%20Pro%20CLI-orange)](#requirements)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
@@ -72,6 +72,7 @@ eda-concept-to-fab/
 │   ├── render_dashboard.py              # Zero-CDN interactive HTML5 + SVG placement dashboard
 │   ├── spec_budget_audit.py             # Power, LDO thermal Tj, crystal CL & ECO metric delta
 │   ├── pinmux_audit.py                  # MCU pin-mux & bus completeness verifier
+│   ├── sch_layout_planner.py            # Non-overlapping A4/A3 multi-page schematic floorplanner
 │   ├── pcb_calc.py                      # IPC-2221 trace/via, crystal, divider & LED calculator
 │   ├── jlc_stock_check.py               # Concurrent JLC SMT stock/price/search & BOM delta
 │   ├── bom_optimizer.py                 # 1–100 pcs cost curve, feeder-fee & substitute advisor
@@ -88,6 +89,8 @@ eda-concept-to-fab/
 │   ├── release_pack.py                  # SHA-256 signed factory release archive pack/verify
 │   ├── self_test.py                     # Standalone zero-dependency regression test suite
 │   └── eda/                             # Ready-to-run lceda-pro invoke JS bridge scripts
+│       ├── inspect_parts_geometry.js
+│       ├── sch_geometry_lib.js
 │       ├── verify_sch_grid.js
 │       ├── export_sch_audit.js
 │       ├── snapshot_pcb.js

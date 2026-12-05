@@ -77,6 +77,7 @@ eda-concept-to-fab/
 │   ├── pinmux_audit.py                  # MCU pin-mux & bus completeness verifier
 │   ├── sch_layout_planner.py            # Non-overlapping A4/A3 multi-page schematic floorplanner
 │   ├── pcb_calc.py                      # IPC-2221 trace/via, crystal, divider & LED calculator
+│   ├── impedance_calc.py                # JLCPCB 2L/4L 50R RF & 90R USB differential impedance calculator
 │   ├── jlc_stock_check.py               # Concurrent JLC SMT stock/price/search & BOM delta
 │   ├── bom_optimizer.py                 # 1–100 pcs cost curve, feeder-fee & substitute advisor
 │   ├── netlist_audit.py                 # Protel 2.0 netlist auditor & ECO diff guard
@@ -103,6 +104,7 @@ eda-concept-to-fab/
 │       ├── apply_pcb_locks.js
 │       ├── pcb_4layer_finalize.js
 │       ├── pcb_stitch_islands.js
+│       ├── audit_pcb_rules.js
 │       └── export_fab_bundle.js
 ├── resources/
 │   ├── design_spec.template.json
@@ -140,7 +142,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 29 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 30 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

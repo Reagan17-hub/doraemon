@@ -80,7 +80,7 @@ Read [03-pcb-dfm-and-fab.md](./references/03-pcb-dfm-and-fab.md) before writing 
    - **4-Layer ULTRA_FAST Workaround**: To keep inner planes (`In1`, `In2`) 100% uncut and avoid layer-mapping bugs, route signals strictly on L1/L4 while temporarily at 2 copper layers (`optimization: ULTRA_FAST`, `existingPrimitiveMode: KEEP`), then run [scripts/eda/pcb_4layer_finalize.js](./scripts/eda/pcb_4layer_finalize.js) to restore 4 layers, create solid `In1`/`In2` inset copper pours, rebuild copper regions, and verify `0` inner signal tracks.
    - If isolated power/GND islands remain, run [scripts/eda/pcb_stitch_islands.js](./scripts/eda/pcb_stitch_islands.js) to stitch them into `In1`/`In2` using clearance-verified `12/24mil` vias (`>= 23 mil` distance from every other-net L1/L4 track, pad, and via).
    - Check for any track violating connector `Slot Region` clearance.
-5. **PCB DRC Gate & Visual Audit**: `PCB_Drc.check(true, false, false)` MUST return `true` and `checkDetailed().totalCount === 0`. Inspect `pcb_final.png` visually.
+5. **PCB DRC Gate & Visual Audit**: Run [scripts/eda/audit_pcb_rules.js](./scripts/eda/audit_pcb_rules.js) (verifies 0 inner-layer tracks, min via/trace rules, 0 ratlines, and categorized `PCB_Drc` `totalCount === 0`) and inspect `pcb_final.png` visually.
 
 ### Phase 5 — Manufacturing Export, DFM Audit & Handover
 1. Save PCB and export using [scripts/eda/export_fab_bundle.js](./scripts/eda/export_fab_bundle.js) (decoded to disk via `python scripts/run_gate.py --unpack-bundle <json> --out-dir <outDir>`) + [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js):
@@ -162,6 +162,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eco_planner.py](./scripts/eco_planner.py) | Computes ECO blast radius, flags lock conflicts, emits `__ECO_UNLOCK__`, and guards schematic `Unique ID`s |
 | [scripts/eco_visual_diff.py](./scripts/eco_visual_diff.py) | Compares pre/post ECO PCB placements with displacement vector arrows in an interactive HTML5 SVG overlay |
 | [scripts/pcb_calc.py](./scripts/pcb_calc.py) | Engineering calculator for IPC-2221 trace/via width, crystal `C1/C2`, feedback dividers, and LED resistors |
+| [scripts/impedance_calc.py](./scripts/impedance_calc.py) | JLCPCB 2L/4L controlled-impedance single-ended (50Ω RF) & differential (90Ω USB / 100Ω) microstrip calculator |
 | [scripts/self_test.py](./scripts/self_test.py) | Zero-dependency skill regression harness (offline by default; `--online` adds live JLC SMT tests) |
 | [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |
 | [scripts/eda/sch_geometry_lib.js](./scripts/eda/sch_geometry_lib.js) | Construction-time schematic helpers (`alignAnchor`, `buildSplitBus`, `buildHorizontalStaircase`) |
@@ -171,6 +172,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/apply_pcb_locks.js](./scripts/eda/apply_pcb_locks.js) | Ready-to-run `lceda-pro invoke` ECO protector locking unaffected PCB components, tracks, and vias |
 | [scripts/eda/pcb_4layer_finalize.js](./scripts/eda/pcb_4layer_finalize.js) | Idempotent 4-layer restore, `In1`/`In2` inset copper pours, inner-track hygiene, and ratline/DRC audit |
 | [scripts/eda/pcb_stitch_islands.js](./scripts/eda/pcb_stitch_islands.js) | Clearance-verified (`>= 23 mil` L1+L4) inner-plane stitching via placer for remaining power/GND islands |
+| [scripts/eda/audit_pcb_rules.js](./scripts/eda/audit_pcb_rules.js) | Read-only pre-export PCB copper layer, min via/trace, ratline & categorized DRC auditor |
 | [scripts/eda/export_fab_bundle.js](./scripts/eda/export_fab_bundle.js) | Ready-to-run `lceda-pro invoke` Gerber/BOM/PnP/PNG/DRC/OrderURL exporter (`ONLINE` & `half_offline`) |
 | [references/00-command-cheatsheet.md](./references/00-command-cheatsheet.md) | One-page phase-indexed CLI cheat sheet for Mode A, Mode B ECO, and skill self-test |
 | [references/05-circuit-patterns.md](./references/05-circuit-patterns.md) | Proven sub-circuit checklists (USB-C, LDO/Buck, LiPo, MCU/XTAL, I2C/SPI) & live-verified JLC golden parts |

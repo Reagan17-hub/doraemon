@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v1.6.0] - 2026-12-05
+### Added
+- `scripts/impedance_calc.py` (`eda_skill.py imp`): Hammerstad-Jensen / edge-coupled microstrip controlled-impedance calculator preloaded with official JLCPCB 2L/4L stackups (`JLC3313`, `JLC2116`, `JLC7628`, `JLC2L`) for 50 Ω RF, 90 Ω USB 2.0, and 100 Ω differential pairs.
+- `scripts/eda/audit_pcb_rules.js`: Read-only pre-export live PCB auditor checking copper layer track distribution, inner-plane track hygiene, min via/trace rules, remaining ratlines, and categorized DRC violations.
+
 ## [v1.5.0] - 2026-12-05
 ### Added
 - `scripts/eco_visual_diff.py` (`eda_skill.py eco-diff`): Before-vs-After PCB ECO placement displacement comparator generating an interactive HTML5 SVG overlay map with amber displacement vector arrows, green added markers, red removed markers, and gold locked-part verification rings.

@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 9, f"Expected >= 9 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 10, f"Expected >= 10 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -460,6 +460,13 @@ def run_offline_suite(tmp: Path) -> None:
     run_cmd("pcb_calc.py crystal (20pF, 4pF stray)", [sys.executable, str(SCRIPTS_DIR / "pcb_calc.py"), "crystal", "--cl-pf", "20", "--stray-pf", "4"], 0)
     run_cmd("pcb_calc.py divider (0.6V -> 3.3V)", [sys.executable, str(SCRIPTS_DIR / "pcb_calc.py"), "divider", "--vref", "0.6", "--vout", "3.3"], 0)
     run_cmd("pcb_calc.py led (5V, 2V, 10mA)", [sys.executable, str(SCRIPTS_DIR / "pcb_calc.py"), "led", "--vsup", "5.0", "--vf", "2.0", "--ma", "10"], 0)
+    p_imp50 = run_cmd("impedance_calc.py single 50R (JLC3313)", [sys.executable, str(SCRIPTS_DIR / "impedance_calc.py"), "single", "--z0", "50", "--stackup", "JLC3313", "--json"], 0)
+    w50 = json.loads(p_imp50.stdout)["width_mm"]
+    assert 0.14 <= w50 <= 0.25, f"Unexpected JLC3313 50-ohm width: {w50}mm"
+    p_imp90 = run_cmd("impedance_calc.py diff 90R USB (JLC3313)", [sys.executable, str(SCRIPTS_DIR / "impedance_calc.py"), "diff", "--zdiff", "90", "--gap-mm", "0.15", "--stackup", "JLC3313", "--json"], 0)
+    w90 = json.loads(p_imp90.stdout)["width_mm"]
+    assert 0.12 <= w90 <= 0.25, f"Unexpected JLC3313 90-ohm USB width: {w90}mm"
+    run_cmd("impedance_calc.py presets", [sys.executable, str(SCRIPTS_DIR / "impedance_calc.py"), "presets"], 0)
 
     # 7. eda_invoke.py (dry-run config injection for JS bridges)
     run_cmd(

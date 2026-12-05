@@ -138,7 +138,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/init_project.py](./scripts/init_project.py) | Scaffolds standardized Mode A/B workspace (`evidence/`, `outputs/`, `jlc_smt/`, `eco/`, `design_spec.json`, `design_lock.json`) |
 | [scripts/concept_to_spec.py](./scripts/concept_to_spec.py) | Compiles a one-sentence Chinese/English hardware idea into a budgeted, pin-muxed `design_spec.json` |
 | [scripts/eda_invoke.py](./scripts/eda_invoke.py) | Cross-platform `lceda-pro` CLI runner (`preflight`, `run`, `doc`), JS config injector, evidence logger & unpacker |
-| [scripts/run_gate.py](./scripts/run_gate.py) | Unified 13-gate closed-loop runner (`fab` & `eco`), unpacker, Markdown/HTML/BringUp report & remediation engine |
+| [scripts/run_gate.py](./scripts/run_gate.py) | Unified 13-gate closed-loop runner (`fab` & `eco`), unpacker, Markdown/HTML/BringUp report, 0–100 score & remediation engine |
+| [scripts/design_review_score.py](./scripts/design_review_score.py) | Transparent 0–100 5-pillar Hardware Readiness & Design-Margin Scorecard (`A+`..`F`) |
 | [scripts/remediation_advisor.py](./scripts/remediation_advisor.py) | Deterministic failure/warning-to-action advisor mapping all 13 gates to concrete CLI/API fixes |
 | [scripts/render_dashboard.py](./scripts/render_dashboard.py) | Renders single-file interactive HTML5 review dashboard with Top/Bottom SVG PCB component placement map |
 | [scripts/spec_budget_audit.py](./scripts/spec_budget_audit.py) | Power tree, LDO thermal `T_j`, crystal `C_L`, 5V-tolerance, area/density, and ECO key-metric delta verifier |
@@ -174,6 +175,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [references/05-circuit-patterns.md](./references/05-circuit-patterns.md) | Proven sub-circuit checklists (USB-C, LDO/Buck, LiPo, MCU/XTAL, I2C/SPI) & live-verified JLC golden parts |
 | [references/06-troubleshooting-and-recovery.md](./references/06-troubleshooting-and-recovery.md) | Symptom → Root Cause → Deterministic Fix runbook for `lceda-pro` v4.1.x & JLCPCB SMT pitfalls |
 | [examples/prompt-badge-walkthrough.md](./examples/prompt-badge-walkthrough.md) | End-to-end worked example covering Mode A (4L 296-part Prompt Badge) and Mode B (V2→V2.1 buzzer ECO) |
+| [examples/esp32-s3-epaper/design_spec.json](./examples/esp32-s3-epaper/design_spec.json) | Generated ESP32-S3 e-paper example (`design_spec.json`, `sch_floorplan.json`, `board_pins.h`/`.py`) |
 | [resources/design_spec.template.json](./resources/design_spec.template.json) | Structured product spec, power/LDO thermal budget, bus/crystal checks, cost & mechanical template |
 | [resources/design_lock.template.json](./resources/design_lock.template.json) | Persistent constraint lock schema for safe incremental ECO |
 | [resources/eco_report.template.md](./resources/eco_report.template.md) | Closed-loop ECO verification report template |

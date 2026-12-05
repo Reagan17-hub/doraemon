@@ -1,0 +1,38 @@
+name: Release Skill Bundle
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run full offline self-test suite
+        run: python scripts/self_test.py
+      - name: Package clean skill archive
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          git archive --format=zip --prefix="eda-concept-to-fab/" HEAD -o "eda-concept-to-fab-${TAG}.zip"
+          sha256sum "eda-concept-to-fab-${TAG}.zip" > "eda-concept-to-fab-${TAG}.zip.sha256"
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "${TAG}" \
+            "eda-concept-to-fab-${TAG}.zip" \
+            "eda-concept-to-fab-${TAG}.zip.sha256" \
+            --title "eda-concept-to-fab ${TAG}" \
+            --generate-notes

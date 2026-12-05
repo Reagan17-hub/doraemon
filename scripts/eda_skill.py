@@ -42,6 +42,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "lock-check":  ("lock_diff_guard.py",     "Verify PCB snapshot against design_lock.json"),
     "eco-plan":    ("eco_planner.py",         "ECO blast-radius planner & Unique ID guard"),
     "gate":        ("run_gate.py",            "Unified 13-gate closed-loop verification runner"),
+    "score":       ("design_review_score.py", "Compute 0-100 5-pillar Hardware Readiness Score"),
     "remediate":   ("remediation_advisor.py", "Deterministic failure/warning-to-action advisor"),
     "dashboard":   ("render_dashboard.py",    "Interactive HTML5 + SVG placement review dashboard"),
     "header":      ("gen_board_header.py",    "Generate firmware board_pins.h / board_pins.py"),

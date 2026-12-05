@@ -72,12 +72,19 @@ def render_report_markdown(gate_report: dict, title: str) -> str:
         if mode == "ECO"
         else f"# Manufacturing Readiness & Verification Report — {title}"
     )
+    sc = gate_report.get("readinessScore") or {}
+    score_line = (
+        f"- **Hardware Readiness Score**: **{sc.get('totalScore')}/{sc.get('maxScore')} (Grade {sc.get('grade')})** — {sc.get('verdict')}"
+        if sc
+        else ""
+    )
     lines = [
         header_title,
         "",
         f"- **Date**: {today}",
         f"- **Mode**: `{mode}`",
         f"- **Overall Gate Result**: **{'PASS' if gate_report['ok'] else 'FAIL'}**",
+        *([score_line] if score_line else []),
         "",
         "## 1. Closed-Loop Gate Scorecard",
         "",
@@ -396,6 +403,7 @@ def main() -> int:
         ap.error("Provide at least one audit input (--spec, --lock/--snapshot, --net, --gerber/--bom/--pnp)")
 
     sys.path.insert(0, str(SCRIPTS_DIR))
+    from design_review_score import score_gate_report  # noqa: E402
     from remediation_advisor import advise as build_remediations  # noqa: E402
 
     summary_report = {
@@ -405,6 +413,7 @@ def main() -> int:
         "gates": gates,
     }
     summary_report["remediationActions"] = build_remediations(summary_report)
+    summary_report["readinessScore"] = score_gate_report(summary_report)
 
     if args.write_report:
         md = render_report_markdown(summary_report, args.title)
@@ -439,6 +448,9 @@ def main() -> int:
             print(f"Report written: {args.write_report}")
         if args.write_html:
             print(f"Dashboard written: {args.write_html}")
+        sc = summary_report.get("readinessScore") or {}
+        if sc:
+            print(f"Hardware Readiness Score: {sc['totalScore']}/{sc['maxScore']} (Grade {sc['grade']}) — {sc['verdict']}")
         print(f"OVERALL RESULT: {'PASS' if all_ok else 'FAIL'}")
 
     return 0 if all_ok else 1

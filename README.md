@@ -69,7 +69,8 @@ eda-concept-to-fab/
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
 │   ├── concept_to_spec.py               # One-sentence Chinese/English concept -> design_spec.json compiler
-│   ├── run_gate.py                      # Unified 13-gate closed-loop runner & report generator
+│   ├── run_gate.py                      # Unified 13-gate closed-loop runner, 0-100 score & reports
+│   ├── design_review_score.py           # 5-pillar 0-100 Hardware Readiness & Design-Margin Scorecard
 │   ├── remediation_advisor.py           # Failure/warning-to-action self-healing engine
 │   ├── render_dashboard.py              # Zero-CDN interactive HTML5 + SVG placement dashboard
 │   ├── spec_budget_audit.py             # Power, LDO thermal Tj, crystal CL & ECO metric delta
@@ -107,7 +108,8 @@ eda-concept-to-fab/
 │   ├── design_lock.template.json
 │   └── eco_report.template.md
 └── examples/
-    └── prompt-badge-walkthrough.md      # Real 4L 296-part Mode A + V2->V2.1 ECO walkthrough
+    ├── prompt-badge-walkthrough.md      # Real 4L 296-part Mode A + V2->V2.1 ECO walkthrough
+    └── esp32-s3-epaper/                 # Generated spec, floorplan, board_pins.h & board_pins.py
 ```
 
 ---
@@ -137,7 +139,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 27 Python tools use Python 3.10+ stdlib only.
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 28 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

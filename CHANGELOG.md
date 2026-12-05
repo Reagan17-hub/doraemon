@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v1.4.0] - 2026-12-05
+### Added
+- `scripts/design_review_score.py`: Transparent 0–100 5-pillar Hardware Readiness & Design-Margin Scorecard (`A+`..`F`), integrated into `run_gate.py`, Markdown reports, HTML5 review dashboard, and `eda_skill.py score`.
+- `.github/workflows/release.yml`: Automatic GitHub Release creation with downloadable skill ZIP + `.sha256` checksum on every `v*.*.*` tag push.
+- `examples/esp32-s3-epaper/`: Browsable end-to-end generated reference outputs (`design_spec.json`, `sch_floorplan.json`, `board_pins.h`, `board_pins.py`).
+
 ## [v1.3.0] - 2026-12-05
 ### Added
 - `scripts/gen_board_header.py`: Hardware-to-Firmware pinout generator (`board_pins.h` C/C++ header + `board_pins.py` MicroPython module) with `--verify-net` cross-checking against real exported Protel 2.0 `.net` netlists to eliminate hardware/firmware pin drift across ECO revisions.

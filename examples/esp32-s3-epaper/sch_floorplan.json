@@ -1,0 +1,123 @@
+{
+  "ok": true,
+  "pageCount": 1,
+  "pages": [
+    {
+      "pageName": "P1",
+      "sheetSize": "A3",
+      "width": 1655,
+      "height": 1170,
+      "titleBlockKeepout": {
+        "x": 1235,
+        "y": 40,
+        "width": 380,
+        "height": 130
+      },
+      "blocks": [
+        {
+          "id": "B1",
+          "title": "MCU / Control (ESP32-S3)",
+          "partModel": "ESP32-S3-WROOM-1-N16R8",
+          "x": 40,
+          "y": 670,
+          "width": 510,
+          "height": 460,
+          "titlePos": {
+            "x": 50,
+            "y": 1110
+          },
+          "center": {
+            "x": 300,
+            "y": 900
+          }
+        },
+        {
+          "id": "B2",
+          "title": "E-Paper Display Interface",
+          "partModel": "24-pin FPC E-Paper + Boost",
+          "x": 580,
+          "y": 670,
+          "width": 510,
+          "height": 460,
+          "titlePos": {
+            "x": 590,
+            "y": 1110
+          },
+          "center": {
+            "x": 840,
+            "y": 900
+          }
+        },
+        {
+          "id": "B3",
+          "title": "Temperature & Humidity Sensor",
+          "partModel": "SHT30 / AHT20 (I2C)",
+          "x": 1120,
+          "y": 670,
+          "width": 510,
+          "height": 460,
+          "titlePos": {
+            "x": 1130,
+            "y": 1110
+          },
+          "center": {
+            "x": 1380,
+            "y": 900
+          }
+        },
+        {
+          "id": "B4",
+          "title": "Buzzer & Driver",
+          "partModel": "Passive Buzzer + NMOS + 1N4148WS",
+          "x": 40,
+          "y": 180,
+          "width": 510,
+          "height": 460,
+          "titlePos": {
+            "x": 50,
+            "y": 620
+          },
+          "center": {
+            "x": 300,
+            "y": 410
+          }
+        },
+        {
+          "id": "B5",
+          "title": "LiPo Charger & Power-Path",
+          "partModel": "TP4056-42-ESOP8 + SS34 + P-MOSFET",
+          "x": 580,
+          "y": 180,
+          "width": 510,
+          "height": 460,
+          "titlePos": {
+            "x": 590,
+            "y": 620
+          },
+          "center": {
+            "x": 840,
+            "y": 410
+          }
+        },
+        {
+          "id": "B6",
+          "title": "Debug / Boot / Reset",
+          "partModel": "SWD & Controls",
+          "x": 1120,
+          "y": 180,
+          "width": 510,
+          "height": 460,
+          "titlePos": {
+            "x": 1130,
+            "y": 620
+          },
+          "center": {
+            "x": 1380,
+            "y": 410
+          }
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

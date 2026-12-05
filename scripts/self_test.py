@@ -593,6 +593,15 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "remediation_advisor.py"), "--gate-json", str(stale_file)],
         0,
     )
+    run_cmd(
+        "design_review_score.py FAIL on failing gate JSON (Grade D/F)",
+        [sys.executable, str(SCRIPTS_DIR / "design_review_score.py"), "--gate-json", str(stale_file)],
+        1,
+    )
+    assert "readinessScore" in stale_json and stale_json["readinessScore"]["grade"] in ("D", "F")
+    ex_spec = SKILL_DIR / "examples" / "esp32-s3-epaper" / "design_spec.json"
+    run_cmd("spec_budget_audit.py PASS on examples/esp32-s3-epaper", [sys.executable, str(SCRIPTS_DIR / "spec_budget_audit.py"), "--spec", str(ex_spec)], 0)
+    run_cmd("pinmux_audit.py PASS on examples/esp32-s3-epaper", [sys.executable, str(SCRIPTS_DIR / "pinmux_audit.py"), "--spec", str(ex_spec)], 0)
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

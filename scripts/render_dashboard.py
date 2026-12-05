@@ -252,6 +252,12 @@ def render_html(gate_report: dict, title: str, pnp_path: Path | None, lock_path:
 
     status_cls = "pass" if ok else "fail"
     status_txt = "PASS" if ok else "FAIL"
+    sc = gate_report.get("readinessScore") or {}
+    score_badge = (
+        f'<span class="pill {status_cls}" style="margin-right:8px;">SCORE {sc.get("totalScore")}/{sc.get("maxScore")} ({html.escape(str(sc.get("grade","")))})</span>'
+        if sc
+        else ""
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -297,7 +303,7 @@ def render_html(gate_report: dict, title: str, pnp_path: Path | None, lock_path:
       <h1>{html.escape(title)}</h1>
       <div class="muted">eda-concept-to-fab Closed-Loop Verification Dashboard &middot; Mode: <code>{mode}</code></div>
     </div>
-    <div><span class="pill {status_cls}">OVERALL {status_txt}</span></div>
+    <div>{score_badge}<span class="pill {status_cls}">OVERALL {status_txt}</span></div>
   </header>
 
   <div class="kpis">

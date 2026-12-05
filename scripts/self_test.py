@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 19, f"Expected >= 19 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 21, f"Expected >= 21 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -1012,6 +1012,43 @@ def run_offline_suite(tmp: Path) -> None:
     gate14_obj = json.loads(p_gate14.stdout)
     assert "pcb_route_audit" in gate14_obj.get("gates", {})
     assert any(a["category"] in ("Power Integrity (PI)", "Signal Integrity (SI)") for a in gate14_obj.get("remediationActions", []))
+
+    # 9g. pcb_pdn_thermal.py (ir-drop PASS/FAIL, thermal-vias Tj reduction, and snapshot audit PASS/FAIL)
+    run_cmd(
+        "pcb_pdn_thermal.py ir-drop PASS (0.5A, 30mm @ 0.5mm on 3.3V)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_pdn_thermal.py"), "ir-drop", "--amps", "0.5", "--length-mm", "30", "--width-mm", "0.5", "--vrail", "3.3"],
+        0,
+    )
+    run_cmd(
+        "pcb_pdn_thermal.py ir-drop FAIL (1.5A, 120mm @ 0.15mm > 2% drop)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_pdn_thermal.py"), "ir-drop", "--amps", "1.5", "--length-mm", "120", "--width-mm", "0.15", "--vrail", "3.3"],
+        1,
+    )
+    p_tv = run_cmd(
+        "pcb_pdn_thermal.py thermal-vias PASS (9x 0.30mm vias reduce LDO Tj)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_pdn_thermal.py"), "thermal-vias", "--power-w", "0.6", "--vias", "9", "--rth-bare", "90", "--json"],
+        0,
+    )
+    tv_obj = json.loads(p_tv.stdout)
+    assert tv_obj["tempReductionC"] > 15.0, f"Expected >15C thermal reduction, got {tv_obj}"
+    run_cmd(
+        "pcb_pdn_thermal.py audit PASS on route_ok_snap + esp32-s3-epaper spec",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_pdn_thermal.py"), "audit", "--spec", str(ex_spec), "--snapshot", str(route_ok_snap)],
+        0,
+    )
+    pdn_bad_snap = tmp / "pdn_bad_snap.json"
+    pdn_bad_snap.write_text(json.dumps({
+        "stackup": {"copper_layers": 2, "inner_planes": {}, "inner_signal_track_count": 0},
+        "netTrackStats": {
+            "3V3": {"length_mm": 180.0, "min_width_mm": 0.12, "max_width_mm": 0.12, "track_count": 20, "via_count": 1, "layers": [1]},
+            "5V": {"length_mm": 20.0, "min_width_mm": 0.50, "max_width_mm": 0.50, "track_count": 4, "via_count": 2, "layers": [1]},
+        },
+    }), encoding="utf-8")
+    run_cmd(
+        "pcb_pdn_thermal.py audit FAIL (excessive IR drop on long thin 3V3 rail)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_pdn_thermal.py"), "audit", "--spec", str(ex_spec), "--snapshot", str(pdn_bad_snap)],
+        1,
+    )
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

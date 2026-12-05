@@ -31,7 +31,9 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 4** | Apply PCB placement lock-safely in EDA | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/apply_pcb_placement.js" --config-var __PCB_PLACE__ --config-file pcb_placement_plan.json` |
 | **Phase 4** | Verify connector orientation & silkscreen DFM | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_silk_and_orient.js" --config-var __SILK_CFG__ --config-json '{"autoFix":true}'` |
 | **Phase 4** | Pre-route LED/key matrix & place 3 fiducials | `... --script "$S/eda/pcb_preroute_matrix.js"` & `... --script "$S/eda/pcb_add_fiducials.js"` |
+| **Phase 4** | Thermal vias, RF keepout & DFT test points | `... --script "$S/eda/pcb_thermal_and_keepout.js"` & `... --script "$S/eda/pcb_add_testpoints.js"` |
 | **Phase 4** | Clean 4L `ULTRA_FAST` route + inner pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_autoroute_clean.js" --config-var __ROUTE_CFG__ --config-json '{"targetLayers":4,"in1Net":"GND","in2Net":"5V"}'` |
+| **Phase 4** | Pre-export PCB rules, SI/PI, PDN IR-drop | `python "$S/eda_skill.py" pcb-route --snapshot pcb_snapshot.json --spec design_spec.json` & `pcb-pdn audit --spec design_spec.json --snapshot pcb_snapshot.json` |
 | **Phase 5** | JLCPCB V-Cut/Tab panelization & edge risk | `python "$S/eda_skill.py" pcb-panel --spec design_spec.json --placement pcb_placement_plan.json --preview-svg panel.svg` |
 | **Phase 4** | Restore 4L stackup & uncut In1/In2 pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_4layer_finalize.js" --config-var __L4_CFG__ --config-json '{"in1Net":"GND","in2Net":"5V"}'` |
 | **Phase 4** | Stitch remaining power/GND islands safely | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_stitch_islands.js" --config-var __STITCH_CFG__ --config-json '{"nets":["GND","5V"]}'` |

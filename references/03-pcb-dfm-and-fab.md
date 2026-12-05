@@ -72,11 +72,14 @@ Avoid hand-writing fragile PCB API boilerplate; chain the bundled scripts in ord
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_autoroute_clean.js --config-var __ROUTE_CFG__ --config-json '{"targetLayers":4,"in1Net":"GND","in2Net":"5V"}'
    ```
    If disconnected power/GND islands remain, run `scripts/eda/pcb_stitch_islands.js`.
-5. **Pre-Export Copper SI/PI, Rules & DRC Gate**:
+5. **Pre-Export Copper SI/PI, PDN Thermal, Rules & DRC Gate**:
    ```powershell
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_thermal_and_keepout.js --config-var __THERMAL_RF_CFG__ --config-file thermal_rf.json
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_add_testpoints.js --config-var __TP_CFG__ --config-json '{"nets":["3V3","5V","GND","NRST","SWDIO","SWCLK"]}'
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/audit_pcb_rules.js --save-value pcb_rules_audit.json
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/snapshot_pcb.js --save-value pcb_snapshot.json
    python scripts/eda_skill.py pcb-route --snapshot pcb_snapshot.json --spec design_spec.json
+   python scripts/eda_skill.py pcb-pdn audit --spec design_spec.json --snapshot pcb_snapshot.json
    ```
 
 ## 5. DRC Zeroing, Visual Audit & Manufacturing Export

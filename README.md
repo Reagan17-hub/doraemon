@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (39 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (40 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -95,6 +95,7 @@ eda-concept-to-fab/
 │   ├── pcb_layout_audit.py              # Physical decoupling/XTAL proximity & DFA auditor
 │   ├── pcb_place_planner.py             # Collision-free PCB placement solver & SVG floorplan previewer
 │   ├── pcb_route_audit.py               # Routed copper SI/PI auditor (IPC-2221 rails, diff skew, XTAL)
+│   ├── pcb_pdn_thermal.py               # PDN DC IR-drop & thermal via-array Tj reduction solver/auditor
 │   ├── pcb_panel_calc.py                # JLCPCB V-Cut/Tab-Route panelizer & depaneling edge-risk analyzer
 │   ├── pcb_freezone_finder.py           # 2D occupancy-grid free-zone ECO placement finder
 │   ├── visual_png_audit.py              # Pure-stdlib PNG render integrity & blank detector
@@ -120,6 +121,8 @@ eda-concept-to-fab/
 │       ├── pcb_autoroute_clean.js
 │       ├── pcb_preroute_matrix.js
 │       ├── pcb_add_fiducials.js
+│       ├── pcb_thermal_and_keepout.js
+│       ├── pcb_add_testpoints.js
 │       ├── apply_pcb_locks.js
 │       ├── pcb_4layer_finalize.js
 │       ├── pcb_stitch_islands.js
@@ -162,7 +165,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 40 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 41 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

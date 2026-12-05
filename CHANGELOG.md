@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v2.3.0] - 2026-12-05
+### Added
+- `scripts/eda/pcb_thermal_and_keepout.js`: Automated thermal via-array stitcher (`2×2`/`3×3` `GND` vias under hot power ICs) and RF antenna keepout zone copper/via intrusion auditor (protecting ESP32-S3 / BLE PCB antennas).
+- `scripts/eda/pcb_add_testpoints.js`: Collision-checked bottom-side DFT SMD test-point (`TP*`) auto-placer for power rails, `NRST`, `SWDIO`/`SWCLK`, and `I2C` bring-up probing.
+- `scripts/pcb_pdn_thermal.py` (`eda_skill.py pcb-pdn`): PCB PDN DC IR-drop (`<= 2%`), copper trace resistance, and parallel thermal via-array `T_j` reduction calculator & `pcb_snapshot.json` auditor.
+
 ## [v2.2.0] - 2026-12-05
 ### Added
 - `scripts/eda/pcb_preroute_matrix.js`: Deterministic R×C LED/keypad matrix pre-router creating locked L1 horizontal rows + clearance-offset `12/24mil` fanout vias + locked L4 vertical columns prior to `KEEP` autorouting.

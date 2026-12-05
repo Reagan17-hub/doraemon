@@ -25,6 +25,8 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 3** | Pre-DRC 10-grid & aesthetic readability check | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/verify_sch_grid.js"` & `... --script "$S/eda/audit_sch_aesthetics.js"` |
 | **Phase 3** | Export SCH PNGs + UID manifest + `.net` | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/export_sch_audit.js" --config-var __SCH_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/` |
 | **Phase 3** | Visual PNG + Netlist + Topology ERC | `python "$S/visual_png_audit.py" --images outputs/V1_P*.png` & `python "$S/erc_topology_audit.py" --net outputs/V1_NET.net` |
+| **Phase 4** | Plan collision-free PCB placement + SVG preview | `python "$S/eda_skill.py" pcb-place --spec design_spec.json --plans sch_plans/*_plan.json --out pcb_placement_plan.json --preview-svg pcb_plan.svg` |
+| **Phase 4** | Apply PCB placement lock-safely in EDA | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/apply_pcb_placement.js" --config-var __PCB_PLACE__ --config-file pcb_placement_plan.json` |
 | **Phase 4** | Restore 4L stackup & uncut In1/In2 pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_4layer_finalize.js" --config-var __L4_CFG__ --config-json '{"in1Net":"GND","in2Net":"5V"}'` |
 | **Phase 4** | Stitch remaining power/GND islands safely | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_stitch_islands.js" --config-var __STITCH_CFG__ --config-json '{"nets":["GND","5V"]}'` |
 | **Phase 4** | Pre-export PCB copper/via/ratline/DRC audit | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/audit_pcb_rules.js" --save-value pcb_rules_audit.json` |

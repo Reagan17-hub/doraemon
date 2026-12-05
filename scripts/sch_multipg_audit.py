@@ -151,6 +151,12 @@ def audit_multipg(
                 continue
             if (au.endswith("CLK") and bu.endswith("DAT")) or (au.endswith("DAT") and bu.endswith("CLK")):
                 continue
+            # Ignore intentional derived series-R / filter / drain / gate child nodes (e.g. BUZZER_PWM vs BUZZER_PWM_G)
+            if any(
+                au == bu + suf or bu == au + suf
+                for suf in ("_G", "_GATE", "_DRN", "_DRAIN", "_FILT", "_RC", "_FB", "_SW", "_N", "_P")
+            ):
+                continue
             ratio = difflib.SequenceMatcher(None, au, bu).ratio()
             # High similarity AND different page sets or one is single-sheet orphan
             if ratio >= 0.85 and (len(net_pages[a]) == 1 or len(net_pages[b]) == 1):

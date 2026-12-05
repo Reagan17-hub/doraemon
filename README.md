@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (35 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (36 subcommands)
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
 │   ├── concept_to_spec.py               # One-sentence Chinese/English concept -> design_spec.json compiler
@@ -92,6 +92,7 @@ eda-concept-to-fab/
 │   ├── gerber_dfm_audit.py              # Gerber GKO/DRL, BOM/PnP DFM & JLCPCB SMT exporter
 │   ├── gerber_layer_audit.py            # RS-274X copper aperture, inner-plane & paste auditor
 │   ├── pcb_layout_audit.py              # Physical decoupling/XTAL proximity & DFA auditor
+│   ├── pcb_place_planner.py             # Collision-free PCB placement solver & SVG floorplan previewer
 │   ├── pcb_freezone_finder.py           # 2D occupancy-grid free-zone ECO placement finder
 │   ├── visual_png_audit.py              # Pure-stdlib PNG render integrity & blank detector
 │   ├── lock_manager.py                  # design_lock.json bootstrap & audited ECO override
@@ -110,6 +111,7 @@ eda-concept-to-fab/
 │       ├── audit_sch_aesthetics.js
 │       ├── export_sch_audit.js
 │       ├── snapshot_pcb.js
+│       ├── apply_pcb_placement.js
 │       ├── apply_pcb_locks.js
 │       ├── pcb_4layer_finalize.js
 │       ├── pcb_stitch_islands.js
@@ -122,7 +124,7 @@ eda-concept-to-fab/
 │   └── eco_report.template.md
 └── examples/
     ├── prompt-badge-walkthrough.md      # Real 4L 296-part Mode A + V2->V2.1 ECO walkthrough
-    └── esp32-s3-epaper/                 # Generated spec, floorplan, board_pins.h & board_pins.py
+    └── esp32-s3-epaper/                 # Full showcase: spec, sch_plans, review pack, pre-BOM, PCB plan & firmware pins
 ```
 
 ---

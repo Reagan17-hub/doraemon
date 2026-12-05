@@ -246,6 +246,11 @@ def run_erc(data: dict) -> dict:
                 continue
             if (au.endswith("_IN") and bu.endswith("_OUT")) or (au.endswith("_OUT") and bu.endswith("_IN")):
                 continue
+            if any(
+                au == bu + suf or bu == au + suf
+                for suf in ("_G", "_GATE", "_DRN", "_DRAIN", "_FILT", "_RC", "_FB", "_SW", "_N", "_P")
+            ):
+                continue
             ratio = difflib.SequenceMatcher(None, au, bu).ratio()
             # Flag when at least one side has tiny fanout (classic typo orphan) and high similarity
             if ratio >= 0.86 and (len(nets[a]) <= 2 or len(nets[b]) <= 2):

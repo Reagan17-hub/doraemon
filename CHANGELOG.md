@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v1.12.0] - 2026-12-05
+### Added
+- `scripts/pcb_place_planner.py` (`eda_skill.py pcb-place`): Collision-free 2D PCB placement solver honoring `edge_connectors` (`lock: true`), mounting-hole keepouts, MCU core placement, XTAL/USB-frontend/decoupling proximity clustering, and `>= 2.0 mm` MLCC board-edge clearance, plus instant 2D SVG floorplan previews.
+- `scripts/eda/apply_pcb_placement.js`: Lock-safe declarative EasyEDA Pro PCB placement bridge (`mm -> mil`, respects existing `primitiveLock: true`, auto-locks mechanical connectors).
+- Enriched `examples/esp32-s3-epaper/` with live-generated `sch_plans/` (`P1`/`P2`), `sch_net_index.md`, `sch_review_pack.md`, `pre_eda_bom.csv`, `pcb_placement_plan.json`, and `pcb_plan_preview.svg`.
+- Refined `sch_multipg_audit.py` and `erc_topology_audit.py` typo heuristics to whitelist intentional derived series-R / gate / drain node suffixes (`_G`, `_DRN`, `_FILT`, `_FB`, `_SW`).
+
 ## [v1.11.0] - 2026-12-05
 ### Added
 - `scripts/sch_plan_diff.py` (`eda_skill.py sch-diff`): Declarative schematic GitOps diff engine comparing `before_plan.json` vs `after_plan.json`, enforcing `design_lock.json` protection (exit 2 on locked replace/remove), and compiling exact `Unique ID`-preserving `__SCH_ECO__` JSON directly for `scripts/eda/apply_sch_eco.js`.

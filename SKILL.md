@@ -73,7 +73,7 @@ Read [02-schematic-rules.md](./references/02-schematic-rules.md) before writing 
 ### Phase 4 — PCB Generation, Placement, Routing & DRC Zeroing
 Read [03-pcb-dfm-and-fab.md](./references/03-pcb-dfm-and-fab.md) before writing PCB scripts.
 1. Open `PCB1`, configure copper layers (`setTheNumberOfCopperLayers`), draw exact board outline (`layerId = 11`), and run `pcb_Document.importChanges(undefined, true)`.
-2. Place mechanical/edge-constrained parts first (display arrays, USB-C flush to edge, buttons, headers, mounting holes), inspect actual pad coordinates via `getAllPinsByPrimitiveId` to verify connector opening orientation, then place ICs and decoupling passives near their pins.
+2. Generate a collision-free placement blueprint (`pcb_placement_plan.json` + SVG preview) via [scripts/pcb_place_planner.py](./scripts/pcb_place_planner.py) and apply it lock-safely via [scripts/eda/apply_pcb_placement.js](./scripts/eda/apply_pcb_placement.js) (placing edge connectors flush & locked, MCU at core, crystal/decoupling tight, MLCCs `>= 2mm` from edges), then inspect actual pad coordinates via `getAllPinsByPrimitiveId` to verify connector opening orientation.
 3. Capture `pcb_snapshot.json` via [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) and lock baseline mechanical/stackup/budget constraints into `design_lock.json` via [scripts/lock_manager.py](./scripts/lock_manager.py) (`init`).
 4. Route cleanly:
    - Pre-route deterministic regular structures (e.g. LED matrices) with locked tracks and DRC-compliant vias (`>= 12mil/24mil` default).
@@ -158,6 +158,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/netlist_audit.py](./scripts/netlist_audit.py) | Protel 2.0 netlist auditor (0 single-pin nets, bus checks) and before/after ECO netlist diff guard |
 | [scripts/erc_topology_audit.py](./scripts/erc_topology_audit.py) | Real netlist circuit-topology ERC (shorted passives, decoupling, I2C/CS/BOOT pullups, XTAL, USB-C CC, split rails, typos, MOSFET gate, USB ESD) |
 | [scripts/pcb_layout_audit.py](./scripts/pcb_layout_audit.py) | Physical PCB layout & DFA audit (decoupling/XTAL proximity, MLCC edge clearance, courtyard, dual-side IC) |
+| [scripts/pcb_place_planner.py](./scripts/pcb_place_planner.py) | Collision-free PCB placement solver (edge connectors, mounting keepouts, MCU/XTAL/decoupling clustering) & SVG previewer |
 | [scripts/pcb_freezone_finder.py](./scripts/pcb_freezone_finder.py) | 2D occupancy-grid free-zone placement finder for ECO additions (supports `--near <anchor>` proximity sorting) |
 | [scripts/visual_png_audit.py](./scripts/visual_png_audit.py) | Pure-stdlib PNG render integrity checker rejecting all-black, blank, or low-res schematic/PCB PNGs |
 | [scripts/gerber_dfm_audit.py](./scripts/gerber_dfm_audit.py) | Gerber layers, GKO dimensions, DRL min-drill, BOM LCSC, PnP overlaps & JLCPCB SMT BOM/CPL/polarity export |
@@ -178,6 +179,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/audit_sch_aesthetics.js](./scripts/eda/audit_sch_aesthetics.js) | Live schematic readability auditor (stacked flags, symbol overlap, title-block intrusion, stub ratio) |
 | [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) | Ready-to-run `lceda-pro invoke` schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
 | [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |
+| [scripts/eda/apply_pcb_placement.js](./scripts/eda/apply_pcb_placement.js) | Lock-safe declarative PCB placement executor consuming `pcb_placement_plan.json` (`mm -> mil`, auto-lock mechanical parts) |
 | [scripts/eda/apply_pcb_locks.js](./scripts/eda/apply_pcb_locks.js) | Ready-to-run `lceda-pro invoke` ECO protector locking unaffected PCB components, tracks, and vias |
 | [scripts/eda/pcb_4layer_finalize.js](./scripts/eda/pcb_4layer_finalize.js) | Idempotent 4-layer restore, `In1`/`In2` inset copper pours, inner-track hygiene, and ratline/DRC audit |
 | [scripts/eda/pcb_stitch_islands.js](./scripts/eda/pcb_stitch_islands.js) | Clearance-verified (`>= 23 mil` L1+L4) inner-plane stitching via placer for remaining power/GND islands |
@@ -187,7 +189,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [references/05-circuit-patterns.md](./references/05-circuit-patterns.md) | Proven sub-circuit checklists (USB-C, LDO/Buck, LiPo, MCU/XTAL, I2C/SPI) & live-verified JLC golden parts |
 | [references/06-troubleshooting-and-recovery.md](./references/06-troubleshooting-and-recovery.md) | Symptom → Root Cause → Deterministic Fix runbook for `lceda-pro` v4.1.x & JLCPCB SMT pitfalls |
 | [examples/prompt-badge-walkthrough.md](./examples/prompt-badge-walkthrough.md) | End-to-end worked example covering Mode A (4L 296-part Prompt Badge) and Mode B (V2→V2.1 buzzer ECO) |
-| [examples/esp32-s3-epaper/design_spec.json](./examples/esp32-s3-epaper/design_spec.json) | Generated ESP32-S3 e-paper example (`design_spec.json`, `sch_floorplan.json`, `board_pins.h`/`.py`) |
+| [examples/esp32-s3-epaper/design_spec.json](./examples/esp32-s3-epaper/design_spec.json) | End-to-end ESP32-S3 e-paper showcase (`design_spec.json`, `sch_plans/`, `sch_review_pack.md`, `pre_eda_bom.csv`, `pcb_placement_plan.json`, `board_pins.h`/`.py`) |
 | [resources/design_spec.template.json](./resources/design_spec.template.json) | Structured product spec, power/LDO thermal budget, bus/crystal checks, cost & mechanical template |
 | [resources/design_lock.template.json](./resources/design_lock.template.json) | Persistent constraint lock schema for safe incremental ECO |
 | [resources/eco_report.template.md](./resources/eco_report.template.md) | Closed-loop ECO verification report template |

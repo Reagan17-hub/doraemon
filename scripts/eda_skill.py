@@ -42,6 +42,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "dft":         ("dft_bringup_audit.py",   "DFT flashability audit & bringup_checklist generator"),
     "visual":      ("visual_png_audit.py",    "Pure-stdlib PNG render integrity & blank detector"),
     "layout":      ("pcb_layout_audit.py",    "Physical decoupling/XTAL proximity & DFA auditor"),
+    "pcb-place":   ("pcb_place_planner.py",   "Collision-free PCB placement planner & SVG floorplan preview"),
     "freezone":    ("pcb_freezone_finder.py", "2D occupancy-grid collision-free ECO slot finder"),
     "gerber":      ("gerber_dfm_audit.py",    "Gerber GKO/DRL, BOM/PnP DFM & JLCPCB SMT emitter"),
     "layers":      ("gerber_layer_audit.py",  "RS-274X copper min-width, inner pours & paste check"),

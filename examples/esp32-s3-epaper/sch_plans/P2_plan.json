@@ -1,0 +1,183 @@
+{
+  "schema_version": "1.0",
+  "pageName": "P2",
+  "sheetSize": "A3",
+  "blocks": [
+    {
+      "id": "BLK_I2C1",
+      "title": "I2C1 Pull-Ups (4.7k to 3V3)",
+      "x": 40,
+      "y": 810,
+      "width": 270,
+      "height": 320
+    },
+    {
+      "id": "BLK_MOSFET",
+      "title": "Low-Side NMOS Driver (BUZZER_PWM)",
+      "x": 340,
+      "y": 750,
+      "width": 360,
+      "height": 380
+    }
+  ],
+  "components": [
+    {
+      "designator": "R7",
+      "lcsc": "C25900",
+      "x": 130,
+      "y": 970,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R8",
+      "lcsc": "C25900",
+      "x": 220,
+      "y": 970,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R9",
+      "lcsc": "C25077",
+      "x": 420,
+      "y": 940,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R10",
+      "lcsc": "C25744",
+      "x": 490,
+      "y": 880,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "Q2",
+      "lcsc": "C20917",
+      "x": 560,
+      "y": 940,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "D2",
+      "lcsc": "C2128",
+      "x": 560,
+      "y": 1030,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J4",
+      "lcsc": "C131337",
+      "x": 640,
+      "y": 1030,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    }
+  ],
+  "connections": [
+    {
+      "net": "BUZZER_PWM_G",
+      "from": "R9.2",
+      "to": "Q2.1",
+      "route": "HV"
+    },
+    {
+      "net": "BUZZER_PWM_DRN",
+      "from": "Q2.3",
+      "to": "D2.1",
+      "route": "VH"
+    },
+    {
+      "net": "BUZZER_PWM_DRN",
+      "from": "D2.1",
+      "to": "J4.2",
+      "route": "HV"
+    }
+  ],
+  "buses": [
+    {
+      "net": "3V3",
+      "axis": "H",
+      "fixed": 1050,
+      "taps": [
+        "R7.1",
+        "R8.1"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 180,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "I2C1_SCL",
+      "axis": "H",
+      "fixed": 900,
+      "taps": [
+        "R7.2"
+      ]
+    },
+    {
+      "net": "I2C1_SDA",
+      "axis": "H",
+      "fixed": 870,
+      "taps": [
+        "R8.2"
+      ]
+    },
+    {
+      "net": "BUZZER_PWM",
+      "axis": "H",
+      "fixed": 940,
+      "taps": [
+        "R9.1",
+        "R10.1"
+      ]
+    },
+    {
+      "net": "5V",
+      "axis": "H",
+      "fixed": 1080,
+      "taps": [
+        "D2.2",
+        "J4.1"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 600,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "GND",
+      "axis": "H",
+      "fixed": 820,
+      "taps": [
+        "R10.2",
+        "Q2.2"
+      ],
+      "flag": {
+        "type": "Ground",
+        "pos": 520,
+        "dir": -1,
+        "stubLen": 30
+      }
+    }
+  ],
+  "sideStubs": [],
+  "staircases": [],
+  "noConnects": []
+}

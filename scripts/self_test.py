@@ -72,7 +72,7 @@ def check_docs_and_js(tmp: Path) -> None:
     # 3. JS bridges syntax check
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
-    assert len(js_files) >= 13, f"Expected >= 13 JS bridge files, found {len(js_files)}"
+    assert len(js_files) >= 14, f"Expected >= 14 JS bridge files, found {len(js_files)}"
     for js in js_files:
         src = js.read_text(encoding="utf-8")
         if node:
@@ -915,6 +915,24 @@ def run_offline_suite(tmp: Path) -> None:
     ex_spec = SKILL_DIR / "examples" / "esp32-s3-epaper" / "design_spec.json"
     run_cmd("spec_budget_audit.py PASS on examples/esp32-s3-epaper", [sys.executable, str(SCRIPTS_DIR / "spec_budget_audit.py"), "--spec", str(ex_spec)], 0)
     run_cmd("pinmux_audit.py PASS on examples/esp32-s3-epaper", [sys.executable, str(SCRIPTS_DIR / "pinmux_audit.py"), "--spec", str(ex_spec)], 0)
+
+    # 9c. pcb_place_planner.py (collision-free 35-part placement + SVG floorplan on examples/esp32-s3-epaper)
+    ex_sch_plans = sorted((SKILL_DIR / "examples" / "esp32-s3-epaper" / "sch_plans").glob("*_plan.json"))
+    assert len(ex_sch_plans) >= 1, "Missing examples/esp32-s3-epaper/sch_plans"
+    pcb_plan_out = tmp / "pcb_place_plan.json"
+    pcb_svg_out = tmp / "pcb_place_plan.svg"
+    run_cmd(
+        "pcb_place_planner.py PASS (35/35 parts placed, 0 overlaps + SVG floorplan)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "pcb_place_planner.py"),
+            "--spec", str(ex_spec), "--plans", *[str(p) for p in ex_sch_plans],
+            "--out", str(pcb_plan_out), "--preview-svg", str(pcb_svg_out),
+        ],
+        0,
+    )
+    pp_obj = json.loads(pcb_plan_out.read_text(encoding="utf-8"))
+    assert pp_obj["stats"]["placedCount"] == pp_obj["stats"]["totalComponents"] >= 30
+    assert pcb_svg_out.exists() and "PCB Placement Plan" in pcb_svg_out.read_text(encoding="utf-8")
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

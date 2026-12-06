@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v6.7.0] - 2026-12-06
+### Added
+- `scripts/power_budget_table.py` (`eda_skill.py pwr-table`): Compiles `design_spec.json` into an executive `POWER_BUDGET_MATRIX.md` with per-rail typical/peak mW, cascaded input current vs PPTC protection hold, and optional battery runtime estimate.
+- `scripts/emi_filter_calc.py` (`eda_skill.py emi-calc`): Power-rail C-L-C Pi-filter cutoff, switching-ripple attenuation (dB), and LC Q-factor ringing audit (`pi`), plus common-mode choke 100 MHz insertion loss & DC current derating solver (`cm`) (**121 Python tools / 120 CLI subcommands / 37 JS scripts**).
+
 ## [v6.6.0] - 2026-12-06
 ### Added
 - `scripts/pcb_trace_impedance_audit.py` (`eda_skill.py diff-calc`): Edge-coupled differential microstrip impedance (`90Ω USB` / `100Ω ETH` / `120Ω CAN` ±10%) and intra-pair length skew-to-UI (`ps` & `% UI`) phase-error auditor.

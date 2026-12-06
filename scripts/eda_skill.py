@@ -111,6 +111,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "reg-calc":    ("regulator_eff_calc.py",  "LDO vs Synchronous Buck efficiency, thermal Tj & dropout architecture selector"),
     "diff-calc":   ("pcb_trace_impedance_audit.py", "Differential microstrip impedance (90/100/120R) & skew-to-UI phase auditor"),
     "cool-calc":   ("heatsink_fan_calc.py",   "PCB copper-pour thermal area (cm^2) & forced-air cooling fan CFM solver"),
+    "pwr-table":   ("power_budget_table.py",  "Multi-mode power budget matrix, PPTC headroom & battery runtime report"),
+    "emi-calc":    ("emi_filter_calc.py",     "Power Pi-filter damping/attenuation & common-mode choke EMI solver"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

@@ -2555,6 +2555,36 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zy. v6.7: power_budget_table.py & emi_filter_calc.py (PASS/FAIL)
+    ptbl_md = tmp / "POWER_BUDGET_MATRIX.md"
+    run_cmd(
+        "power_budget_table.py PASS (esp32-s3-epaper multi-mode power matrix + 1200mAh runtime)",
+        [sys.executable, str(SCRIPTS_DIR / "power_budget_table.py"), "--spec", str(ex_spec), "--battery-mah", "1200", "--out-md", str(ptbl_md)],
+        0,
+    )
+    assert ptbl_md.exists() and "Operating-Mode Power Budget Matrix" in ptbl_md.read_text(encoding="utf-8")
+
+    run_cmd(
+        "emi_filter_calc.py pi PASS (4.7uH + 10uF/10uF Pi-filter @ 500kHz with 0.5R damping)",
+        [sys.executable, str(SCRIPTS_DIR / "emi_filter_calc.py"), "pi", "--l-uh", "4.7", "--c1-uf", "10", "--c2-uf", "10", "--esr-ohm", "0.5", "--fsw-khz", "500"],
+        0,
+    )
+    run_cmd(
+        "emi_filter_calc.py pi FAIL (undamped 0.02R MLCC Pi-filter rings with Q > 5.0)",
+        [sys.executable, str(SCRIPTS_DIR / "emi_filter_calc.py"), "pi", "--l-uh", "10", "--c1-uf", "10", "--c2-uf", "10", "--esr-ohm", "0.02", "--fsw-khz", "500"],
+        1,
+    )
+    run_cmd(
+        "emi_filter_calc.py cm PASS (1000R@100MHz CM choke rated 1.0A on 0.5A line)",
+        [sys.executable, str(SCRIPTS_DIR / "emi_filter_calc.py"), "cm", "--zcm-ohm", "1000", "--iload-a", "0.5", "--irated-a", "1.0"],
+        0,
+    )
+    run_cmd(
+        "emi_filter_calc.py cm FAIL (0.5A CM choke saturates on 0.8A line current)",
+        [sys.executable, str(SCRIPTS_DIR / "emi_filter_calc.py"), "cm", "--zcm-ohm", "1000", "--iload-a", "0.8", "--irated-a", "0.5"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

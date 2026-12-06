@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v3.2.0] - 2026-12-06
+### Added
+- `scripts/ibom_gen.py` (`eda_skill.py ibom`): Zero-CDN Interactive BOM & hand-soldering PCB workbench (`ibom.html`) supporting both Pre-EDA (`pcb_placement_plan.json`) and Post-EDA (`PickAndPlace.csv`), with grouped BOM search, click-to-highlight neon footprints, Pin-1 dots, mirrored Bottom bench flip, and `localStorage` placement progress.
+- `scripts/dcdc_calc.py` (`eda_skill.py dcdc`): Switching `buck` and `boost` DC-DC power-stage solver computing standard E6 power inductors, peak/saturation current (`I_sat >= 1.3× I_peak`), RMS current, MLCC DC-bias derated output capacitance, Schottky/MOSFET ratings, and boost `D > 85%` instability guards.
+- `scripts/enclosure_scad_gen.py` (`eda_skill.py enclosure`): Parametric 3D-printable two-piece OpenSCAD enclosure generator (`enclosure.scad`) with aligned PCB standoffs, auto-detected edge-connector port cutouts, lid snap lip, display viewing window, and buzzer acoustic vents.
+- Wired `ibom.html` & `enclosure.scad` into `concept_pipeline.py` (Stages `8h`–`8i`) and refreshed `examples/esp32-s3-epaper/`.
+
 ## [v3.1.0] - 2026-12-06
 ### Added
 - `scripts/power_tree_audit.py` (`eda_skill.py power-tree`): Hierarchical power-rail DAG auditor with bottom-up cascaded converter current propagation (`LDO`/`BUCK`/`BOOST`), LDO dropout violation detection, peak `T_j` thermal margin checking, `POWER_TREE_REPORT.md`, and vector `power_tree.svg`.

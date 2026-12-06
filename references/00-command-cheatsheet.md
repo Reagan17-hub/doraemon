@@ -10,7 +10,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1–4** | **One-Shot Concept → Full Pre-EDA Pack** | `python "$S/eda_skill.py" pipeline --concept "<one-sentence idea>" --out-dir ./my_board [--online-stock]` |
 | **Phase 1** | Scaffold project workspace & contracts | `python "$S/init_project.py" --out-dir <dir> --name "<Name>" --width-mm 70 --height-mm 50 --layers 4 --max-bom-usd 15` |
 | **Phase 1** | Compile one-sentence idea into `design_spec.json` | `python "$S/concept_to_spec.py" --concept "<one-sentence idea>" --out design_spec.json --markdown` |
-| **Phase 1** | Trace/XTAL/LiPo/RC/ADC/Shunt/I2C calculators | `python "$S/eda_skill.py" calc trace --amps 1.0`, `batt-calc charger --capacity-mah 1000`, `analog i2c-pullup --vdd 3.3` |
+| **Phase 1** | Trace/XTAL/LiPo/RC/ADC/Shunt/I2C/DC-DC calcs | `python "$S/eda_skill.py" calc trace --amps 1.0`, `dcdc buck --vin-max 12 --vout 3.3 --iout-a 1.5`, `analog i2c-pullup --vdd 3.3` |
 | **Phase 1** | JLCPCB 4L 50Ω RF & 90Ω USB impedance calc | `python "$S/eda_skill.py" imp presets` / `imp diff --zdiff 90 --gap-mm 0.15 --stackup JLC3313` |
 | **Phase 2** | Verify power, thermal, crystal & pin-mux | `python "$S/spec_budget_audit.py" --spec design_spec.json` & `python "$S/pinmux_audit.py" --spec design_spec.json --markdown` |
 | **Phase 2** | Power-rail DAG, thermal cascade & EMC/ESD audit | `python "$S/eda_skill.py" power-tree --spec design_spec.json --out-svg power_tree.svg` & `emc-audit audit --spec design_spec.json` |
@@ -39,7 +39,8 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 5** | **One-Shot PCB Sign-Off & Handover Pack** | `python "$S/eda_skill.py" pcb-signoff --spec design_spec.json --gerber V1_Gerber.zip --bom V1_BOM.csv --pnp V1_PnP.csv --snapshot pcb_snapshot.json --out-dir pcb_signoff/` |
 | **Phase 5** | IPC-2221B spacing, via AR, Z-height & fab notes | `python "$S/eda_skill.py" pcb-fab via-check --drill-mm 0.3 --pad-mm 0.55` & `pcb-mech --placement pcb_placement_plan.json --max-top-z-mm 9` |
 | **Phase 5** | JLCPCB V-Cut/Tab panelization & edge risk | `python "$S/eda_skill.py" pcb-panel --spec design_spec.json --placement pcb_placement_plan.json --preview-svg panel.svg` |
-| **Phase 5** | Export CAD R12 DXF mechanical interface | `python "$S/eda_skill.py" pcb-dxf --spec design_spec.json --placement pcb_placement_plan.json --out board_mech.dxf` |
+| **Phase 5** | Export CAD R12 DXF & 3D OpenSCAD enclosure | `python "$S/eda_skill.py" pcb-dxf --spec design_spec.json --placement pcb_placement_plan.json --out board_mech.dxf` & `enclosure --spec design_spec.json --placement pcb_placement_plan.json --out enclosure.scad` |
+| **Phase 5** | Interactive BOM soldering workbench (`ibom`) | `python "$S/eda_skill.py" ibom --placement pcb_placement_plan.json --bom pre_eda_bom.csv --spec design_spec.json --out ibom.html` |
 | **Phase 5** | Offline Gerber layer viewer & SMT assembly map | `python "$S/eda_skill.py" gerber-view --gerber V1_Gerber.zip --out-html gerber_viewer.html` & `pcb-asm --pnp V1_PnP.csv --bom V1_BOM.csv --gerber V1_Gerber.zip --out-html assembly_map.html` |
 | **Phase 4** | Restore 4L stackup & uncut In1/In2 pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_4layer_finalize.js" --config-var __L4_CFG__ --config-json '{"in1Net":"GND","in2Net":"5V"}'` |
 | **Phase 4** | Stitch remaining power/GND islands safely | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_stitch_islands.js" --config-var __STITCH_CFG__ --config-json '{"nets":["GND","5V"]}'` |

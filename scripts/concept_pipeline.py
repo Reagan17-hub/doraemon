@@ -215,6 +215,20 @@ def main() -> int:
     ):
         return 1
 
+    # Stage 8h-8i: Interactive BOM Workbench & Parametric 3D OpenSCAD Enclosure
+    ibom_html = out_dir / "ibom.html"
+    if not record(
+        "8h. Interactive BOM & Soldering Workbench",
+        [sys.executable, str(SCRIPTS_DIR / "ibom_gen.py"), "--placement", str(pcb_plan_json), "--bom", str(pre_bom_csv), "--spec", str(spec_path), "--out", str(ibom_html)],
+    ):
+        return 1
+    enclosure_scad = out_dir / "enclosure.scad"
+    if not record(
+        "8i. Parametric 3D-Printable OpenSCAD Enclosure",
+        [sys.executable, str(SCRIPTS_DIR / "enclosure_scad_gen.py"), "--spec", str(spec_path), "--placement", str(pcb_plan_json), "--out", str(enclosure_scad)],
+    ):
+        return 1
+
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
     pcb_obj = json.loads(pcb_plan_json.read_text(encoding="utf-8"))
@@ -238,6 +252,7 @@ def main() -> int:
         "- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification",
         "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Zero-collision PCB plan, CAD DXF & fab spec",
         "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, EMC/ESD audit & lab QC sheet",
+        "- `ibom.html` & `enclosure.scad` — Interactive soldering/inspection BOM & 3D-printable parametric OpenSCAD enclosure",
         "- `firmware/board_pins.h`, `board_pins.py`, `bringup_smoke.py` & `bringup_smoke.ino` — Synced pin headers & bring-up self-tests",
         "",
         "## Next Step: Execute in EasyEDA Pro (`lceda-pro`)",
@@ -293,6 +308,8 @@ def main() -> int:
             "emcAuditMd": str(emc_md),
             "testPlanMd": str(testplan_md),
             "testLogCsv": str(testlog_csv),
+            "ibomHtml": str(ibom_html),
+            "enclosureScad": str(enclosure_scad),
             "boardH": str(board_h),
             "boardPy": str(board_py),
             "smokePy": str(smoke_py),

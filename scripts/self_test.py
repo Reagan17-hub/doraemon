@@ -951,7 +951,7 @@ def run_offline_suite(tmp: Path) -> None:
         "design_spec.json", "sch_net_index.md", "sch_review_pack.md", "pre_eda_bom.csv",
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
-        "hardware_portal.html", "PIPELINE_SUMMARY.md",
+        "ibom.html", "enclosure.scad", "hardware_portal.html", "PIPELINE_SUMMARY.md",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino",
         "sch_plans/P1_plan.json", "sch_plans/P1_preview.svg",
     ):
@@ -1368,6 +1368,45 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
     assert tp_md.exists() and "SHT30" in tp_md.read_text(encoding="utf-8") and "1-ColdCheck" in tp_csv.read_text(encoding="utf-8")
+
+    # 9p. dcdc_calc.py (buck/boost PASS + invalid FAIL), ibom_gen.py (Pre-EDA + Post-EDA), enclosure_scad_gen.py
+    run_cmd("dcdc_calc.py buck PASS (12V->3.3V @ 1.5A, 500kHz)", [sys.executable, str(SCRIPTS_DIR / "dcdc_calc.py"), "buck", "--vin-max", "12", "--vout", "3.3", "--iout-a", "1.5"], 0)
+    run_cmd("dcdc_calc.py buck FAIL (Vin <= Vout)", [sys.executable, str(SCRIPTS_DIR / "dcdc_calc.py"), "buck", "--vin-max", "3.3", "--vout", "5.0", "--iout-a", "1.0"], 1)
+    run_cmd("dcdc_calc.py boost PASS (3.3V->12V @ 0.5A, 500kHz)", [sys.executable, str(SCRIPTS_DIR / "dcdc_calc.py"), "boost", "--vin-min", "3.3", "--vout", "12.0", "--iout-a", "0.5"], 0)
+    run_cmd("dcdc_calc.py boost FAIL (excessive D > 85%: 3.0V -> 36V)", [sys.executable, str(SCRIPTS_DIR / "dcdc_calc.py"), "boost", "--vin-min", "3.0", "--vout", "36.0", "--iout-a", "0.5"], 1)
+
+    ibom_pre = tmp / "ibom_pre.html"
+    run_cmd(
+        "ibom_gen.py Pre-EDA PASS (pcb_placement_plan.json + BOM -> interactive ibom.html)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "ibom_gen.py"),
+            "--placement", str(ex_pcb_place), "--bom", str(SKILL_DIR / "examples" / "esp32-s3-epaper" / "pre_eda_bom.csv"),
+            "--spec", str(ex_spec), "--out", str(ibom_pre),
+        ],
+        0,
+    )
+    ib_txt = ibom_pre.read_text(encoding="utf-8")
+    assert "Interactive BOM" in ib_txt and "toggleGroupPlaced" in ib_txt and "Bottom (Flip)" in ib_txt
+
+    ibom_post = tmp / "ibom_post.html"
+    run_cmd(
+        "ibom_gen.py Post-EDA PASS (PickAndPlace.csv + BOM -> interactive ibom.html)",
+        [sys.executable, str(SCRIPTS_DIR / "ibom_gen.py"), "--pnp", str(pnp_ok), "--bom", str(bom_ok), "--out", str(ibom_post)],
+        0,
+    )
+    assert ibom_post.exists() and "renderPcb" in ibom_post.read_text(encoding="utf-8")
+
+    scad_out = tmp / "enclosure.scad"
+    run_cmd(
+        "enclosure_scad_gen.py PASS (parametric 3D OpenSCAD enclosure with standoffs & port cutouts)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "enclosure_scad_gen.py"),
+            "--spec", str(ex_spec), "--placement", str(ex_pcb_place), "--out", str(scad_out),
+        ],
+        0,
+    )
+    scad_txt = scad_out.read_text(encoding="utf-8")
+    assert "module base_shell()" in scad_txt and "module lid_shell()" in scad_txt and "MOUNT_HOLES" in scad_txt
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

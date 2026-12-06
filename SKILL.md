@@ -172,6 +172,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_fab_rules.py](./scripts/pcb_fab_rules.py) | IPC-2221B voltage clearance, via annular-ring/aspect-ratio DFM checker & factory `FAB_SPEC_NOTES.md` generator |
 | [scripts/pcb_mech_check.py](./scripts/pcb_mech_check.py) | 3D PCB Z-height envelope & mechanical enclosure clearance auditor flagging tall components per face |
 | [scripts/pcb_dxf_export.py](./scripts/pcb_dxf_export.py) | Exports CAD-ready AutoCAD R12 (`.DXF`) board outline, mounting holes & edge-connector cutouts for SolidWorks/Fusion 360 |
+| [scripts/enclosure_scad_gen.py](./scripts/enclosure_scad_gen.py) | Generates a 3D-printable two-piece parametric OpenSCAD enclosure (`enclosure.scad`) with standoffs, USB/edge port cutouts & display/buzzer openings |
+| [scripts/ibom_gen.py](./scripts/ibom_gen.py) | Zero-CDN Interactive BOM & hand-soldering PCB workbench (`ibom.html`) with click-to-highlight footprints, mirror flip & `localStorage` progress |
 | [scripts/pcb_assembly_map.py](./scripts/pcb_assembly_map.py) | Interactive Top & Mirrored-Bottom SMT assembly drawing with Pin-1/Cathode polarity arrows & live part search |
 | [scripts/pcb_signoff_pack.py](./scripts/pcb_signoff_pack.py) | One-shot PCB Manufacturing Sign-Off runner & handover packager (`jlc_smt/`, Gerber viewer, assembly map, DXF, fab notes, panel SVG) |
 | [scripts/gerber_svg_preview.py](./scripts/gerber_svg_preview.py) | Zero-CDN offline RS-274X Gerber & Excellon Drill multi-layer interactive HTML5/SVG viewer |
@@ -189,6 +191,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_calc.py](./scripts/pcb_calc.py) | Engineering calculator for IPC-2221 trace/via width, crystal `C1/C2`, feedback dividers, and LED resistors |
 | [scripts/battery_power_calc.py](./scripts/battery_power_calc.py) | Portable IoT 1S LiPo duty-cycle runtime calculator (with LDO `I_q` trap check) & TP4056 `R_PROG`/thermal solver |
 | [scripts/analog_calc.py](./scripts/analog_calc.py) | Everyday embedded analog calculator (`rc-filter`, `adc-sense` divider, current `shunt` + INA gain, NXP `i2c-pullup`) |
+| [scripts/dcdc_calc.py](./scripts/dcdc_calc.py) | Switching Buck & Boost DC-DC power-stage solver (E6 inductor `L`, `I_peak`/`I_sat`, MLCC DC-bias derated `C_out`, Schottky sizing) |
 | [scripts/impedance_calc.py](./scripts/impedance_calc.py) | JLCPCB 2L/4L controlled-impedance single-ended (50Ω RF) & differential (90Ω USB / 100Ω) microstrip calculator |
 | [scripts/self_test.py](./scripts/self_test.py) | Zero-dependency skill regression harness (offline by default; `--online` adds live JLC SMT tests) |
 | [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |

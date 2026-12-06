@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v7.3.0] - 2026-12-06
+### Added
+- `scripts/opto_isolator_calc.py` (`eda_skill.py opto-calc`): Industrial optocoupler (`PC817`/`EL357N`/`TLP291`) LED forward current, input resistor wattage, 50% End-of-Life (EOL) CTR aging derating, and collector saturation overdrive (`>= 1.5x` / `2.0x`) solver.
+- `scripts/pcb_fiducial_panel_audit.py` (`eda_skill.py smt-fid`): SMT optical fiducial count (`>= 3`), non-collinear triangle area (`>= 25 mm²`), copper/soldermask ratio (`>= 2.0x`), and `>= 3.8 mm` conveyor-rail clamp clearance auditor.
+- **500+ Verified Self-Tests Milestone**: Reached **500+ PASS** end-to-end automated tests across **133 Python tools / 132 CLI subcommands / 38 EasyEDA Pro JS scripts** with zero external dependencies and `doctor --strict` clean.
+
 ## [v7.2.0] - 2026-12-06
 ### Added
 - `scripts/snubber_rc_calc.py` (`eda_skill.py snubber-calc`): Buck switching-node & relay contact RC snubber (`f_ring`, `Z_0`, E24 `R_snub`, `C_snub`, resistor dissipation & SMD package) solver.

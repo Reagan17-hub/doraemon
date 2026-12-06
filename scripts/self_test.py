@@ -2693,6 +2693,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zze. v7.3: opto_isolator_calc.py & pcb_fiducial_panel_audit.py (PASS/FAIL — crosses 500+ PASS milestone!)
+    run_cmd(
+        "opto_isolator_calc.py PASS (24V / 4.7k -> 4.85mA LED, 50% EOL CTR saturates 3.3V/10k with 3.67x overdrive)",
+        [sys.executable, str(SCRIPTS_DIR / "opto_isolator_calc.py"), "--vin", "24", "--r-in", "4700", "--ctr-min-pct", "50", "--vout", "3.3", "--r-pullup", "10000"],
+        0,
+    )
+    run_cmd(
+        "opto_isolator_calc.py FAIL (stiff 1k pull-up starves EOL CTR saturation overdrive < 1.5x)",
+        [sys.executable, str(SCRIPTS_DIR / "opto_isolator_calc.py"), "--vin", "24", "--r-in", "4700", "--ctr-min-pct", "50", "--vout", "3.3", "--r-pullup", "1000"],
+        1,
+    )
+    run_cmd(
+        "opto_isolator_calc.py FAIL (24V / 470R drives > 20mA accelerated LED aging)",
+        [sys.executable, str(SCRIPTS_DIR / "opto_isolator_calc.py"), "--vin", "24", "--r-in", "470", "--ctr-min-pct", "50", "--vout", "3.3", "--r-pullup", "10000"],
+        1,
+    )
+    run_cmd(
+        "pcb_fiducial_panel_audit.py PASS (3 asymmetric fiducials, 1.0/2.0mm pad/mask, >=3.8mm edge)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_fiducial_panel_audit.py"), "--board-w", "70", "--board-h", "50", "--fids", "5,5;65,5;5,45", "--pad-mm", "1.0", "--mask-mm", "2.0"],
+        0,
+    )
+    run_cmd(
+        "pcb_fiducial_panel_audit.py FAIL (collinear fiducials + edge < 3.8mm + mask < 2x pad)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_fiducial_panel_audit.py"), "--board-w", "70", "--board-h", "50", "--fids", "2,5;35,5;68,5", "--pad-mm", "1.0", "--mask-mm", "1.5"],
+        1,
+    )
+    run_cmd(
+        "pcb_fiducial_panel_audit.py FAIL (only 2 fiducials < 3 required for rotation/stretch calibration)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_fiducial_panel_audit.py"), "--board-w", "70", "--board-h", "50", "--fids", "5,5;65,45", "--pad-mm", "1.0", "--mask-mm", "2.0"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

@@ -215,6 +215,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/crystal_rtc_drift_calc.py](./scripts/crystal_rtc_drift_calc.py) | 32.768 kHz tuning-fork crystal parabolic temperature drift (`-0.035 ppm/°C²`), `C_L` mismatch & sec/month RTC clock-error solver |
 | [scripts/snubber_rc_calc.py](./scripts/snubber_rc_calc.py) | Buck SW-node & relay contact RC snubber (`f_ring`, `Z_0`, E24 `R_snub`, `C_snub`, resistor wattage & SMD package) solver |
 | [scripts/decoupling_pdn_calc.py](./scripts/decoupling_pdn_calc.py) | High-speed PDN `Z_target`, MLCC package ESL/SRF (`0402`–`1206`) parallel impedance & >100x anti-resonance gap auditor |
+| [scripts/opto_isolator_calc.py](./scripts/opto_isolator_calc.py) | Industrial optocoupler 50% EOL CTR aging derating, LED current/resistor wattage & collector saturation overdrive solver |
+| [scripts/pcb_fiducial_panel_audit.py](./scripts/pcb_fiducial_panel_audit.py) | JLCPCB/SMT optical fiducial count, non-collinear triangle area, pad/mask geometry & `>= 3.8 mm` conveyor-rail clearance auditor |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

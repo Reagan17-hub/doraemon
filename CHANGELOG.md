@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v7.8.0] - 2026-12-06
+### Added
+- `scripts/pcb_stencil_aperture_calc.py` (`eda_skill.py stencil-calc`): IPC-7525 SMT stencil aperture Area Ratio (`>= 0.66`), Aspect Ratio (`>= 1.5`), and solder-paste volume auditor for fine-pitch 0201/0402/QFN/BGA pads.
+- `scripts/relay_coil_driver_calc.py` (`eda_skill.py relay-calc`): Relay/solenoid coil driver (`bjt` forced-beta saturation / `mosfet` logic-level headroom), flyback diode `V_rrm`/`I_f`, and resistive/inductive contact derating auditor (**143 Python tools / 142 CLI subcommands / 38 JS scripts / 541 PASS**).
+
 ## [v7.7.0] - 2026-12-06
 ### Added
 - `scripts/pcb_solder_mask_bridge_audit.py` (`eda_skill.py sm-bridge`): Fine-pitch QFN/LQFP/USB-C copper gap (`>= 0.127 mm`) and color-specific JLCPCB soldermask dam (`green=0.10mm`, `red/blue=0.125mm`, `black/white=0.15mm`) DFM auditor.

@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (140 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (142 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -117,6 +117,8 @@ eda-concept-to-fab/
 │   ├── pcb_silkscreen_dfm_audit.py      # JLCPCB silkscreen stroke width, text height, ratio & pad-clearance DFM auditor
 │   ├── pcb_solder_mask_bridge_audit.py  # Fine-pitch QFN/LQFP/USB-C soldermask dam (bridge) & copper-gap DFM auditor
 │   ├── reset_supervisor_calc.py         # MCU power-on reset RC delay, rail-ramp margin & supervisor V_th auditor
+│   ├── pcb_stencil_aperture_calc.py     # IPC-7525 SMT stencil aperture area ratio (>=0.66), aspect ratio & paste auditor
+│   ├── relay_coil_driver_calc.py        # Relay/solenoid coil driver (BJT beta/MOSFET), flyback diode & contact auditor
 │   ├── emc_esd_audit.py                 # External-port ESD/TVS, flyback & IPC-2221B/IEC-60664 clearance auditor
 │   ├── esd_tvs_selector.py              # TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver
 │   ├── crystal_osc_audit.py             # Quartz crystal ST AN2867 startup gain margin, drive level & PPM auditor

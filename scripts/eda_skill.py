@@ -133,6 +133,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "silk-dfm":    ("pcb_silkscreen_dfm_audit.py","JLCPCB silkscreen stroke width, text height, ratio & pad-clearance DFM auditor"),
     "sm-bridge":   ("pcb_solder_mask_bridge_audit.py","Fine-pitch QFN/LQFP/USB-C soldermask dam (bridge) & copper-gap DFM auditor"),
     "rst-calc":    ("reset_supervisor_calc.py","MCU power-on reset RC delay, rail-ramp margin & supervisor V_th auditor"),
+    "stencil-calc":("pcb_stencil_aperture_calc.py","IPC-7525 SMT stencil aperture area ratio (>=0.66), aspect ratio & paste auditor"),
+    "relay-calc":  ("relay_coil_driver_calc.py","Relay/solenoid coil driver (BJT beta/MOSFET), flyback diode & contact auditor"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

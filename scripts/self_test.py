@@ -2853,6 +2853,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzj. v7.8: pcb_stencil_aperture_calc.py & relay_coil_driver_calc.py (PASS/FAIL)
+    run_cmd(
+        "pcb_stencil_aperture_calc.py PASS (0.28x0.80mm QFN pad on 0.12mm stencil -> AreaRatio=0.86 >= 0.66)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_stencil_aperture_calc.py"), "--shape", "rect", "--pad-w-mm", "0.28", "--pad-l-mm", "0.80", "--stencil-mm", "0.12"],
+        0,
+    )
+    run_cmd(
+        "pcb_stencil_aperture_calc.py FAIL (0.25mm BGA circle on thick 0.15mm stencil -> AreaRatio=0.42 < 0.60)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_stencil_aperture_calc.py"), "--shape", "circle", "--pad-w-mm", "0.25", "--stencil-mm", "0.15"],
+        1,
+    )
+    run_cmd(
+        "pcb_stencil_aperture_calc.py FAIL (narrow 0.18x0.50mm pad on 0.15mm stencil violates AspectRatio < 1.5)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_stencil_aperture_calc.py"), "--shape", "rect", "--pad-w-mm", "0.18", "--pad-l-mm", "0.50", "--stencil-mm", "0.15"],
+        1,
+    )
+    run_cmd(
+        "relay_coil_driver_calc.py PASS (5V 70R relay, S8050 BJT 330R base -> 7.9mA beta_f=9.1, 40V/1A flyback)",
+        [sys.executable, str(SCRIPTS_DIR / "relay_coil_driver_calc.py"), "--vcoil", "5", "--rcoil-ohm", "70", "--driver", "bjt", "--vgpio", "3.3", "--rbase-ohm", "330", "--flyback-vrrm", "40", "--flyback-if-a", "1.0", "--contact-load-a", "5", "--contact-rated-a", "10", "--load-type", "resistive"],
+        0,
+    )
+    run_cmd(
+        "relay_coil_driver_calc.py FAIL (10k base resistor starves BJT forced beta > 15 -> weak pull-in & heat)",
+        [sys.executable, str(SCRIPTS_DIR / "relay_coil_driver_calc.py"), "--vcoil", "5", "--rcoil-ohm", "70", "--driver", "bjt", "--vgpio", "3.3", "--rbase-ohm", "10000"],
+        1,
+    )
+    run_cmd(
+        "relay_coil_driver_calc.py FAIL (6A inductive motor load on 10A relay > 40% derating + 12V coil with 20V flyback)",
+        [sys.executable, str(SCRIPTS_DIR / "relay_coil_driver_calc.py"), "--vcoil", "12", "--rcoil-ohm", "360", "--driver", "mosfet", "--vgpio", "3.3", "--vth-max", "1.5", "--flyback-vrrm", "20", "--contact-load-a", "6", "--contact-rated-a", "10", "--load-type", "inductive"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

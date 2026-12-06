@@ -948,7 +948,7 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
     for rel in (
-        "design_spec.json", "sch_net_index.md", "SCH_ERC_MATRIX_REPORT.md", "sch_net_classes.json", "SCH_NET_CLASSES.md", "pre_eda.net", "sch_review_pack.md", "sch_explorer.html", "pre_eda_bom.csv",
+        "design_spec.json", "sch_net_index.md", "SCH_ERC_MATRIX_REPORT.md", "SCH_PINOUT_AUDIT.md", "sch_net_classes.json", "SCH_NET_CLASSES.md", "pre_eda.net", "sch_review_pack.md", "sch_explorer.html", "pre_eda_bom.csv",
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
@@ -1685,6 +1685,49 @@ def run_offline_suite(tmp: Path) -> None:
         ],
         1,
     )
+
+    # 9x. Schematic v4.0: sch_part_check.py (Golden IC pinout PASS + swapped LDO/pin-range FAIL) & sch_signoff_pack.py (9-stage one-shot)
+    pinout_md = tmp / "SCH_PINOUT_AUDIT.md"
+    run_cmd(
+        "sch_part_check.py PASS on examples/esp32-s3-epaper Golden JLCPCB ICs",
+        [sys.executable, str(SCRIPTS_DIR / "sch_part_check.py"), "--plans", *[str(p) for p in ex_sch_plans], "--out-md", str(pinout_md)],
+        0,
+    )
+    assert pinout_md.exists() and "Golden Pinout KB" in pinout_md.read_text(encoding="utf-8")
+
+    bad_pinout_plan = tmp / "bad_pinout_plan.json"
+    bad_pinout_plan.write_text(json.dumps({
+        "pageName": "P_BAD_PINOUT", "sheetSize": "A4",
+        "components": [
+            {"designator": "U1", "lcsc": "C6186"},   # AMS1117-3.3: Pin 1 is GND!
+            {"designator": "U2", "lcsc": "C179171"}, # W25Q64 SOIC-8: max 8 pins!
+        ],
+        "buses": [
+            {"net": "5V", "axis": "H", "fixed": 200, "taps": ["U1.1"]},
+            {"net": "GND", "axis": "H", "fixed": 100, "taps": ["U1.3", "U2.9"]},
+        ],
+    }), encoding="utf-8")
+    run_cmd(
+        "sch_part_check.py FAIL (AMS1117 Pin 1 GND tied to 5V & W25Q64 Pin 9 out of range)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_part_check.py"), "--plans", str(bad_pinout_plan)],
+        1,
+    )
+
+    sch_so_dir = tmp / "sch_signoff_out"
+    run_cmd(
+        "eda_skill.py sch-signoff PASS (one-shot 9-stage Schematic Sign-Off Packager)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "sch-signoff",
+            "--spec", str(ex_spec), "--plans", *[str(p) for p in ex_sch_plans], "--out-dir", str(sch_so_dir),
+        ],
+        0,
+    )
+    for rel in (
+        "SCH_SIGNOFF_REPORT.md", "SCH_PINOUT_AUDIT.md", "SCH_ERC_MATRIX_REPORT.md",
+        "SCH_NET_CLASSES.md", "sch_net_classes.json", "pre_eda.net", "pre_eda.cir",
+        "pre_eda_bom.csv", "sch_net_index.md", "sch_review_pack.md", "sch_explorer.html",
+    ):
+        assert (sch_so_dir / rel).exists(), f"sch-signoff missing expected artifact: {rel}"
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

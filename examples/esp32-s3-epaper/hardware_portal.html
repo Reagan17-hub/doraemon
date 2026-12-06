@@ -42,7 +42,7 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
     <div class="kpi"><b>21</b>BOM SKUs</div>
     <div class="kpi"><b>6</b>SVG Blueprints</div>
     <div class="kpi"><b>6</b>Firmware Files</div>
-    <div class="kpi"><b>13</b>Reports</div>
+    <div class="kpi"><b>14</b>Reports</div>
   </div>
 </header>
 <nav>
@@ -50,7 +50,7 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
   <button onclick="showTab('blueprints',this)">Visual Blueprints (6)</button>
   <button onclick="showTab('bom',this)">BOM (21)</button>
   <button onclick="showTab('firmware',this)">Firmware &amp; 3D CAD (6)</button>
-  <button onclick="showTab('reports',this)">Engineering Reports (13)</button>
+  <button onclick="showTab('reports',this)">Engineering Reports (14)</button>
   <a class="nav-link" href="sch_explorer.html" target="_blank">Open Schematic Explorer &#8599;</a>
   <a class="nav-link" href="ibom.html" target="_blank">Open Interactive iBOM &#8599;</a>
   <button onclick="window.print()">Print / PDF</button>
@@ -763,6 +763,18 @@ flowchart LR
 flowchart LR
   &quot;P1&quot; &lt;--&gt;|&quot;5 shared nets&quot;| &quot;P2&quot;
 ```
+</pre></div><div class="card"><h3>SCH_PINOUT_AUDIT.md</h3><pre class="doc"># Schematic Golden IC Pinout &amp; Polarity Verification Report
+
+- **Audit Status**: **PASS** (Verified `6` known JLCPCB active ICs against `18`-part Golden Pinout KB)
+
+| Designator | LCSC | Device | Sheet | Wired Pins | Status |
+| --- | --- | --- | --- | ---: | --- |
+| `J1` | `C165948` | TYPE-C-31-M-12 (16-pin) | P1 | 4 | **PASS** |
+| `Q1` | `C15127` | AO3401A PMOS (SOT-23) | P1 | 3 | **PASS** |
+| `U1` | `C2913202` | ESP32-S3-WROOM-1 (41-pin) | P1 | 12 | **PASS** |
+| `U2` | `C2827654` | USBLC6-2SC6 (SOT-23-6) | P1 | 1 | **PASS** |
+| `U3` | `C82942` | ME6211C33M5G (SOT-23-5) | P1 | 4 | **PASS** |
+| `U4` | `C16581` | TP4056-42 (ESOP-8) | P1 | 6 | **PASS** |
 </pre></div><div class="card"><h3>sch_review_pack.md</h3><pre class="doc"># Schematic Architecture &amp; Peer-Review Pack — ESP32-S3 E-Paper Desk Widget
 
 ## 1. Schematic Overview

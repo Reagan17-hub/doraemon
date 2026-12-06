@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (72 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (74 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -96,6 +96,8 @@ eda-concept-to-fab/
 │   ├── sch_netlist_gen.py               # Offline declarative schematic -> Protel 2.0 (.net) & SPICE (.cir) compiler
 │   ├── sch_refdes_renumber.py           # Geographical multi-page schematic RefDes annotator & back-annotation map
 │   ├── sch_variant_gen.py               # Schematic assembly variant & DNP (Do Not Populate) BOM manager
+│   ├── sch_part_check.py                # Golden JLCPCB IC pinout, VIN/GND polarity & pin-range auditor
+│   ├── sch_signoff_pack.py              # One-shot 9-stage Schematic Sign-Off auditor & handover packager
 │   ├── pcb_calc.py                      # IPC-2221 trace/via, crystal, divider & LED calculator
 │   ├── battery_power_calc.py            # LiPo duty-cycle runtime & TP4056 safe R_PROG/thermal solver
 │   ├── analog_calc.py                   # RC filter, ADC divider, current shunt & NXP I2C pull-up solver
@@ -149,6 +151,7 @@ eda-concept-to-fab/
 │       ├── sch_title_block.js
 │       ├── sch_netlabel_hygiene.js
 │       ├── sch_dnp_and_bom_attrs.js
+│       ├── sch_wire_audit.js
 │       ├── export_sch_audit.js
 │       ├── snapshot_pcb.js
 │       ├── create_pcb_outline.js
@@ -207,7 +210,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 73 Python tools use Python 3.10+ stdlib only (plus 30 ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 75 Python tools use Python 3.10+ stdlib only (plus 31 ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

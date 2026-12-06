@@ -42,6 +42,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "sch-netlist": ("sch_netlist_gen.py",     "Compile declarative schematic plans -> Protel 2.0 (.net) & SPICE (.cir) netlists"),
     "sch-renum":   ("sch_refdes_renumber.py", "Geographical left-to-right/top-to-bottom schematic RefDes annotator + remap"),
     "sch-variant": ("sch_variant_gen.py",     "Schematic assembly variant & DNP (Do Not Populate) BOM / EasyEDA config manager"),
+    "sch-parts":   ("sch_part_check.py",      "Golden JLCPCB IC pinout, VIN/GND polarity & pin-range schematic auditor"),
+    "sch-signoff": ("sch_signoff_pack.py",    "One-shot 9-stage Schematic Sign-Off auditor & handover packager"),
     "sch-bom":     ("sch_bom_extract.py",     "Pre-EDA schematic BOM extractor & refdes hygiene auditor"),
     "sch-diff":    ("sch_plan_diff.py",       "Declarative schematic blueprint diff -> surgical ECO JSON"),
     "sch-doc":     ("sch_doc_gen.py",         "Schematic Power Tree, Block Mermaid & Peer-Review pack gen"),

@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v4.0.0] - 2026-12-06
+### Added
+- `scripts/sch_signoff_pack.py` (`eda_skill.py sch-signoff`): One-shot 9-stage Schematic Sign-Off & Handover Packager uniting per-sheet lint + color-coded SVG preview, multi-page cross-sheet audit, Golden IC pinout verification, Pin-Direction ERC matrix, offline Protel 2.0/SPICE compilation, circuit-topology ERC, PCB Net-Class directives, BOM extraction, peer-review architecture pack, and interactive signal explorer into `SCH_SIGNOFF_REPORT.md`.
+- `scripts/sch_part_check.py` (`eda_skill.py sch-parts`): Golden JLCPCB IC Pinout & VIN/GND Polarity Auditor (18 verified active ICs) catching swapped LDO/charger supply-GND pins and out-of-range package pin indices before opening EasyEDA Pro (`SCH_PINOUT_AUDIT.md`, wired into `concept_pipeline.py` Stage `4f`).
+- `scripts/eda/sch_wire_audit.js`: Read-only live EasyEDA Pro multi-page wire orthogonality, 10-grid endpoint & zero-length stub auditor.
+
 ## [v3.9.0] - 2026-12-06
 ### Added
 - `scripts/sch_refdes_renumber.py` (`eda_skill.py sch-renum`): Geographical Top-to-Bottom / Left-to-Right multi-page schematic reference-designator annotator preserving `--lock` ECO designators, atomically rewriting every wire/bus/stub/staircase/noConnect reference, and emitting `refdes_remap.json`.

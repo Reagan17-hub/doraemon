@@ -159,6 +159,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/sch_netlist_gen.py](./scripts/sch_netlist_gen.py) | Compiles declarative `sch_plans/*.json` offline into standard Protel 2.0 (`.net`) & SPICE (`.cir`) netlists before launching `lceda-pro` |
 | [scripts/sch_refdes_renumber.py](./scripts/sch_refdes_renumber.py) | Geographically renumbers multi-page schematic RefDes (Top-to-Bottom, Left-to-Right) preserving `--lock` ECO refs + `refdes_remap.json` |
 | [scripts/sch_variant_gen.py](./scripts/sch_variant_gen.py) | Manages schematic DNP & part-swap assembly variants emitting `BOM_<variant>.csv`, `dnp_config_*.json` & `SCH_VARIANTS_MATRIX.md` |
+| [scripts/sch_part_check.py](./scripts/sch_part_check.py) | Verifies schematic IC pin ranges & VIN/GND polarity against an 18-part Golden JLCPCB active-IC pinout KB (`SCH_PINOUT_AUDIT.md`) |
+| [scripts/sch_signoff_pack.py](./scripts/sch_signoff_pack.py) | One-shot 9-stage Schematic Sign-Off auditor & handover packager (`SCH_SIGNOFF_REPORT.md`, SVGs, netlists, net classes, BOM, explorer) |
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/bom_risk_audit.py](./scripts/bom_risk_audit.py) | Supply-chain stock-buffer, single-SKU cost dominance, BGA/LGA/0201 package-DFA & mixed THT surcharge auditor |
@@ -217,6 +219,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/sch_title_block.js](./scripts/eda/sch_title_block.js) | Multi-page EasyEDA Pro Title Block stamper (`Title`, `Revision`, `Author`, `Date`, `Sheet i / N`) across every schematic sheet |
 | [scripts/eda/sch_netlabel_hygiene.js](./scripts/eda/sch_netlabel_hygiene.js) | Read-only live multi-page NetFlag 10-grid, Power/GND flag orientation & cross-sheet signal port auditor |
 | [scripts/eda/sch_dnp_and_bom_attrs.js](./scripts/eda/sch_dnp_and_bom_attrs.js) | Safe EasyEDA Pro schematic DNP (`Add into BOM=No`) & variant `Value` attribute syncer via `updateAttribute` |
+| [scripts/eda/sch_wire_audit.js](./scripts/eda/sch_wire_audit.js) | Read-only live multi-page schematic wire orthogonality, 10-grid endpoint & zero-length stub auditor |
 | [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) | Ready-to-run `lceda-pro invoke` schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
 | [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |
 | [scripts/eda/create_pcb_outline.js](./scripts/eda/create_pcb_outline.js) | Declarative PCB board outline (`layerId = 11`), copper layer count & mounting-hole initializer from `design_spec.json` |

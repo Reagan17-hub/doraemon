@@ -141,6 +141,12 @@ def main() -> int:
         [sys.executable, str(SCRIPTS_DIR / "sch_netlist_gen.py"), "--plans", *[str(p) for p in plan_files], "--out-net", str(pre_net_p), "--out-spice", str(pre_cir_p)],
     ):
         return 1
+    pinout_audit_md = out_dir / "SCH_PINOUT_AUDIT.md"
+    if not record(
+        "4f. Golden JLCPCB IC Pinout & Polarity Audit",
+        [sys.executable, str(SCRIPTS_DIR / "sch_part_check.py"), "--plans", *[str(p) for p in plan_files], "--out-md", str(pinout_audit_md)],
+    ):
+        return 1
 
     # Stage 5: Pre-EDA BOM Extract (+ optional live JLC stock check)
     pre_bom_csv = out_dir / "pre_eda_bom.csv"
@@ -360,6 +366,7 @@ def main() -> int:
             "netClassesMd": str(netclass_md),
             "preEdaNet": str(pre_net_p),
             "preEdaSpice": str(pre_cir_p),
+            "pinoutAuditMd": str(pinout_audit_md),
             "reviewPack": str(rev_pack_md),
             "schExplorerHtml": str(sch_exp_html),
             "preBom": str(pre_bom_csv),

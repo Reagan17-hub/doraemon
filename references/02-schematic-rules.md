@@ -94,8 +94,8 @@ To avoid hand-coding fragile raw `SCH_Source*` scripts from scratch, follow the 
    ```
 4. **Run the Multi-Gate Live Schematic Self-Check**:
    - `verify_sch_grid.js` (`0` off-10-grid pins, `0` missing LCSC/footprint bindings)
-   - `sch_netlabel_hygiene.js` (`0` off-grid NetFlags, upright Power/GND flags, cross-sheet signal map)
-   - `sch_auto_annotate_and_clean.js` & `sch_title_block.js` (0 unannotated/duplicate designators, decluttered passive MPNs, uniform multi-page Title Block)
+   - `sch_wire_audit.js` & `sch_netlabel_hygiene.js` (`0` off-grid wires/flags, strictly orthogonal wires, upright Power/GND flags)
+   - `sch_auto_annotate_and_clean.js`, `sch_dnp_and_bom_attrs.js` & `sch_title_block.js` (0 unannotated/duplicate designators, DNP sync, uniform multi-page Title Block)
    - `audit_sch_aesthetics.js` (`0` stacked flags, `0` title-block intrusions, low stub ratio, horizontal labels)
    - `export_sch_audit.js` + `visual_png_audit.py` + `read_file` visual inspection of every 2400px `renderRegion` PNG
    - `netlist_audit.py` + `erc_topology_audit.py` (`0` dangling nets, `0` shorted passives, decoupling/I2C/CS/XTAL verified)

@@ -30,6 +30,9 @@ building blocks (consuming verified JLC SMT Golden Parts from `references/05-cir
  24. `eth_rmii_phy`    LAN8720A RMII Ethernet PHY + 25MHz XTAL + 49.9R termination + 100nF/2.2uF + RJ45 header
  25. `isolated_opto_in` EL357N/PC817 24V->3V3 isolated digital input + 4.7k limit + 1N4148 reverse clamp + 10k PU
  26. `current_sense_ina` INA219/INA180 high-side current monitor + 50mOhm shunt + 100nF + I2C/ADC output
+ 27. `lora_rf_module`  RA-01S/SX1262 LoRa RF module + 100nF/10uF decoupling + IPEX 50R antenna connector + SPI stubs
+ 28. `relay_driver`    5V relay (HK4100F) + AO3400A low-side driver + 1N4148 flyback + 100R/10k + 3-pin COM/NO/NC
+ 29. `rotary_encoder`  EC11 mechanical rotary encoder + dual 10k pull-ups + dual 10nF RC debounce + push switch
 
 Also provides `spec-to-plan` to compile a `design_spec.json` directly into lint-clean,
 conflict-free multi-page `sch_page_plan.json` files (`P1_plan.json`, `P2_matrix_plan.json`, ...).
@@ -73,6 +76,9 @@ ALL_COMPOSABLE_BLOCKS = [
     "eth_rmii_phy",
     "isolated_opto_in",
     "current_sense_ina",
+    "lora_rf_module",
+    "relay_driver",
+    "rotary_encoder",
 ]
 
 
@@ -1210,6 +1216,114 @@ def gen_current_sense_ina(bx: int, by: int, refs: RefCounter, rail: str = "3V3")
     }
 
 
+def gen_lora_rf_module(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """SX1262/RA-01S LoRa RF module + 100nF/10uF decoupling + IPEX 50R connector + SPI/DIO1 stubs."""
+    c_hf = refs.next("C")
+    c_blk = refs.next("C")
+    u_rf = refs.next("U")
+    j_ant = refs.next("J")
+    comps = [
+        {"designator": c_hf,  "lcsc": "C307331", "x": bx + 70,  "y": by + 190, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_blk, "lcsc": "C96446",  "x": bx + 130, "y": by + 190, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_rf,  "lcsc": "C2935723","x": bx + 240, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_ant, "lcsc": "C88374",  "x": bx + 360, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "RF_ANT_50R", "from": f"{u_rf}.1", "to": f"{j_ant}.1", "route": "HV"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 320, "taps": [f"{c_hf}.1", f"{c_blk}.1", f"{u_rf}.3"], "flag": {"type": "Power", "pos": bx + 180, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 70,  "taps": [f"{c_hf}.2", f"{c_blk}.2", f"{u_rf}.2", f"{j_ant}.2"], "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": u_rf, "side": "left", "stubLen": 30, "pins": [{"pin": "4", "net": "LORA_NRST"}, {"pin": "5", "net": "LORA_CS"}, {"pin": "6", "net": "LORA_BUSY"}]},
+    ]
+    return {
+        "block": {"id": "LORA_RF", "title": "LoRa RF Module & 50R IPEX Antenna", "x": bx, "y": by, "width": 420, "height": 380},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_relay_driver(bx: int, by: int, refs: RefCounter) -> dict:
+    """5V relay (HK4100F) + AO3400A NMOS driver + 1N4148 flyback + 100R/10k + 3-pin terminal."""
+    r_g = refs.next("R")
+    r_pd = refs.next("R")
+    q_drv = refs.next("Q")
+    d_fly = refs.next("D")
+    k_rel = refs.next("K")
+    j_out = refs.next("J")
+    comps = [
+        {"designator": r_g,   "lcsc": "C25076", "x": bx + 80,  "y": by + 160, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_pd,  "lcsc": "C25744", "x": bx + 140, "y": by + 110, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": q_drv, "lcsc": "C20917", "x": bx + 200, "y": by + 150, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": d_fly, "lcsc": "C2128",  "x": bx + 200, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": k_rel, "lcsc": "C11319", "x": bx + 290, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_out, "lcsc": "C131337","x": bx + 390, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "RELAY_GATE", "from": f"{r_g}.2",   "to": f"{q_drv}.1", "route": "HV"},
+        {"net": "RELAY_GATE", "from": f"{r_pd}.1",  "to": f"{q_drv}.1", "route": "VH"},
+        {"net": "RELAY_COIL", "from": f"{q_drv}.3", "to": f"{d_fly}.1", "route": "VH"},
+        {"net": "RELAY_COIL", "from": f"{d_fly}.1", "to": f"{k_rel}.2", "route": "HV"},
+        {"net": "RELAY_COM",  "from": f"{k_rel}.3", "to": f"{j_out}.1", "route": "HV"},
+        {"net": "RELAY_NO",   "from": f"{k_rel}.4", "to": f"{j_out}.2", "route": "HV"},
+        {"net": "RELAY_NC",   "from": f"{k_rel}.5", "to": f"{j_out}.3", "route": "HV"},
+    ]
+    buses = [
+        {"net": "5V",  "axis": "H", "fixed": by + 330, "taps": [f"{d_fly}.2", f"{k_rel}.1"], "flag": {"type": "Power", "pos": bx + 240, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{r_pd}.2", f"{q_drv}.2"], "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": r_g, "side": "left", "stubLen": 30, "pins": [{"pin": "1", "net": "RELAY_CTRL"}]},
+    ]
+    return {
+        "block": {"id": "RELAY_DRV", "title": "5V Relay Driver & Flyback Clamp", "x": bx, "y": by, "width": 450, "height": 390},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_rotary_encoder(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """EC11 mechanical rotary encoder + dual 10k pull-ups + dual 10nF RC hardware debounce + push switch."""
+    sw_enc = refs.next("SW")
+    r_a = refs.next("R")
+    r_b = refs.next("R")
+    c_a = refs.next("C")
+    c_b = refs.next("C")
+    comps = [
+        {"designator": sw_enc, "lcsc": "C470656", "x": bx + 110, "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_a,    "lcsc": "C25744",  "x": bx + 210, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_b,    "lcsc": "C25744",  "x": bx + 290, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_a,    "lcsc": "C57112",  "x": bx + 210, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_b,    "lcsc": "C57112",  "x": bx + 290, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "ENC_A", "from": f"{sw_enc}.1", "to": f"{r_a}.2", "route": "HV"},
+        {"net": "ENC_A", "from": f"{r_a}.2",    "to": f"{c_a}.1", "route": "VH"},
+        {"net": "ENC_B", "from": f"{sw_enc}.3", "to": f"{r_b}.2", "route": "HV"},
+        {"net": "ENC_B", "from": f"{r_b}.2",    "to": f"{c_b}.1", "route": "VH"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 320, "taps": [f"{r_a}.1", f"{r_b}.1"], "flag": {"type": "Power", "pos": bx + 250, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{sw_enc}.2", f"{sw_enc}.5", f"{c_a}.2", f"{c_b}.2"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": sw_enc, "side": "left", "stubLen": 30, "pins": [{"pin": "4", "net": "ENC_SW"}]},
+    ]
+    return {
+        "block": {"id": "ROTARY_ENC", "title": "EC11 Rotary Encoder & RC Debounce", "x": bx, "y": by, "width": 360, "height": 380},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
 def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
     sizes = {
         "usbc_power": (540, 460),
@@ -1237,6 +1351,9 @@ def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
         "eth_rmii_phy": (470, 390),
         "isolated_opto_in": (440, 390),
         "current_sense_ina": (360, 390),
+        "lora_rf_module": (420, 380),
+        "relay_driver": (450, 390),
+        "rotary_encoder": (360, 380),
     }
     if bname not in sizes:
         raise ValueError(f"Unknown block '{bname}'")
@@ -1294,6 +1411,12 @@ def _build_block(bname: str, bx: int, by: int, refs: RefCounter, rail: str, dec_
         return gen_isolated_opto_in(bx, by, refs, rail=rail)
     if bname == "current_sense_ina":
         return gen_current_sense_ina(bx, by, refs, rail=rail)
+    if bname == "lora_rf_module":
+        return gen_lora_rf_module(bx, by, refs, rail=rail)
+    if bname == "relay_driver":
+        return gen_relay_driver(bx, by, refs)
+    if bname == "rotary_encoder":
+        return gen_rotary_encoder(bx, by, refs, rail=rail)
     raise ValueError(f"Unknown block '{bname}'")
 
 

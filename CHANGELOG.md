@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v5.5.0] - 2026-12-06
+### Added
+- `scripts/sch_notes_gen.py` (`eda_skill.py sch-notes`): Generates board-tailored schematic engineering callout notes (stackup, power rails, SI/impedance, ESD, DNP) into `SCH_DESIGN_NOTES.md` and optionally `--inject`s `titleBlock` + `notes` directly into `sch_plans/*_plan.json` for native rendering by `build_sch_sheet.js`.
+- `scripts/eda/sch_net_highlight_map.js`: Live multi-page EasyEDA Pro schematic coordinate net-map extractor and zero-length degenerate wire auditor.
+- Expanded `scripts/sch_subcircuit_gen.py` from 26 to **29 golden 10-grid sub-circuit blocks** (`lora_rf_module`, `relay_driver`, `rotary_encoder`) and upgraded `scripts/sch_signoff_pack.py` to a **13-stage** one-shot schematic sign-off pipeline (**102 Python tools / 101 CLI subcommands / 34 JS scripts**).
+
 ## [v5.4.0] - 2026-12-06
 ### Added
 - `scripts/sch_power_integrity.py` (`eda_skill.py sch-pwr`): Pre-EDA schematic active-IC local decoupling auditor, over-voltage pull-up trap detector (e.g. 5V I2C pull-up on a 3.3V MCU), and same-net shorted passive checker (`SCH_POWER_INTEGRITY.md`).

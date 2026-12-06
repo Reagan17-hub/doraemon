@@ -2215,6 +2215,28 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zm. v5.5 Schematic Polish: 29 blocks (lora_rf_module, relay_driver, rotary_encoder) + sch_notes_gen.py (--inject)
+    sch29_plan = tmp / "P_new3_v55.json"
+    run_cmd(
+        "sch_subcircuit_gen.py compose PASS (new blocks: lora_rf_module, relay_driver, rotary_encoder)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "compose", "--blocks", "lora_rf_module", "relay_driver", "rotary_encoder", "--out", str(sch29_plan)],
+        0,
+    )
+    notes_md = tmp / "SCH_DESIGN_NOTES.md"
+    run_cmd(
+        "sch_notes_gen.py PASS (--inject titleBlock + SI/power engineering notes into plan)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_notes_gen.py"), "--spec", str(ex_spec), "--plans", str(sch29_plan), "--rev", "V1.2", "--inject", "--out-md", str(notes_md)],
+        0,
+    )
+    injected_obj = json.loads(sch29_plan.read_text(encoding="utf-8"))
+    assert injected_obj.get("titleBlock", {}).get("revision") == "V1.2" and len(injected_obj.get("notes", [])) >= 4
+    assert notes_md.exists() and "PCB STACKUP" in notes_md.read_text(encoding="utf-8")
+    run_cmd(
+        "sch_plan_lint.py PASS on 29-block plan after sch_notes_gen.py --inject",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(sch29_plan)],
+        0,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

@@ -112,6 +112,8 @@ def run_sch_signoff(
     rec("9a. Schematic Architecture & Peer-Review Pack", "sch_doc_gen.py", ["--plans", *plan_strs, *spec_args, "--out", str(rev_md)])
     exp_html = out_dir / "sch_explorer.html"
     rec("9b. Interactive Schematic Signal Explorer", "sch_net_tracer.py", ["explore", "--plans", *plan_strs, "--out-html", str(exp_html)])
+    notes_md = out_dir / "SCH_DESIGN_NOTES.md"
+    rec("9c. Schematic Engineering Notes & Title-Block Pack", "sch_notes_gen.py", ["--plans", *plan_strs, *spec_args, "--out-md", str(notes_md)])
 
     all_ok = all(s["ok"] for s in stages)
     passed_cnt = sum(1 for s in stages if s["ok"])
@@ -168,6 +170,7 @@ def run_sch_signoff(
             "preBomCsv": str(pre_bom),
             "reviewPackMd": str(rev_md),
             "explorerHtml": str(exp_html),
+            "designNotesMd": str(notes_md),
         },
         "stages": stages,
     }

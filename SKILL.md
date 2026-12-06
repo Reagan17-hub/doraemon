@@ -214,6 +214,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/calc_workbench.py](./scripts/calc_workbench.py) | Generates a zero-CDN 8-in-1 offline Interactive Hardware Engineering Calculator HTML workbench (`hw_calculators.html`) |
 | [scripts/impedance_calc.py](./scripts/impedance_calc.py) | JLCPCB 2L/4L controlled-impedance single-ended (50Ω RF) & differential (90Ω USB / 100Ω) microstrip calculator |
 | [scripts/self_test.py](./scripts/self_test.py) | Zero-dependency skill regression harness (offline by default; `--online` adds live JLC SMT tests) |
+| [scripts/skill_doctor.py](./scripts/skill_doctor.py) | Meta-integrity health auditor checking Python stdlib-only AST, CLI/doc sync, relative markdown links, UTF-8 subprocesses & privacy leaks |
 | [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |
 | [scripts/eda/sch_geometry_lib.js](./scripts/eda/sch_geometry_lib.js) | Construction-time schematic helpers (`alignAnchor`, `buildSplitBus`, `buildHorizontalStaircase`) |
 | [scripts/eda/build_sch_sheet.js](./scripts/eda/build_sch_sheet.js) | Declarative data-driven schematic page builder consuming a linted `sch_page_plan.json` |
@@ -249,7 +250,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [references/05-circuit-patterns.md](./references/05-circuit-patterns.md) | Proven sub-circuit checklists (USB-C, LDO/Buck, LiPo, MCU/XTAL, I2C/SPI) & live-verified JLC golden parts |
 | [references/06-troubleshooting-and-recovery.md](./references/06-troubleshooting-and-recovery.md) | Symptom → Root Cause → Deterministic Fix runbook for `lceda-pro` v4.1.x & JLCPCB SMT pitfalls |
 | [examples/prompt-badge-walkthrough.md](./examples/prompt-badge-walkthrough.md) | End-to-end worked example covering Mode A (4L 296-part Prompt Badge) and Mode B (V2→V2.1 buzzer ECO) |
-| [examples/esp32-s3-epaper/design_spec.json](./examples/esp32-s3-epaper/design_spec.json) | End-to-end ESP32-S3 e-paper showcase (`design_spec.json`, `sch_plans/`, `sch_review_pack.md`, `pre_eda_bom.csv`, `pcb_placement_plan.json`, `board_pins.h`/`.py`) |
+| [examples/esp32-s3-epaper/design_spec.json](./examples/esp32-s3-epaper/design_spec.json) | End-to-end ESP32-S3 e-paper showcase (`design_spec.json`, `sch_plans/`, `sch_review_pack.md`, `pre_eda_bom.csv`, `pcb_placement_plan.json`, `board_pins.h`/`.py`, `hardware_portal.html`) |
+| [examples/stm32-can-motor-ctrl/design_spec.json](./examples/stm32-can-motor-ctrl/design_spec.json) | End-to-end 2-page 46-part industrial STM32 + CAN-FD + DRV8833 motor-controller showcase (33/33 pipeline stages, `100/100 Grade A+`) |
 | [resources/design_spec.template.json](./resources/design_spec.template.json) | Structured product spec, power/LDO thermal budget, bus/crystal checks, cost & mechanical template |
 | [resources/design_lock.template.json](./resources/design_lock.template.json) | Persistent constraint lock schema for safe incremental ECO |
 | [resources/eco_report.template.md](./resources/eco_report.template.md) | Closed-loop ECO verification report template |

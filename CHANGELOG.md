@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v4.3.0] - 2026-12-06
+### Added
+- `scripts/skill_doctor.py` (`eda_skill.py doctor [--strict]`): Fast meta-integrity & environment health auditor performing Python `ast` stdlib-only verification across all 81 scripts, CLI/doc registry sync checking, relative Markdown link validation, Windows `cp1252` `subprocess.run` encoding checks, and privacy/token leak scanning.
+- `examples/stm32-can-motor-ctrl/`: Second full end-to-end industrial reference showcase (2-page 46-part STM32 + CAN-FD TJA1051 + DRV8833 H-bridge + W25Q64 Flash + XTAL, 80×60 mm 4-layer board) compiled in one shot by `concept_pipeline.py` (33/33 stages PASS, `100/100 Grade A+`).
+
 ## [v4.2.0] - 2026-12-06
 ### Added
 - `scripts/fw_scaffold_gen.py` (`eda_skill.py fw-scaffold`): Silicon-specific MCU boot-strapping/flash/Octal-PSRAM/input-only pin safety guard (`ESP32-S3`, `ESP32`, `STM32`, `RP2040`) plus ready-to-compile `platformio.ini` & `pins_map.json` scaffolder.

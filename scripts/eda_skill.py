@@ -99,6 +99,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "fw-scaffold": ("fw_scaffold_gen.py",     "MCU boot-strap/PSRAM pin guard & ready-to-build PlatformIO scaffolder"),
     "compliance":  ("compliance_audit.py",    "RoHS 3, FCC/CE RED modular RF, UN38.3 LiPo & SELV/LVD compliance pre-check"),
     "release":     ("release_pack.py",        "Pack & SHA-256 verify factory release ZIPs"),
+    "doctor":      ("skill_doctor.py",        "Verify skill AST stdlib-only, CLI/doc sync, links, UTF-8 & privacy"),
     "test":        ("self_test.py",           "Run skill regression self-test suite"),
 }
 

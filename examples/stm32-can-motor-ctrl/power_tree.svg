@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 894 206" width="894" height="206" style="background:#0f172a;font-family:Segoe UI,Arial,sans-serif;border-radius:10px">
+<text x="32" y="30" fill="#f8fafc" font-size="16" font-weight="700">Power Distribution Tree &amp; Thermal Cascade</text>
+<text x="32" y="49" fill="#94a3b8" font-size="11">Input: 65.0/130.1 mA (0.65 W peak) | System Eff: 76.4% | Peak Heat: 0.153 W</text>
+<path d="M 262.0 118.0 C 297.0 118.0, 297.0 118.0, 332.0 118.0" fill="none" stroke="#38bdf8" stroke-width="2" />
+<circle cx="332.0" cy="118.0" r="3.5" fill="#38bdf8" />
+<text x="297.0" y="112.0" text-anchor="middle" fill="#7dd3fc" font-size="10">130mA in</text>
+<path d="M 562.0 118.0 C 597.0 118.0, 597.0 118.0, 632.0 118.0" fill="none" stroke="#38bdf8" stroke-width="2" />
+<circle cx="632.0" cy="118.0" r="3.5" fill="#38bdf8" />
+<text x="597.0" y="112.0" text-anchor="middle" fill="#7dd3fc" font-size="10">90mA in</text>
+<rect x="32.0" y="70.0" width="230" height="96" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="2" />
+<rect x="208.0" y="78.0" width="46" height="18" rx="4" fill="#064e3b" />
+<text x="231.0" y="90.0" text-anchor="middle" fill="#10b981" font-size="10" font-weight="700">PASS</text>
+<text x="44.0" y="93.0" fill="#f8fafc" font-size="14" font-weight="700">INPUT (5V)</text>
+<text x="44.0" y="112.0" fill="#94a3b8" font-size="10.5">USB-C 5V (TYPE-C-31-M-12 C165948</text>
+<text x="44.0" y="132.0" fill="#cbd5e1" font-size="11">Load: 65 typ / 130 mA pk</text>
+<text x="44.0" y="150.0" fill="#38bdf8" font-size="10.5">Type: SOURCE</text>
+<rect x="332.0" y="70.0" width="230" height="96" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="2" />
+<rect x="508.0" y="78.0" width="46" height="18" rx="4" fill="#064e3b" />
+<text x="531.0" y="90.0" text-anchor="middle" fill="#10b981" font-size="10" font-weight="700">PASS</text>
+<text x="344.0" y="93.0" fill="#f8fafc" font-size="14" font-weight="700">5V (5V)</text>
+<text x="344.0" y="112.0" fill="#94a3b8" font-size="10.5">Direct via 500mA PPTC</text>
+<text x="344.0" y="132.0" fill="#cbd5e1" font-size="11">Load: 65 typ / 130 mA pk</text>
+<text x="344.0" y="150.0" fill="#38bdf8" font-size="10.5">Type: DIRECT</text>
+<rect x="632.0" y="70.0" width="230" height="96" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="2" />
+<rect x="808.0" y="78.0" width="46" height="18" rx="4" fill="#064e3b" />
+<text x="831.0" y="90.0" text-anchor="middle" fill="#10b981" font-size="10" font-weight="700">PASS</text>
+<text x="644.0" y="93.0" fill="#f8fafc" font-size="14" font-weight="700">3V3 (3.3V)</text>
+<text x="644.0" y="112.0" fill="#94a3b8" font-size="10.5">ME6211C33M5G-N (C82942, SOT-23-5</text>
+<text x="644.0" y="132.0" fill="#cbd5e1" font-size="11">Load: 45 typ / 90 mA pk</text>
+<text x="644.0" y="150.0" fill="#fbbf24" font-size="10.5">Heat: 0.15 W | Tj: 55.6 C</text>
+</svg>

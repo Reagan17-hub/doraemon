@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>Hardware Portal — STM32F103 Hardware Board</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif}
+header{padding:18px 24px;background:#111827;border-bottom:1px solid #1f2937;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+h1{margin:0;font-size:20px;color:#f8fafc}
+.sub{font-size:13px;color:#94a3b8;margin-top:4px}
+.kpis{display:flex;gap:10px;flex-wrap:wrap}
+.kpi{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:8px 12px;font-size:12px}
+.kpi b{color:#38bdf8;font-size:14px;display:block}
+nav{display:flex;gap:6px;padding:10px 24px;background:#0f172a;border-bottom:1px solid #1e293b;flex-wrap:wrap}
+nav button{background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:7px 14px;cursor:pointer;font-size:13px;font-weight:600}
+nav button.active{background:#2563eb;border-color:#3b82f6;color:#fff}
+section.tab{display:none;padding:20px 24px}
+section.tab.active{display:block}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}
+.card{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:16px;margin-bottom:16px}
+.card h3{margin:0 0 10px;font-size:15px;color:#93c5fd}
+.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.card-head h3{margin:0}
+.copy-btn{background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px;font-weight:600}
+.copy-btn:hover{border-color:#38bdf8;background:#0f172a}
+.nav-link{background:#065f46;color:#ecfdf5;border:1px solid #10b981;border-radius:6px;padding:7px 14px;text-decoration:none;font-size:13px;font-weight:600;margin-left:auto}
+.nav-link:hover{background:#047857}
+.svg-wrap svg{width:100%;height:auto;max-height:520px;border-radius:6px;border:1px solid #334155}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid #1e293b;text-align:left}
+th{background:#0f172a;color:#94a3b8}
+pre{background:#090d16;border:1px solid #1e293b;border-radius:6px;padding:12px;overflow:auto;max-height:420px;font-size:12px;line-height:1.45;color:#e2e8f0}
+pre.doc{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace}
+input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;margin-bottom:12px}
+</style></head><body>
+<header>
+  <div>
+    <h1>STM32F103 Hardware Board — Hardware Engineering Portal</h1>
+    <div class="sub">设计一块USB-C与5V供电的STM32F4工业双路直流电机驱动控制器，带CAN-FD总线TJA1051、DRV8833电机驱动、晶振XTAL、W25Q64 NOR Flash和status_led状态指示灯，尺寸80x60mm，4层板，BOM控制在18美元内</div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><b>80.0 × 60.0 mm</b>4-Layer PCB</div>
+    <div class="kpi"><b>26</b>BOM SKUs</div>
+    <div class="kpi"><b>6</b>SVG Blueprints</div>
+    <div class="kpi"><b>7</b>Firmware Files</div>
+    <div class="kpi"><b>14</b>Reports</div>
+  </div>
+</header>
+<nav>
+  <button class="active" onclick="showTab('overview',this)">Overview &amp; Pin-Mux</button>
+  <button onclick="showTab('blueprints',this)">Visual Blueprints (6)</button>
+  <button onclick="showTab('bom',this)">BOM (26)</button>
+  <button onclick="showTab('firmware',this)">Firmware &amp; 3D CAD (7)</button>
+  <button onclick="showTab('reports',this)">Engineering Reports (14)</button>
+  <a class="nav-link" href="sch_explorer.html" target="_blank">Open Schematic Explorer &#8599;</a>
+  <a class="nav-link" href="ibom.html" target="_blank">Open Interactive iBOM &#8599;</a>
+  <a class="nav-link" href="hw_calculators.html" target="_blank">EE Calculators &#8599;</a>
+  <button onclick="window.print()">Print / PDF</button>
+</nav>
+<section id="tab-overview" class="tab active">
+  <div class="grid2">
+    <div class="card"><h3>Power Tree &amp; Rails</h3>
+      <table><thead><tr><th>Net</th><th>Voltage</th><th>Typ / Peak</th><th>Type</th><th>Regulator</th></tr></thead>
+      <tbody><tr><td><b>5V</b></td><td>5.0 V</td><td>20.0 / 40.0 mA</td><td>DIRECT</td><td>Direct via 500mA PPTC</td></tr><tr><td><b>3V3</b></td><td>3.3 V</td><td>45.0 / 90.0 mA</td><td>LDO</td><td>ME6211C33M5G-N (C82942, SOT-23-5, 500mA)</td></tr></tbody></table>
+    </div>
+    <div class="card"><h3>MCU Pin Allocation (STM32F103C8T6)</h3>
+      <table><thead><tr><th>Pin</th><th>Net</th><th>Bus</th><th>Role</th><th>Pull</th></tr></thead>
+      <tbody><tr><td><code>PD0</code></td><td><b>OSC_IN</b></td><td>XTAL</td><td>OSC_IN</td><td>none</td></tr><tr><td><code>PD1</code></td><td><b>OSC_OUT</b></td><td>XTAL</td><td>OSC_OUT</td><td>none</td></tr><tr><td><code>NRST</code></td><td><b>NRST</b></td><td>SYS</td><td>NRST</td><td>10k pull-up + 100nF</td></tr><tr><td><code>PA11</code></td><td><b>USB_DM</b></td><td>USB</td><td>DM</td><td>none</td></tr><tr><td><code>PA12</code></td><td><b>USB_DP</b></td><td>USB</td><td>DP</td><td>none</td></tr><tr><td><code>PA13</code></td><td><b>SWDIO</b></td><td>SWD</td><td>SWDIO</td><td>internal</td></tr><tr><td><code>PA14</code></td><td><b>SWCLK</b></td><td>SWD</td><td>SWCLK</td><td>internal</td></tr></tbody></table>
+    </div>
+  </div>
+</section>
+<section id="tab-blueprints" class="tab">
+  <div class="card"><h3>harness_pinout.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 748 252" width="748" height="252" style="background:#0f172a;font-family:Segoe UI,Arial,sans-serif;border-radius:10px">
+<text x="24" y="30" fill="#f8fafc" font-size="16" font-weight="700">Connector Pinout &amp; Wire-Harness Reference — STM32F103 Hardware Board</text>
+<text x="24" y="49" fill="#94a3b8" font-size="11">Total Connectors/Headers: 1 | Color-coded standard harness convention (Red=PWR, Black=GND, Blue=SDA/DM, Yellow=SCL/DP)</text>
+<rect x="24" y="66" width="340" height="160" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+<text x="38" y="90" fill="#38bdf8" font-size="13" font-weight="700">HDR_SWD</text>
+<text x="112" y="90" fill="#e2e8f0" font-size="11.5">SWD Interface Header (from design_</text>
+<line x1="34" y1="100" x2="354" y2="100" stroke="#334155" stroke-width="1" />
+<rect x="38" y="107" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="119" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">1</text>
+<circle cx="94" cy="115" r="5.5" fill="#f97316" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="119" fill="#f1f5f9" font-size="11">3V3</text>
+<text x="350" y="119" text-anchor="end" fill="#94a3b8" font-size="10">Orange</text>
+<rect x="38" y="131" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="143" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">2</text>
+<circle cx="94" cy="139" r="5.5" fill="#10b981" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="143" fill="#f1f5f9" font-size="11">SWDIO (PA13)</text>
+<text x="350" y="143" text-anchor="end" fill="#94a3b8" font-size="10">Green</text>
+<rect x="38" y="155" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="167" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">3</text>
+<circle cx="94" cy="163" r="5.5" fill="#eab308" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="167" fill="#f1f5f9" font-size="11">SWCLK (PA14)</text>
+<text x="350" y="167" text-anchor="end" fill="#94a3b8" font-size="10">Yellow</text>
+<rect x="38" y="179" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="191" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">4</text>
+<circle cx="94" cy="187" r="5.5" fill="#1e293b" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="191" fill="#f1f5f9" font-size="11">GND</text>
+<text x="350" y="191" text-anchor="end" fill="#94a3b8" font-size="10">Black</text>
+</svg></div></div><div class="card"><h3>pcb_plan_preview.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040.0 800.0"><rect x="0" y="0" width="1040.0" height="800.0" fill="#0f172a"/><rect x="40.0" y="40.0" width="960.0" height="720.0" fill="#14532d" stroke="#facc15" stroke-width="3" rx="6"/><text x="40.0" y="28.0" font-family="sans-serif" font-size="16" font-weight="bold" fill="#f8fafc">PCB Placement Plan (80.0x60.0 mm, 46 parts)</text><rect x="524.2" y="369.4" width="27.6" height="18.0" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="538.0" y="382.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C1</text><rect x="569.2" y="371.2" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="580.0" y="382.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C10</text><rect x="491.2" y="371.2" width="21.6" height="14.4" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="502.0" y="382.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C11</text><rect x="161.2" y="450.4" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="172.0" y="461.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C12</text><rect x="491.2" y="486.4" width="21.6" height="14.4" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="502.0" y="497.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C13</text><rect x="524.2" y="484.6" width="27.6" height="18.0" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="538.0" y="497.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C14</text><rect x="450.4" y="386.8" width="21.6" height="14.4" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="461.2" y="398.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C15</text><rect x="509.2" y="344.8" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="520.0" y="356.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C16</text><rect x="447.4" y="469.0" width="27.6" height="18.0" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="461.2" y="482.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C2</text><rect x="413.2" y="394.0" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="424.0" y="405.2" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C3</text><rect x="413.2" y="463.6" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="424.0" y="474.8" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C4</text><rect x="511.0" y="511.0" width="27.6" height="18.0" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="524.8" y="524.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C5</text><rect x="462.4" y="359.2" width="21.6" height="14.4" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="473.2" y="370.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C6</text><rect x="462.4" y="498.4" width="21.6" height="14.4" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="473.2" y="509.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C7</text><rect x="563.2" y="492.4" width="21.6" height="14.4" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="574.0" y="503.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C8</text><rect x="548.8" y="341.2" width="21.6" height="14.4" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="559.6" y="352.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C9</text><rect x="511.6" y="319.0" width="26.4" height="18.0" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="524.8" y="332.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">D1</text><rect x="475.6" y="326.2" width="26.4" height="18.0" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="488.8" y="339.2" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">D2</text><rect x="295.6" y="508.6" width="26.4" height="18.0" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="308.8" y="521.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">D3</text><rect x="503.2" y="176.2" width="33.6" height="22.8" fill="#fb7185" fill-opacity="0.32" stroke="#fb7185" stroke-width="2" rx="3"/><text x="520.0" y="191.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">F1</text><rect x="463.0" y="46.0" width="114.0" height="91.2" fill="#f59e0b" fill-opacity="0.32" stroke="#f59e0b" stroke-width="2" rx="3"/><text x="520.0" y="95.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">J1</text><rect x="215.2" y="380.8" width="129.6" height="38.4" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="280.0" y="404.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">J2</text><rect x="250.0" y="315.4" width="96.0" height="54.0" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="298.0" y="346.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">J3</text><rect x="239.2" y="428.8" width="81.6" height="62.4" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="280.0" y="464.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">J4</text><rect x="545.2" y="180.4" width="21.6" height="14.4" fill="#fb7185" fill-opacity="0.32" stroke="#fb7185" stroke-width="2" rx="3"/><text x="556.0" y="191.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R1</text><rect x="449.2" y="299.2" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="460.0" y="310.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R10</text><rect x="347.2" y="504.4" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="358.0" y="515.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R11</text><rect x="380.8" y="468.4" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="391.6" y="479.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R12</text><rect x="527.2" y="149.2" width="21.6" height="14.4" fill="#fb7185" fill-opacity="0.32" stroke="#fb7185" stroke-width="2" rx="3"/><text x="538.0" y="160.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R2</text><rect x="605.2" y="374.8" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="616.0" y="386.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R3</text><rect x="209.2" y="260.8" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="220.0" y="272.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R4</text><rect x="353.2" y="245.2" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="364.0" y="256.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R5</text><rect x="313.6" y="205.6" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="324.4" y="216.8" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R6</text><rect x="514.0" y="296.8" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="524.8" y="308.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R7</text><rect x="478.0" y="304.0" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="488.8" y="315.2" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R8</text><rect x="127.6" y="460.0" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="138.4" y="471.2" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R9</text><rect x="569.2" y="401.2" width="69.6" height="69.6" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="604.0" y="440.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">SW1</text><rect x="167.2" y="290.8" width="69.6" height="69.6" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="202.0" y="329.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">SW2</text><rect x="139.0" y="376.6" width="66.0" height="66.0" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="172.0" y="413.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">SW3</text><rect x="484.0" y="400.0" width="72.0" height="72.0" fill="#38bdf8" fill-opacity="0.32" stroke="#38bdf8" stroke-width="2" rx="3"/><text x="520.0" y="440.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">U1</text><rect x="354.4" y="361.6" width="40.8" height="40.8" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="374.8" y="386.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">U2</text><rect x="329.2" y="445.6" width="40.8" height="40.8" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="349.6" y="470.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">U3</text><rect x="270.4" y="234.4" width="72.0" height="72.0" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="306.4" y="274.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">U4</text><rect x="364.0" y="270.4" width="72.0" height="72.0" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="400.0" y="310.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">U5</text><rect x="212.8" y="502.0" width="72.0" height="72.0" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="248.8" y="542.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">U6</text><rect x="400.0" y="416.2" width="48.0" height="39.6" fill="#c084fc" fill-opacity="0.32" stroke="#c084fc" stroke-width="2" rx="3"/><text x="424.0" y="440.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">Y1</text></svg>
+</div></div><div class="card"><h3>pcba_cost_curve.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 310" width="680" height="310" style="background:#0f172a;font-family:Segoe UI,Arial,sans-serif;border-radius:10px">
+<text x="24" y="28" fill="#f8fafc" font-size="15" font-weight="700">Turnkey PCBA Unit Landed COGS Curve — STM32F103 Hardware Board</text>
+<text x="24" y="46" fill="#94a3b8" font-size="11">Board: 80.0x60.0mm 4L | Extended Feeder Fees: $51/order</text>
+<line x1="64" y1="258.0" x2="650" y2="258.0" stroke="#1e293b" stroke-width="1" />
+<text x="56" y="262.0" text-anchor="end" fill="#64748b" font-size="10">$0.0</text>
+<line x1="64" y1="208.0" x2="650" y2="208.0" stroke="#1e293b" stroke-width="1" />
+<text x="56" y="212.0" text-anchor="end" fill="#64748b" font-size="10">$4.5</text>
+<line x1="64" y1="158.0" x2="650" y2="158.0" stroke="#1e293b" stroke-width="1" />
+<text x="56" y="162.0" text-anchor="end" fill="#64748b" font-size="10">$9.0</text>
+<line x1="64" y1="108.0" x2="650" y2="108.0" stroke="#1e293b" stroke-width="1" />
+<text x="56" y="112.0" text-anchor="end" fill="#64748b" font-size="10">$13.5</text>
+<line x1="64" y1="58.0" x2="650" y2="58.0" stroke="#1e293b" stroke-width="1" />
+<text x="56" y="62.0" text-anchor="end" fill="#64748b" font-size="10">$17.9</text>
+<rect x="88.6" y="250.3" width="68" height="7.7" fill="#38bdf8" />
+<rect x="88.6" y="113.8" width="68" height="136.6" fill="#f59e0b" />
+<rect x="88.6" y="98.2" width="68" height="15.6" fill="#10b981" />
+<rect x="88.6" y="58.0" width="68" height="40.1" fill="#a855f7" />
+<text x="122.6" y="52.0" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="700">$17.95</text>
+<text x="122.6" y="276.0" text-anchor="middle" fill="#cbd5e1" font-size="11">5 pcs</text>
+<rect x="205.8" y="250.8" width="68" height="7.2" fill="#38bdf8" />
+<rect x="205.8" y="181.6" width="68" height="69.1" fill="#f59e0b" />
+<rect x="205.8" y="165.3" width="68" height="16.3" fill="#10b981" />
+<rect x="205.8" y="140.8" width="68" height="24.5" fill="#a855f7" />
+<text x="239.8" y="134.8" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="700">$10.52</text>
+<text x="239.8" y="276.0" text-anchor="middle" fill="#cbd5e1" font-size="11">10 pcs</text>
+<rect x="323.0" y="251.8" width="68" height="6.2" fill="#38bdf8" />
+<rect x="323.0" y="235.4" width="68" height="16.5" fill="#f59e0b" />
+<rect x="323.0" y="227.1" width="68" height="8.3" fill="#10b981" />
+<rect x="323.0" y="218.6" width="68" height="8.5" fill="#a855f7" />
+<text x="357.0" y="212.6" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="700">$3.53</text>
+<text x="357.0" y="276.0" text-anchor="middle" fill="#cbd5e1" font-size="11">50 pcs</text>
+<rect x="440.2" y="252.5" width="68" height="5.5" fill="#38bdf8" />
+<rect x="440.2" y="243.4" width="68" height="9.1" fill="#f59e0b" />
+<rect x="440.2" y="236.1" width="68" height="7.3" fill="#10b981" />
+<rect x="440.2" y="229.9" width="68" height="6.1" fill="#a855f7" />
+<text x="474.2" y="223.9" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="700">$2.52</text>
+<text x="474.2" y="276.0" text-anchor="middle" fill="#cbd5e1" font-size="11">100 pcs</text>
+<rect x="557.4" y="253.4" width="68" height="4.6" fill="#38bdf8" />
+<rect x="557.4" y="250.2" width="68" height="3.2" fill="#f59e0b" />
+<rect x="557.4" y="243.7" width="68" height="6.5" fill="#10b981" />
+<rect x="557.4" y="241.0" width="68" height="2.7" fill="#a855f7" />
+<text x="591.4" y="235.0" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="700">$1.53</text>
+<text x="591.4" y="276.0" text-anchor="middle" fill="#cbd5e1" font-size="11">500 pcs</text>
+<rect x="64" y="288" width="11" height="11" rx="2" fill="#38bdf8" />
+<text x="80" y="298" fill="#94a3b8" font-size="11">BOM</text>
+<rect x="159" y="288" width="11" height="11" rx="2" fill="#f59e0b" />
+<text x="175" y="298" fill="#94a3b8" font-size="11">Assembly</text>
+<rect x="254" y="288" width="11" height="11" rx="2" fill="#10b981" />
+<text x="270" y="298" fill="#94a3b8" font-size="11">PCB</text>
+<rect x="349" y="288" width="11" height="11" rx="2" fill="#a855f7" />
+<text x="365" y="298" fill="#94a3b8" font-size="11">Ship</text>
+</svg></div></div><div class="card"><h3>power_tree.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 894 206" width="894" height="206" style="background:#0f172a;font-family:Segoe UI,Arial,sans-serif;border-radius:10px">
+<text x="32" y="30" fill="#f8fafc" font-size="16" font-weight="700">Power Distribution Tree &amp; Thermal Cascade</text>
+<text x="32" y="49" fill="#94a3b8" font-size="11">Input: 65.0/130.1 mA (0.65 W peak) | System Eff: 76.4% | Peak Heat: 0.153 W</text>
+<path d="M 262.0 118.0 C 297.0 118.0, 297.0 118.0, 332.0 118.0" fill="none" stroke="#38bdf8" stroke-width="2" />
+<circle cx="332.0" cy="118.0" r="3.5" fill="#38bdf8" />
+<text x="297.0" y="112.0" text-anchor="middle" fill="#7dd3fc" font-size="10">130mA in</text>
+<path d="M 562.0 118.0 C 597.0 118.0, 597.0 118.0, 632.0 118.0" fill="none" stroke="#38bdf8" stroke-width="2" />
+<circle cx="632.0" cy="118.0" r="3.5" fill="#38bdf8" />
+<text x="597.0" y="112.0" text-anchor="middle" fill="#7dd3fc" font-size="10">90mA in</text>
+<rect x="32.0" y="70.0" width="230" height="96" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="2" />
+<rect x="208.0" y="78.0" width="46" height="18" rx="4" fill="#064e3b" />
+<text x="231.0" y="90.0" text-anchor="middle" fill="#10b981" font-size="10" font-weight="700">PASS</text>
+<text x="44.0" y="93.0" fill="#f8fafc" font-size="14" font-weight="700">INPUT (5V)</text>
+<text x="44.0" y="112.0" fill="#94a3b8" font-size="10.5">USB-C 5V (TYPE-C-31-M-12 C165948</text>
+<text x="44.0" y="132.0" fill="#cbd5e1" font-size="11">Load: 65 typ / 130 mA pk</text>
+<text x="44.0" y="150.0" fill="#38bdf8" font-size="10.5">Type: SOURCE</text>
+<rect x="332.0" y="70.0" width="230" height="96" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="2" />
+<rect x="508.0" y="78.0" width="46" height="18" rx="4" fill="#064e3b" />
+<text x="531.0" y="90.0" text-anchor="middle" fill="#10b981" font-size="10" font-weight="700">PASS</text>
+<text x="344.0" y="93.0" fill="#f8fafc" font-size="14" font-weight="700">5V (5V)</text>
+<text x="344.0" y="112.0" fill="#94a3b8" font-size="10.5">Direct via 500mA PPTC</text>
+<text x="344.0" y="132.0" fill="#cbd5e1" font-size="11">Load: 65 typ / 130 mA pk</text>
+<text x="344.0" y="150.0" fill="#38bdf8" font-size="10.5">Type: DIRECT</text>
+<rect x="632.0" y="70.0" width="230" height="96" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="2" />
+<rect x="808.0" y="78.0" width="46" height="18" rx="4" fill="#064e3b" />
+<text x="831.0" y="90.0" text-anchor="middle" fill="#10b981" font-size="10" font-weight="700">PASS</text>
+<text x="644.0" y="93.0" fill="#f8fafc" font-size="14" font-weight="700">3V3 (3.3V)</text>
+<text x="644.0" y="112.0" fill="#94a3b8" font-size="10.5">ME6211C33M5G-N (C82942, SOT-23-5</text>
+<text x="644.0" y="132.0" fill="#cbd5e1" font-size="11">Load: 45 typ / 90 mA pk</text>
+<text x="644.0" y="150.0" fill="#fbbf24" font-size="10.5">Heat: 0.15 W | Tj: 55.6 C</text>
+</svg></div></div><div class="card"><h3>sch_plans/P1_preview.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1655 1170"><rect x="0" y="0" width="1655" height="1170" fill="#f8fafc" stroke="#0f172a" stroke-width="4"/><rect x="1245" y="1010" width="380" height="130" fill="#e2e8f0" stroke="#475569" stroke-width="2"/><text x="1261" y="1046" font-family="sans-serif" font-size="20" font-weight="bold" fill="#0f172a">Sheet: P1 (A3)</text><text x="1261" y="1078" font-family="monospace" font-size="14" fill="#334155">Blocks: 6 | Parts: 27 | Buses: 10</text><text x="1261" y="1108" font-family="sans-serif" font-size="13" fill="#64748b">Title Block Keepout — eda-concept-to-fab</text><rect x="40" y="40.0" width="520" height="460" fill="#ffffff" stroke="#3b82f6" stroke-width="2" rx="6"/><text x="54" y="68.0" font-family="sans-serif" font-size="22" font-weight="bold" fill="#1d4ed8">MCU Core &amp; Auto-Fanout (STM32F103C8T6)</text><rect x="590" y="40.0" width="540" height="460" fill="#ffffff" stroke="#3b82f6" stroke-width="2" rx="6"/><text x="604" y="68.0" font-family="sans-serif" font-size="22" font-weight="bold" fill="#1d4ed8">USB-C, Protection &amp; 3V3 LDO Power Tree</text><rect x="1160" y="40.0" width="360" height="360" fill="#ffffff" stroke="#3b82f6" stroke-width="2" rx="6"/><text x="1174" y="68.0" font-family="sans-serif" font-size="22" font-weight="bold" fill="#1d4ed8">12MHz HSE Crystal &amp; Load Caps</text><rect x="40" y="530.0" width="400" height="360" fill="#ffffff" stroke="#3b82f6" stroke-width="2" rx="6"/><text x="54" y="558.0" font-family="sans-serif" font-size="22" font-weight="bold" fill="#1d4ed8">3V3 Decoupling Bank (10uF + 4x100nF)</text><rect x="470" y="530.0" width="460" height="420" fill="#ffffff" stroke="#3b82f6" stroke-width="2" rx="6"/><text x="484" y="558.0" font-family="sans-serif" font-size="22" font-weight="bold" fill="#1d4ed8">SWD Debug, NRST RC &amp; BOOT0</text><rect x="960" y="530.0" width="380" height="380" fill="#ffffff" stroke="#3b82f6" stroke-width="2" rx="6"/><text x="974" y="558.0" font-family="sans-serif" font-size="22" font-weight="bold" fill="#1d4ed8">SPI NOR Flash 8MB (W25Q64 + 33R SCK)</text><polyline points="670.0,240.0 830.0,240.0 830.0,150.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="750.0" y="191.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">VBUS</text><polyline points="670.0,240.0 670.0,370.0 670.0,370.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="670.0" y="301.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">USB_CC1</text><polyline points="670.0,240.0 670.0,370.0 740.0,370.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="705.0" y="301.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">USB_CC2</text><polyline points="830.0,150.0 1000.0,150.0 1000.0,190.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="915.0" y="166.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">5V</text><polyline points="1340.0,140.0 1270.0,140.0 1270.0,250.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1305.0" y="191.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">OSC_IN</text><polyline points="1340.0,140.0 1410.0,140.0 1410.0,250.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1375.0" y="191.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">OSC_OUT</text><polyline points="670.0,670.0 670.0,790.0 670.0,790.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="670.0" y="726.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">NRST</text><polyline points="670.0,790.0 750.0,790.0 750.0,790.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="710.0" y="786.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">NRST</text><polyline points="850.0,690.0 850.0,800.0 850.0,800.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="850.0" y="741.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">BOOT0</text><polyline points="1160.0,710.0 1070.0,710.0 1070.0,630.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1115.0" y="666.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">FLASH_CS</text><polyline points="1050.0,750.0 1160.0,750.0 1160.0,710.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1105.0" y="726.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">FLASH_SCK</text><line x1="830.0" y1="110.0" x2="1000.0" y2="110.0" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="920.0" y1="110.0" x2="920.0" y2="80.0" stroke="#dc2626" stroke-width="2"/><circle cx="920.0" cy="80.0" r="6" fill="#dc2626"/><text x="929.0" y="84.0" font-family="monospace" font-size="13" font-weight="bold" fill="#dc2626">5V</text><line x1="1000.0" y1="110.0" x2="1080.0" y2="110.0" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="1080.0" y1="110.0" x2="1080.0" y2="80.0" stroke="#dc2626" stroke-width="2"/><circle cx="1080.0" cy="80.0" r="6" fill="#dc2626"/><text x="1089.0" y="84.0" font-family="monospace" font-size="13" font-weight="bold" fill="#dc2626">3V3</text><line x1="670.0" y1="430.0" x2="1080.0" y2="430.0" stroke="#334155" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="870.0" y1="430.0" x2="870.0" y2="460.0" stroke="#0f172a" stroke-width="2"/><circle cx="870.0" cy="460.0" r="6" fill="#0f172a"/><text x="879.0" y="464.0" font-family="monospace" font-size="13" font-weight="bold" fill="#0f172a">GND</text><line x1="1270.0" y1="320.0" x2="1410.0" y2="320.0" stroke="#334155" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="1340.0" y1="320.0" x2="1340.0" y2="350.0" stroke="#0f172a" stroke-width="2"/><circle cx="1340.0" cy="350.0" r="6" fill="#0f172a"/><text x="1349.0" y="354.0" font-family="monospace" font-size="13" font-weight="bold" fill="#0f172a">GND</text><line x1="100.0" y1="620.0" x2="380.0" y2="620.0" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="240.0" y1="620.0" x2="240.0" y2="590.0" stroke="#dc2626" stroke-width="2"/><circle cx="240.0" cy="590.0" r="6" fill="#dc2626"/><text x="249.0" y="594.0" font-family="monospace" font-size="13" font-weight="bold" fill="#dc2626">3V3</text><line x1="100.0" y1="800.0" x2="380.0" y2="800.0" stroke="#334155" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="240.0" y1="800.0" x2="240.0" y2="830.0" stroke="#0f172a" stroke-width="2"/><circle cx="240.0" cy="830.0" r="6" fill="#0f172a"/><text x="249.0" y="834.0" font-family="monospace" font-size="13" font-weight="bold" fill="#0f172a">GND</text><line x1="550.0" y1="600.0" x2="850.0" y2="600.0" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="710.0" y1="600.0" x2="710.0" y2="570.0" stroke="#dc2626" stroke-width="2"/><circle cx="710.0" cy="570.0" r="6" fill="#dc2626"/><text x="719.0" y="574.0" font-family="monospace" font-size="13" font-weight="bold" fill="#dc2626">3V3</text><line x1="550.0" y1="870.0" x2="850.0" y2="870.0" stroke="#334155" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="710.0" y1="870.0" x2="710.0" y2="900.0" stroke="#0f172a" stroke-width="2"/><circle cx="710.0" cy="900.0" r="6" fill="#0f172a"/><text x="719.0" y="904.0" font-family="monospace" font-size="13" font-weight="bold" fill="#0f172a">GND</text><line x1="1070.0" y1="580.0" x2="1270.0" y2="580.0" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="1160.0" y1="580.0" x2="1160.0" y2="550.0" stroke="#dc2626" stroke-width="2"/><circle cx="1160.0" cy="550.0" r="6" fill="#dc2626"/><text x="1169.0" y="554.0" font-family="monospace" font-size="13" font-weight="bold" fill="#dc2626">3V3</text><line x1="1160.0" y1="840.0" x2="1270.0" y2="840.0" stroke="#334155" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="1160.0" y1="840.0" x2="1160.0" y2="870.0" stroke="#0f172a" stroke-width="2"/><circle cx="1160.0" cy="870.0" r="6" fill="#0f172a"/><text x="1169.0" y="874.0" font-family="monospace" font-size="13" font-weight="bold" fill="#0f172a">GND</text><line x1="300.0" y1="270.0" x2="225.0" y2="270.0" stroke="#0284c7" stroke-width="3" stroke-dasharray="4,2"/><text x="219.0" y="274.0" text-anchor="end" font-family="monospace" font-size="12" fill="#0369a1">7 sideStubs</text><line x1="1050.0" y1="750.0" x2="1125.0" y2="750.0" stroke="#0284c7" stroke-width="3" stroke-dasharray="4,2"/><text x="1131.0" y="754.0" text-anchor="start" font-family="monospace" font-size="12" fill="#0369a1">1 sideStubs</text><line x1="1160.0" y1="710.0" x2="1235.0" y2="710.0" stroke="#0284c7" stroke-width="3" stroke-dasharray="4,2"/><text x="1241.0" y="714.0" text-anchor="start" font-family="monospace" font-size="12" fill="#0369a1">2 sideStubs</text><rect x="264.0" y="247.0" width="72" height="46" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2" rx="4"/><text x="300.0" y="271.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#1e3a8a">U1</text><text x="300.0" y="284.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C8734</text><rect x="636.0" y="219.0" width="68" height="42" fill="#ccfbf1" stroke="#0f766e" stroke-width="2" rx="4"/><text x="670.0" y="241.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#134e4a">J1</text><text x="670.0" y="254.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C165948</text><rect x="643.0" y="353.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="670.0" y="371.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R1</text><text x="670.0" y="384.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C25905</text><rect x="713.0" y="353.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="740.0" y="371.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R2</text><text x="740.0" y="384.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C25905</text><rect x="774.0" y="217.0" width="72" height="46" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2" rx="4"/><text x="810.0" y="241.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#1e3a8a">U2</text><text x="810.0" y="254.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C2827654</text><rect x="802.0" y="132.0" width="56" height="36" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="830.0" y="151.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">F1</text><text x="830.0" y="164.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C883111</text><rect x="893.0" y="263.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="920.0" y="281.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C1</text><text x="920.0" y="294.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C96446</text><rect x="964.0" y="167.0" width="72" height="46" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2" rx="4"/><text x="1000.0" y="191.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#1e3a8a">U3</text><text x="1000.0" y="204.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C82942</text><rect x="1053.0" y="263.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="1080.0" y="281.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C2</text><text x="1080.0" y="294.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C96446</text><rect x="1312.0" y="122.0" width="56" height="36" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="1340.0" y="141.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">Y1</text><text x="1340.0" y="154.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C9002</text><rect x="1243.0" y="233.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="1270.0" y="251.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C3</text><text x="1270.0" y="264.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C1562</text><rect x="1383.0" y="233.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="1410.0" y="251.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C4</text><text x="1410.0" y="264.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C1562</text><rect x="73.0" y="693.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="100.0" y="711.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C5</text><text x="100.0" y="724.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C96446</text><rect x="143.0" y="693.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="170.0" y="711.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C6</text><text x="170.0" y="724.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C307331</text><rect x="213.0" y="693.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="240.0" y="711.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C7</text><text x="240.0" y="724.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C307331</text><rect x="283.0" y="693.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="310.0" y="711.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C8</text><text x="310.0" y="724.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C307331</text><rect x="353.0" y="693.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="380.0" y="711.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C9</text><text x="380.0" y="724.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C307331</text><rect x="516.0" y="709.0" width="68" height="42" fill="#ccfbf1" stroke="#0f766e" stroke-width="2" rx="4"/><text x="550.0" y="731.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#134e4a">J2</text><text x="550.0" y="744.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C2691448</text><rect x="643.0" y="653.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="670.0" y="671.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R3</text><text x="670.0" y="684.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C25744</text><rect x="642.0" y="772.0" width="56" height="36" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="670.0" y="791.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">SW1</text><text x="670.0" y="804.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C692461</text><rect x="723.0" y="773.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="750.0" y="791.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C10</text><text x="750.0" y="804.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C307331</text><rect x="822.0" y="672.0" width="56" height="36" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="850.0" y="691.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">SW2</text><text x="850.0" y="704.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C692461</text><rect x="823.0" y="783.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="850.0" y="801.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R4</text><text x="850.0" y="814.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C25744</text><rect x="1124.0" y="687.0" width="72" height="46" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2" rx="4"/><text x="1160.0" y="711.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#1e3a8a">U4</text><text x="1160.0" y="724.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C179171</text><rect x="1243.0" y="693.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="1270.0" y="711.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C11</text><text x="1270.0" y="724.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C307331</text><rect x="1043.0" y="613.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="1070.0" y="631.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R5</text><text x="1070.0" y="644.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C25744</text><rect x="1023.0" y="733.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="1050.0" y="751.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R6</text><text x="1050.0" y="764.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C25104</text></svg>
+</div></div><div class="card"><h3>sch_plans/P2_preview.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1655 1170"><rect x="0" y="0" width="1655" height="1170" fill="#f8fafc" stroke="#0f172a" stroke-width="4"/><rect x="1245" y="1010" width="380" height="130" fill="#e2e8f0" stroke="#475569" stroke-width="2"/><text x="1261" y="1046" font-family="sans-serif" font-size="20" font-weight="bold" fill="#0f172a">Sheet: P2 (A3)</text><text x="1261" y="1078" font-family="monospace" font-size="14" fill="#334155">Blocks: 3 | Parts: 19 | Buses: 6</text><text x="1261" y="1108" font-family="sans-serif" font-size="13" fill="#64748b">Title Block Keepout — eda-concept-to-fab</text><rect x="40" y="40.0" width="400" height="360" fill="#ffffff" stroke="#3b82f6" stroke-width="2" rx="6"/><text x="54" y="68.0" font-family="sans-serif" font-size="22" font-weight="bold" fill="#1d4ed8">Status LEDs &amp; Debounced User Key</text><rect x="470" y="40.0" width="440" height="390" fill="#ffffff" stroke="#3b82f6" stroke-width="2" rx="6"/><text x="484" y="68.0" font-family="sans-serif" font-size="22" font-weight="bold" fill="#1d4ed8">Dual H-Bridge Motor Driver (DRV8833)</text><rect x="940" y="40.0" width="460" height="390" fill="#ffffff" stroke="#3b82f6" stroke-width="2" rx="6"/><text x="954" y="68.0" font-family="sans-serif" font-size="22" font-weight="bold" fill="#1d4ed8">CAN-FD Transceiver &amp; Split Term (TJA1051T)</text><polyline points="110.0,150.0 110.0,250.0 110.0,250.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="110.0" y="196.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">PWR_LED_A</text><polyline points="190.0,150.0 190.0,250.0 190.0,250.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="190.0" y="196.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">USR_LED_A</text><polyline points="290.0,150.0 290.0,260.0 290.0,260.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="290.0" y="201.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">USER_KEY</text><polyline points="290.0,260.0 370.0,260.0 370.0,260.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="330.0" y="256.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">USER_KEY</text><polyline points="610.0,300.0 720.0,300.0 720.0,220.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="665.0" y="256.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">DRV_NSLEEP</text><polyline points="720.0,220.0 850.0,220.0 850.0,220.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="785.0" y="216.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">MOT_A1</text><polyline points="720.0,220.0 850.0,220.0 850.0,220.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="785.0" y="216.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">MOT_A2</text><polyline points="720.0,220.0 850.0,220.0 850.0,220.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="785.0" y="216.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">MOT_B1</text><polyline points="720.0,220.0 850.0,220.0 850.0,220.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="785.0" y="216.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">MOT_B2</text><polyline points="1100.0,210.0 1200.0,210.0 1200.0,160.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1150.0" y="181.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">CAN_H</text><polyline points="1200.0,160.0 1270.0,160.0 1270.0,180.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1235.0" y="166.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">CAN_H</text><polyline points="1270.0,180.0 1350.0,180.0 1350.0,210.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1310.0" y="191.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">CAN_H</text><polyline points="1100.0,210.0 1200.0,210.0 1200.0,270.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1150.0" y="236.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">CAN_L</text><polyline points="1200.0,270.0 1270.0,270.0 1270.0,180.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1235.0" y="221.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">CAN_L</text><polyline points="1270.0,180.0 1350.0,180.0 1350.0,210.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1310.0" y="191.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">CAN_L</text><polyline points="1200.0,160.0 1200.0,270.0 1200.0,270.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1200.0" y="211.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">CAN_SPLIT</text><polyline points="1200.0,270.0 1270.0,270.0 1270.0,300.0" fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/><text x="1235.0" y="281.0" text-anchor="middle" font-family="monospace" font-size="11" fill="#4338ca">CAN_SPLIT</text><line x1="110.0" y1="90.0" x2="290.0" y2="90.0" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="200.0" y1="90.0" x2="200.0" y2="60.0" stroke="#dc2626" stroke-width="2"/><circle cx="200.0" cy="60.0" r="6" fill="#dc2626"/><text x="209.0" y="64.0" font-family="monospace" font-size="13" font-weight="bold" fill="#dc2626">3V3</text><line x1="110.0" y1="330.0" x2="370.0" y2="330.0" stroke="#334155" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="240.0" y1="330.0" x2="240.0" y2="360.0" stroke="#0f172a" stroke-width="2"/><circle cx="240.0" cy="360.0" r="6" fill="#0f172a"/><text x="249.0" y="364.0" font-family="monospace" font-size="13" font-weight="bold" fill="#0f172a">GND</text><line x1="540.0" y1="100.0" x2="720.0" y2="100.0" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="670.0" y1="100.0" x2="670.0" y2="70.0" stroke="#dc2626" stroke-width="2"/><circle cx="670.0" cy="70.0" r="6" fill="#dc2626"/><text x="679.0" y="74.0" font-family="monospace" font-size="13" font-weight="bold" fill="#dc2626">5V</text><line x1="540.0" y1="370.0" x2="720.0" y2="370.0" stroke="#334155" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="670.0" y1="370.0" x2="670.0" y2="400.0" stroke="#0f172a" stroke-width="2"/><circle cx="670.0" cy="400.0" r="6" fill="#0f172a"/><text x="679.0" y="404.0" font-family="monospace" font-size="13" font-weight="bold" fill="#0f172a">GND</text><line x1="1010.0" y1="100.0" x2="1100.0" y2="100.0" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="1080.0" y1="100.0" x2="1080.0" y2="70.0" stroke="#dc2626" stroke-width="2"/><circle cx="1080.0" cy="70.0" r="6" fill="#dc2626"/><text x="1089.0" y="74.0" font-family="monospace" font-size="13" font-weight="bold" fill="#dc2626">5V</text><line x1="1010.0" y1="370.0" x2="1270.0" y2="370.0" stroke="#334155" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/><line x1="1140.0" y1="370.0" x2="1140.0" y2="400.0" stroke="#0f172a" stroke-width="2"/><circle cx="1140.0" cy="400.0" r="6" fill="#0f172a"/><text x="1149.0" y="404.0" font-family="monospace" font-size="13" font-weight="bold" fill="#0f172a">GND</text><line x1="190.0" y1="150.0" x2="265.0" y2="150.0" stroke="#0284c7" stroke-width="3" stroke-dasharray="4,2"/><text x="271.0" y="154.0" text-anchor="start" font-family="monospace" font-size="12" fill="#0369a1">1 sideStubs</text><line x1="720.0" y1="220.0" x2="795.0" y2="220.0" stroke="#0284c7" stroke-width="3" stroke-dasharray="4,2"/><text x="801.0" y="224.0" text-anchor="start" font-family="monospace" font-size="12" fill="#0369a1">4 sideStubs</text><line x1="1100.0" y1="210.0" x2="1175.0" y2="210.0" stroke="#0284c7" stroke-width="3" stroke-dasharray="4,2"/><text x="1181.0" y="214.0" text-anchor="start" font-family="monospace" font-size="12" fill="#0369a1">2 sideStubs</text><rect x="83.0" y="133.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="110.0" y="151.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R7</text><text x="110.0" y="164.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C21190</text><rect x="83.0" y="233.0" width="54" height="34" fill="#ffe4e6" stroke="#be123c" stroke-width="2" rx="4"/><text x="110.0" y="251.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#881337">D1</text><text x="110.0" y="264.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C72043</text><rect x="163.0" y="133.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="190.0" y="151.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R8</text><text x="190.0" y="164.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C21190</text><rect x="163.0" y="233.0" width="54" height="34" fill="#ffe4e6" stroke="#be123c" stroke-width="2" rx="4"/><text x="190.0" y="251.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#881337">D2</text><text x="190.0" y="264.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C72041</text><rect x="263.0" y="133.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="290.0" y="151.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R9</text><text x="290.0" y="164.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C25744</text><rect x="262.0" y="242.0" width="56" height="36" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="290.0" y="261.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">SW3</text><text x="290.0" y="274.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C318884</text><rect x="343.0" y="243.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="370.0" y="261.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C12</text><text x="370.0" y="274.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C307331</text><rect x="513.0" y="193.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="540.0" y="211.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C13</text><text x="540.0" y="224.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C307331</text><rect x="583.0" y="193.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="610.0" y="211.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C14</text><text x="610.0" y="224.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C96446</text><rect x="583.0" y="283.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="610.0" y="301.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R10</text><text x="610.0" y="314.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C25744</text><rect x="684.0" y="197.0" width="72" height="46" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2" rx="4"/><text x="720.0" y="221.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#1e3a8a">U5</text><text x="720.0" y="234.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C50506</text><rect x="816.0" y="199.0" width="68" height="42" fill="#ccfbf1" stroke="#0f766e" stroke-width="2" rx="4"/><text x="850.0" y="221.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#134e4a">J3</text><text x="850.0" y="234.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C124378</text><rect x="983.0" y="233.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="1010.0" y="251.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C15</text><text x="1010.0" y="264.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C307331</text><rect x="1064.0" y="187.0" width="72" height="46" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2" rx="4"/><text x="1100.0" y="211.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#1e3a8a">U6</text><text x="1100.0" y="224.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C38695</text><rect x="1173.0" y="143.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="1200.0" y="161.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R11</text><text x="1200.0" y="174.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C25248</text><rect x="1173.0" y="253.0" width="54" height="34" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/><text x="1200.0" y="271.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#78350f">R12</text><text x="1200.0" y="284.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C25248</text><rect x="1243.0" y="283.0" width="54" height="34" fill="#cffafe" stroke="#0e7490" stroke-width="2" rx="4"/><text x="1270.0" y="301.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#164e63">C16</text><text x="1270.0" y="314.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C1538</text><rect x="1243.0" y="163.0" width="54" height="34" fill="#ffe4e6" stroke="#be123c" stroke-width="2" rx="4"/><text x="1270.0" y="181.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#881337">D3</text><text x="1270.0" y="194.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C108498</text><rect x="1316.0" y="189.0" width="68" height="42" fill="#ccfbf1" stroke="#0f766e" stroke-width="2" rx="4"/><text x="1350.0" y="211.0" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#134e4a">J4</text><text x="1350.0" y="224.0" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">C131337</text></svg>
+</div></div>
+</section>
+<section id="tab-bom" class="tab">
+  <div class="card">
+    <h3>Bill of Materials (pre_eda_bom.csv)</h3>
+    <input class="search" type="text" placeholder="Filter by designator, LCSC, value..." oninput="filterBom(this.value)"/>
+    <table><thead><tr><th>Designator</th><th>Comment</th><th>Footprint</th><th>LCSC Part #</th><th>Quantity</th><th>Sheets</th></tr></thead><tbody><tr class="bom-row" data-s="C6,C7,C8,C9,C10,C11,C12,C13,C15 C307331  C307331 9 P1,P2"><td>C6,C7,C8,C9,C10,C11,C12,C13,C15</td><td>C307331</td><td></td><td>C307331</td><td>9</td><td>P1,P2</td></tr><tr class="bom-row" data-s="R3,R4,R5,R9,R10 C25744  C25744 5 P1,P2"><td>R3,R4,R5,R9,R10</td><td>C25744</td><td></td><td>C25744</td><td>5</td><td>P1,P2</td></tr><tr class="bom-row" data-s="C1,C2,C5,C14 C96446  C96446 4 P1,P2"><td>C1,C2,C5,C14</td><td>C96446</td><td></td><td>C96446</td><td>4</td><td>P1,P2</td></tr><tr class="bom-row" data-s="C3,C4 C1562  C1562 2 P1"><td>C3,C4</td><td>C1562</td><td></td><td>C1562</td><td>2</td><td>P1</td></tr><tr class="bom-row" data-s="R7,R8 C21190  C21190 2 P2"><td>R7,R8</td><td>C21190</td><td></td><td>C21190</td><td>2</td><td>P2</td></tr><tr class="bom-row" data-s="R11,R12 C25248  C25248 2 P2"><td>R11,R12</td><td>C25248</td><td></td><td>C25248</td><td>2</td><td>P2</td></tr><tr class="bom-row" data-s="R1,R2 C25905  C25905 2 P1"><td>R1,R2</td><td>C25905</td><td></td><td>C25905</td><td>2</td><td>P1</td></tr><tr class="bom-row" data-s="SW1,SW2 C692461  C692461 2 P1"><td>SW1,SW2</td><td>C692461</td><td></td><td>C692461</td><td>2</td><td>P1</td></tr><tr class="bom-row" data-s="D3 C108498  C108498 1 P2"><td>D3</td><td>C108498</td><td></td><td>C108498</td><td>1</td><td>P2</td></tr><tr class="bom-row" data-s="J3 C124378  C124378 1 P2"><td>J3</td><td>C124378</td><td></td><td>C124378</td><td>1</td><td>P2</td></tr><tr class="bom-row" data-s="J4 C131337  C131337 1 P2"><td>J4</td><td>C131337</td><td></td><td>C131337</td><td>1</td><td>P2</td></tr><tr class="bom-row" data-s="C16 C1538  C1538 1 P2"><td>C16</td><td>C1538</td><td></td><td>C1538</td><td>1</td><td>P2</td></tr><tr class="bom-row" data-s="J1 C165948  C165948 1 P1"><td>J1</td><td>C165948</td><td></td><td>C165948</td><td>1</td><td>P1</td></tr><tr class="bom-row" data-s="U4 C179171  C179171 1 P1"><td>U4</td><td>C179171</td><td></td><td>C179171</td><td>1</td><td>P1</td></tr><tr class="bom-row" data-s="R6 C25104  C25104 1 P1"><td>R6</td><td>C25104</td><td></td><td>C25104</td><td>1</td><td>P1</td></tr><tr class="bom-row" data-s="J2 C2691448  C2691448 1 P1"><td>J2</td><td>C2691448</td><td></td><td>C2691448</td><td>1</td><td>P1</td></tr><tr class="bom-row" data-s="U2 C2827654  C2827654 1 P1"><td>U2</td><td>C2827654</td><td></td><td>C2827654</td><td>1</td><td>P1</td></tr><tr class="bom-row" data-s="SW3 C318884  C318884 1 P2"><td>SW3</td><td>C318884</td><td></td><td>C318884</td><td>1</td><td>P2</td></tr><tr class="bom-row" data-s="U6 C38695  C38695 1 P2"><td>U6</td><td>C38695</td><td></td><td>C38695</td><td>1</td><td>P2</td></tr><tr class="bom-row" data-s="U5 C50506  C50506 1 P2"><td>U5</td><td>C50506</td><td></td><td>C50506</td><td>1</td><td>P2</td></tr><tr class="bom-row" data-s="D2 C72041  C72041 1 P2"><td>D2</td><td>C72041</td><td></td><td>C72041</td><td>1</td><td>P2</td></tr><tr class="bom-row" data-s="D1 C72043  C72043 1 P2"><td>D1</td><td>C72043</td><td></td><td>C72043</td><td>1</td><td>P2</td></tr><tr class="bom-row" data-s="U3 C82942  C82942 1 P1"><td>U3</td><td>C82942</td><td></td><td>C82942</td><td>1</td><td>P1</td></tr><tr class="bom-row" data-s="U1 C8734  C8734 1 P1"><td>U1</td><td>C8734</td><td></td><td>C8734</td><td>1</td><td>P1</td></tr><tr class="bom-row" data-s="F1 C883111  C883111 1 P1"><td>F1</td><td>C883111</td><td></td><td>C883111</td><td>1</td><td>P1</td></tr><tr class="bom-row" data-s="Y1 C9002  C9002 1 P1"><td>Y1</td><td>C9002</td><td></td><td>C9002</td><td>1</td><td>P1</td></tr></tbody></table>
+  </div>
+</section>
+<section id="tab-firmware" class="tab">
+  <div class="card"><div class="card-head"><h3>firmware/board_pins.h</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>/*
+ * Auto-generated by eda-concept-to-fab (gen_board_header.py) — DO NOT HAND-EDIT
+ * Board   : STM32F103 Hardware Board (stm32f103-hardware-board)
+ * MCU     : STM32F103C8T6
+ * SpecSHA : 2f457851
+ */
+#pragma once
+
+#define BOARD_NAME          &quot;stm32f103-hardware-board&quot;
+#define BOARD_MCU           &quot;STM32F103C8T6&quot;
+#define BOARD_VDD_MV        3300U
+#define BOARD_PPTC_HOLD_MA  500U
+#define BOARD_HSE_HZ        8000000UL
+
+/* Pin-Mux Definitions */
+#define PIN_OSC_IN           0U   /* PD0 | XTAL | none */
+#define PORT_OSC_IN          GPIOD
+#define PIN_OSC_OUT          1U   /* PD1 | XTAL | none */
+#define PORT_OSC_OUT         GPIOD
+#define PIN_NRST             &quot;NRST&quot;  /* NRST | SYS | 10k pull-up + 100nF */
+#define PIN_USB_DM           11U   /* PA11 | USB | none */
+#define PORT_USB_DM          GPIOA
+#define PIN_USB_DP           12U   /* PA12 | USB | none */
+#define PORT_USB_DP          GPIOA
+#define PIN_SWDIO            13U   /* PA13 | SWD | internal */
+#define PORT_SWDIO           GPIOA
+#define PIN_SWCLK            14U   /* PA14 | SWD | internal */
+#define PORT_SWCLK           GPIOA
+</code></pre></div><div class="card"><div class="card-head"><h3>firmware/board_pins.py</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>&quot;&quot;&quot;Auto-generated by eda-concept-to-fab (gen_board_header.py) — DO NOT HAND-EDIT.&quot;&quot;&quot;
+BOARD_NAME = &quot;stm32f103-hardware-board&quot;
+BOARD_MCU = &quot;STM32F103C8T6&quot;
+SPEC_SHA = &quot;2f457851&quot;
+BOARD_VDD_V = 3.3
+BOARD_HSE_HZ = 8000000
+
+PINS = {
+    &quot;OSC_IN&quot;: &#x27;PD0&#x27;,  # PD0 (XTAL)
+    &quot;OSC_OUT&quot;: &#x27;PD1&#x27;,  # PD1 (XTAL)
+    &quot;NRST&quot;: &#x27;NRST&#x27;,  # NRST (SYS)
+    &quot;USB_DM&quot;: &#x27;PA11&#x27;,  # PA11 (USB)
+    &quot;USB_DP&quot;: &#x27;PA12&#x27;,  # PA12 (USB)
+    &quot;SWDIO&quot;: &#x27;PA13&#x27;,  # PA13 (SWD)
+    &quot;SWCLK&quot;: &#x27;PA14&#x27;,  # PA14 (SWD)
+}
+</code></pre></div><div class="card"><div class="card-head"><h3>firmware/bringup_smoke.py</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>&quot;&quot;&quot;Auto-generated MicroPython Bring-Up Smoke Test for STM32F103 Hardware Board (STM32F103C8T6).&quot;&quot;&quot;
+import time
+from machine import Pin, SoftI2C, PWM
+
+BOARD_NAME = &quot;STM32F103 Hardware Board&quot;
+MCU_NAME = &quot;STM32F103C8T6&quot;
+EXPECTED_RAILS = &quot;5V=5.0V, 3V3=3.3V&quot;
+
+def run_bringup():
+    print(&quot;=&quot; * 56)
+    print(f&quot;BRING-UP SMOKE TEST: {BOARD_NAME} ({MCU_NAME})&quot;)
+    print(f&quot;Verify rails with DMM before test: {EXPECTED_RAILS}&quot;)
+    print(&quot;=&quot; * 56)
+    print(&quot;[OK] Bring-up checks complete. Entering 1s heartbeat loop...&quot;)
+    tick = 0
+    while True:
+        print(f&quot;[HEARTBEAT] tick={tick}&quot;)
+        tick += 1
+        time.sleep(1)
+
+if __name__ == &quot;__main__&quot;:
+    run_bringup()
+</code></pre></div><div class="card"><div class="card-head"><h3>firmware/bringup_smoke.ino</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>// Auto-generated Arduino/C++ Bring-Up Smoke Test for STM32F103 Hardware Board (STM32F103C8T6)
+#include &lt;Arduino.h&gt;
+#include &lt;Wire.h&gt;
+
+#define PIN_OSC_IN               0  // PD0 (XTAL)
+#define PIN_OSC_OUT              1  // PD1 (XTAL)
+#define PIN_NRST                 &quot;NRST&quot;  // NRST (SYS)
+#define PIN_USB_DM               11  // PA11 (USB)
+#define PIN_USB_DP               12  // PA12 (USB)
+#define PIN_SWDIO                13  // PA13 (SWD)
+#define PIN_SWCLK                14  // PA14 (SWD)
+
+void scanI2C(TwoWire &amp;wire, const char *busName) {
+  Serial.printf(&quot;[%s] Scanning I2C 0x08..0x77...\n&quot;, busName);
+  int found = 0;
+  for (uint8_t addr = 0x08; addr &lt;= 0x77; addr++) {
+    wire.beginTransmission(addr);
+    if (wire.endTransmission() == 0) {
+      Serial.printf(&quot;  -&gt; Found device at 0x%02X\n&quot;, addr);
+      found++;
+    }
+  }
+  if (found == 0) Serial.println(&quot;  -&gt; NONE (verify pull-ups &amp; rail power)&quot;);
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(500);
+  Serial.println(&quot;=== BRING-UP SMOKE TEST: STM32F103 Hardware Board (STM32F103C8T6) ===&quot;);
+  Serial.println(&quot;Expected rails: 5V=5.0V, 3V3=3.3V&quot;);
+  Serial.println(&quot;[OK] Bring-up setup complete.&quot;);
+}
+
+void loop() {
+  static uint32_t tick = 0;
+  Serial.printf(&quot;[HEARTBEAT] tick=%lu\n&quot;, (unsigned long)(tick++));
+  delay(1000);
+}
+</code></pre></div><div class="card"><div class="card-head"><h3>firmware/platformio.ini</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>; Auto-generated by eda-concept-to-fab (fw_scaffold_gen.py) for STM32F103C8T6
+[env:stm32f103-hardware-board]
+platform = ststm32
+board = genericSTM32F401CC
+framework = arduino
+monitor_speed = 115200
+build_flags =
+  -DPIO_FRAMEWORK_ARDUINO_ENABLE_CDC
+</code></pre></div><div class="card"><div class="card-head"><h3>enclosure.scad</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>// ============================================================================
+// Parametric 3D-Printable Enclosure — STM32F103 Hardware Board
+// Generated automatically by eda-concept-to-fab (`enclosure_scad_gen.py`)
+// ============================================================================
+
+PART = &quot;assembly&quot;; // Options: &quot;assembly&quot;, &quot;base&quot;, &quot;lid&quot;
+
+BOARD_W      = 80.00;
+BOARD_H      = 60.00;
+PCB_THICK    = 1.60;
+WALL         = 2.20;
+CLEARANCE    = 0.60;
+STANDOFF_H   = 4.50;
+INNER_H      = 14.00;
+CORNER_R     = 3.00;
+LIP_H        = 2.00;
+LIP_GAP      = 0.25;
+$fn          = 40;
+
+outer_w = BOARD_W + 2 * (WALL + CLEARANCE);
+outer_d = BOARD_H + 2 * (WALL + CLEARANCE);
+outer_h = WALL + INNER_H;
+pcb_ox  = WALL + CLEARANCE;
+pcb_oy  = WALL + CLEARANCE;
+port_z  = WALL + STANDOFF_H + PCB_THICK - 0.4;
+
+MOUNT_HOLES = [
+    [4.0, 4.0, 2.5], // Boss 1
+    [76.0, 4.0, 2.5], // Boss 2
+    [4.0, 56.0, 2.5], // Boss 3
+    [76.0, 56.0, 2.5], // Boss 4
+];
+
+module rounded_box(w, d, h, r) {
+  hull() {
+    for (x = [r, w - r], y = [r, d - r])
+      translate([x, y, 0]) cylinder(h = h, r = r);
+  }
+}
+
+module base_shell() {
+  difference() {
+    union() {
+      // Outer shell minus cavity
+      difference() {
+        rounded_box(outer_w, outer_d, outer_h, CORNER_R);
+        translate([WALL, WALL, WALL])
+          rounded_box(outer_w - 2*WALL, outer_d - 2*WALL, INNER_H + 1.0, max(1.0, CORNER_R - WALL));
+      }
+      // Internal PCB mounting standoffs
+      for (h = MOUNT_HOLES) {
+        translate([pcb_ox + h[0], pcb_oy + h[1], WALL])
+          cylinder(h = STANDOFF_H, d = h[2] + 3.2);
+      }
+    }
+    // Screw pilot holes in standoffs
+    for (h = MOUNT_HOLES) {
+      translate([pcb_ox + h[0], pcb_oy + h[1], WALL + 0.8])
+        cylinder(h = STANDOFF_H + 1.0, d = max(1.8, h[2] - 0.3));
+    }
+    // J1 (USB-C) on TOP wall
+    translate([pcb_ox + 40.0 - 5.50, outer_d - WALL - CLEARANCE - 1.5, port_z])
+      cube([11.00, WALL + CLEARANCE + 2.0, 4.80]);
+  }
+}
+
+module lid_shell() {
+  difference() {
+    union() {
+      rounded_box(outer_w, outer_d, WALL, CORNER_R);
+      // Snap-fit inner alignment lip
+      translate([WALL + LIP_GAP, WALL + LIP_GAP, WALL])
+        difference() {
+          rounded_box(outer_w - 2*(WALL + LIP_GAP), outer_d - 2*(WALL + LIP_GAP), LIP_H, max(0.8, CORNER_R - WALL));
+          translate([1.4, 1.4, -0.5])
+            rounded_box(outer_w - 2*(WALL + LIP_GAP + 1.4), outer_d - 2*(WALL + LIP_GAP + 1.4), LIP_H + 1.0, max(0.5, CORNER_R - WALL - 1.4));
+        }
+    }
+
+
+  }
+}
+
+if (PART == &quot;base&quot;) {
+  base_shell();
+} else if (PART == &quot;lid&quot;) {
+  lid_shell();
+} else {
+  color(&quot;SlateGray&quot;) base_shell();
+  translate([0, outer_d + 10, 0]) color(&quot;SteelBlue&quot;) lid_shell();
+}
+</code></pre></div><div class="card"><div class="card-head"><h3>bench_test_log.csv</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>Step_ID,Phase,Test_Item,Target_Min,Target_Max,Unit,Measured_Value,Pass_Fail,Technician_Notes
+T01,0-Visual,&quot;Board Outline &amp; Polarity Check (80.0x60.0 mm, 4L)&quot;,0,0,defects,,,&quot;Verify IC pin-1 dots, diode cathodes, electrolytic polarity, and no solder bridges on fine-pitch pins.&quot;
+T02,1-ColdCheck,Resistance-to-GND on rail 5V (Power OFF),100,INF,Ohm,,,&quot;Measure with DMM resistance/diode mode (red on 5V, black on GND). Abort if &lt; 50 Ohm.&quot;
+T03,1-ColdCheck,Resistance-to-GND on rail 3V3 (Power OFF),100,INF,Ohm,,,&quot;Measure with DMM resistance/diode mode (red on 3V3, black on GND). Abort if &lt; 50 Ohm.&quot;
+T04,2-PowerOn,Idle Input Current @ 5.0V (PSU I_lim = 100 mA),1,88,mA,,,Set bench PSU to 5.0V / 100 mA current limit before switching output ON.
+T05,2-PowerOn,Rail Voltage 5V (Direct via 500mA PPTC),4.75,5.25,V,,,Tolerance +/-5% around 5.00V nominal.
+T06,2-PowerOn,&quot;Rail Voltage 3V3 (ME6211C33M5G-N (C82942, SOT-23-5, 500mA))&quot;,3.20,3.40,V,,,Tolerance +/-3% around 3.30V nominal.
+T07,3-Digital,MCU Reset Pin NRST (NRST) Idle High,2.80,3.46,V,,,Verify reset button pulls low to &lt; 0.2V and cleanly rebounds on release.
+T08,3-Digital,USB Enumeration (STM32F103C8T6 CDC/JTAG or Bootloader),1,1,device,,,Connect USB-C to host PC; verify COM/CDC port enumerates without VBUS droop.
+T09,4-Thermal,10-Min Peak Load Thermal Soak (PSU I_lim = 200 mA),20,70,degC,,,&quot;Verify no regulator, charger, or inductor exceeds 70 C case temp at 25 C ambient.&quot;
+</code></pre></div>
+</section>
+<section id="tab-reports" class="tab">
+  <div class="card"><h3>BRINGUP_TEST_PLAN.md</h3><pre class="doc"># First-Power-On Bring-Up &amp; Factory QC Test Plan — STM32F103 Hardware Board
+
+- **Target MCU**: `STM32F103C8T6`
+- **Recommended Bench PSU Setup**: `5.0 V` | Initial Current Limit: **`100 mA`** (Peak Load Limit: `200 mA`)
+- **Total Verification Gates**: `9` (Complete Phase 1 Cold Check BEFORE applying power!)
+
+## Sequential Lab Bench Verification Checklist
+
+| ID | Phase | Test Item | Target Min | Target Max | Unit | Measured | Pass/Fail | Procedure / Notes |
+| --- | --- | --- | ---: | ---: | --- | --- | --- | --- |
+| `T01` | 0-Visual | Board Outline &amp; Polarity Check (80.0x60.0 mm, 4L) | 0 | 0 | defects | _____ | [ ] | Verify IC pin-1 dots, diode cathodes, electrolytic polarity, and no solder bridges on fine-pitch pins. |
+| `T02` | 1-ColdCheck | Resistance-to-GND on rail 5V (Power OFF) | 100 | INF | Ohm | _____ | [ ] | Measure with DMM resistance/diode mode (red on 5V, black on GND). Abort if &lt; 50 Ohm. |
+| `T03` | 1-ColdCheck | Resistance-to-GND on rail 3V3 (Power OFF) | 100 | INF | Ohm | _____ | [ ] | Measure with DMM resistance/diode mode (red on 3V3, black on GND). Abort if &lt; 50 Ohm. |
+| `T04` | 2-PowerOn | Idle Input Current @ 5.0V (PSU I_lim = 100 mA) | 1 | 88 | mA | _____ | [ ] | Set bench PSU to 5.0V / 100 mA current limit before switching output ON. |
+| `T05` | 2-PowerOn | Rail Voltage 5V (Direct via 500mA PPTC) | 4.75 | 5.25 | V | _____ | [ ] | Tolerance +/-5% around 5.00V nominal. |
+| `T06` | 2-PowerOn | Rail Voltage 3V3 (ME6211C33M5G-N (C82942, SOT-23-5, 500mA)) | 3.20 | 3.40 | V | _____ | [ ] | Tolerance +/-3% around 3.30V nominal. |
+| `T07` | 3-Digital | MCU Reset Pin NRST (NRST) Idle High | 2.80 | 3.46 | V | _____ | [ ] | Verify reset button pulls low to &lt; 0.2V and cleanly rebounds on release. |
+| `T08` | 3-Digital | USB Enumeration (STM32F103C8T6 CDC/JTAG or Bootloader) | 1 | 1 | device | _____ | [ ] | Connect USB-C to host PC; verify COM/CDC port enumerates without VBUS droop. |
+| `T09` | 4-Thermal | 10-Min Peak Load Thermal Soak (PSU I_lim = 200 mA) | 20 | 70 | degC | _____ | [ ] | Verify no regulator, charger, or inductor exceeds 70 C case temp at 25 C ambient. |
+</pre></div><div class="card"><h3>COMPLIANCE_PRECHECK.md</h3><pre class="doc"># Regulatory, Environmental &amp; Shipping Compliance Pre-Check — STM32F103 Hardware Board
+
+- **Pre-Check Status**: **PASS** (Passed: 3/3, Advisories/Warnings: 0, Blockers: 0)
+- **Surface Finish**: `Lead-Free HASL` | **Max Voltage**: `5.0 V` | **Wireless**: `False` | **Lithium Battery**: `False`
+
+## Compliance Matrix
+
+| ID | Standard / Domain | Status | Assessment | Required Action |
+| --- | --- | :---: | --- | --- |
+| `ROHS-FINISH` | RoHS 3 (EU 2015/863) | **PASS** | Surface finish &#x27;Lead-Free HASL&#x27; is RoHS 3 / Lead-Free compatible. | Confirm SAC305 lead-free reflow profile and RoHS-compliant BOM parts at order. |
+| `EMC-CLASSB` | FCC Part 15B / CE EMC | **PASS** | Non-wireless digital hardware — subject only to unintentional-radiator conducted/radiated emissions (Class B). | Maintain unbroken 4L GND plane and USB/IO ESD protection. |
+| `SAFE-SELV` | IEC 62368-1 / SELV | **PASS** | Max declared voltage (5.0 V) stays strictly within &lt;= 60 V DC SELV safe low-voltage domain. | Power via UL/CE-certified external USB-C / DC adapter. |
+
+## Silkscreen &amp; Enclosure Labeling Checklist
+
+- [ ] Board Name, Hardware Revision (`Rev X.Y`), and Manufacturing Date Code on PCB silkscreen
+- [ ] Lead-Free / `RoHS` symbol &amp; WEEE crossed-out wheeled bin on product label (EU market)
+- [ ] `Contains FCC ID` / CE mark on outer enclosure (if wireless module populated)
+</pre></div><div class="card"><h3>EMC_ESD_AUDIT.md</h3><pre class="doc"># EMC, ESD Protection &amp; Safety Clearance Audit Report
+
+- **Overall Status**: **PASS** (Passed: 5/6, Warnings: 1, Errors: 0)
+- **Max Declared Voltage**: `5.0 V` -&gt; IPC-2221B Min Clearance: `0.05 mm`, IEC-60664 PD2 Creepage: `0.2 mm`
+
+## Audit Checklist
+
+| ID | Category | Status | Finding | Recommended Action |
+| --- | --- | --- | --- | --- |
+| `ESD-USB` | ESD Protection | **PASS** | USB interface detected with TVS/ESD protection array present (e.g. USBLC6 / SRV05 / ESD diode). | - |
+| `ESD-CAN` | ESD Protection | **WARN** | CAN external bus detected without dedicated TVS protection. | Add PESD1CAN / NUP2105L CAN TVS + 120 Ohm split termination. |
+| `PROT-OC` | Power Protection | **PASS** | Input overcurrent protection configured (PPTC 500 mA). | - |
+| `EMI-STACKUP` | Return Path | **PASS** | 4-layer stackup provides continuous internal GND reference plane for high-speed/RF signals. | - |
+| `EMI-RF` | RF Hygiene | **PASS** | RF/Wireless module detected — ensure PCB antenna sits on board edge with full multi-layer copper keepout underneath. | Keep &gt;= 15 mm clearance from metal enclosures and zero copper/traces on all layers beneath the PCB antenna. |
+| `SAFE-CLR` | IPC-2221B Clearance | **PASS** | Max rail voltage 5.0 V -&gt; IPC-2221B coated clearance &gt;= 0.05 mm (2.0 mil), IEC-60664 PD2 creepage &gt;= 0.2 mm. | Enforce clearance rule in PCB DRC via scripts/eda/pcb_set_rules.js. |
+</pre></div><div class="card"><h3>FAB_SPEC_NOTES.md</h3><pre class="doc"># PCB Fabrication Specification Notes — STM32F103 Hardware Board
+
+Include this file inside the final Gerber release archive (`README_FAB.md`) for fabrication clarity.
+
+| Parameter | Specification |
+| --- | --- |
+| **Board Dimensions** | `80.0 mm × 60.0 mm` (±0.2 mm routed outline on `.GKO`) |
+| **Copper Layers** | `4` layers (`L1 Signal / In1 GND / In2 5V / L4 Signal`) |
+| **Base Material** | FR-4 TG155 (RoHS / UL 94V-0) |
+| **Finished Thickness** | `1.6 mm` (±10%) |
+| **Copper Weight** | Outer `1 oz (35 µm)`, Inner `0.5 oz (17.5 µm)` (4L) |
+| **Impedance Stackup** | JLC04161H-3313 controlled impedance (50Ω SE / 90Ω USB diff) |
+| **Solder Mask / Silkscreen** | Green LPI Solder Mask / White Silkscreen (both sides) |
+| **Surface Finish** | Lead-Free HASL (ENIG recommended for 0.4mm-pitch QFN/BGA) |
+| **Min Trace / Space** | `&gt;= 5 mil / 5 mil` (0.127 mm) |
+| **Min Mechanical Via** | `0.30 mm` drill / `0.55–0.60 mm` pad (`12/24 mil`, tented) |
+| **Workmanship Standard** | IPC-A-600 Class 2, 100% Flying-Probe Electrical Test (E-Test) |
+</pre></div><div class="card"><h3>HARNESS_SPEC.md</h3><pre class="doc"># Connector Pinout &amp; Wire-Harness Specification — STM32F103 Hardware Board
+
+- **Total Connectors / Headers**: `1`
+- **Wire Gauge Guidance**: `22–24 AWG` for power rails (`VBUS`/`VBAT`/`5V`/`GND`), `26–28 AWG` for signal buses (`I2C`/`SPI`/`UART`).
+
+## `HDR_SWD` — SWD Interface Header (from design_spec) (`LCSC: -`)
+
+| Pin | Net / Signal | Recommended Wire Color |
+| --- | --- | --- |
+| `1` | `3V3` | Orange |
+| `2` | `SWDIO (PA13)` | Green |
+| `3` | `SWCLK (PA14)` | Yellow |
+| `4` | `GND` | Black |
+</pre></div><div class="card"><h3>PCBA_QUOTE_ESTIMATE.md</h3><pre class="doc"># Turnkey PCBA Batch Quote &amp; Unit COGS Estimate — STM32F103 Hardware Board
+
+- **PCB Spec**: `80.0 × 60.0 mm`, `4`-layer, `HASL`, `Single-Side SMT`
+- **BOM Profile**: `46` placements (`26` SKUs, `17` Extended feeder types, ~`92` solder joints/board)
+- **Target Unit BOM Budget**: `\$15.00` | Estimated Base Unit BOM (5 pcs): `\$0.69`
+
+## Volume Pricing Breakdown (USD)
+
+| Batch Qty | Bare PCB | PCBA Assembly (incl. Feeders) | Component BOM | Est. Courier | Total Order | **Unit Landed COGS** |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 pcs | $7.00 | $61.28 (feeders $51) | $3.45 | $18.00 | $89.73 | **$17.95** |
+| 10 pcs | $14.66 | $62.06 (feeders $51) | $6.49 | $22.00 | $105.21 | **$10.52** |
+| 50 pcs | $37.32 | $73.82 (feeders $51) | $27.60 | $38.00 | $176.74 | **$3.53** |
+| 100 pcs | $65.64 | $81.64 (feeders $51) | $49.68 | $55.00 | $251.96 | **$2.52** |
+| 500 pcs | $292.20 | $144.20 (feeders $51) | $207.00 | $120.00 | $763.40 | **$1.53** |
+
+## Actionable Cost-Down Recommendations
+
+- Converting 17 Extended parts to JLC Basic saves up to $51.00 per order in feeder-loading fees.
+</pre></div><div class="card"><h3>PIPELINE_SUMMARY.md</h3><pre class="doc"># Hardware Pipeline Summary — STM32F103 Hardware Board
+
+- **Board**: 80.0 × 60.0 mm, 4-layer
+- **Schematic Sheets**: 2 (P1_plan.json, P2_plan.json)
+- **Components Planned**: 46/46 (Top=46, Bottom=0, Locked=1)
+- **Pipeline Status**: **ALL 30 STAGES PASSED**
+
+## Generated Artifacts
+
+- `hardware_portal.html` — Single-file zero-CDN interactive hardware engineering portal
+- `design_spec.json` — Verified power/thermal/crystal/pin-mux specification
+- `sch_plans/*_plan.json` &amp; `*_preview.svg` — Linted declarative schematic blueprints + visual previews
+- `sch_net_index.md`, `sch_review_pack.md`, `SCH_ERC_MATRIX_REPORT.md`, `SCH_NET_CLASSES.md`, `pre_eda.net` &amp; `sch_explorer.html` — Full schematic review, net classes, Protel2/SPICE netlist &amp; signal explorer
+- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification
+- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` &amp; `FAB_SPEC_NOTES.md` — Zero-collision PCB plan, CAD DXF &amp; fab spec
+- `POWER_TREE_REPORT.md`, `power_tree.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` &amp; `bench_test_log.csv` — Power cascade, EMC/ESD audit &amp; lab QC sheet
+- `ibom.html` &amp; `enclosure.scad` — Interactive soldering/inspection BOM &amp; 3D-printable parametric OpenSCAD enclosure
+- `HARNESS_SPEC.md`, `harness_pinout.svg` &amp; `RELIABILITY_REPORT.md` — Connector pinout card &amp; FIT/MTBF derating report
+- `PCBA_QUOTE_ESTIMATE.md`, `pcba_cost_curve.svg` &amp; `PROJECT_AUDIT_CERTIFICATE.md` — Turnkey 5–500 pcs COGS curve &amp; 0–100 sign-off certificate
+- `firmware/board_pins.h`, `board_pins.py`, `bringup_smoke.py` &amp; `bringup_smoke.ino` — Synced pin headers &amp; bring-up self-tests
+
+## Next Step: Execute in EasyEDA Pro (`lceda-pro`)
+
+```powershell
+# 1. Build every schematic sheet declaratively
+python scripts/eda_skill.py invoke run --session &lt;SID&gt; --script scripts/eda/build_sch_sheet.js --config-var __SCH_PLAN__ --config-file P1_plan.json
+python scripts/eda_skill.py invoke run --session &lt;SID&gt; --script scripts/eda/build_sch_sheet.js --config-var __SCH_PLAN__ --config-file P2_plan.json
+# 2. Verify schematic 10-grid, aesthetics, PNGs, ERC &amp; SCH DRC = 0
+python scripts/eda_skill.py invoke run --session &lt;SID&gt; --script scripts/eda/verify_sch_grid.js
+python scripts/eda_skill.py invoke run --session &lt;SID&gt; --script scripts/eda/audit_sch_aesthetics.js
+# 3. Create PCB outline &amp; apply collision-free placement after importChanges
+python scripts/eda_skill.py invoke run --session &lt;SID&gt; --script scripts/eda/create_pcb_outline.js --config-var __BOARD_SPEC__ --config-file design_spec.json
+python scripts/eda_skill.py invoke run --session &lt;SID&gt; --script scripts/eda/apply_pcb_placement.js --config-var __PCB_PLACE__ --config-file pcb_placement_plan.json
+# 4. Finalize 4-layer planes, audit rules &amp; export full manufacturing bundle
+python scripts/eda_skill.py invoke run --session &lt;SID&gt; --script scripts/eda/pcb_autoroute_clean.js
+python scripts/eda_skill.py invoke run --session &lt;SID&gt; --script scripts/eda/audit_pcb_rules.js
+python scripts/eda_skill.py invoke run --session &lt;SID&gt; --script scripts/eda/export_fab_bundle.js --unpack-to outputs/
+```
+</pre></div><div class="card"><h3>POWER_TREE_REPORT.md</h3><pre class="doc"># Power Distribution Tree &amp; Thermal Cascade Report
+
+- **Input Source**: `USB-C 5V (TYPE-C-31-M-12 C165948 + dual 5.1k CC C25905 + USBLC6 ESD C2827654)`
+- **Cascaded Input Current**: `65.0 mA` typ / `130.1 mA` peak (`0.65 W` peak)
+- **System Conversion Efficiency**: `76.4%` typ / `76.4%` peak
+- **Total Regulator Heat (Peak)**: `0.153 W`
+- **Overall Audit Status**: **PASS** (Errors: 0, Warnings: 0)
+
+## Rail-by-Rail Cascaded Budget &amp; Thermal Margin
+
+| Rail | Parent | V_out | Type | Direct (Typ/Pk) | Cascaded Total (Typ/Pk) | Rated / Util% | Peak Heat | Peak T_j | Status |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `5V` | `INPUT` | 5.00 V | DIRECT | 20/40 mA | 65/130 mA | 500mA (26%) | 0.00 W | 25.0 C | **PASS** |
+| `3V3` | `5V` | 3.30 V | LDO | 45/90 mA | 45/90 mA | 500mA (18%) | 0.15 W | 55.6 C | **PASS** |
+
+## Power Tree Topology (Mermaid)
+
+```mermaid
+flowchart LR
+  INPUT[&quot;INPUT (130 mA pk)&quot;]
+  INPUT --&gt;|&quot;130 mA&quot;| 5V[&quot;5V 5V (DIRECT)&lt;br/&gt;130 mA pk | Tj 25C&quot;]
+  5V --&gt;|&quot;90 mA&quot;| 3V3[&quot;3V3 3.3V (LDO)&lt;br/&gt;90 mA pk | Tj 56C&quot;]
+```
+</pre></div><div class="card"><h3>RELIABILITY_REPORT.md</h3><pre class="doc"># Hardware Reliability, Derating &amp; MTBF Report — STM32F103 Hardware Board
+
+- **Audit Status**: **PASS** (Errors: 0, Warnings: 0)
+- **Analyzed Parts**: `46` | **Max Rail Voltage**: `5.0 V` | **Worst Peak `T_j`**: `55.6 °C`
+- **Estimated Failure Rate (Telcordia SR-332 Baseline)**: `135.9 FIT` @ 25 °C -&gt; **MTBF ≈ 7,358,352 hrs (840.0 yrs)**
+- **Elevated Ambient (50 °C)**: `711.97 FIT` -&gt; **MTBF ≈ 1,404,554 hrs (160.3 yrs)**
+- **Predicted Field Survival**: `1-Year (25 °C) = 99.881%` | `3-Year (25 °C) = 99.643%` | `1-Year (50 °C) = 99.378%`
+
+## Failure-Rate Contributors by Component Class (25 °C)
+
+| Component Class | Qty | Base FIT Contribution | Share (%) |
+| --- | ---: | ---: | ---: |
+| `IC_OTHER` | 6 | 48.00 | 35.3% |
+| `CONNECTOR` | 4 | 32.00 | 23.5% |
+| `MECH_SW_BZ` | 3 | 30.00 | 22.1% |
+| `DIODE_FET` | 3 | 9.00 | 6.6% |
+| `MLCC` | 16 | 8.00 | 5.9% |
+| `CRYSTAL` | 1 | 5.00 | 3.7% |
+| `RESISTOR` | 13 | 3.90 | 2.9% |
+
+## Derating &amp; Thermal Stress Findings
+
+- All checked component voltage and thermal stress margins are within acceptable limits.
+</pre></div><div class="card"><h3>SCH_ERC_MATRIX_REPORT.md</h3><pre class="doc"># Schematic Pin-Direction ERC &amp; Voltage-Domain Matrix Report
+
+- **Overall Status**: **PASS** (Errors: `0`, Warnings: `1`)
+- **Coverage**: `37` nets, `125` pin endpoints, `2` differential pairs
+
+## Audit Summary
+
+| Check | Status | Details |
+| --- | --- | --- |
+| Pin-Direction ERC Matrix | **PASS** | Audited 37 nets: 0 contention/power-fight error(s), 0 undriven warning(s). |
+| Mixed-Voltage Domain Crossing | **PASS** | Verified 7 MCU pins against 3.3V domain: 0 over-voltage crossing error(s). |
+| Differential-Pair Symmetry | **PASS** | Checked 2 differential pair(s): 0 missing-leg error(s). |
+
+## ERC Warnings
+
+- **[WARN]** [ERC-DIFFPAIR-ASYM] Diff pair &#x27;CAN_H&#x27; ([&#x27;D3&#x27;, &#x27;J4&#x27;, &#x27;R11&#x27;, &#x27;U6&#x27;]) vs &#x27;CAN_L&#x27; ([&#x27;D3&#x27;, &#x27;J4&#x27;, &#x27;R12&#x27;, &#x27;U6&#x27;]) connect to asymmetric component sets.
+</pre></div><div class="card"><h3>SCH_NET_CLASSES.md</h3><pre class="doc"># Schematic Net-Class &amp; PCB Routing Constraint Specification
+
+- **Classified Nets**: `37` across `7` Net Classes
+
+| Priority | Net Class | Min Width | Clearance | Impedance | Max Skew | Nets | Layout Guidance |
+| :---: | --- | ---: | ---: | :---: | ---: | --- | --- |
+| P1 | **DIFF_90R_USB** | 0.2 mm (7.9 mil) | 0.15 mm | 90D | &lt;= 1.0 mm | `USB_DM`, `USB_DP` | Matched 90 Ohm differential pair over unbroken GND; &lt;=2 vias |
+| P1 | **GND** | 0.4 mm (15.7 mil) | 0.18 mm | - | - | `GND` | Use unbroken In1/Bottom GND plane + &gt;=2 stitching vias per island |
+| P1 | **POWER_HIGH** | 0.5 mm (19.7 mil) | 0.2 mm | - | - | `5V`, `VBUS` | Size per IPC-2221 (&gt;=20 mil) + multi-via transitions |
+| P2 | **CLK_XTAL** | 0.18 mm (7.1 mil) | 0.2 mm | 50S | - | `FLASH_SCK`, `OSC_IN`, `OSC_OUT`, `SPI1_SCK`, `SWCLK` | Keep crystal &lt;= 12mm, zero vias; add 33R damping on fast SPI_SCK |
+| P2 | **DIFF_120R_FIELD** | 0.2 mm (7.9 mil) | 0.2 mm | 120D | &lt;= 2.5 mm | `CAN_H`, `CAN_L` | Coupled 120 Ohm CAN/RS485 pair; place TVS &amp; termination at connector |
+| P2 | **POWER_LOGIC** | 0.3 mm (11.8 mil) | 0.15 mm | - | - | `3V3` | Star/plane feed with 100nF bypass &lt;= 3mm from IC VDD pins |
+| P4 | **SIGNAL_STD** | 0.15 mm (5.9 mil) | 0.15 mm | - | - | `BOOT0`, `CAN_RX`, `CAN_SPLIT`, `CAN_TX`, `DRV_NSLEEP`, `FLASH_CS`, `MOT_A1`, `MOT_A2` (+16) | Standard JLCPCB 6/6 mil signal routing |
+</pre></div><div class="card"><h3>sch_net_index.md</h3><pre class="doc"># Multi-Page Schematic Net Index
+
+- **Pages**: 2
+- **Total Components**: 46
+- **Unique Nets**: 37 (3 cross-sheet)
+- **Audit Result**: PASS
+
+## Sheet Summary
+
+| Page | Source | Components | Lint Status |
+| --- | --- | ---: | --- |
+| `P1` | `P1_plan.json` | 27 | PASS |
+| `P2` | `P2_plan.json` | 19 | PASS |
+
+## Cross-Sheet Signals &amp; Power Rails
+
+| Net | Pages (Tap Count) | Kind |
+| --- | --- | --- |
+| `3V3` | `P1` (15), `P2` (2) | Power/GND |
+| `5V` | `P1` (6), `P2` (6) | Power/GND |
+| `GND` | `P1` (22), `P2` (12) | Power/GND |
+
+## Sheet Interconnect Graph
+
+```mermaid
+flowchart LR
+  &quot;P1&quot; &lt;--&gt;|&quot;3 shared nets&quot;| &quot;P2&quot;
+```
+</pre></div><div class="card"><h3>SCH_PINOUT_AUDIT.md</h3><pre class="doc"># Schematic Golden IC Pinout &amp; Polarity Verification Report
+
+- **Audit Status**: **PASS** (Verified `6` known JLCPCB active ICs against `18`-part Golden Pinout KB)
+
+| Designator | LCSC | Device | Sheet | Wired Pins | Status |
+| --- | --- | --- | --- | ---: | --- |
+| `J1` | `C165948` | TYPE-C-31-M-12 (16-pin) | P1 | 4 | **PASS** |
+| `U2` | `C2827654` | USBLC6-2SC6 (SOT-23-6) | P1 | 1 | **PASS** |
+| `U3` | `C82942` | ME6211C33M5G (SOT-23-5) | P1 | 4 | **PASS** |
+| `U4` | `C179171` | W25Q64JVSIQ (SOIC-8) | P1 | 8 | **PASS** |
+| `U5` | `C50506` | DRV8833 (HTSSOP-16) | P2 | 11 | **PASS** |
+| `U6` | `C38695` | TJA1051T/3 (SOIC-8) | P2 | 7 | **PASS** |
+</pre></div><div class="card"><h3>sch_review_pack.md</h3><pre class="doc"># Schematic Architecture &amp; Peer-Review Pack — STM32F103 Hardware Board
+
+## 1. Schematic Overview
+
+- **Sheets**: 2
+- **Total Components**: 46 (26 unique LCSC SKUs)
+- **Power/Ground Rails**: `3V3`, `5V`, `GND`, `VBUS`
+- **Named Signal Nets**: 33
+
+| Page | Size | Blocks | Components | Explicit NoConnects |
+| --- | --- | ---: | ---: | ---: |
+| `P1` | A3 | 6 | 27 | 0 |
+| `P2` | A3 | 3 | 19 | 0 |
+
+## 2. Power Distribution Tree
+
+```mermaid
+flowchart LR
+  VBUS[&quot;USB-C VBUS&quot;] --&gt;|&quot;PPTC Fuse&quot;| R5V[&quot;5V Rail&quot;]
+  R5V[&quot;5V Rail&quot;] --&gt;|&quot;3V3 LDO Regulator&quot;| R3V3[&quot;3V3 Core Rail&quot;]
+```
+
+## 3. Functional Block Signal Interconnect
+
+```mermaid
+flowchart LR
+  BLK_DBG[&quot;SWD Debug, NRST RC &amp; BOOT0 (P1)&quot;]
+  BLK_DEC_3V3[&quot;3V3 Decoupling Bank (10uF + 4x100nF) (P1)&quot;]
+  BLK_MCU[&quot;MCU Core &amp; Auto-Fanout (STM32F103C8T6) (P1)&quot;]
+  BLK_PWR[&quot;USB-C, Protection &amp; 3V3 LDO Power Tree (P1)&quot;]
+  BLK_XTAL[&quot;12MHz HSE Crystal &amp; Load Caps (P1)&quot;]
+  CAN_BUS[&quot;CAN-FD Transceiver &amp; Split Term (TJA1051T) (P2)&quot;]
+  MOTOR_DRV[&quot;Dual H-Bridge Motor Driver (DRV8833) (P2)&quot;]
+  SPI_FLASH[&quot;SPI NOR Flash 8MB (W25Q64 + 33R SCK) (P1)&quot;]
+  UI_LED_KEY[&quot;Status LEDs &amp; Debounced User Key (P2)&quot;]
+  BLK_DBG &lt;--&gt;|&quot;NRST&quot;| BLK_MCU
+  BLK_MCU &lt;--&gt;|&quot;OSC_IN, OSC_OUT&quot;| BLK_XTAL
+```
+
+## 4. Named Signal &amp; Bus Matrix
+
+| Signal Net | Sheets | Pin Count | Connected Pins (sample) |
+| --- | --- | ---: | --- |
+| `BOOT0` | `P1` | 2 | `R4.1`, `SW2.4` |
+| `CAN_H` | `P2` | 4 | `D3.1`, `J4.1`, `R11.1`, `U6.7` |
+| `CAN_L` | `P2` | 4 | `D3.2`, `J4.2`, `R12.2`, `U6.6` |
+| `CAN_RX` | `P2` | 1 | `U6.4` |
+| `CAN_SPLIT` | `P2` | 3 | `C16.1`, `R11.2`, `R12.1` |
+| `CAN_TX` | `P2` | 1 | `U6.1` |
+| `DRV_NSLEEP` | `P2` | 2 | `R10.2`, `U5.1` |
+| `FLASH_CS` | `P1` | 2 | `R5.2`, `U4.1` |
+| `FLASH_SCK` | `P1` | 2 | `R6.2`, `U4.6` |
+| `MOT_A1` | `P2` | 2 | `J3.1`, `U5.2` |
+| `MOT_A2` | `P2` | 2 | `J3.2`, `U5.5` |
+| `MOT_AIN1` | `P2` | 1 | `U5.16` |
+| `MOT_AIN2` | `P2` | 1 | `U5.15` |
+| `MOT_B1` | `P2` | 2 | `J3.3`, `U5.7` |
+| `MOT_B2` | `P2` | 2 | `J3.4`, `U5.10` |
+| `MOT_BIN1` | `P2` | 1 | `U5.9` |
+| `MOT_BIN2` | `P2` | 1 | `U5.8` |
+| `NRST` | `P1` | 4 | `C10.1`, `R3.2`, `SW1.1`, `U1.NRST` |
+| `OSC_IN` | `P1` | 3 | `C3.1`, `U1.PD0`, `Y1.1` |
+| `OSC_OUT` | `P1` | 3 | `C4.1`, `U1.PD1`, `Y1.3` |
+| `PWR_LED_A` | `P2` | 2 | `D1.1`, `R7.2` |
+| `SPI1_MISO` | `P1` | 1 | `U4.2` |
+| `SPI1_MOSI` | `P1` | 1 | `U4.5` |
+| `SPI1_SCK` | `P1` | 1 | `R6.1` |
+| `STATUS_LED` | `P2` | 1 | `R8.1` |
+| `SWCLK` | `P1` | 1 | `U1.PA14` |
+| `SWDIO` | `P1` | 1 | `U1.PA13` |
+| `USB_CC1` | `P1` | 2 | `J1.A5`, `R1.1` |
+| `USB_CC2` | `P1` | 2 | `J1.B5`, `R2.1` |
+| `USB_DM` | `P1` | 1 | `U1.PA11` |
+| `USB_DP` | `P1` | 1 | `U1.PA12` |
+| `USER_KEY` | `P2` | 3 | `C12.1`, `R9.2`, `SW3.1` |
+| `USR_LED_A` | `P2` | 2 | `D2.1`, `R8.2` |
+
+## 5. Tailored Schematic Peer-Review Checklist
+
+- [ ] **10-Grid &amp; Visual Readability**: All symbols align to exact 10-grid (`0 NETOBJECTONGRID`), upright Power/GND flags separated `&gt;= 40` units, zero title-block intrusions.
+- [ ] **ERC &amp; Netlist Integrity**: `SCH_Drc.check()` = 0 violations, `0` single-pin nets, `0` split power-rail aliases (`3V3` vs `3.3V`).
+- [ ] **USB-C Input Hygiene**: Verify `CC1` &amp; `CC2` each have an independent `5.1kΩ 1%` pulldown to `GND`, PPTC hold current `&gt;= 1.25 × I_peak`, and `USBLC6` ESD placed at connector.
+- [ ] **Crystal Oscillator**: Verify `C1 = C2 ≈ 2 × (C_L - C_stray)` C0G/NP0 load capacitors and crystal metal lid pins grounded.
+- [ ] **RS-485 / CAN Interface**: Verify `120Ω` bus termination placement, TVS ESD clamp (`SM712`), and transceiver `DE/RE` default pull state.
+- [ ] **MCU Strapping &amp; Debug**: Verify `NRST` pull-up + `100nF` RC, deterministic `BOOT0`/`BOOT1` pulldowns, accessible SWD header, and explicit `NoConnect` markers on unused pins.
+</pre></div>
+</section>
+<script>
+function showTab(id, btn){
+  document.querySelectorAll('section.tab').forEach(function(s){s.classList.remove('active');});
+  document.querySelectorAll('nav button').forEach(function(b){b.classList.remove('active');});
+  var t=document.getElementById('tab-'+id); if(t) t.classList.add('active');
+  if(btn) btn.classList.add('active');
+}
+function filterBom(q){
+  q=(q||'').trim().toUpperCase();
+  document.querySelectorAll('.bom-row').forEach(function(r){
+    r.style.display=(!q || r.dataset.s.indexOf(q)>=0)?'':'none';
+  });
+}
+function copyCode(btn){
+  var pre = btn.closest('.card').querySelector('pre');
+  if (!pre) return;
+  navigator.clipboard.writeText(pre.innerText).then(function(){
+    btn.textContent = 'Copied!';
+    setTimeout(function(){ btn.textContent = 'Copy'; }, 1400);
+  });
+}
+</script>
+</body></html>

@@ -1804,6 +1804,18 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9za. v4.3: skill_doctor.py --strict (0 errors, 0 warnings across entire repo) & 2nd industrial showcase Grade A+ audit
+    run_cmd(
+        "eda_skill.py doctor --strict PASS (0 AST/link/registry/UTF-8/leak issues)",
+        [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "doctor", "--strict"],
+        0,
+    )
+    run_cmd(
+        "project_audit.py PASS on 2nd industrial showcase examples/stm32-can-motor-ctrl (Grade A+)",
+        [sys.executable, str(SCRIPTS_DIR / "project_audit.py"), "--project-dir", str(SKILL_DIR / "examples" / "stm32-can-motor-ctrl"), "--min-score", "95"],
+        0,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

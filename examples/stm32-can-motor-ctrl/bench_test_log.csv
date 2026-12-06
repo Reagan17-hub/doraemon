@@ -1,0 +1,10 @@
+Step_ID,Phase,Test_Item,Target_Min,Target_Max,Unit,Measured_Value,Pass_Fail,Technician_Notes
+T01,0-Visual,"Board Outline & Polarity Check (80.0x60.0 mm, 4L)",0,0,defects,,,"Verify IC pin-1 dots, diode cathodes, electrolytic polarity, and no solder bridges on fine-pitch pins."
+T02,1-ColdCheck,Resistance-to-GND on rail 5V (Power OFF),100,INF,Ohm,,,"Measure with DMM resistance/diode mode (red on 5V, black on GND). Abort if < 50 Ohm."
+T03,1-ColdCheck,Resistance-to-GND on rail 3V3 (Power OFF),100,INF,Ohm,,,"Measure with DMM resistance/diode mode (red on 3V3, black on GND). Abort if < 50 Ohm."
+T04,2-PowerOn,Idle Input Current @ 5.0V (PSU I_lim = 100 mA),1,88,mA,,,Set bench PSU to 5.0V / 100 mA current limit before switching output ON.
+T05,2-PowerOn,Rail Voltage 5V (Direct via 500mA PPTC),4.75,5.25,V,,,Tolerance +/-5% around 5.00V nominal.
+T06,2-PowerOn,"Rail Voltage 3V3 (ME6211C33M5G-N (C82942, SOT-23-5, 500mA))",3.20,3.40,V,,,Tolerance +/-3% around 3.30V nominal.
+T07,3-Digital,MCU Reset Pin NRST (NRST) Idle High,2.80,3.46,V,,,Verify reset button pulls low to < 0.2V and cleanly rebounds on release.
+T08,3-Digital,USB Enumeration (STM32F103C8T6 CDC/JTAG or Bootloader),1,1,device,,,Connect USB-C to host PC; verify COM/CDC port enumerates without VBUS droop.
+T09,4-Thermal,10-Min Peak Load Thermal Soak (PSU I_lim = 200 mA),20,70,degC,,,"Verify no regulator, charger, or inductor exceeds 70 C case temp at 25 C ambient."

@@ -1,0 +1,461 @@
+{
+  "schema_version": "1.0",
+  "pageName": "P2",
+  "sheetSize": "A3",
+  "blocks": [
+    {
+      "id": "UI_LED_KEY",
+      "title": "Status LEDs & Debounced User Key",
+      "x": 40,
+      "y": 770,
+      "width": 400,
+      "height": 360
+    },
+    {
+      "id": "MOTOR_DRV",
+      "title": "Dual H-Bridge Motor Driver (DRV8833)",
+      "x": 470,
+      "y": 740,
+      "width": 440,
+      "height": 390
+    },
+    {
+      "id": "CAN_BUS",
+      "title": "CAN-FD Transceiver & Split Term (TJA1051T)",
+      "x": 940,
+      "y": 740,
+      "width": 460,
+      "height": 390
+    }
+  ],
+  "components": [
+    {
+      "designator": "R7",
+      "lcsc": "C21190",
+      "x": 110,
+      "y": 1020,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "D1",
+      "lcsc": "C72043",
+      "x": 110,
+      "y": 920,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R8",
+      "lcsc": "C21190",
+      "x": 190,
+      "y": 1020,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "D2",
+      "lcsc": "C72041",
+      "x": 190,
+      "y": 920,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R9",
+      "lcsc": "C25744",
+      "x": 290,
+      "y": 1020,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "SW3",
+      "lcsc": "C318884",
+      "x": 290,
+      "y": 910,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C12",
+      "lcsc": "C307331",
+      "x": 370,
+      "y": 910,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C13",
+      "lcsc": "C307331",
+      "x": 540,
+      "y": 960,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C14",
+      "lcsc": "C96446",
+      "x": 610,
+      "y": 960,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R10",
+      "lcsc": "C25744",
+      "x": 610,
+      "y": 870,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "U5",
+      "lcsc": "C50506",
+      "x": 720,
+      "y": 950,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J3",
+      "lcsc": "C124378",
+      "x": 850,
+      "y": 950,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C15",
+      "lcsc": "C307331",
+      "x": 1010,
+      "y": 920,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "U6",
+      "lcsc": "C38695",
+      "x": 1100,
+      "y": 960,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R11",
+      "lcsc": "C25248",
+      "x": 1200,
+      "y": 1010,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R12",
+      "lcsc": "C25248",
+      "x": 1200,
+      "y": 900,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C16",
+      "lcsc": "C1538",
+      "x": 1270,
+      "y": 870,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "D3",
+      "lcsc": "C108498",
+      "x": 1270,
+      "y": 990,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J4",
+      "lcsc": "C131337",
+      "x": 1350,
+      "y": 960,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    }
+  ],
+  "connections": [
+    {
+      "net": "PWR_LED_A",
+      "from": "R7.2",
+      "to": "D1.1",
+      "route": "VH"
+    },
+    {
+      "net": "USR_LED_A",
+      "from": "R8.2",
+      "to": "D2.1",
+      "route": "VH"
+    },
+    {
+      "net": "USER_KEY",
+      "from": "R9.2",
+      "to": "SW3.1",
+      "route": "VH"
+    },
+    {
+      "net": "USER_KEY",
+      "from": "SW3.1",
+      "to": "C12.1",
+      "route": "HV"
+    },
+    {
+      "net": "DRV_NSLEEP",
+      "from": "R10.2",
+      "to": "U5.1",
+      "route": "HV"
+    },
+    {
+      "net": "MOT_A1",
+      "from": "U5.2",
+      "to": "J3.1",
+      "route": "HV"
+    },
+    {
+      "net": "MOT_A2",
+      "from": "U5.5",
+      "to": "J3.2",
+      "route": "HV"
+    },
+    {
+      "net": "MOT_B1",
+      "from": "U5.7",
+      "to": "J3.3",
+      "route": "HV"
+    },
+    {
+      "net": "MOT_B2",
+      "from": "U5.10",
+      "to": "J3.4",
+      "route": "HV"
+    },
+    {
+      "net": "CAN_H",
+      "from": "U6.7",
+      "to": "R11.1",
+      "route": "HV"
+    },
+    {
+      "net": "CAN_H",
+      "from": "R11.1",
+      "to": "D3.1",
+      "route": "HV"
+    },
+    {
+      "net": "CAN_H",
+      "from": "D3.1",
+      "to": "J4.1",
+      "route": "HV"
+    },
+    {
+      "net": "CAN_L",
+      "from": "U6.6",
+      "to": "R12.2",
+      "route": "HV"
+    },
+    {
+      "net": "CAN_L",
+      "from": "R12.2",
+      "to": "D3.2",
+      "route": "HV"
+    },
+    {
+      "net": "CAN_L",
+      "from": "D3.2",
+      "to": "J4.2",
+      "route": "HV"
+    },
+    {
+      "net": "CAN_SPLIT",
+      "from": "R11.2",
+      "to": "R12.1",
+      "route": "VH"
+    },
+    {
+      "net": "CAN_SPLIT",
+      "from": "R12.1",
+      "to": "C16.1",
+      "route": "HV"
+    }
+  ],
+  "buses": [
+    {
+      "net": "3V3",
+      "axis": "H",
+      "fixed": 1080,
+      "taps": [
+        "R7.1",
+        "R9.1"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 200,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "GND",
+      "axis": "H",
+      "fixed": 840,
+      "taps": [
+        "D1.2",
+        "D2.2",
+        "SW3.2",
+        "C12.2"
+      ],
+      "flag": {
+        "type": "Ground",
+        "pos": 240,
+        "dir": -1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "5V",
+      "axis": "H",
+      "fixed": 1070,
+      "taps": [
+        "C13.1",
+        "C14.1",
+        "R10.1",
+        "U5.12"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 670,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "GND",
+      "axis": "H",
+      "fixed": 800,
+      "taps": [
+        "C13.2",
+        "C14.2",
+        "U5.13"
+      ],
+      "flag": {
+        "type": "Ground",
+        "pos": 670,
+        "dir": -1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "5V",
+      "axis": "H",
+      "fixed": 1070,
+      "taps": [
+        "C15.1",
+        "U6.3"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 1080,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "GND",
+      "axis": "H",
+      "fixed": 800,
+      "taps": [
+        "C15.2",
+        "U6.2",
+        "U6.8",
+        "C16.2",
+        "D3.3"
+      ],
+      "flag": {
+        "type": "Ground",
+        "pos": 1140,
+        "dir": -1,
+        "stubLen": 30
+      }
+    }
+  ],
+  "sideStubs": [
+    {
+      "comp": "R8",
+      "side": "left",
+      "stubLen": 30,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "STATUS_LED"
+        }
+      ]
+    },
+    {
+      "comp": "U5",
+      "side": "left",
+      "stubLen": 30,
+      "pins": [
+        {
+          "pin": "16",
+          "net": "MOT_AIN1"
+        },
+        {
+          "pin": "15",
+          "net": "MOT_AIN2"
+        },
+        {
+          "pin": "9",
+          "net": "MOT_BIN1"
+        },
+        {
+          "pin": "8",
+          "net": "MOT_BIN2"
+        }
+      ]
+    },
+    {
+      "comp": "U6",
+      "side": "left",
+      "stubLen": 30,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "CAN_TX"
+        },
+        {
+          "pin": "4",
+          "net": "CAN_RX"
+        }
+      ]
+    }
+  ],
+  "staircases": [],
+  "noConnects": []
+}

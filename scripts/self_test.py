@@ -1980,6 +1980,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zg. v4.9: crystal_osc_audit.py (ST AN2867 GM/DL/PPM) & fuse_inrush_calc.py (PPTC derating + USB-IF 10uF)
+    run_cmd(
+        "crystal_osc_audit.py PASS (8MHz STM32 crystal GM>=5x, DL<=100uW, USB-FS PPM OK)",
+        [sys.executable, str(SCRIPTS_DIR / "crystal_osc_audit.py"), "--freq-mhz", "8.0", "--esr-ohm", "60", "--c0-pf", "5", "--cl-pf", "12", "--gm-ma-v", "10", "--protocol", "usb-fs"],
+        0,
+    )
+    run_cmd(
+        "crystal_osc_audit.py FAIL (high-CL 25MHz crystal GM < 5x cold-start failure)",
+        [sys.executable, str(SCRIPTS_DIR / "crystal_osc_audit.py"), "--freq-mhz", "25.0", "--esr-ohm", "120", "--c0-pf", "7", "--cl-pf", "20", "--gm-ma-v", "5"],
+        1,
+    )
+    run_cmd(
+        "crystal_osc_audit.py FAIL (total 70ppm exceeds 40ppm WiFi/BLE ceiling)",
+        [sys.executable, str(SCRIPTS_DIR / "crystal_osc_audit.py"), "--freq-mhz", "40.0", "--esr-ohm", "40", "--c0-pf", "3", "--cl-pf", "10", "--gm-ma-v", "25", "--protocol", "wifi-ble", "--initial-ppm", "30", "--temp-ppm", "30", "--aging-ppm", "10"],
+        1,
+    )
+    run_cmd(
+        "fuse_inrush_calc.py PASS (USB 5V 0.55A load, 1.1A PPTC @ 55C, 10uF VBUS)",
+        [sys.executable, str(SCRIPTS_DIR / "fuse_inrush_calc.py"), "--vin", "5.0", "--iload-max-a", "0.55", "--ihold-20c-a", "1.1", "--tamb-c", "55", "--bulk-uf", "10", "--usb-vbus"],
+        0,
+    )
+    run_cmd(
+        "fuse_inrush_calc.py FAIL (0.5A PPTC nuisance-trips at 60C on 0.45A load)",
+        [sys.executable, str(SCRIPTS_DIR / "fuse_inrush_calc.py"), "--vin", "5.0", "--iload-max-a", "0.45", "--ihold-20c-a", "0.5", "--tamb-c", "60"],
+        1,
+    )
+    run_cmd(
+        "fuse_inrush_calc.py FAIL (47uF bare USB VBUS violates 10uF USB-IF inrush rule)",
+        [sys.executable, str(SCRIPTS_DIR / "fuse_inrush_calc.py"), "--vin", "5.0", "--iload-max-a", "0.3", "--ihold-20c-a", "1.1", "--bulk-uf", "47", "--usb-vbus"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

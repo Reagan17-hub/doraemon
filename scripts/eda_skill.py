@@ -87,6 +87,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "power-tree":  ("power_tree_audit.py",    "Hierarchical power-rail DAG, cascaded current, dropout & thermal SVG auditor"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
+    "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),
+    "fuse-calc":   ("fuse_inrush_calc.py",    "PPTC polyfuse thermal derating & USB-IF/hot-plug bulk-cap inrush auditor"),
     "testplan":    ("bringup_testplan.py",    "Day-1 lab bench cold-check, power-on & factory QC test plan generator"),
     "dcdc":        ("dcdc_calc.py",           "Switching Buck & Boost DC-DC inductor, Isat & MLCC power-stage solver"),
     "ibom":        ("ibom_gen.py",            "Zero-CDN Interactive BOM & hand-soldering PCB workbench (Pre/Post-EDA)"),

@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v4.9.0] - 2026-12-06
+### Added
+- `scripts/crystal_osc_audit.py` (`eda_skill.py xtal-calc`): ST AN2867 quartz crystal startup gain margin (`GM = g_m / g_m_crit >= 5x`), drive level (`DL <= DL_max`) with `R_ext` damping recommendation, E12 external load capacitor (`C1/C2`) matching, and protocol PPM tolerance audit (`wifi-ble`, `usb-hs`, `usb-fs`, `can-fd`, `rtc`, `ethernet`).
+- `scripts/fuse_inrush_calc.py` (`eda_skill.py fuse-calc`): PPTC polyfuse high-ambient thermal derating (`I_hold(T_amb)` nuisance-trip check) and USB-IF `<= 10 uF` VBUS / hot-plug bulk-cap peak inrush energy auditor.
+
 ## [v4.8.0] - 2026-12-06
 ### Added
 - `scripts/esd_tvs_selector.py` (`eda_skill.py tvs-calc`): Dedicated TVS/ESD standoff (`V_rwm >= V_work`), clamping headroom (`V_clamp <= V_ic_abs_max`), interface capacitance ceiling (`USB2 <= 3.5 pF`, `CAN-FD <= 15 pF`, `I2C/UART <= 30 pF`) & JLCPCB golden-part selector (`tvs`), plus Schottky vs high-side P-MOSFET reverse-polarity protection loss/thermal/gate-Zener solver (`rpp`).

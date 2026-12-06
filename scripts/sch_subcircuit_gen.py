@@ -33,6 +33,7 @@ building blocks (consuming verified JLC SMT Golden Parts from `references/05-cir
  27. `lora_rf_module`  RA-01S/SX1262 LoRa RF module + 100nF/10uF decoupling + IPEX 50R antenna connector + SPI stubs
  28. `relay_driver`    5V relay (HK4100F) + AO3400A low-side driver + 1N4148 flyback + 100R/10k + 3-pin COM/NO/NC
  29. `rotary_encoder`  EC11 mechanical rotary encoder + dual 10k pull-ups + dual 10nF RC debounce + push switch
+ 30. `usb_pd_sink`     CH224K USB-C PD 5V/9V/12V/20V trigger IC + VBUS 1k limit + CFG1 voltage-select R + 100nF + PG
 
 Also provides `spec-to-plan` to compile a `design_spec.json` directly into lint-clean,
 conflict-free multi-page `sch_page_plan.json` files (`P1_plan.json`, `P2_matrix_plan.json`, ...).
@@ -79,6 +80,7 @@ ALL_COMPOSABLE_BLOCKS = [
     "lora_rf_module",
     "relay_driver",
     "rotary_encoder",
+    "usb_pd_sink",
 ]
 
 
@@ -1324,6 +1326,39 @@ def gen_rotary_encoder(bx: int, by: int, refs: RefCounter, rail: str = "3V3") ->
     }
 
 
+def gen_usb_pd_sink(bx: int, by: int, refs: RefCounter) -> dict:
+    """CH224K USB-C PD 5V/9V/12V/20V Sink Trigger IC + VBUS 1k + CFG1 resistor + 100nF decoupling."""
+    r_vdd = refs.next("R")
+    c_vdd = refs.next("C")
+    r_cfg = refs.next("R")
+    u_pd = refs.next("U")
+    comps = [
+        {"designator": r_vdd, "lcsc": "C21190",  "x": bx + 80,  "y": by + 260, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_vdd, "lcsc": "C307331", "x": bx + 150, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_cfg, "lcsc": "C25890",  "x": bx + 150, "y": by + 260, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_pd,  "lcsc": "C970725", "x": bx + 270, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "PD_VDD",  "from": f"{r_vdd}.2", "to": f"{c_vdd}.1", "route": "HV"},
+        {"net": "PD_VDD",  "from": f"{c_vdd}.1", "to": f"{u_pd}.1",  "route": "HV"},
+        {"net": "PD_CFG1", "from": f"{r_cfg}.1", "to": f"{u_pd}.4",  "route": "HV"},
+    ]
+    buses = [
+        {"net": "VBUS", "axis": "H", "fixed": by + 330, "taps": [f"{r_vdd}.1"], "flag": {"type": "Power", "pos": bx + 120, "dir": 1, "stubLen": 30}},
+        {"net": "GND",  "axis": "H", "fixed": by + 60,  "taps": [f"{c_vdd}.2", f"{r_cfg}.2", f"{u_pd}.11"], "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": u_pd, "side": "right", "stubLen": 30, "pins": [{"pin": "2", "net": "USB_CC1"}, {"pin": "3", "net": "USB_CC2"}, {"pin": "10", "net": "PD_PG"}]},
+    ]
+    return {
+        "block": {"id": "USB_PD_SINK", "title": "CH224K USB-C PD Sink Trigger (5V-20V)", "x": bx, "y": by, "width": 380, "height": 390},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
 def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
     sizes = {
         "usbc_power": (540, 460),
@@ -1354,6 +1389,7 @@ def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
         "lora_rf_module": (420, 380),
         "relay_driver": (450, 390),
         "rotary_encoder": (360, 380),
+        "usb_pd_sink": (380, 390),
     }
     if bname not in sizes:
         raise ValueError(f"Unknown block '{bname}'")
@@ -1417,6 +1453,8 @@ def _build_block(bname: str, bx: int, by: int, refs: RefCounter, rail: str, dec_
         return gen_relay_driver(bx, by, refs)
     if bname == "rotary_encoder":
         return gen_rotary_encoder(bx, by, refs, rail=rail)
+    if bname == "usb_pd_sink":
+        return gen_usb_pd_sink(bx, by, refs)
     raise ValueError(f"Unknown block '{bname}'")
 
 

@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v5.6.0] - 2026-12-06
+### Added
+- `scripts/sch_pin_compat_audit.py` (`eda_skill.py sch-compat`): Pre-EDA schematic interface compatibility auditor catching USB-C shared-CC1/CC2 single-resistor failures (E-marked PD cable trap), missing open-drain I2C pull-up resistors, and missing GND pins on I2C headers (`SCH_COMPAT_AUDIT.md`).
+- Added the **30th golden 10-grid schematic sub-circuit block** (`usb_pd_sink` — CH224K 5V–20V USB-C PD sink trigger) to `scripts/sch_subcircuit_gen.py` and upgraded `scripts/sch_signoff_pack.py` to a **14-stage** one-shot schematic sign-off pipeline (**103 Python tools / 102 CLI subcommands / 34 JS scripts**, **400+ verified self-tests**).
+
 ## [v5.5.0] - 2026-12-06
 ### Added
 - `scripts/sch_notes_gen.py` (`eda_skill.py sch-notes`): Generates board-tailored schematic engineering callout notes (stackup, power rails, SI/impedance, ESD, DNP) into `SCH_DESIGN_NOTES.md` and optionally `--inject`s `titleBlock` + `notes` directly into `sch_plans/*_plan.json` for native rendering by `build_sch_sheet.js`.

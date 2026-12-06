@@ -2237,6 +2237,54 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
 
+    # 9zn. v5.6 Schematic Milestone: 30th block (usb_pd_sink) + sch_pin_compat_audit.py (PASS + USB-C CC/I2C FAIL)
+    sch30_plan = tmp / "P_usb_pd_v56.json"
+    run_cmd(
+        "sch_subcircuit_gen.py compose PASS (30th block: usb_pd_sink CH224K)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "compose", "--blocks", "usb_pd_sink", "--out", str(sch30_plan)],
+        0,
+    )
+    run_cmd(
+        "sch_plan_lint.py PASS on 30th schematic block (usb_pd_sink)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(sch30_plan)],
+        0,
+    )
+    compat_md = tmp / "SCH_COMPAT_AUDIT.md"
+    run_cmd(
+        "sch_pin_compat_audit.py PASS (esp32-s3-epaper dual USB-C CC & I2C pull-ups OK)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_pin_compat_audit.py"), "--plans", *[str(p) for p in ex_sch_plans], "--out-md", str(compat_md)],
+        0,
+    )
+    assert compat_md.exists() and "**PASS**" in compat_md.read_text(encoding="utf-8")
+
+    bad_cc_plan = tmp / "bad_cc_plan.json"
+    bad_cc_plan.write_text(json.dumps({
+        "sheetName": "P1_BadCC",
+        "components": [
+            {"designator": "J1", "pins": {"1": "USB_CC1", "2": "USB_CC2"}},
+            {"designator": "R1", "pins": {"1": "USB_CC1", "2": "USB_CC2"}},
+        ],
+    }), encoding="utf-8")
+    run_cmd(
+        "sch_pin_compat_audit.py FAIL (USB-C CC1 & CC2 shorted to one shared resistor R1)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_pin_compat_audit.py"), "--plans", str(bad_cc_plan)],
+        1,
+    )
+
+    bad_i2c_plan = tmp / "bad_i2c_plan.json"
+    bad_i2c_plan.write_text(json.dumps({
+        "sheetName": "P1_NoI2CPullup",
+        "components": [
+            {"designator": "U1", "pins": {"1": "I2C1_SDA", "2": "I2C1_SCL"}},
+            {"designator": "J2", "pins": {"1": "I2C1_SDA", "2": "I2C1_SCL"}},
+        ],
+    }), encoding="utf-8")
+    run_cmd(
+        "sch_pin_compat_audit.py FAIL (missing I2C pull-ups + I2C header J2 missing GND pin)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_pin_compat_audit.py"), "--plans", str(bad_i2c_plan)],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

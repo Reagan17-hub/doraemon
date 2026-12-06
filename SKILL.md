@@ -150,12 +150,13 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pinmux_audit.py](./scripts/pinmux_audit.py) | MCU pin-mux duplicate-pin conflict, 5V-tolerance, bus completeness & Markdown pinout generator |
 | [scripts/bus_addr_audit.py](./scripts/bus_addr_audit.py) | Audits I2C 7-bit address collisions (32-chip DB with ADDR-strap remedies), SPI CS allocation & firmware `BUS_ADDRESS_MAP.md` |
 | [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py) | Generates non-overlapping A4/A3 multi-page schematic functional-block floorplans from `design_spec.json` |
-| [scripts/sch_subcircuit_gen.py](./scripts/sch_subcircuit_gen.py) | Auto-compiles MCU core (`sideStubs`/`staircases`/`noConnects`) + 29 parametric sub-circuits (incl. CH340C, W25Q64, BSS138, OLED, DRV8833, MAX98357A, LMV358, TJA1051T, SD, RTC, SHT40, LAN8720A, EL357N, INA219, LoRa, Relay, EC11) & `spec-to-plan` |
+| [scripts/sch_subcircuit_gen.py](./scripts/sch_subcircuit_gen.py) | Auto-compiles MCU core (`sideStubs`/`staircases`/`noConnects`) + 30 parametric sub-circuits (incl. CH340C, W25Q64, BSS138, OLED, DRV8833, MAX98357A, LMV358, TJA1051T, SD, RTC, SHT40, LAN8720A, EL357N, INA219, LoRa, Relay, EC11, CH224K PD) & `spec-to-plan` |
 | [scripts/sch_plan_lint.py](./scripts/sch_plan_lint.py) | Offline schematic blueprint linter (10-grid, overlaps, flags, pin-short/NC/shorted-passive conflicts, readability score, `--parts-geom`) & SVG previewer |
 | [scripts/sch_multipg_audit.py](./scripts/sch_multipg_audit.py) | Multi-page schematic cross-sheet auditor (duplicate designators, split power rails, net typos, incomplete buses, Mermaid net index) |
 | [scripts/sch_hierarchy_audit.py](./scripts/sch_hierarchy_audit.py) | Multi-page schematic sheet-port, cross-sheet bus completeness & visual `sch_hierarchy.svg` interconnect auditor |
 | [scripts/sch_diff_pair_audit.py](./scripts/sch_diff_pair_audit.py) | Schematic differential-pair (`USB`/`CAN`/`RS485`/`LVDS`) completeness, passive-symmetry & accidental-short auditor |
 | [scripts/sch_power_integrity.py](./scripts/sch_power_integrity.py) | Pre-EDA schematic active-IC decoupling, over-voltage pull-up trap & same-net passive-short auditor (`SCH_POWER_INTEGRITY.md`) |
+| [scripts/sch_pin_compat_audit.py](./scripts/sch_pin_compat_audit.py) | Pre-EDA schematic USB-C dual-CC independence, open-drain I2C pull-up presence & header GND return auditor (`SCH_COMPAT_AUDIT.md`) |
 | [scripts/sch_notes_gen.py](./scripts/sch_notes_gen.py) | Automated schematic engineering callout notes (stackup, power rails, SI/impedance, DNP) & `titleBlock`/`notes` JSON injector |
 | [scripts/sch_bom_extract.py](./scripts/sch_bom_extract.py) | Pre-EDA schematic BOM CSV extractor (`jlc_stock_check`-ready) & reference-designator hygiene/gap auditor |
 | [scripts/sch_plan_diff.py](./scripts/sch_plan_diff.py) | Declarative schematic blueprint diff compiling `before/after` plans + lock check into `apply_sch_eco.js` JSON |
@@ -167,7 +168,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/sch_refdes_renumber.py](./scripts/sch_refdes_renumber.py) | Geographically renumbers multi-page schematic RefDes (Top-to-Bottom, Left-to-Right) preserving `--lock` ECO refs + `refdes_remap.json` |
 | [scripts/sch_variant_gen.py](./scripts/sch_variant_gen.py) | Manages schematic DNP & part-swap assembly variants emitting `BOM_<variant>.csv`, `dnp_config_*.json` & `SCH_VARIANTS_MATRIX.md` |
 | [scripts/sch_part_check.py](./scripts/sch_part_check.py) | Verifies schematic IC pin ranges & VIN/GND polarity against an 18-part Golden JLCPCB active-IC pinout KB (`SCH_PINOUT_AUDIT.md`) |
-| [scripts/sch_signoff_pack.py](./scripts/sch_signoff_pack.py) | One-shot 13-stage Schematic Sign-Off auditor & handover packager (`SCH_SIGNOFF_REPORT.md`, SVGs, hierarchy, diff-pair, power-integrity, notes, netlists, net classes, BOM, explorer) |
+| [scripts/sch_signoff_pack.py](./scripts/sch_signoff_pack.py) | One-shot 14-stage Schematic Sign-Off auditor & handover packager (`SCH_SIGNOFF_REPORT.md`, SVGs, hierarchy, diff-pair, power-integrity, compat, notes, netlists, net classes, BOM, explorer) |
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/bom_risk_audit.py](./scripts/bom_risk_audit.py) | Supply-chain stock-buffer, single-SKU cost dominance, BGA/LGA/0201 package-DFA & mixed THT surcharge auditor |

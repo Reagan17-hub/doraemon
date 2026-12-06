@@ -193,7 +193,9 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_mech_check.py](./scripts/pcb_mech_check.py) | 3D PCB Z-height envelope & mechanical enclosure clearance auditor flagging tall components per face |
 | [scripts/pcb_dxf_export.py](./scripts/pcb_dxf_export.py) | Exports CAD-ready AutoCAD R12 (`.DXF`) board outline, mounting holes & edge-connector cutouts for SolidWorks/Fusion 360 |
 | [scripts/enclosure_scad_gen.py](./scripts/enclosure_scad_gen.py) | Generates a 3D-printable two-piece parametric OpenSCAD enclosure (`enclosure.scad`) with standoffs, USB/edge port cutouts & display/buzzer openings |
+| [scripts/test_fixture_gen.py](./scripts/test_fixture_gen.py) | Pogo-pin bed-of-nails production test fixture planner auditing `>= 2.54 mm` probe pitch & edge keepout and emitting `pogo_jig.scad` + `POGO_JIG_SPEC.md` |
 | [scripts/ibom_gen.py](./scripts/ibom_gen.py) | Zero-CDN Interactive BOM & hand-soldering PCB workbench (`ibom.html`) with click-to-highlight footprints, mirror flip & `localStorage` progress |
+| [scripts/pcb_3d_preview.py](./scripts/pcb_3d_preview.py) | Zero-CDN pure-HTML5-Canvas interactive 3D extruded PCB visualizer (`pcb_3d_preview.html`) with orbit, zoom, view presets & JLCPCB soldermask themes |
 | [scripts/pcb_assembly_map.py](./scripts/pcb_assembly_map.py) | Interactive Top & Mirrored-Bottom SMT assembly drawing with Pin-1/Cathode polarity arrows & live part search |
 | [scripts/pcb_signoff_pack.py](./scripts/pcb_signoff_pack.py) | One-shot PCB Manufacturing Sign-Off runner & handover packager (`jlc_smt/`, Gerber viewer, assembly map, DXF, fab notes, panel SVG) |
 | [scripts/gerber_svg_preview.py](./scripts/gerber_svg_preview.py) | Zero-CDN offline RS-274X Gerber & Excellon Drill multi-layer interactive HTML5/SVG viewer |

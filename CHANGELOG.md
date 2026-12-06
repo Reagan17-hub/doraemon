@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v4.7.0] - 2026-12-06
+### Added
+- `scripts/pcb_3d_preview.py` (`eda_skill.py pcb-3d`): Zero-CDN pure-HTML5-Canvas interactive 3D extruded PCB visualizer (`pcb_3d_preview.html`) with mouse-drag orbit, scroll/button zoom, Isometric/Top/Bottom/Edge camera presets, realistic Z-heights/materials, and JLCPCB soldermask themes.
+- `scripts/test_fixture_gen.py` (`eda_skill.py jig-plan`): Production Pogo-Pin bed-of-nails ICT/FCT test fixture planner auditing `>= 2.54 mm` probe pitch (`P50-B1`/`P75-E2`/`P100-E2`) & board-edge keepouts, emitting a parametric 3D-printable OpenSCAD cradle (`pogo_jig.scad`) and probe BOM spec (`POGO_JIG_SPEC.md`).
+- Wired `pcb-3d` into `concept_pipeline.py` (Stage `8q`) and `project_portal.py` header navigation (`3D PCB Preview ↗`).
+
 ## [v4.6.0] - 2026-12-06
 ### Added
 - `scripts/mosfet_calc.py` (`eda_skill.py mosfet`): MOSFET hot conduction + PWM switching thermal loss (`T_j`), logic-level gate-drive headroom (`V_drv` vs `V_gs(th)`), and MCU GPIO peak gate-current / minimum `R_gate` solver.

@@ -312,6 +312,12 @@ def main() -> int:
         [sys.executable, str(SCRIPTS_DIR / "review_checklist_gen.py"), "--spec", str(spec_path), "--out", str(review_ui_html)],
     ):
         return 1
+    pcb_3d_html = out_dir / "pcb_3d_preview.html"
+    if not record(
+        "8q. Zero-CDN Interactive 3D Extruded PCB Visualizer",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_3d_preview.py"), "--placement", str(pcb_plan_json), "--spec", str(spec_path), "--out", str(pcb_3d_html)],
+    ):
+        return 1
 
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -336,7 +342,7 @@ def main() -> int:
         "- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification",
         "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Zero-collision PCB plan, CAD DXF & fab spec",
         "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, EMC/ESD audit & lab QC sheet",
-        "- `ibom.html` & `enclosure.scad` — Interactive soldering/inspection BOM & 3D-printable parametric OpenSCAD enclosure",
+        "- `ibom.html`, `pcb_3d_preview.html` & `enclosure.scad` — Interactive soldering BOM, 3D extruded PCB orbit viewer & parametric OpenSCAD enclosure",
         "- `HARNESS_SPEC.md`, `harness_pinout.svg` & `RELIABILITY_REPORT.md` — Connector pinout card & FIT/MTBF derating report",
         "- `PCBA_QUOTE_ESTIMATE.md`, `pcba_cost_curve.svg` & `PROJECT_AUDIT_CERTIFICATE.md` — Turnkey 5–500 pcs COGS curve & 0–100 sign-off certificate",
         "- `firmware/board_pins.h`, `board_pins.py`, `bringup_smoke.py` & `bringup_smoke.ino` — Synced pin headers & bring-up self-tests",
@@ -426,6 +432,7 @@ def main() -> int:
             "calculatorsHtml": str(calc_html),
             "busAddressMapMd": str(bus_map_md),
             "reviewChecklistHtml": str(review_ui_html),
+            "pcb3dHtml": str(pcb_3d_html),
             "auditCertificateMd": str(audit_cert_md),
             "releaseNotesMd": str(rel_notes_md),
             "platformioIni": str(pio_ini),

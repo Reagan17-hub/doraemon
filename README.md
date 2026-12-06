@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (86 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (88 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -133,7 +133,9 @@ eda-concept-to-fab/
 │   ├── pcb_mech_check.py                # 3D PCB Z-height envelope & enclosure clearance auditor
 │   ├── pcb_dxf_export.py                # CAD-ready AutoCAD R12 DXF mechanical outline & cutout exporter
 │   ├── enclosure_scad_gen.py            # Parametric 3D-printable OpenSCAD (.scad) two-piece enclosure generator
+│   ├── test_fixture_gen.py              # Pogo-pin bed-of-nails production test fixture pitch auditor & OpenSCAD cradle gen
 │   ├── ibom_gen.py                      # Zero-CDN Interactive BOM & hand-soldering PCB workbench (Pre/Post-EDA)
+│   ├── pcb_3d_preview.py                # Zero-CDN pure-HTML5-Canvas interactive 3D extruded PCB orbit & soldermask viewer
 │   ├── pcb_assembly_map.py              # Interactive Top & Mirrored-Bottom SMT assembly & Pin-1 polarity map
 │   ├── pcb_signoff_pack.py              # One-shot PCB Sign-Off auditor & factory handover packager
 │   ├── pcb_freezone_finder.py           # 2D occupancy-grid free-zone ECO placement finder

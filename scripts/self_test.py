@@ -952,7 +952,7 @@ def run_offline_suite(tmp: Path) -> None:
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
-        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html",
+        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html",
         "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md",
         "hardware_portal.html", "PIPELINE_SUMMARY.md",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
@@ -1888,6 +1888,59 @@ def run_offline_suite(tmp: Path) -> None:
     )
     rv_txt = rev_ui_out.read_text(encoding="utf-8")
     assert "Export Signed Markdown" in rv_txt and "USB-C" in rv_txt and "Lithium Battery" in rv_txt and "Wireless RF" in rv_txt
+
+    # 9ze. v4.7: pcb_3d_preview.py (zero-CDN interactive 3D PCB) & test_fixture_gen.py (PASS + pitch/edge FAIL)
+    pcb3d_out = tmp / "pcb_3d_preview.html"
+    ex_place = SKILL_DIR / "examples" / "esp32-s3-epaper" / "pcb_placement_plan.json"
+    run_cmd(
+        "pcb_3d_preview.py PASS (zero-CDN 3D extruded PCB viewer on esp32-s3-epaper)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_3d_preview.py"), "--placement", str(ex_place), "--spec", str(ex_spec), "--out", str(pcb3d_out)],
+        0,
+    )
+    p3d_txt = pcb3d_out.read_text(encoding="utf-8")
+    assert "<canvas" in p3d_txt and "Interactive 3D PCB Preview" in p3d_txt and "JLCPCB Green" in p3d_txt
+
+    jig_scad = tmp / "pogo_jig.scad"
+    jig_md = tmp / "POGO_JIG_SPEC.md"
+    run_cmd(
+        "test_fixture_gen.py PASS (auto-synthesized >=2.54mm pogo-pin grid + OpenSCAD cradle)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "test_fixture_gen.py"),
+            "--spec", str(ex_spec), "--placement", str(ex_place),
+            "--out-scad", str(jig_scad), "--out-md", str(jig_md),
+        ],
+        0,
+    )
+    assert jig_scad.exists() and "module pogo_jig_base()" in jig_scad.read_text(encoding="utf-8")
+    assert jig_md.exists() and "P75-E2" in jig_md.read_text(encoding="utf-8") and "**PASS**" in jig_md.read_text(encoding="utf-8")
+
+    bad_probes = tmp / "bad_probes.json"
+    bad_probes.write_text(json.dumps([
+        {"id": "TP1", "net": "3V3", "x_mm": 10.0, "y_mm": 10.0},
+        {"id": "TP2", "net": "GND", "x_mm": 11.2, "y_mm": 10.0},
+    ]), encoding="utf-8")
+    run_cmd(
+        "test_fixture_gen.py FAIL (1.2mm pogo probe pitch collision < 2.54mm)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "test_fixture_gen.py"),
+            "--spec", str(ex_spec), "--probes", str(bad_probes), "--min-pitch-mm", "2.54",
+        ],
+        1,
+    )
+
+    edge_probes = tmp / "edge_probes.json"
+    edge_probes.write_text(json.dumps([
+        {"id": "TP1", "net": "3V3", "x_mm": 1.0, "y_mm": 10.0},
+        {"id": "TP2", "net": "GND", "x_mm": 15.0, "y_mm": 10.0},
+    ]), encoding="utf-8")
+    run_cmd(
+        "test_fixture_gen.py FAIL (probe violates 3.0mm board-edge keepout)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "test_fixture_gen.py"),
+            "--spec", str(ex_spec), "--probes", str(edge_probes), "--edge-keepout-mm", "3.0",
+        ],
+        1,
+    )
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

@@ -952,7 +952,7 @@ def run_offline_suite(tmp: Path) -> None:
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
-        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html", "pogo_jig.scad", "POGO_JIG_SPEC.md",
+        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html", "pogo_jig.scad", "POGO_JIG_SPEC.md", "POWER_SEQ_AUDIT.md", "power_seq_timing.svg",
         "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md",
         "hardware_portal.html", "PIPELINE_SUMMARY.md",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
@@ -2009,6 +2009,36 @@ def run_offline_suite(tmp: Path) -> None:
     run_cmd(
         "fuse_inrush_calc.py FAIL (47uF bare USB VBUS violates 10uF USB-IF inrush rule)",
         [sys.executable, str(SCRIPTS_DIR / "fuse_inrush_calc.py"), "--vin", "5.0", "--iload-max-a", "0.3", "--ihold-20c-a", "1.1", "--bulk-uf", "47", "--usb-vbus"],
+        1,
+    )
+
+    # 9zh. v5.0: power_seq_audit.py (PASS + SVG + back-power/fast-reset FAIL) & motor_driver_calc.py (PASS + thermal/stall FAIL)
+    seq_md_out = tmp / "POWER_SEQ_AUDIT.md"
+    seq_svg_out = tmp / "power_seq_timing.svg"
+    run_cmd(
+        "power_seq_audit.py PASS (monotonic 5V->3V3 startup + NRST timing SVG on esp32-s3-epaper)",
+        [sys.executable, str(SCRIPTS_DIR / "power_seq_audit.py"), "--spec", str(ex_spec), "--out-md", str(seq_md_out), "--out-svg", str(seq_svg_out)],
+        0,
+    )
+    assert seq_svg_out.exists() and "Power-On Sequencing" in seq_svg_out.read_text(encoding="utf-8")
+    run_cmd(
+        "power_seq_audit.py FAIL (NRST releases at 2ms before 3V3 finishes ramping)",
+        [sys.executable, str(SCRIPTS_DIR / "power_seq_audit.py"), "--spec", str(ex_spec), "--rst-hold-ms", "2.0"],
+        1,
+    )
+    run_cmd(
+        "motor_driver_calc.py PASS (12V 1.2A RMS / 2.0A stall H-bridge + 0.1Ohm shunt + 30V flyback)",
+        [sys.executable, str(SCRIPTS_DIR / "motor_driver_calc.py"), "--vbus", "12", "--irms-a", "1.2", "--istall-a", "2.0", "--rdson-total-mohm", "360", "--ic-imax-a", "2.5", "--diode-vrrm-v", "30"],
+        0,
+    )
+    run_cmd(
+        "motor_driver_calc.py FAIL (stall current 4.0A exceeds 2.0A driver OCP & thermal limit)",
+        [sys.executable, str(SCRIPTS_DIR / "motor_driver_calc.py"), "--vbus", "12", "--irms-a", "3.0", "--istall-a", "4.0", "--rdson-total-mohm", "400", "--ic-imax-a", "2.0"],
+        1,
+    )
+    run_cmd(
+        "motor_driver_calc.py FAIL (20V flyback diode < 1.5x 24V motor bus)",
+        [sys.executable, str(SCRIPTS_DIR / "motor_driver_calc.py"), "--vbus", "24", "--irms-a", "1.0", "--istall-a", "1.5", "--ic-imax-a", "3.0", "--diode-vrrm-v", "20"],
         1,
     )
 

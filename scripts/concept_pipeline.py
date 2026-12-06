@@ -329,6 +329,16 @@ def main() -> int:
         ],
     ):
         return 1
+    seq_md = out_dir / "POWER_SEQ_AUDIT.md"
+    seq_svg = out_dir / "power_seq_timing.svg"
+    if not record(
+        "8s. Multi-Rail Power Sequencing, Back-Powering & Reset Timing SVG",
+        [
+            sys.executable, str(SCRIPTS_DIR / "power_seq_audit.py"),
+            "--spec", str(spec_path), "--out-md", str(seq_md), "--out-svg", str(seq_svg),
+        ],
+    ):
+        return 1
 
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -352,7 +362,7 @@ def main() -> int:
         "- `sch_net_index.md`, `sch_review_pack.md`, `SCH_ERC_MATRIX_REPORT.md`, `SCH_NET_CLASSES.md`, `pre_eda.net` & `sch_explorer.html` — Full schematic review, net classes, Protel2/SPICE netlist & signal explorer",
         "- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification",
         "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Zero-collision PCB plan, CAD DXF & fab spec",
-        "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, EMC/ESD audit & lab QC sheet",
+        "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `POWER_SEQ_AUDIT.md`, `power_seq_timing.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, startup sequencing, EMC/ESD audit & lab QC sheet",
         "- `ibom.html`, `pcb_3d_preview.html`, `enclosure.scad`, `pogo_jig.scad` & `POGO_JIG_SPEC.md` — Interactive BOM, 3D PCB viewer, 3D enclosure & pogo-pin test jig",
         "- `HARNESS_SPEC.md`, `harness_pinout.svg` & `RELIABILITY_REPORT.md` — Connector pinout card & FIT/MTBF derating report",
         "- `PCBA_QUOTE_ESTIMATE.md`, `pcba_cost_curve.svg` & `PROJECT_AUDIT_CERTIFICATE.md` — Turnkey 5–500 pcs COGS curve & 0–100 sign-off certificate",
@@ -446,6 +456,8 @@ def main() -> int:
             "pcb3dHtml": str(pcb_3d_html),
             "pogoJigScad": str(pogo_scad),
             "pogoJigMd": str(pogo_md),
+            "powerSeqMd": str(seq_md),
+            "powerSeqSvg": str(seq_svg),
             "auditCertificateMd": str(audit_cert_md),
             "releaseNotesMd": str(rel_notes_md),
             "platformioIni": str(pio_ini),

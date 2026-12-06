@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v5.0.0] - 2026-12-06
+### Added
+- `scripts/power_seq_audit.py` (`eda_skill.py seq-audit`): Multi-rail power-on sequencing, parent-before-child monotonicity, IO-to-core back-powering (latch-up) hazard, and NRST reset hold-margin auditor emitting `POWER_SEQ_AUDIT.md` and `power_seq_timing.svg`.
+- `scripts/motor_driver_calc.py` (`eda_skill.py motor-calc`): H-bridge / solenoid driver hot conduction + PWM switching thermal (`T_j`), stall-current headroom, inductive flyback diode (`V_rrm >= 1.5x V_bus`), and `R_shunt` SMD wattage package solver.
+- Wired `seq-audit` into `concept_pipeline.py` (Stage `8s` -> `POWER_SEQ_AUDIT.md` & `power_seq_timing.svg`, automatically surfaced in `hardware_portal.html` Visual Blueprints).
+
 ## [v4.9.0] - 2026-12-06
 ### Added
 - `scripts/crystal_osc_audit.py` (`eda_skill.py xtal-calc`): ST AN2867 quartz crystal startup gain margin (`GM = g_m / g_m_crit >= 5x`), drive level (`DL <= DL_max`) with `R_ext` damping recommendation, E12 external load capacitor (`C1/C2`) matching, and protocol PPM tolerance audit (`wifi-ble`, `usb-hs`, `usb-fs`, `can-fd`, `rtc`, `ethernet`).

@@ -40,17 +40,17 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
   <div class="kpis">
     <div class="kpi"><b>70.0 × 50.0 mm</b>4-Layer PCB</div>
     <div class="kpi"><b>21</b>BOM SKUs</div>
-    <div class="kpi"><b>6</b>SVG Blueprints</div>
+    <div class="kpi"><b>7</b>SVG Blueprints</div>
     <div class="kpi"><b>8</b>Firmware Files</div>
-    <div class="kpi"><b>18</b>Reports</div>
+    <div class="kpi"><b>19</b>Reports</div>
   </div>
 </header>
 <nav>
   <button class="active" onclick="showTab('overview',this)">Overview &amp; Pin-Mux</button>
-  <button onclick="showTab('blueprints',this)">Visual Blueprints (6)</button>
+  <button onclick="showTab('blueprints',this)">Visual Blueprints (7)</button>
   <button onclick="showTab('bom',this)">BOM (21)</button>
   <button onclick="showTab('firmware',this)">Firmware &amp; 3D CAD (8)</button>
-  <button onclick="showTab('reports',this)">Engineering Reports (18)</button>
+  <button onclick="showTab('reports',this)">Engineering Reports (19)</button>
   <a class="nav-link" href="sch_explorer.html" target="_blank">Open Schematic Explorer &#8599;</a>
   <a class="nav-link" href="ibom.html" target="_blank">Open Interactive iBOM &#8599;</a>
   <a class="nav-link" href="hw_calculators.html" target="_blank">EE Calculators &#8599;</a>
@@ -224,7 +224,31 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
 <text x="270" y="298" fill="#94a3b8" font-size="11">PCB</text>
 <rect x="349" y="288" width="11" height="11" rx="2" fill="#a855f7" />
 <text x="365" y="298" fill="#94a3b8" font-size="11">Ship</text>
-</svg></div></div><div class="card"><h3>power_tree.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 894 206" width="894" height="206" style="background:#0f172a;font-family:Segoe UI,Arial,sans-serif;border-radius:10px">
+</svg></div></div><div class="card"><h3>power_seq_timing.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 232" width="760" height="232" style="background:#0f172a;font-family:Segoe UI,sans-serif">
+<text x="16" y="28" fill="#f8fafc" font-size="15" font-weight="700">Power-On Sequencing &amp; Reset Timing — ESP32-S3 E-Paper Desk Widget</text>
+<line x1="130.0" y1="44" x2="130.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="130.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">0.0 ms</text>
+<line x1="250.0" y1="44" x2="250.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="250.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">3.6 ms</text>
+<line x1="370.0" y1="44" x2="370.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="370.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">7.1 ms</text>
+<line x1="490.0" y1="44" x2="490.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="490.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">10.7 ms</text>
+<line x1="610.0" y1="44" x2="610.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="610.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">14.3 ms</text>
+<line x1="730.0" y1="44" x2="730.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="730.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">17.8 ms</text>
+<text x="120" y="80" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="end">5V (5.0V)</text>
+<polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="130.0,86 130.0,86 180.5,64 730.0,64"/>
+<text x="186.5" y="77" fill="#94a3b8" font-size="10">ready @ 1.5ms</text>
+<text x="120" y="128" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="end">3V3 (3.3V)</text>
+<polyline fill="none" stroke="#34d399" stroke-width="2.5" points="130.0,134 214.2,134 264.6,112 730.0,112"/>
+<text x="270.6" y="125" fill="#94a3b8" font-size="10">ready @ 4.0ms</text>
+<text x="120" y="176" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="end">NRST_RELEASE (3.3V)</text>
+<polyline fill="none" stroke="#22c55e" stroke-width="2.5" points="130.0,182 634.9,182 651.7,160 730.0,160"/>
+<text x="657.7" y="173" fill="#94a3b8" font-size="10">ready @ 15.5ms</text>
+</svg>
+</div></div><div class="card"><h3>power_tree.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 894 206" width="894" height="206" style="background:#0f172a;font-family:Segoe UI,Arial,sans-serif;border-radius:10px">
 <text x="32" y="30" fill="#f8fafc" font-size="16" font-weight="700">Power Distribution Tree &amp; Thermal Cascade</text>
 <text x="32" y="49" fill="#94a3b8" font-size="11">Input: 147.1/415.1 mA (2.075 W peak) | System Eff: 72.5% | Peak Heat: 0.57 W</text>
 <path d="M 262.0 118.0 C 297.0 118.0, 297.0 118.0, 332.0 118.0" fill="none" stroke="#38bdf8" stroke-width="2" />
@@ -858,6 +882,22 @@ Include this file inside the final Gerber release archive (`README_FAB.md`) for 
 ## Audit Verdict
 
 - All pogo-pin spacings, board-edge keepouts, bottom-side components, and mounting holes satisfy production bed-of-nails fixture rules.
+</pre></div><div class="card"><h3>POWER_SEQ_AUDIT.md</h3><pre class="doc"># Power Sequencing &amp; Reset Timing Audit — ESP32-S3 E-Paper Desk Widget
+
+- **Status**: **PASS**
+- **Rails Audited**: `2`
+- **NRST Hold Time**: `15.0 ms` (Required `&gt;= 8.0 ms`)
+
+## Startup Sequence Table
+
+| Order | Rail | Voltage | Source | Regulator | Start (ms) | Ready (ms) |
+| ---: | :--- | ---: | :--- | :--- | ---: | ---: |
+| 1 | `5V` | 5.00 V | `INPUT` | Direct via 750mA PPTC | 0.0 | 1.5 |
+| 2 | `3V3` | 3.30 V | `5V` | AMS1117-3.3 (C6186, SOT-223, 1A) | 2.5 | 4.0 |
+
+## Verdict
+
+- All power rails sequence monotonically with safe IO back-power and NRST reset hold margins.
 </pre></div><div class="card"><h3>POWER_TREE_REPORT.md</h3><pre class="doc"># Power Distribution Tree &amp; Thermal Cascade Report
 
 - **Input Source**: `USB-C 5V (TYPE-C-31-M-12 C165948 + dual 5.1k CC C25905 + USBLC6 ESD C2827654)`

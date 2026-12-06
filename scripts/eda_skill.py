@@ -85,6 +85,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "portal":      ("project_portal.py",      "Single-file zero-CDN Interactive Hardware Engineering Portal"),
     "review-ui":   ("review_checklist_gen.py","Tailored zero-CDN Interactive Pre-Tapeout Hardware Design Review workbench"),
     "power-tree":  ("power_tree_audit.py",    "Hierarchical power-rail DAG, cascaded current, dropout & thermal SVG auditor"),
+    "seq-audit":   ("power_seq_audit.py",     "Multi-rail power sequencing, IO back-powering & NRST timing SVG auditor"),
+    "motor-calc":  ("motor_driver_calc.py",   "H-bridge motor/solenoid thermal, flyback diode & shunt current-limit solver"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

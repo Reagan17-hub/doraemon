@@ -177,6 +177,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/compliance_audit.py](./scripts/compliance_audit.py) | Pre-checks RoHS 3 lead-free finish, FCC/CE RED modular RF, UN38.3/IEC-62133 LiPo safety & SELV/LVD voltage boundaries (`COMPLIANCE_PRECHECK.md`) |
 | [scripts/bringup_testplan.py](./scripts/bringup_testplan.py) | Generates Day-1 lab bench cold-check, PSU current-limited power-on, I2C address & factory QC CSV (`BRINGUP_TEST_PLAN.md`, `bench_test_log.csv`) |
 | [scripts/power_tree_audit.py](./scripts/power_tree_audit.py) | Hierarchical power-rail DAG auditor: cascaded current, LDO dropout, `T_j` thermal margin, `POWER_TREE_REPORT.md` & `power_tree.svg` |
+| [scripts/power_seq_audit.py](./scripts/power_seq_audit.py) | Multi-rail power-on sequencing, IO-to-core back-powering latch-up & NRST hold-time auditor emitting `POWER_SEQ_AUDIT.md` & `power_seq_timing.svg` |
+| [scripts/motor_driver_calc.py](./scripts/motor_driver_calc.py) | H-bridge motor/solenoid hot conduction + PWM thermal `T_j`, inductive flyback diode `V_rrm` & current-sense `R_shunt` SMD package solver |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

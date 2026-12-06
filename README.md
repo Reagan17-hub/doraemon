@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (99 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (100 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -96,11 +96,12 @@ eda-concept-to-fab/
 │   ├── pinmux_audit.py                  # MCU pin-mux & bus completeness verifier
 │   ├── bus_addr_audit.py                # I2C 7-bit address-collision (32-chip DB), SPI CS & bus-map auditor
 │   ├── sch_layout_planner.py            # Non-overlapping A4/A3 multi-page schematic floorplanner
-│   ├── sch_subcircuit_gen.py            # MCU auto-fanout + 23-block sub-circuit, LED matrix & spec-to-plan compiler
+│   ├── sch_subcircuit_gen.py            # MCU auto-fanout + 26-block sub-circuit, LED matrix & spec-to-plan compiler
 │   ├── sch_plan_lint.py                 # Offline schematic linter (pin-short/NC/shorted-passive/readability) & SVG previewer
 │   ├── sch_multipg_audit.py             # Multi-page cross-sheet consistency, rail-split, typo & net-index auditor
 │   ├── sch_hierarchy_audit.py           # Multi-page schematic hierarchy, sheet-port & cross-sheet bus SVG auditor
 │   ├── sch_diff_pair_audit.py           # Schematic differential-pair completeness, passive-symmetry & short auditor
+│   ├── sch_power_integrity.py           # Pre-EDA schematic IC decoupling, pull-up voltage & shorted-passive auditor
 │   ├── sch_bom_extract.py               # Pre-EDA schematic BOM CSV extractor & refdes hygiene/gap auditor
 │   ├── sch_plan_diff.py                 # Declarative schematic diff -> apply_sch_eco.js patch compiler
 │   ├── sch_doc_gen.py                   # Schematic Power Tree, Block Interconnect Mermaid & review pack gen
@@ -178,6 +179,7 @@ eda-concept-to-fab/
 │       ├── sch_dnp_and_bom_attrs.js
 │       ├── sch_wire_audit.js
 │       ├── sch_bom_sync.js
+│       ├── sch_erc_fix_hints.js
 │       ├── export_sch_audit.js
 │       ├── snapshot_pcb.js
 │       ├── create_pcb_outline.js

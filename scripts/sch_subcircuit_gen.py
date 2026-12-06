@@ -27,6 +27,9 @@ building blocks (consuming verified JLC SMT Golden Parts from `references/05-cir
  21. `sd_card_slot`    MicroSD/TF SPI/SDIO slot (TF-01A C91145) + 4x 10k pull-ups + 100nF/10uF local decoupling
  22. `rtc_battery`     PCF8563/DS3231 I2C RTC + CR1220 backup cell + 32.768kHz XTAL + 100nF + INT pull-up
  23. `sensor_i2c_env`  SHT40/BME280 I2C precision environment sensor + 100nF decoupling + 4-pin Qwiic header
+ 24. `eth_rmii_phy`    LAN8720A RMII Ethernet PHY + 25MHz XTAL + 49.9R termination + 100nF/2.2uF + RJ45 header
+ 25. `isolated_opto_in` EL357N/PC817 24V->3V3 isolated digital input + 4.7k limit + 1N4148 reverse clamp + 10k PU
+ 26. `current_sense_ina` INA219/INA180 high-side current monitor + 50mOhm shunt + 100nF + I2C/ADC output
 
 Also provides `spec-to-plan` to compile a `design_spec.json` directly into lint-clean,
 conflict-free multi-page `sch_page_plan.json` files (`P1_plan.json`, `P2_matrix_plan.json`, ...).
@@ -67,6 +70,9 @@ ALL_COMPOSABLE_BLOCKS = [
     "sd_card_slot",
     "rtc_battery",
     "sensor_i2c_env",
+    "eth_rmii_phy",
+    "isolated_opto_in",
+    "current_sense_ina",
 ]
 
 
@@ -1097,6 +1103,113 @@ def gen_sensor_i2c_env(bx: int, by: int, refs: RefCounter, rail: str = "3V3") ->
     }
 
 
+def gen_eth_rmii_phy(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """LAN8720A RMII Ethernet PHY + 25MHz XTAL + 49.9R term resistors + 100nF/2.2uF + RJ45 header."""
+    u_phy = refs.next("U")
+    y_25m = refs.next("Y")
+    c_dec = refs.next("C")
+    r_txp = refs.next("R")
+    r_txn = refs.next("R")
+    j_rj = refs.next("J")
+    comps = [
+        {"designator": c_dec, "lcsc": "C307331", "x": bx + 70,  "y": by + 180, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": y_25m, "lcsc": "C9006",   "x": bx + 140, "y": by + 120, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_phy, "lcsc": "C51478",  "x": bx + 220, "y": by + 210, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_txp, "lcsc": "C25093",  "x": bx + 320, "y": by + 260, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_txn, "lcsc": "C25093",  "x": bx + 320, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_rj,  "lcsc": "C124378", "x": bx + 410, "y": by + 210, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "PHY_XTAL1", "from": f"{y_25m}.1", "to": f"{u_phy}.5",  "route": "HV"},
+        {"net": "PHY_XTAL2", "from": f"{y_25m}.3", "to": f"{u_phy}.4",  "route": "HV"},
+        {"net": "ETH_TXP",   "from": f"{u_phy}.21","to": f"{r_txp}.2",  "route": "HV"},
+        {"net": "ETH_TXP",   "from": f"{r_txp}.2", "to": f"{j_rj}.1",   "route": "HV"},
+        {"net": "ETH_TXN",   "from": f"{u_phy}.20","to": f"{r_txn}.2",  "route": "HV"},
+        {"net": "ETH_TXN",   "from": f"{r_txn}.2", "to": f"{j_rj}.2",   "route": "HV"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 330, "taps": [f"{c_dec}.1", f"{u_phy}.1", f"{r_txp}.1", f"{r_txn}.1"], "flag": {"type": "Power", "pos": bx + 200, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{c_dec}.2", f"{y_25m}.2", f"{y_25m}.4", f"{u_phy}.25"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": u_phy, "side": "left", "stubLen": 30, "pins": [{"pin": "11", "net": "RMII_CRS"}, {"pin": "12", "net": "RMII_MDC"}]},
+    ]
+    return {
+        "block": {"id": "ETH_RMII", "title": "LAN8720A RMII Ethernet PHY", "x": bx, "y": by, "width": 470, "height": 390},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_isolated_opto_in(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """EL357N/PC817 isolated 24V->3V3 industrial digital input + 4.7k limit + 1N4148 + 10k PU + 100nF."""
+    r_in = refs.next("R")
+    d_rev = refs.next("D")
+    u_opt = refs.next("U")
+    r_pu = refs.next("R")
+    c_flt = refs.next("C")
+    comps = [
+        {"designator": r_in,  "lcsc": "C25900",  "x": bx + 80,  "y": by + 230, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": d_rev, "lcsc": "C2128",   "x": bx + 150, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_opt, "lcsc": "C29982",  "x": bx + 230, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_pu,  "lcsc": "C25744",  "x": bx + 320, "y": by + 260, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_flt, "lcsc": "C307331", "x": bx + 380, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "OPTO_ANODE", "from": f"{r_in}.2",  "to": f"{u_opt}.1", "route": "HV"},
+        {"net": "OPTO_ANODE", "from": f"{d_rev}.2", "to": f"{u_opt}.1", "route": "VH"},
+        {"net": "ISO_IN_COM", "from": f"{d_rev}.1", "to": f"{u_opt}.2", "route": "HV"},
+        {"net": "ISO_DIN_MCU","from": f"{u_opt}.4", "to": f"{r_pu}.2",  "route": "HV"},
+        {"net": "ISO_DIN_MCU","from": f"{r_pu}.2",  "to": f"{c_flt}.1", "route": "HV"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 330, "taps": [f"{r_pu}.1"], "flag": {"type": "Power", "pos": bx + 320, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 70,  "taps": [f"{u_opt}.3", f"{c_flt}.2"], "flag": {"type": "Ground", "pos": bx + 310, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": r_in, "side": "left", "stubLen": 30, "pins": [{"pin": "1", "net": "FIELD_IN_24V"}]},
+    ]
+    return {
+        "block": {"id": "ISO_OPTO_IN", "title": "Isolated 24V->3V3 Optocoupler Input (EL357N)", "x": bx, "y": by, "width": 440, "height": 390},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_current_sense_ina(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """High-side current monitor (INA219 C87469) + 50mOhm shunt + 100nF decoupling + I2C output."""
+    r_sh = refs.next("R")
+    c_dec = refs.next("C")
+    u_ina = refs.next("U")
+    comps = [
+        {"designator": r_sh,  "lcsc": "C25264",  "x": bx + 100, "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_dec, "lcsc": "C307331", "x": bx + 100, "y": by + 150, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_ina, "lcsc": "C87469",  "x": bx + 240, "y": by + 210, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "ISENSE_P", "from": f"{r_sh}.1", "to": f"{u_ina}.1", "route": "HV"},
+        {"net": "ISENSE_N", "from": f"{r_sh}.2", "to": f"{u_ina}.2", "route": "HV"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 330, "taps": [f"{c_dec}.1", f"{u_ina}.4"], "flag": {"type": "Power", "pos": bx + 180, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 70,  "taps": [f"{c_dec}.2", f"{u_ina}.3"], "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": u_ina, "side": "right", "stubLen": 30, "pins": [{"pin": "5", "net": "I2C1_SCL"}, {"pin": "6", "net": "I2C1_SDA"}]},
+    ]
+    return {
+        "block": {"id": "ISENSE_INA", "title": "High-Side Current Monitor (INA219 + 50mR)", "x": bx, "y": by, "width": 360, "height": 390},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
 def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
     sizes = {
         "usbc_power": (540, 460),
@@ -1121,6 +1234,9 @@ def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
         "sd_card_slot": (460, 380),
         "rtc_battery": (420, 380),
         "sensor_i2c_env": (360, 350),
+        "eth_rmii_phy": (470, 390),
+        "isolated_opto_in": (440, 390),
+        "current_sense_ina": (360, 390),
     }
     if bname not in sizes:
         raise ValueError(f"Unknown block '{bname}'")
@@ -1172,6 +1288,12 @@ def _build_block(bname: str, bx: int, by: int, refs: RefCounter, rail: str, dec_
         return gen_rtc_battery(bx, by, refs, rail=rail)
     if bname == "sensor_i2c_env":
         return gen_sensor_i2c_env(bx, by, refs, rail=rail)
+    if bname == "eth_rmii_phy":
+        return gen_eth_rmii_phy(bx, by, refs, rail=rail)
+    if bname == "isolated_opto_in":
+        return gen_isolated_opto_in(bx, by, refs, rail=rail)
+    if bname == "current_sense_ina":
+        return gen_current_sense_ina(bx, by, refs, rail=rail)
     raise ValueError(f"Unknown block '{bname}'")
 
 

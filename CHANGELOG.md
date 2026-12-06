@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v5.4.0] - 2026-12-06
+### Added
+- `scripts/sch_power_integrity.py` (`eda_skill.py sch-pwr`): Pre-EDA schematic active-IC local decoupling auditor, over-voltage pull-up trap detector (e.g. 5V I2C pull-up on a 3.3V MCU), and same-net shorted passive checker (`SCH_POWER_INTEGRITY.md`).
+- `scripts/eda/sch_erc_fix_hints.js`: Live multi-page EasyEDA Pro schematic DRC/ERC categorizer returning deterministic fix hints for duplicate RefDes, off-grid parts, and DRC blockers.
+- Expanded `scripts/sch_subcircuit_gen.py` from 23 to **26 golden 10-grid sub-circuit blocks** (`eth_rmii_phy`, `isolated_opto_in`, `current_sense_ina`) and upgraded `scripts/sch_signoff_pack.py` to a **12-stage** one-shot schematic sign-off pipeline (**101 Python tools / 100 CLI subcommands / 33 JS scripts**).
+
 ## [v5.3.0] - 2026-12-06
 ### Added
 - `scripts/sch_hierarchy_audit.py` (`eda_skill.py sch-hier`): Multi-page schematic hierarchy, cross-sheet signal interconnect map, orphan `PORT_*` detection, split I2C bus audit, and `sch_hierarchy.svg` block diagram generator.

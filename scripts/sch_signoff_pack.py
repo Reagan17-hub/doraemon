@@ -81,11 +81,13 @@ def run_sch_signoff(
     pinout_md = out_dir / "SCH_PINOUT_AUDIT.md"
     rec("3. Golden IC Pinout & VIN/GND Polarity Audit", "sch_part_check.py", ["--plans", *plan_strs, "--out-md", str(pinout_md)])
 
-    # 4. Pin-Direction ERC & Differential-Pair Symmetry Audit
+    # 4. Pin-Direction ERC, Differential-Pair & Power-Integrity Audit
     erc_mat_md = out_dir / "SCH_ERC_MATRIX_REPORT.md"
     rec("4a. Pin-Direction ERC & Voltage-Domain Matrix", "sch_erc_matrix.py", ["--plans", *plan_strs, *spec_args, *geom_args, "--out-md", str(erc_mat_md)])
     diff_md = out_dir / "SCH_DIFF_PAIR_AUDIT.md"
     rec("4b. Differential-Pair Symmetry & Short Audit", "sch_diff_pair_audit.py", ["--plans", *plan_strs, "--out-md", str(diff_md)])
+    pwr_md = out_dir / "SCH_POWER_INTEGRITY.md"
+    rec("4c. Power-Rail Decoupling & Pull-Up Voltage Audit", "sch_power_integrity.py", ["--plans", *plan_strs, *spec_args, "--out-md", str(pwr_md)])
 
     # 5. Offline Protel 2.0 + SPICE Netlist Compile
     pre_net = out_dir / "pre_eda.net"
@@ -158,6 +160,7 @@ def run_sch_signoff(
             "pinoutAuditMd": str(pinout_md),
             "ercMatrixMd": str(erc_mat_md),
             "diffPairMd": str(diff_md),
+            "powerIntegrityMd": str(pwr_md),
             "preEdaNet": str(pre_net),
             "preEdaSpice": str(pre_cir),
             "netClassesJson": str(nc_json),

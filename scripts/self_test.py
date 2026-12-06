@@ -2180,6 +2180,41 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zl. v5.4 Schematic Polish: 26 blocks (eth_rmii_phy, isolated_opto_in, current_sense_ina) + sch_power_integrity.py
+    sch26_plan = tmp / "P_new3_v54.json"
+    run_cmd(
+        "sch_subcircuit_gen.py compose PASS (new blocks: eth_rmii_phy, isolated_opto_in, current_sense_ina)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "compose", "--blocks", "eth_rmii_phy", "isolated_opto_in", "current_sense_ina", "--out", str(sch26_plan)],
+        0,
+    )
+    run_cmd(
+        "sch_plan_lint.py PASS on new 26-block schematic additions",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(sch26_plan)],
+        0,
+    )
+    pwr_md = tmp / "SCH_POWER_INTEGRITY.md"
+    run_cmd(
+        "sch_power_integrity.py PASS (esp32-s3-epaper IC decoupling & 3.3V pull-ups OK)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_power_integrity.py"), "--plans", *[str(p) for p in ex_sch_plans], "--spec", str(ex_spec), "--out-md", str(pwr_md)],
+        0,
+    )
+    assert pwr_md.exists() and "**PASS**" in pwr_md.read_text(encoding="utf-8")
+
+    bad_pwr = tmp / "bad_pwr_plan.json"
+    bad_pwr.write_text(json.dumps({
+        "sheetName": "P1_BadPwr",
+        "components": [
+            {"designator": "U1", "pins": {"1": "3V3", "2": "GND"}},
+            {"designator": "R1", "pins": {"1": "5V", "2": "I2C1_SDA"}},
+            {"designator": "C1", "pins": {"1": "5V", "2": "5V"}},
+        ],
+    }), encoding="utf-8")
+    run_cmd(
+        "sch_power_integrity.py FAIL (missing 3V3 cap on U1 + 5V pull-up on 3.3V I2C + shorted C1)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_power_integrity.py"), "--plans", str(bad_pwr), "--spec", str(ex_spec)],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

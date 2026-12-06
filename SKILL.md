@@ -223,6 +223,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_teardrop_annular_audit.py](./scripts/pcb_teardrop_annular_audit.py) | PCB via/PTH copper annular ring (`AR`), plating aspect ratio (`<= 10:1`), inner-plane antipad clearance & teardrop auditor |
 | [scripts/usb_pd_sink_calc.py](./scripts/usb_pd_sink_calc.py) | USB-C PD 3.0 sink PDO wattage, `> 3A` E-Marker cable guard, VBUS MLCC derating, `<= 10 uF` inrush & TVS standoff auditor |
 | [scripts/pcb_silkscreen_dfm_audit.py](./scripts/pcb_silkscreen_dfm_audit.py) | JLCPCB silkscreen stroke width (`>= 0.15 mm`), text height (`>= 1.0 mm`), stroke ratio & pad-clipping clearance DFM auditor |
+| [scripts/pcb_solder_mask_bridge_audit.py](./scripts/pcb_solder_mask_bridge_audit.py) | Fine-pitch QFN/LQFP/USB-C soldermask dam (bridge) width by mask color (`green`/`black`/`white`) & copper-gap DFM auditor |
+| [scripts/reset_supervisor_calc.py](./scripts/reset_supervisor_calc.py) | MCU power-on reset (POR) RC hold time, rail-ramp margin & external voltage supervisor threshold `V_th` window auditor |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

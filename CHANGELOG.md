@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v7.7.0] - 2026-12-06
+### Added
+- `scripts/pcb_solder_mask_bridge_audit.py` (`eda_skill.py sm-bridge`): Fine-pitch QFN/LQFP/USB-C copper gap (`>= 0.127 mm`) and color-specific JLCPCB soldermask dam (`green=0.10mm`, `red/blue=0.125mm`, `black/white=0.15mm`) DFM auditor.
+- `scripts/reset_supervisor_calc.py` (`eda_skill.py rst-calc`): MCU Power-On Reset (POR) RC hold-time delay, power-rail ramp margin (`>= 2x`), external voltage supervisor threshold `V_th` window, and fast-discharge diode auditor.
+- **140 CLI Subcommands Milestone**: Reached **141 Python tools / 140 CLI subcommands / 38 JS scripts / 533 PASS**.
+
 ## [v7.6.0] - 2026-12-06
 ### Added
 - `scripts/usb_pd_sink_calc.py` (`eda_skill.py usb-pd`): USB-C PD 3.0 sink PDO wattage, `> 3A` E-Marker cable guard, VBUS MLCC voltage derating, USB-IF `<= 10 uF` hot-plug inrush ceiling, and TVS standoff `V_rwm` auditor.

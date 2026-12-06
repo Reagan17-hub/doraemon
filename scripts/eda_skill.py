@@ -131,6 +131,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "annular-calc":("pcb_teardrop_annular_audit.py","PCB via/PTH annular ring, plating aspect ratio, antipad & teardrop auditor"),
     "usb-pd":      ("usb_pd_sink_calc.py",    "USB-C PD 3.0 sink PDO, 5A E-Marker guard, VBUS cap derating & TVS auditor"),
     "silk-dfm":    ("pcb_silkscreen_dfm_audit.py","JLCPCB silkscreen stroke width, text height, ratio & pad-clearance DFM auditor"),
+    "sm-bridge":   ("pcb_solder_mask_bridge_audit.py","Fine-pitch QFN/LQFP/USB-C soldermask dam (bridge) & copper-gap DFM auditor"),
+    "rst-calc":    ("reset_supervisor_calc.py","MCU power-on reset RC delay, rail-ramp margin & supervisor V_th auditor"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

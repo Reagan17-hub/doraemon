@@ -2821,6 +2821,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzi. v7.7: pcb_solder_mask_bridge_audit.py & reset_supervisor_calc.py (PASS/FAIL — 140 CLI subcommands!)
+    run_cmd(
+        "pcb_solder_mask_bridge_audit.py PASS (0.50mm QFN, 0.28mm pad, 0.05mm exp -> 0.12mm dam on green mask)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_solder_mask_bridge_audit.py"), "--pitch-mm", "0.50", "--pad-w-mm", "0.28", "--sm-expansion-mm", "0.05", "--mask-color", "green"],
+        0,
+    )
+    run_cmd(
+        "pcb_solder_mask_bridge_audit.py FAIL (same 0.12mm dam fails black matte 0.15mm JLCPCB minimum)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_solder_mask_bridge_audit.py"), "--pitch-mm", "0.50", "--pad-w-mm", "0.28", "--sm-expansion-mm", "0.05", "--mask-color", "black"],
+        1,
+    )
+    run_cmd(
+        "pcb_solder_mask_bridge_audit.py FAIL (0.40mm pitch with 0.28mm pad violates 0.127mm copper gap)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_solder_mask_bridge_audit.py"), "--pitch-mm", "0.40", "--pad-w-mm", "0.28", "--sm-expansion-mm", "0.05", "--mask-color", "green"],
+        1,
+    )
+    run_cmd(
+        "reset_supervisor_calc.py PASS (3.3V 10k+1uF -> 12.0ms POR > 5ms min & 2x2ms ramp + 2.93V supervisor)",
+        [sys.executable, str(SCRIPTS_DIR / "reset_supervisor_calc.py"), "--vdd", "3.3", "--r-kohm", "10", "--c-uf", "1.0", "--t-rst-min-ms", "5", "--t-ramp-ms", "2", "--vth", "2.93", "--vdd-min-mcu", "2.7"],
+        0,
+    )
+    run_cmd(
+        "reset_supervisor_calc.py FAIL (tiny 10k+0.01uF = 0.12ms POR fails ESP32 10ms hold & 2ms rail ramp)",
+        [sys.executable, str(SCRIPTS_DIR / "reset_supervisor_calc.py"), "--vdd", "3.3", "--r-kohm", "10", "--c-uf", "0.01", "--t-rst-min-ms", "10", "--t-ramp-ms", "2"],
+        1,
+    )
+    run_cmd(
+        "reset_supervisor_calc.py FAIL (3.15V supervisor > 93% of 3.3V causes nuisance brown-out resets)",
+        [sys.executable, str(SCRIPTS_DIR / "reset_supervisor_calc.py"), "--vdd", "3.3", "--r-kohm", "10", "--c-uf", "1.0", "--t-rst-min-ms", "5", "--t-ramp-ms", "2", "--vth", "3.15", "--vdd-min-mcu", "2.7"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

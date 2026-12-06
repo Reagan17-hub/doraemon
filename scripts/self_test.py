@@ -952,7 +952,7 @@ def run_offline_suite(tmp: Path) -> None:
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
-        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html", "pogo_jig.scad", "POGO_JIG_SPEC.md", "POWER_SEQ_AUDIT.md", "power_seq_timing.svg",
+        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html", "pogo_jig.scad", "POGO_JIG_SPEC.md", "POWER_SEQ_AUDIT.md", "power_seq_timing.svg", "sch_viewer.html",
         "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md",
         "hardware_portal.html", "PIPELINE_SUMMARY.md",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
@@ -2376,6 +2376,16 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "sch_net_naming_audit.py"), "--plans", str(bad_nam_plan)],
         1,
     )
+
+    # 9zr. v6.0 Schematic Milestone: sch_interactive_viewer.py (zero-CDN interactive multi-page schematic viewer)
+    schv_out = tmp / "sch_viewer.html"
+    run_cmd(
+        "sch_interactive_viewer.py PASS (2-page stm32-can-motor-ctrl interactive schematic viewer)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_interactive_viewer.py"), "--plans", *[str(p) for p in stm_plans], "--out", str(schv_out)],
+        0,
+    )
+    sv_txt = schv_out.read_text(encoding="utf-8")
+    assert "Interactive Schematic Viewer" in sv_txt and "<canvas" in sv_txt and "showInspector" in sv_txt
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

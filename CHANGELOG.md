@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v6.0.0] - 2026-12-06
+### Added
+- `scripts/sch_interactive_viewer.py` (`eda_skill.py sch-viewer`): Zero-CDN single-file interactive multi-page HTML5 schematic viewer (`sch_viewer.html`) with sheet switching, mouse-wheel zoom/pan, live RefDes/LCSC/Net glow-highlighting, and click-to-inspect side panel.
+- `scripts/eda/sch_erc_auto_fix.js`: Safe EasyEDA Pro live schematic 10-mil grid snapper, zero-length degenerate wire cleaner, and before/after `SCH_Drc` verifier.
+- Wired `sch-viewer` into `sch_signoff_pack.py` (**17-stage** one-shot sign-off), `concept_pipeline.py` (Stage `8t`), and `project_portal.py` header navigation (`Schematic Viewer ↗`) (**107 Python tools / 106 CLI subcommands / 37 JS scripts**).
+
 ## [v5.9.0] - 2026-12-06
 ### Added
 - `scripts/sch_net_naming_audit.py` (`eda_skill.py sch-naming`): Pre-EDA schematic net-naming auditor catching case-only net collisions (`I2C1_SDA` vs `i2c1_sda`), netlist-breaking whitespace/non-ASCII characters, and ambiguous same-voltage power-rail aliases (`3V3` vs `VCC_3V3`) (`SCH_NAMING_AUDIT.md`).

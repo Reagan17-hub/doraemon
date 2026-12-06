@@ -159,6 +159,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/sch_pin_compat_audit.py](./scripts/sch_pin_compat_audit.py) | Pre-EDA schematic USB-C dual-CC independence, open-drain I2C pull-up presence & header GND return auditor (`SCH_COMPAT_AUDIT.md`) |
 | [scripts/sch_pin_fanout_audit.py](./scripts/sch_pin_fanout_audit.py) | Pre-EDA schematic single-pin dangling signal net, floating `NRST`/`BOOT0`/`SPI_CS` control-pin & high-fanout clock auditor (`SCH_FANOUT_AUDIT.md`) |
 | [scripts/sch_net_naming_audit.py](./scripts/sch_net_naming_audit.py) | Pre-EDA schematic net-name ASCII validity, case-only collision (`I2C1_SDA` vs `i2c1_sda`) & ambiguous power-rail alias auditor (`SCH_NAMING_AUDIT.md`) |
+| [scripts/sch_interactive_viewer.py](./scripts/sch_interactive_viewer.py) | Zero-CDN interactive multi-page HTML5 schematic viewer (`sch_viewer.html`) with pan/zoom, live net/LCSC search highlight & pin inspector |
 | [scripts/sch_notes_gen.py](./scripts/sch_notes_gen.py) | Automated schematic engineering callout notes (stackup, power rails, SI/impedance, DNP) & `titleBlock`/`notes` JSON injector |
 | [scripts/sch_bom_extract.py](./scripts/sch_bom_extract.py) | Pre-EDA schematic BOM CSV extractor (`jlc_stock_check`-ready) & reference-designator hygiene/gap auditor |
 | [scripts/sch_plan_diff.py](./scripts/sch_plan_diff.py) | Declarative schematic blueprint diff compiling `before/after` plans + lock check into `apply_sch_eco.js` JSON |
@@ -170,7 +171,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/sch_refdes_renumber.py](./scripts/sch_refdes_renumber.py) | Geographically renumbers multi-page schematic RefDes (Top-to-Bottom, Left-to-Right) preserving `--lock` ECO refs + `refdes_remap.json` |
 | [scripts/sch_variant_gen.py](./scripts/sch_variant_gen.py) | Manages schematic DNP & part-swap assembly variants emitting `BOM_<variant>.csv`, `dnp_config_*.json` & `SCH_VARIANTS_MATRIX.md` |
 | [scripts/sch_part_check.py](./scripts/sch_part_check.py) | Verifies schematic IC pin ranges & VIN/GND polarity against an 18-part Golden JLCPCB active-IC pinout KB (`SCH_PINOUT_AUDIT.md`) |
-| [scripts/sch_signoff_pack.py](./scripts/sch_signoff_pack.py) | One-shot 16-stage Schematic Sign-Off auditor & handover packager (`SCH_SIGNOFF_REPORT.md`, SVGs, hierarchy, naming, diff-pair, power-integrity, compat, fanout, notes, netlists, net classes, BOM, explorer) |
+| [scripts/sch_signoff_pack.py](./scripts/sch_signoff_pack.py) | One-shot 17-stage Schematic Sign-Off auditor & handover packager (`SCH_SIGNOFF_REPORT.md`, SVGs, interactive viewer, hierarchy, naming, diff-pair, power-integrity, compat, fanout, notes, netlists, net classes, BOM, explorer) |
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/bom_risk_audit.py](./scripts/bom_risk_audit.py) | Supply-chain stock-buffer, single-SKU cost dominance, BGA/LGA/0201 package-DFA & mixed THT surcharge auditor |
@@ -256,6 +257,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/sch_net_highlight_map.js](./scripts/eda/sch_net_highlight_map.js) | Live multi-page EasyEDA Pro schematic `(sheet, net, x, y)` coordinate index & degenerate zero-length wire auditor |
 | [scripts/eda/sch_export_pdf_and_bom.js](./scripts/eda/sch_export_pdf_and_bom.js) | One-shot EasyEDA Pro schematic vector PDF, BOM CSV & Protel 2.0 netlist base64 handover exporter |
 | [scripts/eda/sch_mirror_and_orient_audit.js](./scripts/eda/sch_mirror_and_orient_audit.js) | Read-only live EasyEDA Pro schematic stacked-NetFlag & upside-down 180° IC orientation auditor |
+| [scripts/eda/sch_erc_auto_fix.js](./scripts/eda/sch_erc_auto_fix.js) | Safe EasyEDA Pro live schematic 10-mil grid snapper, zero-length wire cleaner & before/after DRC verifier |
 | [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) | Ready-to-run `lceda-pro invoke` schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
 | [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |
 | [scripts/eda/create_pcb_outline.js](./scripts/eda/create_pcb_outline.js) | Declarative PCB board outline (`layerId = 11`), copper layer count & mounting-hole initializer from `design_spec.json` |

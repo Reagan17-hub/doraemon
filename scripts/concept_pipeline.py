@@ -339,6 +339,15 @@ def main() -> int:
         ],
     ):
         return 1
+    sch_viewer_html = out_dir / "sch_viewer.html"
+    if not record(
+        "8t. Zero-CDN Interactive Multi-Page Schematic Viewer",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_interactive_viewer.py"),
+            "--plans", *[str(p) for p in plan_files], "--spec", str(spec_path), "--out", str(sch_viewer_html),
+        ],
+    ):
+        return 1
 
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -458,6 +467,7 @@ def main() -> int:
             "pogoJigMd": str(pogo_md),
             "powerSeqMd": str(seq_md),
             "powerSeqSvg": str(seq_svg),
+            "schViewerHtml": str(sch_viewer_html),
             "auditCertificateMd": str(audit_cert_md),
             "releaseNotesMd": str(rel_notes_md),
             "platformioIni": str(pio_ini),

@@ -128,8 +128,10 @@ def build_portal(project_dir: Path) -> tuple[str, dict]:
     has_calc = (project_dir / "hw_calculators.html").exists()
     has_rev = (project_dir / "design_review_checklist.html").exists()
     has_3d = (project_dir / "pcb_3d_preview.html").exists()
+    has_schv = (project_dir / "sch_viewer.html").exists()
     ibom_btn = '<a class="nav-link" href="ibom.html" target="_blank">Open Interactive iBOM &#8599;</a>' if has_ibom else ""
     schexp_btn = '<a class="nav-link" href="sch_explorer.html" target="_blank">Open Schematic Explorer &#8599;</a>' if has_schexp else ""
+    schv_btn = '<a class="nav-link" href="sch_viewer.html" target="_blank">Schematic Viewer &#8599;</a>' if has_schv else ""
     calc_btn = '<a class="nav-link" href="hw_calculators.html" target="_blank">EE Calculators &#8599;</a>' if has_calc else ""
     rev_btn = '<a class="nav-link" href="design_review_checklist.html" target="_blank">Design Review &#8599;</a>' if has_rev else ""
     pcb3d_btn = '<a class="nav-link" href="pcb_3d_preview.html" target="_blank">3D PCB Preview &#8599;</a>' if has_3d else ""
@@ -203,6 +205,7 @@ input.search{{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #3
   <button onclick="showTab('firmware',this)">Firmware &amp; 3D CAD ({len(fw_candidates)})</button>
   <button onclick="showTab('reports',this)">Engineering Reports ({len(md_files)})</button>
   {schexp_btn}
+  {schv_btn}
   {ibom_btn}
   {calc_btn}
   {rev_btn}

@@ -10,7 +10,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1–4** | **One-Shot Concept → Full Pre-EDA Pack** | `python "$S/eda_skill.py" pipeline --concept "<one-sentence idea>" --out-dir ./my_board [--online-stock]` |
 | **Phase 1** | Scaffold project workspace & contracts | `python "$S/init_project.py" --out-dir <dir> --name "<Name>" --width-mm 70 --height-mm 50 --layers 4 --max-bom-usd 15` |
 | **Phase 1** | Compile one-sentence idea into `design_spec.json` | `python "$S/concept_to_spec.py" --concept "<one-sentence idea>" --out design_spec.json --markdown` |
-| **Phase 1** | IPC-2221 trace / XTAL / divider / LED / LiPo calc | `python "$S/pcb_calc.py" trace --amps 1.0` & `eda_skill.py batt-calc charger --capacity-mah 1000` |
+| **Phase 1** | Trace/XTAL/LiPo/RC/ADC/Shunt/I2C calculators | `python "$S/eda_skill.py" calc trace --amps 1.0`, `batt-calc charger --capacity-mah 1000`, `analog i2c-pullup --vdd 3.3` |
 | **Phase 1** | JLCPCB 4L 50Ω RF & 90Ω USB impedance calc | `python "$S/eda_skill.py" imp presets` / `imp diff --zdiff 90 --gap-mm 0.15 --stackup JLC3313` |
 | **Phase 2** | Verify power, thermal, crystal & pin-mux | `python "$S/spec_budget_audit.py" --spec design_spec.json` & `python "$S/pinmux_audit.py" --spec design_spec.json --markdown` |
 | **Phase 2** | Live JLC SMT stock, price & search | `python "$S/jlc_stock_check.py" --bom BOM.csv --boards 5 --strict-stock` / `--search "10k 0402" --basic-only` |
@@ -47,6 +47,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 5** | Export Gerber/BOM/PnP/PNG/OrderURL | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/export_fab_bundle.js" --config-var __FAB_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/` |
 | **Phase 5** | **13-Gate Fab Audit + SMT + Dashboard + BringUp** | `python "$S/run_gate.py" --mode fab --spec design_spec.json --lock design_lock.json --snapshot pcb_snapshot.json --net outputs/V1_NET.net --gerber outputs/V1_Gerber.zip --bom outputs/V1_BOM.csv --pnp outputs/V1_PickAndPlace.csv --images outputs/V1_*.png --emit-jlc-dir jlc_smt --write-report outputs/fab_report.md --write-html outputs/dashboard.html --write-bringup outputs/bringup.md` |
 | **Phase 5** | Generate bring-up smoke-test firmware (Py/INO) | `python "$S/eda_skill.py" fw-smoke --spec design_spec.json --out-py bringup_smoke.py --out-ino bringup_smoke.ino` |
+| **Phase 5** | Build unified single-file Hardware Portal | `python "$S/eda_skill.py" portal --project-dir ./my_board --out ./my_board/hardware_portal.html` |
 | **Phase 5** | Pack & verify SHA-256 factory release | `python "$S/release_pack.py" pack --name <slug> --rev 1.0.0 --out release.zip --files ... --dirs jlc_smt` & `release_pack.py verify --archive release.zip` |
 | **ECO E2–E5** | **One-Shot Mode B ECO Plan & Verify** | `python "$S/eda_skill.py" eco-run plan --before-plan P1_v1.json --after-plan P1_v2.json --before-net V1.net --lock design_lock.json --out-dir eco_plan/` & `eco-run verify ...` |
 | **ECO E2** | Blast-radius plan & lock-conflict check | `python "$S/eco_planner.py" plan --net before.net --lock design_lock.json --touch-components ... --add-nets ...` |

@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (51 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (53 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -74,6 +74,7 @@ eda-concept-to-fab/
 │   ├── design_review_score.py           # 5-pillar 0-100 Hardware Readiness & Design-Margin Scorecard
 │   ├── remediation_advisor.py           # Failure/warning-to-action self-healing engine
 │   ├── render_dashboard.py              # Zero-CDN interactive HTML5 + SVG placement dashboard
+│   ├── project_portal.py                # Single-file zero-CDN Interactive Hardware Engineering Portal
 │   ├── spec_budget_audit.py             # Power, LDO thermal Tj, crystal CL & ECO metric delta
 │   ├── pinmux_audit.py                  # MCU pin-mux & bus completeness verifier
 │   ├── sch_layout_planner.py            # Non-overlapping A4/A3 multi-page schematic floorplanner
@@ -85,6 +86,7 @@ eda-concept-to-fab/
 │   ├── sch_doc_gen.py                   # Schematic Power Tree, Block Interconnect Mermaid & review pack gen
 │   ├── pcb_calc.py                      # IPC-2221 trace/via, crystal, divider & LED calculator
 │   ├── battery_power_calc.py            # LiPo duty-cycle runtime & TP4056 safe R_PROG/thermal solver
+│   ├── analog_calc.py                   # RC filter, ADC divider, current shunt & NXP I2C pull-up solver
 │   ├── impedance_calc.py                # JLCPCB 2L/4L 50R RF & 90R USB differential impedance calculator
 │   ├── jlc_stock_check.py               # Concurrent JLC SMT stock/price/search & BOM delta
 │   ├── bom_optimizer.py                 # 1–100 pcs cost curve, feeder-fee & substitute advisor
@@ -180,7 +182,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 52 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 54 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

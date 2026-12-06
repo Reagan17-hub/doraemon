@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""
+project_portal.py - Zero-CDN Single-File Interactive Hardware Engineering Portal (`eda_skill.py portal`).
+
+Scans a generated hardware project directory (`concept_pipeline.py`, `pcb_signoff_pack.py`, or
+`examples/esp32-s3-epaper/`) and compiles a self-contained, tabbed HTML5 workbench (`hardware_portal.html`):
+  - Tab 1 (Overview)   : Board specs, power rails budget, MCU pin-mux table, artifact inventory
+  - Tab 2 (Blueprints) : Inline SVG gallery (schematic previews, PCB floorplan, panelization, Gerber SVG)
+  - Tab 3 (BOM)        : Live searchable BOM table parsed from `pre_eda_bom.csv` / `*BOM*.csv`
+  - Tab 4 (Firmware)   : Copyable `board_pins.h`, `board_pins.py`, `bringup_smoke.py`, `bringup_smoke.ino`
+  - Tab 5 (Reports)    : Embedded Markdown reports (`sch_review_pack.md`, `FAB_SPEC_NOTES.md`, `BOM_RISK_REPORT.md`, etc.)
+
+Usage:
+  python scripts/project_portal.py --project-dir examples/esp32-s3-epaper --out examples/esp32-s3-epaper/hardware_portal.html
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import html
+import io
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from jlc_stock_check import read_text_auto  # noqa: E402
+
+
+def _find_first(root: Path, patterns: list[str]) -> Path | None:
+    for pat in patterns:
+        hits = sorted(root.glob(pat))
+        if hits:
+            return hits[0]
+    return None
+
+
+def _load_bom_table(root: Path) -> tuple[str, list[dict]]:
+    bom_p = _find_first(root, ["pre_eda_bom.csv", "*BOM*.csv", "jlc_smt/JLC_BOM.csv", "outputs/*BOM*.csv"])
+    if not bom_p:
+        return "", []
+    text = read_text_auto(bom_p)
+    sample = text[:2048]
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters="\t,;")
+    except csv.Error:
+        dialect = csv.excel
+    rows = list(csv.DictReader(io.StringIO(text), dialect=dialect))
+    return bom_p.relative_to(root).as_posix(), rows
+
+
+def build_portal(project_dir: Path) -> tuple[str, dict]:
+    spec_p = _find_first(project_dir, ["design_spec.json"])
+    spec = json.loads(spec_p.read_text(encoding="utf-8-sig")) if spec_p else {}
+
+    proj = spec.get("project") or {}
+    mech = spec.get("mechanical_and_stackup") or {}
+    title = proj.get("friendly_name") or project_dir.name
+    concept = proj.get("concept_summary") or ""
+    board_w = mech.get("width_mm", "-")
+    board_h = mech.get("height_mm", "-")
+    layers = mech.get("copper_layers", "-")
+
+    # 1. Discover SVGs
+    svg_files = sorted(
+        p for p in project_dir.rglob("*.svg")
+        if p.is_file() and p.stat().st_size < 1_500_000
+    )
+    svg_cards = []
+    for sp in svg_files:
+        rel = sp.relative_to(project_dir).as_posix()
+        raw_svg = sp.read_text(encoding="utf-8", errors="replace")
+        svg_cards.append(
+            f'<div class="card"><h3>{html.escape(rel)}</h3><div class="svg-wrap">{raw_svg}</div></div>'
+        )
+
+    # 2. Power rails & pinmux tables
+    rail_rows = []
+    for r in ((spec.get("power_budget") or {}).get("rails") or []):
+        rail_rows.append(
+            f"<tr><td><b>{html.escape(str(r.get('net','')))}</b></td>"
+            f"<td>{r.get('voltage_v','-')} V</td>"
+            f"<td>{r.get('typical_ma','-')} / {r.get('peak_ma','-')} mA</td>"
+            f"<td>{html.escape(str(r.get('regulator_type','')))}</td>"
+            f"<td>{html.escape(str(r.get('regulator','')))}</td></tr>"
+        )
+
+    pin_rows = []
+    for p in ((spec.get("pin_allocation") or {}).get("pins") or []):
+        pin_rows.append(
+            f"<tr><td><code>{html.escape(str(p.get('mcu_pin','')))}</code></td>"
+            f"<td><b>{html.escape(str(p.get('net','')))}</b></td>"
+            f"<td>{html.escape(str(p.get('bus','')))}</td>"
+            f"<td>{html.escape(str(p.get('role','')))}</td>"
+            f"<td>{html.escape(str(p.get('pull','')))}</td></tr>"
+        )
+
+    # 3. BOM Table
+    bom_rel, bom_rows = _load_bom_table(project_dir)
+    bom_headers = list(bom_rows[0].keys()) if bom_rows else []
+    bom_th = "".join(f"<th>{html.escape(str(k))}</th>" for k in bom_headers)
+    bom_tr = []
+    for row in bom_rows:
+        search_txt = " ".join(str(v) for v in row.values()).upper()
+        tds = "".join(f"<td>{html.escape(str(row.get(k, '')))}</td>" for k in bom_headers)
+        bom_tr.append(f'<tr class="bom-row" data-s="{html.escape(search_txt)}">{tds}</tr>')
+
+    # 4. Firmware files
+    fw_candidates = []
+    for pat in ("board_pins.h", "board_pins.py", "bringup_smoke.py", "bringup_smoke.ino",
+                "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino"):
+        fp = project_dir / pat
+        if fp.exists() and fp.is_file():
+            fw_candidates.append(fp)
+    fw_blocks = []
+    for fp in fw_candidates:
+        rel = fp.relative_to(project_dir).as_posix()
+        code = html.escape(fp.read_text(encoding="utf-8", errors="replace"))
+        fw_blocks.append(f'<div class="card"><h3>{html.escape(rel)}</h3><pre><code>{code}</code></pre></div>')
+
+    # 5. Markdown reports & sibling artifact links
+    md_files = sorted(p for p in project_dir.glob("*.md") if p.is_file())
+    md_blocks = []
+    for mp in md_files:
+        txt = html.escape(mp.read_text(encoding="utf-8", errors="replace"))
+        md_blocks.append(f'<div class="card"><h3>{html.escape(mp.name)}</h3><pre class="doc">{txt}</pre></div>')
+
+    stats = {
+        "project": title,
+        "svgCount": len(svg_files),
+        "bomRowCount": len(bom_rows),
+        "firmwareFileCount": len(fw_candidates),
+        "reportCount": len(md_files),
+    }
+
+    page = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>Hardware Portal — {html.escape(title)}</title>
+<style>
+*{{box-sizing:border-box}}
+body{{margin:0;background:#0b1120;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif}}
+header{{padding:18px 24px;background:#111827;border-bottom:1px solid #1f2937;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}}
+h1{{margin:0;font-size:20px;color:#f8fafc}}
+.sub{{font-size:13px;color:#94a3b8;margin-top:4px}}
+.kpis{{display:flex;gap:10px;flex-wrap:wrap}}
+.kpi{{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:8px 12px;font-size:12px}}
+.kpi b{{color:#38bdf8;font-size:14px;display:block}}
+nav{{display:flex;gap:6px;padding:10px 24px;background:#0f172a;border-bottom:1px solid #1e293b;flex-wrap:wrap}}
+nav button{{background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:7px 14px;cursor:pointer;font-size:13px;font-weight:600}}
+nav button.active{{background:#2563eb;border-color:#3b82f6;color:#fff}}
+section.tab{{display:none;padding:20px 24px}}
+section.tab.active{{display:block}}
+.grid2{{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}}
+.card{{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:16px;margin-bottom:16px}}
+.card h3{{margin:0 0 10px;font-size:15px;color:#93c5fd}}
+.svg-wrap svg{{width:100%;height:auto;max-height:520px;border-radius:6px;border:1px solid #334155}}
+table{{width:100%;border-collapse:collapse;font-size:13px}}
+th,td{{padding:7px 10px;border-bottom:1px solid #1e293b;text-align:left}}
+th{{background:#0f172a;color:#94a3b8}}
+pre{{background:#090d16;border:1px solid #1e293b;border-radius:6px;padding:12px;overflow:auto;max-height:420px;font-size:12px;line-height:1.45;color:#e2e8f0}}
+pre.doc{{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace}}
+input.search{{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;margin-bottom:12px}}
+</style></head><body>
+<header>
+  <div>
+    <h1>{html.escape(title)} — Hardware Engineering Portal</h1>
+    <div class="sub">{html.escape(concept)}</div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><b>{board_w} × {board_h} mm</b>{layers}-Layer PCB</div>
+    <div class="kpi"><b>{len(bom_rows)}</b>BOM SKUs</div>
+    <div class="kpi"><b>{len(svg_files)}</b>SVG Blueprints</div>
+    <div class="kpi"><b>{len(fw_candidates)}</b>Firmware Files</div>
+    <div class="kpi"><b>{len(md_files)}</b>Reports</div>
+  </div>
+</header>
+<nav>
+  <button class="active" onclick="showTab('overview',this)">Overview &amp; Pin-Mux</button>
+  <button onclick="showTab('blueprints',this)">Visual Blueprints ({len(svg_files)})</button>
+  <button onclick="showTab('bom',this)">BOM ({len(bom_rows)})</button>
+  <button onclick="showTab('firmware',this)">Firmware &amp; Bring-Up ({len(fw_candidates)})</button>
+  <button onclick="showTab('reports',this)">Engineering Reports ({len(md_files)})</button>
+</nav>
+<section id="tab-overview" class="tab active">
+  <div class="grid2">
+    <div class="card"><h3>Power Tree &amp; Rails</h3>
+      <table><thead><tr><th>Net</th><th>Voltage</th><th>Typ / Peak</th><th>Type</th><th>Regulator</th></tr></thead>
+      <tbody>{''.join(rail_rows) or '<tr><td colspan="5">No design_spec.json rails found</td></tr>'}</tbody></table>
+    </div>
+    <div class="card"><h3>MCU Pin Allocation ({html.escape(str((spec.get('pin_allocation') or {}).get('mcu','')))})</h3>
+      <table><thead><tr><th>Pin</th><th>Net</th><th>Bus</th><th>Role</th><th>Pull</th></tr></thead>
+      <tbody>{''.join(pin_rows) or '<tr><td colspan="5">No pin allocation found</td></tr>'}</tbody></table>
+    </div>
+  </div>
+</section>
+<section id="tab-blueprints" class="tab">
+  {''.join(svg_cards) or '<div class="card">No SVG blueprints found in project directory.</div>'}
+</section>
+<section id="tab-bom" class="tab">
+  <div class="card">
+    <h3>Bill of Materials ({html.escape(bom_rel or 'Not Found')})</h3>
+    <input class="search" type="text" placeholder="Filter by designator, LCSC, value..." oninput="filterBom(this.value)"/>
+    <table><thead><tr>{bom_th}</tr></thead><tbody>{''.join(bom_tr) or '<tr><td>No BOM CSV found</td></tr>'}</tbody></table>
+  </div>
+</section>
+<section id="tab-firmware" class="tab">
+  {''.join(fw_blocks) or '<div class="card">No firmware headers or smoke tests found.</div>'}
+</section>
+<section id="tab-reports" class="tab">
+  {''.join(md_blocks) or '<div class="card">No Markdown reports found.</div>'}
+</section>
+<script>
+function showTab(id, btn){{
+  document.querySelectorAll('section.tab').forEach(function(s){{s.classList.remove('active');}});
+  document.querySelectorAll('nav button').forEach(function(b){{b.classList.remove('active');}});
+  var t=document.getElementById('tab-'+id); if(t) t.classList.add('active');
+  if(btn) btn.classList.add('active');
+}}
+function filterBom(q){{
+  q=(q||'').trim().toUpperCase();
+  document.querySelectorAll('.bom-row').forEach(function(r){{
+    r.style.display=(!q || r.dataset.s.indexOf(q)>=0)?'':'none';
+  }});
+}}
+</script>
+</body></html>
+"""
+    return page, stats
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Compile a single-file zero-CDN Interactive Hardware Engineering Portal")
+    ap.add_argument("--project-dir", type=Path, required=True, help="Hardware project directory to index")
+    ap.add_argument("--out", type=Path, required=True, help="Output hardware_portal.html path")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args()
+
+    html_text, stats = build_portal(args.project_dir.resolve())
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(html_text, encoding="utf-8")
+
+    if args.json:
+        print(json.dumps({"ok": True, "outHtml": str(args.out), **stats}, ensure_ascii=False, indent=2))
+    else:
+        print(
+            f"Hardware Portal built ({stats['project']}): {stats['svgCount']} SVGs, {stats['bomRowCount']} BOM SKUs, "
+            f"{stats['firmwareFileCount']} firmware files, {stats['reportCount']} reports -> {args.out}"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

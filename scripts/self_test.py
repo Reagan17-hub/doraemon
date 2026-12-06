@@ -949,8 +949,10 @@ def run_offline_suite(tmp: Path) -> None:
     )
     for rel in (
         "design_spec.json", "sch_net_index.md", "sch_review_pack.md", "pre_eda_bom.csv",
-        "pcb_placement_plan.json", "pcb_plan_preview.svg", "PIPELINE_SUMMARY.md",
-        "firmware/board_pins.h", "firmware/board_pins.py", "sch_plans/P1_plan.json", "sch_plans/P1_preview.svg",
+        "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
+        "hardware_portal.html", "PIPELINE_SUMMARY.md",
+        "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino",
+        "sch_plans/P1_plan.json", "sch_plans/P1_preview.svg",
     ):
         assert (pipe_dir / rel).exists(), f"Pipeline missing expected artifact: {rel}"
 
@@ -1281,6 +1283,23 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "battery_power_calc.py"), "charger", "--capacity-mah", "2000", "--max-c-rate", "0.5", "--rth-ja", "150"],
         1,
     )
+
+    # 9n. analog_calc.py (rc-filter, adc-sense PASS/FAIL, shunt, i2c-pullup PASS/FAIL) & project_portal.py
+    run_cmd("analog_calc.py rc-filter PASS (1kHz, 100nF)", [sys.executable, str(SCRIPTS_DIR / "analog_calc.py"), "rc-filter", "--fc-hz", "1000", "--cap-nf", "100"], 0)
+    run_cmd("analog_calc.py adc-sense PASS (4.2V LiPo -> 3.0V ADC)", [sys.executable, str(SCRIPTS_DIR / "analog_calc.py"), "adc-sense", "--vin-max", "4.2", "--vadc-max", "3.0"], 0)
+    run_cmd("analog_calc.py adc-sense FAIL (Vout > Vref clipping)", [sys.executable, str(SCRIPTS_DIR / "analog_calc.py"), "adc-sense", "--vin-max", "12.0", "--vadc-max", "4.0", "--vref", "3.3"], 1)
+    run_cmd("analog_calc.py shunt PASS (2A, 100mV -> 50mOhm)", [sys.executable, str(SCRIPTS_DIR / "analog_calc.py"), "shunt", "--imax-a", "2.0", "--vdrop-mv", "100"], 0)
+    run_cmd("analog_calc.py i2c-pullup PASS (3.3V, 400kHz, 80pF)", [sys.executable, str(SCRIPTS_DIR / "analog_calc.py"), "i2c-pullup", "--vdd", "3.3", "--speed-khz", "400", "--cb-pf", "80"], 0)
+    run_cmd("analog_calc.py i2c-pullup FAIL (excessive 500pF @ 1MHz)", [sys.executable, str(SCRIPTS_DIR / "analog_calc.py"), "i2c-pullup", "--vdd", "3.3", "--speed-khz", "1000", "--cb-pf", "500"], 1)
+
+    portal_out = tmp / "test_portal.html"
+    run_cmd(
+        "project_portal.py PASS (compiles examples/esp32-s3-epaper interactive portal)",
+        [sys.executable, str(SCRIPTS_DIR / "project_portal.py"), "--project-dir", str(SKILL_DIR / "examples" / "esp32-s3-epaper"), "--out", str(portal_out)],
+        0,
+    )
+    ptxt = portal_out.read_text(encoding="utf-8")
+    assert "Hardware Engineering Portal" in ptxt and "filterBom" in ptxt and "SoftI2C" in ptxt
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

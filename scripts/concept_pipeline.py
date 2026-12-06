@@ -162,12 +162,34 @@ def main() -> int:
     ):
         return 1
 
-    # Stage 8: Synced Firmware Pin Headers
+    # Stage 8: Synced Firmware Pin Headers & Bring-Up Smoke Tests
     board_h = fw_dir / "board_pins.h"
     board_py = fw_dir / "board_pins.py"
     if not record(
-        "8. Firmware Pin Headers (C & MicroPython)",
+        "8a. Firmware Pin Headers (C & MicroPython)",
         [sys.executable, str(SCRIPTS_DIR / "gen_board_header.py"), "--spec", str(spec_path), "--out-c", str(board_h), "--out-py", str(board_py)],
+    ):
+        return 1
+
+    smoke_py = fw_dir / "bringup_smoke.py"
+    smoke_ino = fw_dir / "bringup_smoke.ino"
+    if not record(
+        "8b. Bring-Up Smoke-Test Firmware (Py & INO)",
+        [sys.executable, str(SCRIPTS_DIR / "bringup_fw_gen.py"), "--spec", str(spec_path), "--out-py", str(smoke_py), "--out-ino", str(smoke_ino)],
+    ):
+        return 1
+
+    # Stage 8c: Mechanical CAD DXF & Factory Fabrication Spec Notes
+    board_dxf = out_dir / "board_mech.dxf"
+    fab_notes_md = out_dir / "FAB_SPEC_NOTES.md"
+    if not record(
+        "8c. AutoCAD R12 Mechanical DXF",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_dxf_export.py"), "--spec", str(spec_path), "--placement", str(pcb_plan_json), "--out", str(board_dxf)],
+    ):
+        return 1
+    if not record(
+        "8d. Factory Fabrication Spec Notes",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_fab_rules.py"), "fab-notes", "--spec", str(spec_path), "--out", str(fab_notes_md)],
     ):
         return 1
 
@@ -187,12 +209,13 @@ def main() -> int:
         "",
         "## Generated Artifacts",
         "",
+        "- `hardware_portal.html` — Single-file zero-CDN interactive hardware engineering portal",
         "- `design_spec.json` — Verified power/thermal/crystal/pin-mux specification",
         "- `sch_plans/*_plan.json` & `*_preview.svg` — Linted declarative schematic blueprints + visual previews",
         "- `sch_net_index.md` & `sch_review_pack.md` — Cross-sheet net index, Power Tree & Block Mermaid diagrams, Peer-Review Checklist",
         "- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification",
-        "- `pcb_placement_plan.json` & `pcb_plan_preview.svg` — Zero-collision 2D PCB placement plan",
-        "- `firmware/board_pins.h` & `firmware/board_pins.py` — Synced C/C++ and MicroPython pin headers",
+        "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Zero-collision PCB plan, CAD DXF & fab spec",
+        "- `firmware/board_pins.h`, `board_pins.py`, `bringup_smoke.py` & `bringup_smoke.ino` — Synced pin headers & bring-up self-tests",
         "",
         "## Next Step: Execute in EasyEDA Pro (`lceda-pro`)",
         "",
@@ -209,7 +232,7 @@ def main() -> int:
         "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/create_pcb_outline.js --config-var __BOARD_SPEC__ --config-file design_spec.json",
         "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/apply_pcb_placement.js --config-var __PCB_PLACE__ --config-file pcb_placement_plan.json",
         "# 4. Finalize 4-layer planes, audit rules & export full manufacturing bundle",
-        "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_4layer_finalize.js",
+        "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_autoroute_clean.js",
         "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/audit_pcb_rules.js",
         "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/export_fab_bundle.js --unpack-to outputs/",
         "```",
@@ -218,6 +241,14 @@ def main() -> int:
     summary_md = out_dir / "PIPELINE_SUMMARY.md"
     summary_md.write_text("\n".join(summary_lines), encoding="utf-8")
 
+    # Stage 10: Compile Single-File Interactive Hardware Engineering Portal
+    portal_html = out_dir / "hardware_portal.html"
+    if not record(
+        "10. Interactive Hardware Engineering Portal",
+        [sys.executable, str(SCRIPTS_DIR / "project_portal.py"), "--project-dir", str(out_dir), "--out", str(portal_html)],
+    ):
+        return 1
+
     result = {
         "ok": True,
         "project": proj_name,
@@ -225,14 +256,19 @@ def main() -> int:
         "stagesPassed": len(stages),
         "schematicSheets": [str(p) for p in plan_files],
         "artifacts": {
+            "portalHtml": str(portal_html),
             "spec": str(spec_path),
             "netIndex": str(net_index_md),
             "reviewPack": str(rev_pack_md),
             "preBom": str(pre_bom_csv),
             "pcbPlan": str(pcb_plan_json),
             "pcbSvg": str(pcb_svg),
+            "mechDxf": str(board_dxf),
+            "fabNotesMd": str(fab_notes_md),
             "boardH": str(board_h),
             "boardPy": str(board_py),
+            "smokePy": str(smoke_py),
+            "smokeIno": str(smoke_ino),
             "summaryMd": str(summary_md),
         },
         "stages": stages,

@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v3.0.0] - 2026-12-06
+### Added
+- `scripts/project_portal.py` (`eda_skill.py portal`): Single-file, zero-CDN Interactive Hardware Engineering Portal (`hardware_portal.html`) aggregating power rails, MCU pin-mux, inline SVG blueprints, searchable BOM, copyable firmware headers & bring-up smoke tests, and all Markdown engineering reports in one tabbed browser workbench.
+- `scripts/analog_calc.py` (`eda_skill.py analog`): Everyday embedded analog circuit solver covering `rc-filter` (`fc`/`tau`/E24), `adc-sense` battery/rail voltage dividers, `shunt` current-sense resistor & INA gain sizing, and NXP UM10204 `i2c-pullup` bounds.
+- Upgraded `scripts/concept_pipeline.py` to a 10-stage full-stack Pre-EDA compiler now automatically emitting `board_mech.dxf`, `FAB_SPEC_NOTES.md`, `firmware/bringup_smoke.py`/`.ino`, and `hardware_portal.html` in a single command; refreshed `examples/esp32-s3-epaper/hardware_portal.html`.
+
 ## [v2.9.0] - 2026-12-06
 ### Added
 - `scripts/eco_pipeline.py` (`eda_skill.py eco-run`): One-shot Mode B ECO orchestrator with `plan` (compiles `sch_eco.json`, enforces lock conflict exit 2, emits `pcb_unlock.json`, finds freezone slots, writes `ECO_EXECUTION_PLAN.md`) and `verify` (runs UID guard, netlist diff, lock diff guard, visual PCB displacement diff, Gerber visual diff, budget delta & `ECO_SIGNOFF_REPORT.md`).

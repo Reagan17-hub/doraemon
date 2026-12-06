@@ -193,6 +193,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/adc_sensor_calc.py](./scripts/adc_sensor_calc.py) | SAR ADC sample-and-hold `< 0.5 LSB` RC settling solver (`acq`) & NTC thermistor Beta divider sensitivity auditor (`ntc`) |
 | [scripts/uart_spi_timing_calc.py](./scripts/uart_spi_timing_calc.py) | UART BRG divider + clock ppm framing-error (`<= 2%`) & SPI MISO round-trip/isolator setup-margin timing auditor |
 | [scripts/led_driver_calc.py](./scripts/led_driver_calc.py) | LED series headroom + E24 resistor wattage solver (`string`) & WS2812B/SK6812 array current + 3.3V→5V DIN logic-threshold auditor (`rgb`) |
+| [scripts/pcb_creepage_calc.py](./scripts/pcb_creepage_calc.py) | IPC-2221B Table 6-1 clearance & IEC 60664-1 creepage (PD1–PD3, CTI I–IIIb, Basic/Reinforced) + routed PCB air-slot auditor |
+| [scripts/battery_bms_calc.py](./scripts/battery_bms_calc.py) | Multi-cell Li-Ion/LiFePO4 pack sizing (1S–6S), C-rate stress, passive balancing bleed resistor thermal & JEITA sub-zero/UN38.3 auditor |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

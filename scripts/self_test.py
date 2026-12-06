@@ -2430,6 +2430,33 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zt. v6.2: pcb_creepage_calc.py (HV clearance/creepage PASS/FAIL) & battery_bms_calc.py (multi-cell BMS PASS/FAIL)
+    run_cmd(
+        "pcb_creepage_calc.py PASS (230Vrms reinforced insulation with 6.0mm clear / 6.5mm creep)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_creepage_calc.py"), "--vrms", "230", "--insulation", "reinforced", "--actual-clear-mm", "6.0", "--actual-creep-mm", "6.5"],
+        0,
+    )
+    run_cmd(
+        "pcb_creepage_calc.py FAIL (230Vrms reinforced insulation with only 2.0mm spacing)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_creepage_calc.py"), "--vrms", "230", "--insulation", "reinforced", "--actual-clear-mm", "2.0", "--actual-creep-mm", "2.0"],
+        1,
+    )
+    run_cmd(
+        "battery_bms_calc.py PASS (3S2P 2500mAh Li-Ion, 8A peak, 56 Ohm 0.5W bleed resistor)",
+        [sys.executable, str(SCRIPTS_DIR / "battery_bms_calc.py"), "--chem", "li-ion", "--series", "3", "--parallel", "2", "--cell-mah", "2500", "--iload-peak-a", "8", "--r-bal-ohm", "56", "--r-bal-watt", "0.5"],
+        0,
+    )
+    run_cmd(
+        "battery_bms_calc.py FAIL (0.1W 0603 bleed resistor burns on 20 Ohm 4.2V balancing)",
+        [sys.executable, str(SCRIPTS_DIR / "battery_bms_calc.py"), "--chem", "li-ion", "--series", "3", "--iload-peak-a", "2", "--r-bal-ohm", "20", "--r-bal-watt", "0.1"],
+        1,
+    )
+    run_cmd(
+        "battery_bms_calc.py FAIL (sub-zero -5C charging triggers lithium-plating block)",
+        [sys.executable, str(SCRIPTS_DIR / "battery_bms_calc.py"), "--chem", "lifepo4", "--series", "4", "--iload-peak-a", "3", "--r-bal-ohm", "56", "--charge-temp-min-c", "-5"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

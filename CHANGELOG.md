@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v6.2.0] - 2026-12-06
+### Added
+- `scripts/pcb_creepage_calc.py` (`eda_skill.py creepage`): IPC-2221B Table 6-1 clearance & IEC 60664-1 creepage distance auditor across Pollution Degrees (PD1–PD3), CTI groups (I–IIIb), and Basic/Reinforced insulation with JLCPCB routed air-slot sizing.
+- `scripts/battery_bms_calc.py` (`eda_skill.py bms-calc`): Multi-cell (1S–6S) Li-Ion/LiFePO4 pack voltage/energy (UN38.3 > 100 Wh), C-rate stress, passive balancing bleed resistor thermal dissipation, and JEITA sub-zero charging safety auditor (**111 Python tools / 110 CLI subcommands / 37 JS scripts**).
+
 ## [v6.1.0] - 2026-12-06
 ### Added
 - `scripts/fab_package_audit.py` (`eda_skill.py fab-audit`): Final factory handover folder pre-upload self-check gate verifying 2L/4L Gerber ZIP layer completeness, rejecting zero-byte/corrupt files, checking BOM/CPL required headers, and validating `RELEASE_MANIFEST.json` SHA-256 checksums (`FAB_PACKAGE_AUDIT.md`).

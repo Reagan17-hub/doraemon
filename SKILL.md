@@ -144,6 +144,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/remediation_advisor.py](./scripts/remediation_advisor.py) | Deterministic failure/warning-to-action advisor mapping all 13 gates to concrete CLI/API fixes |
 | [scripts/render_dashboard.py](./scripts/render_dashboard.py) | Renders single-file interactive HTML5 review dashboard with Top/Bottom SVG PCB component placement map |
 | [scripts/project_portal.py](./scripts/project_portal.py) | Compiles a single-file zero-CDN Interactive Hardware Engineering Portal (`hardware_portal.html`) uniting specs, SVGs, BOM, firmware & reports |
+| [scripts/review_checklist_gen.py](./scripts/review_checklist_gen.py) | Generates a board-tailored zero-CDN Interactive Pre-Tapeout Design Review app (`design_review_checklist.html`) with signed Markdown export |
 | [scripts/spec_budget_audit.py](./scripts/spec_budget_audit.py) | Power tree, LDO thermal `T_j`, crystal `C_L`, 5V-tolerance, area/density, and ECO key-metric delta verifier |
 | [scripts/spec_compare.py](./scripts/spec_compare.py) | Side-by-side hardware architecture & revision trade-off comparator (`SPEC_COMPARE.md`: area, power, Tj, 5–500pcs COGS, MTBF) |
 | [scripts/pinmux_audit.py](./scripts/pinmux_audit.py) | MCU pin-mux duplicate-pin conflict, 5V-tolerance, bus completeness & Markdown pinout generator |
@@ -211,6 +212,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/battery_power_calc.py](./scripts/battery_power_calc.py) | Portable IoT 1S LiPo duty-cycle runtime calculator (with LDO `I_q` trap check) & TP4056 `R_PROG`/thermal solver |
 | [scripts/analog_calc.py](./scripts/analog_calc.py) | Everyday embedded analog calculator (`rc-filter`, `adc-sense` divider, current `shunt` + INA gain, NXP `i2c-pullup`) |
 | [scripts/opamp_filter_calc.py](./scripts/opamp_filter_calc.py) | Op-Amp E24 gain/GBWP (`non-inv`, `inv`) & Zener over-voltage clamp (`zener-clamp`) wattage/package solver |
+| [scripts/mosfet_calc.py](./scripts/mosfet_calc.py) | MOSFET hot conduction & PWM switching thermal loss, MCU GPIO peak gate-current & logic-level `V_gs` headroom solver |
 | [scripts/dcdc_calc.py](./scripts/dcdc_calc.py) | Switching Buck & Boost DC-DC power-stage solver (E6 inductor `L`, `I_peak`/`I_sat`, MLCC DC-bias derated `C_out`, Schottky sizing) |
 | [scripts/rf_hs_calc.py](./scripts/rf_hs_calc.py) | RF antenna wavelength/keepout/EMI via pitch, high-speed trace timing/critical-length & Friis wireless link-budget calculator |
 | [scripts/thermal_enclosure_calc.py](./scripts/thermal_enclosure_calc.py) | System-level enclosure steady-state temperature rise (`plastic`/`aluminum`, sealed/vented) & heatsink `R_th_sa` sizing solver |

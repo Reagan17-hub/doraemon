@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (84 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (86 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -75,6 +75,7 @@ eda-concept-to-fab/
 │   ├── remediation_advisor.py           # Failure/warning-to-action self-healing engine
 │   ├── render_dashboard.py              # Zero-CDN interactive HTML5 + SVG placement dashboard
 │   ├── project_portal.py                # Single-file zero-CDN Interactive Hardware Engineering Portal
+│   ├── review_checklist_gen.py          # Board-tailored Interactive Pre-Tapeout Design Review app + Markdown sign-off
 │   ├── spec_budget_audit.py             # Power, LDO thermal Tj, crystal CL & ECO metric delta
 │   ├── spec_compare.py                  # Side-by-side hardware architecture & revision trade-off matrix comparator
 │   ├── power_tree_audit.py              # Hierarchical power-rail DAG, cascaded current, dropout & SVG diagram
@@ -104,6 +105,7 @@ eda-concept-to-fab/
 │   ├── battery_power_calc.py            # LiPo duty-cycle runtime & TP4056 safe R_PROG/thermal solver
 │   ├── analog_calc.py                   # RC filter, ADC divider, current shunt & NXP I2C pull-up solver
 │   ├── opamp_filter_calc.py             # Op-Amp E24 gain/GBWP & Zener over-voltage clamp solver
+│   ├── mosfet_calc.py                   # MOSFET conduction/PWM switching thermal loss & MCU gate-drive solver
 │   ├── dcdc_calc.py                     # Switching Buck & Boost DC-DC inductor, Isat & MLCC power-stage solver
 │   ├── rf_hs_calc.py                    # RF antenna keepout/pitch, high-speed timing & Friis link-budget solver
 │   ├── thermal_enclosure_calc.py        # System enclosure steady-state temperature rise & heatsink R_th_sa solver
@@ -221,7 +223,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 85 Python tools use Python 3.10+ stdlib only (plus 31 ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 87 Python tools use Python 3.10+ stdlib only (plus 31 ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

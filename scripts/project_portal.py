@@ -126,9 +126,11 @@ def build_portal(project_dir: Path) -> tuple[str, dict]:
     has_ibom = (project_dir / "ibom.html").exists()
     has_schexp = (project_dir / "sch_explorer.html").exists()
     has_calc = (project_dir / "hw_calculators.html").exists()
+    has_rev = (project_dir / "design_review_checklist.html").exists()
     ibom_btn = '<a class="nav-link" href="ibom.html" target="_blank">Open Interactive iBOM &#8599;</a>' if has_ibom else ""
     schexp_btn = '<a class="nav-link" href="sch_explorer.html" target="_blank">Open Schematic Explorer &#8599;</a>' if has_schexp else ""
     calc_btn = '<a class="nav-link" href="hw_calculators.html" target="_blank">EE Calculators &#8599;</a>' if has_calc else ""
+    rev_btn = '<a class="nav-link" href="design_review_checklist.html" target="_blank">Design Review &#8599;</a>' if has_rev else ""
 
     # 5. Markdown reports & sibling artifact links
     md_files = sorted(p for p in project_dir.glob("*.md") if p.is_file())
@@ -201,6 +203,7 @@ input.search{{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #3
   {schexp_btn}
   {ibom_btn}
   {calc_btn}
+  {rev_btn}
   <button onclick="window.print()">Print / PDF</button>
 </nav>
 <section id="tab-overview" class="tab active">

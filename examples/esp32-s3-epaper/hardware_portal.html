@@ -42,7 +42,7 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
     <div class="kpi"><b>21</b>BOM SKUs</div>
     <div class="kpi"><b>6</b>SVG Blueprints</div>
     <div class="kpi"><b>7</b>Firmware Files</div>
-    <div class="kpi"><b>16</b>Reports</div>
+    <div class="kpi"><b>17</b>Reports</div>
   </div>
 </header>
 <nav>
@@ -50,10 +50,11 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
   <button onclick="showTab('blueprints',this)">Visual Blueprints (6)</button>
   <button onclick="showTab('bom',this)">BOM (21)</button>
   <button onclick="showTab('firmware',this)">Firmware &amp; 3D CAD (7)</button>
-  <button onclick="showTab('reports',this)">Engineering Reports (16)</button>
+  <button onclick="showTab('reports',this)">Engineering Reports (17)</button>
   <a class="nav-link" href="sch_explorer.html" target="_blank">Open Schematic Explorer &#8599;</a>
   <a class="nav-link" href="ibom.html" target="_blank">Open Interactive iBOM &#8599;</a>
   <a class="nav-link" href="hw_calculators.html" target="_blank">EE Calculators &#8599;</a>
+  <a class="nav-link" href="design_review_checklist.html" target="_blank">Design Review &#8599;</a>
   <button onclick="window.print()">Print / PDF</button>
 </nav>
 <section id="tab-overview" class="tab active">
@@ -569,6 +570,19 @@ T15,4-Thermal,10-Min Peak Load Thermal Soak (PSU I_lim = 550 mA),20,70,degC,,,&q
 | `T13` | 4-Functional | Subsystem Smoke Test: Buzzer &amp; Driver (Passive Buzzer + NMOS + 1N4148WS) | PASS | PASS | bool | _____ | [ ] | Include antiparallel flyback diode (1N4148WS C2128) and 10k gate pulldown. |
 | `T14` | 4-Functional | Subsystem Smoke Test: LiPo Charger &amp; Power-Path (TP4056-42-ESOP8 + SS34 + P-MOSFET) | PASS | PASS | bool | _____ | [ ] | TP4056 (C16581) + P-MOSFET &amp; SS34 (C8678) USB power-path so load never blocks charge termination. |
 | `T15` | 4-Thermal | 10-Min Peak Load Thermal Soak (PSU I_lim = 550 mA) | 20 | 70 | degC | _____ | [ ] | Verify no regulator, charger, or inductor exceeds 70 C case temp at 25 C ambient. |
+</pre></div><div class="card"><h3>BUS_ADDRESS_MAP.md</h3><pre class="doc"># I2C 7-Bit Address Map &amp; Serial Bus Allocation Audit
+
+- **Audit Status**: **PASS** (I2C Devices: `1`, Collisions: `0`, SPI Buses: `1`)
+
+## I2C Address Map (Firmware-Ready)
+
+| Bus | Device | 7-Bit Addr | 8-Bit Write | 8-Bit Read | Alternate Addrs | Strapping Note |
+| --- | --- | :---: | :---: | :---: | --- | --- |
+| `I2C1` | **SHT30** (SHT30 Temp/Hum) | `0x44` | `0x88` | `0x89` | 0x45 | Pull ADDR pin HIGH for 0x45 |
+
+## SPI Bus Summary
+
+- **`SPI1`**: 4 pins (CS, MISO, MOSI, SCK), CS lines=1
 </pre></div><div class="card"><h3>COMPLIANCE_PRECHECK.md</h3><pre class="doc"># Regulatory, Environmental &amp; Shipping Compliance Pre-Check — ESP32-S3 E-Paper Desk Widget
 
 - **Pre-Check Status**: **PASS** (Passed: 3/4, Advisories/Warnings: 1, Blockers: 0)

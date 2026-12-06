@@ -306,6 +306,12 @@ def main() -> int:
         [sys.executable, str(SCRIPTS_DIR / "bus_addr_audit.py"), "--spec", str(spec_path), "--out-md", str(bus_map_md)],
     ):
         return 1
+    review_ui_html = out_dir / "design_review_checklist.html"
+    if not record(
+        "8p. Tailored Interactive Pre-Tapeout Design Review UI",
+        [sys.executable, str(SCRIPTS_DIR / "review_checklist_gen.py"), "--spec", str(spec_path), "--out", str(review_ui_html)],
+    ):
+        return 1
 
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -419,6 +425,7 @@ def main() -> int:
             "complianceMd": str(comp_md),
             "calculatorsHtml": str(calc_html),
             "busAddressMapMd": str(bus_map_md),
+            "reviewChecklistHtml": str(review_ui_html),
             "auditCertificateMd": str(audit_cert_md),
             "releaseNotesMd": str(rel_notes_md),
             "platformioIni": str(pio_ini),

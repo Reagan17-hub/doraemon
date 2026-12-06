@@ -952,7 +952,7 @@ def run_offline_suite(tmp: Path) -> None:
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
-        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md",
+        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html",
         "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md",
         "hardware_portal.html", "PIPELINE_SUMMARY.md",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
@@ -1874,6 +1874,20 @@ def run_offline_suite(tmp: Path) -> None:
     )
     cmp_txt = cmp_md.read_text(encoding="utf-8")
     assert "ESP32-S3" in cmp_txt and "STM32" in cmp_txt and "Turnkey COGS (50 pcs)" in cmp_txt
+
+    # 9zd. v4.6: mosfet_calc.py (PASS + non-logic-level Vth FAIL + thermal runaway FAIL) & review_checklist_gen.py
+    run_cmd("mosfet_calc.py PASS (AO3400A 12V 2.5A 30mOhm @ 3.3V GPIO, 20kHz)", [sys.executable, str(SCRIPTS_DIR / "mosfet_calc.py"), "--vbus", "12", "--iload-a", "2.5", "--rdson-mohm", "30", "--vdrv", "3.3", "--vth", "1.0", "--fpwm-khz", "20"], 0)
+    run_cmd("mosfet_calc.py FAIL (3.3V GPIO driving non-logic-level Vth=3.0V FET)", [sys.executable, str(SCRIPTS_DIR / "mosfet_calc.py"), "--vbus", "12", "--iload-a", "2.0", "--rdson-mohm", "40", "--vdrv", "3.3", "--vth", "3.0"], 1)
+    run_cmd("mosfet_calc.py FAIL (thermal runaway Tj > 150C on 8A through 100mOhm SOT-23)", [sys.executable, str(SCRIPTS_DIR / "mosfet_calc.py"), "--vbus", "24", "--iload-a", "8.0", "--rdson-mohm", "100", "--vdrv", "5.0", "--rth-ja", "120"], 1)
+
+    rev_ui_out = tmp / "design_review_checklist.html"
+    run_cmd(
+        "review_checklist_gen.py PASS (tailored pre-tapeout interactive design review app)",
+        [sys.executable, str(SCRIPTS_DIR / "review_checklist_gen.py"), "--spec", str(ex_spec), "--out", str(rev_ui_out)],
+        0,
+    )
+    rv_txt = rev_ui_out.read_text(encoding="utf-8")
+    assert "Export Signed Markdown" in rv_txt and "USB-C" in rv_txt and "Lithium Battery" in rv_txt and "Wireless RF" in rv_txt
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

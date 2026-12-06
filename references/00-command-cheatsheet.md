@@ -10,7 +10,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1–4** | **One-Shot Concept → Full Pre-EDA Pack** | `python "$S/eda_skill.py" pipeline --concept "<one-sentence idea>" --out-dir ./my_board [--online-stock]` |
 | **Phase 1** | Scaffold project workspace & contracts | `python "$S/init_project.py" --out-dir <dir> --name "<Name>" --width-mm 70 --height-mm 50 --layers 4 --max-bom-usd 15` |
 | **Phase 1** | Compile one-sentence idea into `design_spec.json` | `python "$S/concept_to_spec.py" --concept "<one-sentence idea>" --out design_spec.json --markdown` |
-| **Phase 1** | Trace/XTAL/LiPo/RC/ADC/Shunt/I2C/DC-DC/OpAmp | `python "$S/eda_skill.py" calc trace --amps 1.0`, `dcdc buck --vin-max 12 --vout 3.3 --iout-a 1.5`, `opamp non-inv --gain 5` |
+| **Phase 1** | Trace/XTAL/LiPo/RC/ADC/Shunt/I2C/DC-DC/OpAmp/FET | `python "$S/eda_skill.py" dcdc buck --vin-max 12 --vout 3.3 --iout-a 1.5`, `opamp non-inv --gain 5`, `mosfet --vbus 12 --iload-a 2.5 --rdson-mohm 30` |
 | **Phase 1** | JLCPCB 4L 50Ω RF & 90Ω USB impedance calc | `python "$S/eda_skill.py" imp presets` / `imp diff --zdiff 90 --gap-mm 0.15 --stackup JLC3313` |
 | **Phase 1** | RF antenna, HS timing & Friis link-budget calc | `python "$S/eda_skill.py" rf-calc antenna --freq-mhz 2450`, `rf-calc timing --tr-ns 1 --len-mm 65`, `rf-calc link-budget --tx-dbm 20 --rx-sens-dbm -98 --freq-mhz 2450` |
 | **Phase 1** | Enclosure thermal rise & heatsink sizing | `python "$S/eda_skill.py" thermal enclosure --power-w 1.5 --w-mm 76 --d-mm 56 --h-mm 18` & `thermal heatsink --power-w 4 --r-jc 3` |
@@ -60,7 +60,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 5** | Generate bring-up firmware & PlatformIO scaffold | `python "$S/eda_skill.py" fw-smoke --spec design_spec.json --out-py bringup_smoke.py --out-ino bringup_smoke.ino` & `fw-scaffold --spec design_spec.json --out-dir firmware/` |
 | **Phase 5** | Generate lab bench bring-up & factory QC plan | `python "$S/eda_skill.py" testplan --spec design_spec.json --out-md BRINGUP_TEST_PLAN.md --out-csv bench_test_log.csv` |
 | **Phase 5** | Connector pinout & wire-harness SVG/MD spec | `python "$S/eda_skill.py" harness --spec design_spec.json --plans sch_plans/*.json --out-md HARNESS_SPEC.md --out-svg harness_pinout.svg` |
-| **Phase 5** | Build unified single-file Hardware Portal | `python "$S/eda_skill.py" portal --project-dir ./my_board --out ./my_board/hardware_portal.html` |
+| **Phase 5** | Build Hardware Portal & Pre-Tapeout Review UI | `python "$S/eda_skill.py" review-ui --spec design_spec.json --out design_review_checklist.html` & `portal --project-dir ./my_board --out ./my_board/hardware_portal.html` |
 | **Phase 5** | Turnkey 5–500 pcs PCBA quote & project audit | `python "$S/eda_skill.py" quote --spec design_spec.json --bom pre_eda_bom.csv --out-svg pcba_cost_curve.svg` & `audit-project --project-dir ./my_board` |
 | **Phase 5** | Sanitize JLCPCB BOM/CPL before SMT upload | `python "$S/eda_skill.py" jlc-prep --bom V1_BOM.csv --cpl V1_PnP.csv --out-dir jlc_ready/ [--fix-rotations]` |
 | **Phase 5** | Pack & verify SHA-256 factory release | `python "$S/eda_skill.py" release-notes --project-dir ./my_board --rev V1.0 --out HW_RELEASE_NOTES.md` & `release_pack.py pack ...` |

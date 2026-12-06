@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v4.6.0] - 2026-12-06
+### Added
+- `scripts/mosfet_calc.py` (`eda_skill.py mosfet`): MOSFET hot conduction + PWM switching thermal loss (`T_j`), logic-level gate-drive headroom (`V_drv` vs `V_gs(th)`), and MCU GPIO peak gate-current / minimum `R_gate` solver.
+- `scripts/review_checklist_gen.py` (`eda_skill.py review-ui`): Board-tailored zero-CDN Interactive Pre-Tapeout Hardware Design Review workbench (`design_review_checklist.html`) dynamically adapting sections to USB-C, LiPo, Wireless RF, Motor/Inductive & CAN/RS-485 subsystems with `localStorage` state and one-click signed `DESIGN_REVIEW_SIGNOFF.md` export.
+- Wired `review-ui` into `concept_pipeline.py` (Stage `8p`) and `project_portal.py` header navigation.
+
 ## [v4.5.0] - 2026-12-06
 ### Added
 - `scripts/jlc_order_prep.py` (`eda_skill.py jlc-prep`): JLCPCB SMT BOM/CPL preflight sanitizer normalizing column headers, `Top`/`Bottom` layer labels, `mm` coordinates, `[0, 360)` rotations (with optional `--fix-rotations` offsets), BOM↔CPL designator cross-checking, and generating `JLC_BOM_READY.csv`, `JLC_CPL_READY.csv`, and `JLC_UPLOAD_CHECKLIST.md`.

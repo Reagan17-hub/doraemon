@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (106 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (108 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -134,6 +134,7 @@ eda-concept-to-fab/
 │   ├── bom_risk_audit.py                # Supply-chain concentration, package-DFA & THT-cost auditor
 │   ├── bom_diff.py                      # BOM revision diff (V1->V2 ECO) & multi-board procurement merger with attrition
 │   ├── bom_cross_audit.py               # 4-way Schematic <-> BOM <-> PnP <-> Netlist designator & LCSC sync auditor
+│   ├── fab_package_audit.py             # Final factory release folder Gerber/BOM/CPL/SHA-256 pre-upload self-check
 │   ├── jlc_order_prep.py                # JLCPCB SMT BOM/CPL preflight sanitizer, rotation normalizer & polarity checklist
 │   ├── netlist_audit.py                 # Protel 2.0 netlist auditor & ECO diff guard
 │   ├── erc_topology_audit.py            # Real netlist circuit-topology ERC auditor
@@ -171,6 +172,7 @@ eda-concept-to-fab/
 │   ├── compliance_audit.py              # RoHS 3, FCC/CE RED modular RF, UN38.3 LiPo & SELV/LVD compliance pre-check
 │   ├── bringup_testplan.py              # Day-1 lab bench cold-check, rail tolerance & factory QC CSV generator
 │   ├── self_test.py                     # Standalone zero-dependency regression test suite
+│   ├── self_test_report.py              # CI JUnit XML & categorized Markdown QA report generator from self_test.py
 │   ├── skill_doctor.py                  # Meta-integrity AST stdlib-only, CLI/doc sync, link & privacy auditor
 │   └── eda/                             # Ready-to-run lceda-pro invoke JS bridge scripts
 │       ├── inspect_parts_geometry.js

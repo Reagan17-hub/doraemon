@@ -88,6 +88,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "eco-diff":    ("eco_visual_diff.py",     "Before/after PCB ECO SVG placement overlay comparator"),
     "gate":        ("run_gate.py",            "Unified 14-gate closed-loop verification runner (+ --strict-warnings)"),
     "cross-check": ("bom_cross_audit.py",     "4-way Schematic <-> BOM <-> PnP <-> Netlist designator & LCSC sync auditor"),
+    "fab-audit":   ("fab_package_audit.py",   "Final factory release folder Gerber/BOM/CPL/SHA-256 pre-upload self-check"),
     "score":       ("design_review_score.py", "Compute 0-100 5-pillar Hardware Readiness Score"),
     "remediate":   ("remediation_advisor.py", "Deterministic failure/warning-to-action advisor"),
     "dashboard":   ("render_dashboard.py",    "Interactive HTML5 + SVG placement review dashboard"),
@@ -127,6 +128,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "release":     ("release_pack.py",        "Pack & SHA-256 verify factory release ZIPs"),
     "doctor":      ("skill_doctor.py",        "Verify skill AST stdlib-only, CLI/doc sync, links, UTF-8 & privacy"),
     "test":        ("self_test.py",           "Run skill regression self-test suite"),
+    "test-report": ("self_test_report.py",    "Generate CI JUnit XML & categorized Markdown QA report from self_test.py"),
 }
 
 

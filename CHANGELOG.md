@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v6.1.0] - 2026-12-06
+### Added
+- `scripts/fab_package_audit.py` (`eda_skill.py fab-audit`): Final factory handover folder pre-upload self-check gate verifying 2L/4L Gerber ZIP layer completeness, rejecting zero-byte/corrupt files, checking BOM/CPL required headers, and validating `RELEASE_MANIFEST.json` SHA-256 checksums (`FAB_PACKAGE_AUDIT.md`).
+- `scripts/self_test_report.py` (`eda_skill.py test-report`): Emits standard CI **JUnit XML** (`self_test_junit.xml`) and domain-categorized **Markdown QA Report** (`SELF_TEST_REPORT.md`) from `self_test.py` runs (**109 Python tools / 108 CLI subcommands / 37 JS scripts**).
+
 ## [v6.0.0] - 2026-12-06
 ### Added
 - `scripts/sch_interactive_viewer.py` (`eda_skill.py sch-viewer`): Zero-CDN single-file interactive multi-page HTML5 schematic viewer (`sch_viewer.html`) with sheet switching, mouse-wheel zoom/pan, live RefDes/LCSC/Net glow-highlighting, and click-to-inspect side panel.

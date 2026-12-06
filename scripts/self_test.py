@@ -2387,6 +2387,49 @@ def run_offline_suite(tmp: Path) -> None:
     sv_txt = schv_out.read_text(encoding="utf-8")
     assert "Interactive Schematic Viewer" in sv_txt and "<canvas" in sv_txt and "showInspector" in sv_txt
 
+    # 9zs. v6.1 Self-Check Upgrade: fab_package_audit.py (PASS + missing 4L/zero-byte FAIL) & self_test_report.py (JUnit + MD)
+    fab_pkg_ok = tmp / "fab_pkg_ok"
+    fab_pkg_ok.mkdir()
+    shutil.copy(g_ok, fab_pkg_ok / "V1_Gerber.zip")
+    (fab_pkg_ok / "V1_BOM.csv").write_text("Designator,Quantity,LCSC Part #\nR1,1,C25744\n", encoding="utf-8")
+    (fab_pkg_ok / "V1_CPL.csv").write_text("Designator,Mid X,Mid Y,Layer,Rotation\nR1,10,10,Top,0\n", encoding="utf-8")
+    fab_aud_md = tmp / "FAB_PACKAGE_AUDIT.md"
+    run_cmd(
+        "fab_package_audit.py PASS (complete 4L Gerber ZIP + BOM + CPL ready for factory upload)",
+        [sys.executable, str(SCRIPTS_DIR / "fab_package_audit.py"), "--dir", str(fab_pkg_ok), "--layers", "4", "--out-md", str(fab_aud_md)],
+        0,
+    )
+    assert fab_aud_md.exists() and "READY FOR FACTORY UPLOAD" in fab_aud_md.read_text(encoding="utf-8")
+
+    fab_pkg_bad = tmp / "fab_pkg_bad"
+    fab_pkg_bad.mkdir()
+    (fab_pkg_bad / "V1_BOM.csv").write_text("", encoding="utf-8")  # zero-byte + missing Gerber & CPL
+    run_cmd(
+        "fab_package_audit.py FAIL (zero-byte BOM + missing 4L Gerber ZIP + missing CPL)",
+        [sys.executable, str(SCRIPTS_DIR / "fab_package_audit.py"), "--dir", str(fab_pkg_bad), "--layers", "4"],
+        1,
+    )
+
+    sample_log = tmp / "sample_st.log"
+    sample_log.write_text("[PASS] sch_plan_lint.py PASS\n[PASS] gerber_dfm_audit.py PASS\n[PASS] mosfet_calc.py PASS\n", encoding="utf-8")
+    junit_out = tmp / "self_test_junit.xml"
+    qa_md_out = tmp / "SELF_TEST_REPORT.md"
+    run_cmd(
+        "self_test_report.py PASS (emits JUnit XML & categorized Markdown QA report from log)",
+        [sys.executable, str(SCRIPTS_DIR / "self_test_report.py"), "--from-log", str(sample_log), "--out-junit", str(junit_out), "--out-md", str(qa_md_out)],
+        0,
+    )
+    assert junit_out.exists() and "<testsuite" in junit_out.read_text(encoding="utf-8")
+    assert qa_md_out.exists() and "Schematic & Netlist" in qa_md_out.read_text(encoding="utf-8")
+
+    fail_log = tmp / "fail_st.log"
+    fail_log.write_text("[PASS] sch_plan_lint.py PASS\n[FAIL] broken_gate.py FAIL\n", encoding="utf-8")
+    run_cmd(
+        "self_test_report.py FAIL (returns exit 1 when log contains [FAIL] assertion)",
+        [sys.executable, str(SCRIPTS_DIR / "self_test_report.py"), "--from-log", str(fail_log)],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

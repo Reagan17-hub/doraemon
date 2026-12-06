@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (104 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (105 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -104,6 +104,7 @@ eda-concept-to-fab/
 │   ├── sch_power_integrity.py           # Pre-EDA schematic IC decoupling, pull-up voltage & shorted-passive auditor
 │   ├── sch_pin_compat_audit.py          # Schematic interface pinout, USB-C dual-CC & open-drain I2C pull-up auditor
 │   ├── sch_pin_fanout_audit.py          # Schematic net fanout, single-pin dangling & floating control-pin auditor
+│   ├── sch_net_naming_audit.py          # Schematic net-naming ASCII, case-collision & power-alias auditor
 │   ├── sch_notes_gen.py                 # Automated schematic engineering notes, SI callouts & title-block injector
 │   ├── sch_bom_extract.py               # Pre-EDA schematic BOM CSV extractor & refdes hygiene/gap auditor
 │   ├── sch_plan_diff.py                 # Declarative schematic diff -> apply_sch_eco.js patch compiler
@@ -186,6 +187,7 @@ eda-concept-to-fab/
 │       ├── sch_erc_fix_hints.js
 │       ├── sch_net_highlight_map.js
 │       ├── sch_export_pdf_and_bom.js
+│       ├── sch_mirror_and_orient_audit.js
 │       ├── export_sch_audit.js
 │       ├── snapshot_pcb.js
 │       ├── create_pcb_outline.js

@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v5.9.0] - 2026-12-06
+### Added
+- `scripts/sch_net_naming_audit.py` (`eda_skill.py sch-naming`): Pre-EDA schematic net-naming auditor catching case-only net collisions (`I2C1_SDA` vs `i2c1_sda`), netlist-breaking whitespace/non-ASCII characters, and ambiguous same-voltage power-rail aliases (`3V3` vs `VCC_3V3`) (`SCH_NAMING_AUDIT.md`).
+- `scripts/eda/sch_mirror_and_orient_audit.js`: Read-only live EasyEDA Pro schematic stacked-NetFlag and upside-down 180° IC orientation auditor.
+- Upgraded `scripts/sch_signoff_pack.py` to a **16-stage** one-shot schematic sign-off pipeline (**106 Python tools / 105 CLI subcommands / 36 JS scripts**).
+
 ## [v5.8.0] - 2026-12-06
 ### Added
 - `scripts/sch_pin_fanout_audit.py` (`eda_skill.py sch-fanout`): Pre-EDA schematic net fanout, single-pin dangling signal net, floating `NRST`/`BOOT0`/`SPI*_CS` control-pin pull-resistor, and high-fanout clock advisory auditor (`SCH_FANOUT_AUDIT.md`).

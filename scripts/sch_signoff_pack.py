@@ -76,6 +76,8 @@ def run_sch_signoff(
     hier_md = out_dir / "SCH_HIERARCHY_MAP.md"
     hier_svg = out_dir / "sch_hierarchy.svg"
     rec("2b. Multi-Page Hierarchy & Sheet-Port SVG", "sch_hierarchy_audit.py", ["--plans", *plan_strs, "--out-md", str(hier_md), "--out-svg", str(hier_svg)])
+    naming_md = out_dir / "SCH_NAMING_AUDIT.md"
+    rec("2c. Net-Naming, Case-Collision & Power-Alias Audit", "sch_net_naming_audit.py", ["--plans", *plan_strs, "--out-md", str(naming_md)])
 
     # 3. Golden IC Pinout & Polarity Check
     pinout_md = out_dir / "SCH_PINOUT_AUDIT.md"
@@ -163,6 +165,7 @@ def run_sch_signoff(
             "netIndexMd": str(net_idx_md),
             "hierarchyMd": str(hier_md),
             "hierarchySvg": str(hier_svg),
+            "namingAuditMd": str(naming_md),
             "pinoutAuditMd": str(pinout_md),
             "ercMatrixMd": str(erc_mat_md),
             "diffPairMd": str(diff_md),

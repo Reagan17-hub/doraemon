@@ -2354,6 +2354,29 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zq. v5.9 Schematic Naming & Orientation: sch_net_naming_audit.py (PASS + case-collision & power-alias FAIL)
+    nam_md = tmp / "SCH_NAMING_AUDIT.md"
+    run_cmd(
+        "sch_net_naming_audit.py PASS (esp32-s3-epaper clean ASCII, case-consistent & canonical power nets)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_net_naming_audit.py"), "--plans", *[str(p) for p in ex_sch_plans], "--out-md", str(nam_md)],
+        0,
+    )
+    assert nam_md.exists() and "**PASS**" in nam_md.read_text(encoding="utf-8")
+
+    bad_nam_plan = tmp / "bad_nam_plan.json"
+    bad_nam_plan.write_text(json.dumps({
+        "sheetName": "P1_BadNaming",
+        "components": [
+            {"designator": "U1", "pins": {"1": "I2C1_SDA", "2": "3V3"}},
+            {"designator": "U2", "pins": {"1": "i2c1_sda", "2": "VCC_3V3", "3": "BAD NET SPACE"}},
+        ],
+    }), encoding="utf-8")
+    run_cmd(
+        "sch_net_naming_audit.py FAIL (case collision I2C1_SDA/i2c1_sda + 3V3/VCC_3V3 alias + whitespace)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_net_naming_audit.py"), "--plans", str(bad_nam_plan)],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

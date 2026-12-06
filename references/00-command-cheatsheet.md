@@ -71,6 +71,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1** | Optocoupler EOL CTR & SMT fiducial audit | `python "$S/eda_skill.py" opto-calc --vin 24 --r-in 4700 --ctr-min-pct 50` & `smt-fid --board-w 70 --board-h 50 --fids "5,5;65,5;5,45"` |
 | **Phase 1** | Buck inductor hot I_sat & logic level-shifter | `python "$S/eda_skill.py" ind-sat --vin 12 --vout 3.3 --iout-a 2 --l-uh 4.7 --isat-a 4.5 --irms-a 3.5` & `lvl-shift mosfet --vlow 3.3 --vhigh 5` |
 | **Phase 1** | Current-sense amp & via/PTH annular-ring audit | `python "$S/eda_skill.py" csa-calc --imax-a 5 --r-shunt-mohm 10 --gain 50` & `annular-calc --kind via --fhs-mm 0.30 --pad-mm 0.60` |
+| **Phase 1** | USB-C PD 3.0 sink & JLCPCB silkscreen DFM | `python "$S/eda_skill.py" usb-pd --vpd 20 --ipd-a 3 --vcap-v 35 --tvs-vrwm 22` & `silk-dfm --line-mm 0.15 --height-mm 1.05` |
 | **Phase 5** | Offline Gerber layer viewer & SMT assembly map | `python "$S/eda_skill.py" gerber-view --gerber V1_Gerber.zip --out-html gerber_viewer.html` & `pcb-asm --pnp V1_PnP.csv --bom V1_BOM.csv --gerber V1_Gerber.zip --out-html assembly_map.html` |
 | **Phase 4** | Restore 4L stackup & uncut In1/In2 pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_4layer_finalize.js" --config-var __L4_CFG__ --config-json '{"in1Net":"GND","in2Net":"5V"}'` |
 | **Phase 4** | Stitch remaining power/GND islands safely | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_stitch_islands.js" --config-var __STITCH_CFG__ --config-json '{"nets":["GND","5V"]}'` |

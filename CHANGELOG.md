@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v7.6.0] - 2026-12-06
+### Added
+- `scripts/usb_pd_sink_calc.py` (`eda_skill.py usb-pd`): USB-C PD 3.0 sink PDO wattage, `> 3A` E-Marker cable guard, VBUS MLCC voltage derating, USB-IF `<= 10 uF` hot-plug inrush ceiling, and TVS standoff `V_rwm` auditor.
+- `scripts/pcb_silkscreen_dfm_audit.py` (`eda_skill.py silk-dfm`): JLCPCB silkscreen stroke width (`>= 0.15 mm`), character height (`>= 1.0 mm`), stroke-to-height ratio, and pad-clipping clearance DFM auditor (**139 Python tools / 138 CLI subcommands / 38 JS scripts / 525 PASS**).
+
 ## [v7.5.0] - 2026-12-06
 ### Added
 - `scripts/current_sense_amp_calc.py` (`eda_skill.py csa-calc`): Current-sense amplifier (`INA180`/`INA240`/`INA219`) common-mode voltage limit, ADC full-scale clipping, shunt power derating, and low-current `V_os` accuracy auditor.

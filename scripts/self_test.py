@@ -2789,6 +2789,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzh. v7.6: usb_pd_sink_calc.py & pcb_silkscreen_dfm_audit.py (PASS/FAIL)
+    run_cmd(
+        "usb_pd_sink_calc.py PASS (20V 3A 60W PD sink with 35V 10uF VBUS cap & 22V TVS)",
+        [sys.executable, str(SCRIPTS_DIR / "usb_pd_sink_calc.py"), "--vpd", "20", "--ipd-a", "3.0", "--vcap-v", "35", "--vbus-cap-uf", "10", "--tvs-vrwm", "22"],
+        0,
+    )
+    run_cmd(
+        "usb_pd_sink_calc.py FAIL (20V 5A without --emarker-cable + 16V cap + 47uF inrush + 12V TVS)",
+        [sys.executable, str(SCRIPTS_DIR / "usb_pd_sink_calc.py"), "--vpd", "20", "--ipd-a", "5.0", "--vcap-v", "16", "--vbus-cap-uf", "47", "--tvs-vrwm", "12"],
+        1,
+    )
+    run_cmd(
+        "usb_pd_sink_calc.py PASS (20V 5A 100W PD sink with --emarker-cable & --soft-start load switch)",
+        [sys.executable, str(SCRIPTS_DIR / "usb_pd_sink_calc.py"), "--vpd", "20", "--ipd-a", "5.0", "--vcap-v", "35", "--vbus-cap-uf", "47", "--tvs-vrwm", "22", "--emarker-cable", "--soft-start"],
+        0,
+    )
+    run_cmd(
+        "pcb_silkscreen_dfm_audit.py PASS (0.15mm stroke, 1.05mm height, 0.20mm pad clearance)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_silkscreen_dfm_audit.py"), "--line-mm", "0.15", "--height-mm", "1.05", "--pad-clr-mm", "0.20"],
+        0,
+    )
+    run_cmd(
+        "pcb_silkscreen_dfm_audit.py FAIL (0.10mm hairline stroke < 0.15mm JLCPCB min + 0.08mm pad clipping)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_silkscreen_dfm_audit.py"), "--line-mm", "0.10", "--height-mm", "0.70", "--pad-clr-mm", "0.08"],
+        1,
+    )
+    run_cmd(
+        "pcb_silkscreen_dfm_audit.py FAIL (0.15mm stroke ok but 0.10mm pad clearance clips polarity marks)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_silkscreen_dfm_audit.py"), "--line-mm", "0.15", "--height-mm", "1.05", "--pad-clr-mm", "0.10"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

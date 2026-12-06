@@ -952,6 +952,7 @@ def run_offline_suite(tmp: Path) -> None:
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
+        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "PROJECT_AUDIT_CERTIFICATE.md",
         "hardware_portal.html", "PIPELINE_SUMMARY.md",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino",
         "sch_plans/P1_plan.json", "sch_plans/P1_preview.svg",
@@ -1442,6 +1443,40 @@ def run_offline_suite(tmp: Path) -> None:
     run_cmd(
         "reliability_audit.py FAIL (6.3V MLCC placed on 12V rail)",
         [sys.executable, str(SCRIPTS_DIR / "reliability_audit.py"), "--spec", str(bad_cap_spec), "--bom", str(bad_cap_bom)],
+        1,
+    )
+
+    # 9r. pcba_quote_est.py, rf_hs_calc.py (antenna/timing/link-budget PASS & FAIL), project_audit.py (PASS 100/100 + empty FAIL)
+    q_md = tmp / "PCBA_QUOTE_ESTIMATE.md"
+    q_svg = tmp / "pcba_cost_curve.svg"
+    run_cmd(
+        "pcba_quote_est.py PASS (5-500 pcs turnkey PCBA quote + SVG cost curve)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "pcba_quote_est.py"),
+            "--spec", str(ex_spec), "--bom", str(SKILL_DIR / "examples" / "esp32-s3-epaper" / "pre_eda_bom.csv"),
+            "--out-md", str(q_md), "--out-svg", str(q_svg),
+        ],
+        0,
+    )
+    assert q_md.exists() and "Unit Landed COGS" in q_md.read_text(encoding="utf-8") and "<svg" in q_svg.read_text(encoding="utf-8")
+
+    run_cmd("rf_hs_calc.py antenna PASS (2450MHz FR-4 keepout & EMI via pitch)", [sys.executable, str(SCRIPTS_DIR / "rf_hs_calc.py"), "antenna", "--freq-mhz", "2450"], 0)
+    run_cmd("rf_hs_calc.py timing PASS (1ns edge, 65mm trace critical-length check)", [sys.executable, str(SCRIPTS_DIR / "rf_hs_calc.py"), "timing", "--tr-ns", "1.0", "--len-mm", "65"], 0)
+    run_cmd("rf_hs_calc.py link-budget PASS (20dBm Wi-Fi 2.4GHz >= 50m indoor)", [sys.executable, str(SCRIPTS_DIR / "rf_hs_calc.py"), "link-budget", "--tx-dbm", "20", "--rx-sens-dbm", "-98", "--freq-mhz", "2450", "--target-range-m", "50"], 0)
+    run_cmd("rf_hs_calc.py link-budget FAIL (0dBm BLE misses 500m indoor target)", [sys.executable, str(SCRIPTS_DIR / "rf_hs_calc.py"), "link-budget", "--tx-dbm", "0", "--rx-sens-dbm", "-90", "--freq-mhz", "2450", "--target-range-m", "500"], 1)
+
+    cert_md = tmp / "PROJECT_AUDIT_CERTIFICATE.md"
+    run_cmd(
+        "project_audit.py PASS (examples/esp32-s3-epaper reaches Grade A+ sign-off)",
+        [sys.executable, str(SCRIPTS_DIR / "project_audit.py"), "--project-dir", str(SKILL_DIR / "examples" / "esp32-s3-epaper"), "--min-score", "95", "--out-md", str(cert_md)],
+        0,
+    )
+    assert cert_md.exists() and "Grade `A+`" in cert_md.read_text(encoding="utf-8")
+    empty_proj = tmp / "empty_proj"
+    empty_proj.mkdir(exist_ok=True)
+    run_cmd(
+        "project_audit.py FAIL (empty project directory rejected)",
+        [sys.executable, str(SCRIPTS_DIR / "project_audit.py"), "--project-dir", str(empty_proj)],
         1,
     )
 

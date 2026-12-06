@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v3.4.0] - 2026-12-06
+### Added
+- `scripts/pcba_quote_est.py` (`eda_skill.py quote`): Turnkey JLCPCB-style PCBA batch cost & unit landed COGS estimator across `5 / 10 / 50 / 100 / 500` units (bare PCB, SMT setup/stencil/joints/extended feeders, volume BOM, shipping) with `PCBA_QUOTE_ESTIMATE.md` and stacked-bar `pcba_cost_curve.svg`.
+- `scripts/rf_hs_calc.py` (`eda_skill.py rf-calc`): RF `antenna` wavelength/quarter-wave/keepout/EMI via-pitch solver, high-speed `timing` critical-length & skew calculator, and Friis wireless `link-budget` LOS/indoor range validator.
+- `scripts/project_audit.py` (`eda_skill.py audit-project`): Unified single-command pre-fab completeness (13 core deliverables) & 5-gate live engineering sign-off auditor emitting a `0–100` Maturity Score (`A+`–`F`) and `PROJECT_AUDIT_CERTIFICATE.md`.
+- Wired `quote` (Stage `8l`) and `audit-project` (Stage `11`) into `concept_pipeline.py` and refreshed `examples/esp32-s3-epaper/` (`100/100 Grade A+`) + `hardware_portal.html`.
+
 ## [v3.3.0] - 2026-12-06
 ### Added
 - `scripts/harness_gen.py` (`eda_skill.py harness`): External connector pinout, color-coded wire-harness spec & LiPo JST-PH polarity-hazard generator emitting `HARNESS_SPEC.md` and `harness_pinout.svg`.

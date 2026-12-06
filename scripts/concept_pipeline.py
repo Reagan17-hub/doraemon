@@ -243,6 +243,13 @@ def main() -> int:
         [sys.executable, str(SCRIPTS_DIR / "reliability_audit.py"), "--spec", str(spec_path), "--bom", str(pre_bom_csv), "--out-md", str(rel_md)],
     ):
         return 1
+    quote_md = out_dir / "PCBA_QUOTE_ESTIMATE.md"
+    quote_svg = out_dir / "pcba_cost_curve.svg"
+    if not record(
+        "8l. Turnkey PCBA Batch Quote & Unit COGS Curve",
+        [sys.executable, str(SCRIPTS_DIR / "pcba_quote_est.py"), "--spec", str(spec_path), "--bom", str(pre_bom_csv), "--out-md", str(quote_md), "--out-svg", str(quote_svg)],
+    ):
+        return 1
 
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -269,6 +276,7 @@ def main() -> int:
         "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, EMC/ESD audit & lab QC sheet",
         "- `ibom.html` & `enclosure.scad` — Interactive soldering/inspection BOM & 3D-printable parametric OpenSCAD enclosure",
         "- `HARNESS_SPEC.md`, `harness_pinout.svg` & `RELIABILITY_REPORT.md` — Connector pinout card & FIT/MTBF derating report",
+        "- `PCBA_QUOTE_ESTIMATE.md`, `pcba_cost_curve.svg` & `PROJECT_AUDIT_CERTIFICATE.md` — Turnkey 5–500 pcs COGS curve & 0–100 sign-off certificate",
         "- `firmware/board_pins.h`, `board_pins.py`, `bringup_smoke.py` & `bringup_smoke.ino` — Synced pin headers & bring-up self-tests",
         "",
         "## Next Step: Execute in EasyEDA Pro (`lceda-pro`)",
@@ -303,6 +311,14 @@ def main() -> int:
     ):
         return 1
 
+    # Stage 11: Final Unified Project Completeness & Maturity Sign-Off Certificate
+    audit_cert_md = out_dir / "PROJECT_AUDIT_CERTIFICATE.md"
+    if not record(
+        "11. Unified Project Maturity & Sign-Off Audit",
+        [sys.executable, str(SCRIPTS_DIR / "project_audit.py"), "--project-dir", str(out_dir), "--min-score", "90", "--out-md", str(audit_cert_md)],
+    ):
+        return 1
+
     result = {
         "ok": True,
         "project": proj_name,
@@ -329,6 +345,9 @@ def main() -> int:
             "harnessMd": str(harness_md),
             "harnessSvg": str(harness_svg),
             "reliabilityMd": str(rel_md),
+            "quoteMd": str(quote_md),
+            "quoteSvg": str(quote_svg),
+            "auditCertificateMd": str(audit_cert_md),
             "boardH": str(board_h),
             "boardPy": str(board_py),
             "smokePy": str(smoke_py),

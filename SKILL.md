@@ -164,6 +164,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/harness_gen.py](./scripts/harness_gen.py) | Extracts external connectors (`J*`, headers, LiPo JST-PH), maps standard wire colors & polarity warnings into `HARNESS_SPEC.md` & `harness_pinout.svg` |
 | [scripts/reliability_audit.py](./scripts/reliability_audit.py) | Audits capacitor voltage derating (IPC-9592), regulator `T_j` stress & Telcordia SR-332 parts-count FIT/MTBF into `RELIABILITY_REPORT.md` |
+| [scripts/pcba_quote_est.py](./scripts/pcba_quote_est.py) | Estimates turnkey JLCPCB-style PCB + SMT + BOM + Courier batch pricing (5–500 pcs) with `PCBA_QUOTE_ESTIMATE.md` & `pcba_cost_curve.svg` |
+| [scripts/project_audit.py](./scripts/project_audit.py) | Unified pre-fab completeness & 5-gate live engineering sign-off auditor generating 0–100 Grade (`A+`–`F`) `PROJECT_AUDIT_CERTIFICATE.md` |
 | [scripts/netlist_audit.py](./scripts/netlist_audit.py) | Protel 2.0 netlist auditor (0 single-pin nets, bus checks) and before/after ECO netlist diff guard |
 | [scripts/erc_topology_audit.py](./scripts/erc_topology_audit.py) | Real netlist circuit-topology ERC (shorted passives, decoupling, I2C/CS/BOOT pullups, XTAL, USB-C CC, split rails, typos, MOSFET gate, USB ESD) |
 | [scripts/pcb_layout_audit.py](./scripts/pcb_layout_audit.py) | Physical PCB layout & DFA audit (decoupling/XTAL proximity, MLCC edge clearance, courtyard, dual-side IC) |
@@ -194,6 +196,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/battery_power_calc.py](./scripts/battery_power_calc.py) | Portable IoT 1S LiPo duty-cycle runtime calculator (with LDO `I_q` trap check) & TP4056 `R_PROG`/thermal solver |
 | [scripts/analog_calc.py](./scripts/analog_calc.py) | Everyday embedded analog calculator (`rc-filter`, `adc-sense` divider, current `shunt` + INA gain, NXP `i2c-pullup`) |
 | [scripts/dcdc_calc.py](./scripts/dcdc_calc.py) | Switching Buck & Boost DC-DC power-stage solver (E6 inductor `L`, `I_peak`/`I_sat`, MLCC DC-bias derated `C_out`, Schottky sizing) |
+| [scripts/rf_hs_calc.py](./scripts/rf_hs_calc.py) | RF antenna wavelength/keepout/EMI via pitch, high-speed trace timing/critical-length & Friis wireless link-budget calculator |
 | [scripts/impedance_calc.py](./scripts/impedance_calc.py) | JLCPCB 2L/4L controlled-impedance single-ended (50Ω RF) & differential (90Ω USB / 100Ω) microstrip calculator |
 | [scripts/self_test.py](./scripts/self_test.py) | Zero-dependency skill regression harness (offline by default; `--online` adds live JLC SMT tests) |
 | [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |

@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v8.4.0] - 2026-12-06
+### Added
+- `scripts/crystal_load_cap_tuning.py` (`eda_skill.py xtal-tune`): Lab bring-up crystal measured-PPM pullability (`TS ppm/pF`) & symmetric E12 `C1`/`C2` trim-capacitor solver.
+- `scripts/pcb_slot_milling_audit.py` (`eda_skill.py slot-dfm`): PCB plated (`>= 0.50 mm`) & non-plated (`>= 0.80 mm`) milling slot width, internal CNC router corner radius (`>= 0.40 mm`), and copper clearance DFM auditor (**155 Python tools / 154 CLI subcommands / 40 JS scripts / 591 PASS**).
+
 ## [v8.3.0] - 2026-12-06
 ### Added
 - `scripts/pcb_bga_escape_audit.py` (`eda_skill.py bga-esc`): BGA diagonal dog-bone via clearance, Via-in-Pad (POFV) detection, inter-pad channel capacity, and minimum escape signal-layer estimator.

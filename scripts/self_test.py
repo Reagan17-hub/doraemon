@@ -3045,6 +3045,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzp. v8.4: crystal_load_cap_tuning.py & pcb_slot_milling_audit.py (PASS/FAIL)
+    run_cmd(
+        "crystal_load_cap_tuning.py PASS (+45ppm fast 12pF xtal on 15pF caps -> tunes to 18pF E12 within +/-20ppm)",
+        [sys.executable, str(SCRIPTS_DIR / "crystal_load_cap_tuning.py"), "--measured-ppm", "45", "--cl-pf", "12", "--c-pin-pf", "15", "--cm-ff", "15", "--c0-pf", "3.0", "--max-ppm", "20"],
+        0,
+    )
+    run_cmd(
+        "crystal_load_cap_tuning.py FAIL (-180ppm slow xtal requires negative pin capacitance -> stray cap too high)",
+        [sys.executable, str(SCRIPTS_DIR / "crystal_load_cap_tuning.py"), "--measured-ppm", "-180", "--cl-pf", "12", "--c-pin-pf", "10", "--cm-ff", "15", "--c0-pf", "3.0", "--max-ppm", "20"],
+        1,
+    )
+    run_cmd(
+        "pcb_slot_milling_audit.py PASS (USB-C plated shell slot 0.65x1.80mm with 0.30mm copper clearance)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_slot_milling_audit.py"), "--kind", "pth", "--width-mm", "0.65", "--length-mm", "1.80", "--copper-clr-mm", "0.30"],
+        0,
+    )
+    run_cmd(
+        "pcb_slot_milling_audit.py PASS (NPTH AC air-isolation slot 1.0x8.0mm with 0.50mm corner radius & 0.35mm cu clr)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_slot_milling_audit.py"), "--kind", "npth", "--width-mm", "1.0", "--length-mm", "8.0", "--corner-r-mm", "0.50", "--copper-clr-mm", "0.35"],
+        0,
+    )
+    run_cmd(
+        "pcb_slot_milling_audit.py FAIL (0.35mm PTH slot < 0.50mm JLCPCB minimum)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_slot_milling_audit.py"), "--kind", "pth", "--width-mm", "0.35", "--length-mm", "1.50"],
+        1,
+    )
+    run_cmd(
+        "pcb_slot_milling_audit.py FAIL (NPTH slot 0.60mm < 0.80mm router bit + sharp 0.10mm corner + 0.15mm cu clr)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_slot_milling_audit.py"), "--kind", "npth", "--width-mm", "0.60", "--length-mm", "5.0", "--corner-r-mm", "0.10", "--copper-clr-mm", "0.15"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

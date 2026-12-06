@@ -237,6 +237,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_castellated_hole_audit.py](./scripts/pcb_castellated_hole_audit.py) | Castellated module (stamp-hole) half-hole drill (`>= 0.60 mm`), annular ring (`>= 0.25 mm`) & pad-gap DFM auditor |
 | [scripts/pcb_bga_escape_audit.py](./scripts/pcb_bga_escape_audit.py) | BGA dog-bone via clearance, Via-in-Pad (POFV) requirement, pad-channel capacity & minimum escape signal-layer auditor |
 | [scripts/thermocouple_rtd_calc.py](./scripts/thermocouple_rtd_calc.py) | PT100/PT1000 RTD Callendar-Van Dusen resistance, excitation self-heating (`dT_self`), 2/3/4-wire lead error & `R_ref` ADC auditor |
+| [scripts/crystal_load_cap_tuning.py](./scripts/crystal_load_cap_tuning.py) | Crystal measured-PPM frequency-offset pullability (`TS ppm/pF`) & E12 `C1`/`C2` load-capacitor trim solver |
+| [scripts/pcb_slot_milling_audit.py](./scripts/pcb_slot_milling_audit.py) | PCB plated/non-plated milling slot width (`>= 0.50`/`0.80 mm`), CNC router internal corner radius & copper clearance DFM auditor |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

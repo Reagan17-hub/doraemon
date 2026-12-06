@@ -127,6 +127,20 @@ def main() -> int:
         [sys.executable, str(SCRIPTS_DIR / "sch_erc_matrix.py"), "--plans", *[str(p) for p in plan_files], "--spec", str(spec_path), "--out-md", str(erc_matrix_md)],
     ):
         return 1
+    netclass_json = out_dir / "sch_net_classes.json"
+    netclass_md = out_dir / "SCH_NET_CLASSES.md"
+    if not record(
+        "4d. Schematic-to-PCB Net-Class & Routing Directives",
+        [sys.executable, str(SCRIPTS_DIR / "sch_netclass_gen.py"), "--plans", *[str(p) for p in plan_files], "--spec", str(spec_path), "--out-json", str(netclass_json), "--out-md", str(netclass_md)],
+    ):
+        return 1
+    pre_net_p = out_dir / "pre_eda.net"
+    pre_cir_p = out_dir / "pre_eda.cir"
+    if not record(
+        "4e. Pre-EDA Protel 2.0 & SPICE Netlist Compiler",
+        [sys.executable, str(SCRIPTS_DIR / "sch_netlist_gen.py"), "--plans", *[str(p) for p in plan_files], "--out-net", str(pre_net_p), "--out-spice", str(pre_cir_p)],
+    ):
+        return 1
 
     # Stage 5: Pre-EDA BOM Extract (+ optional live JLC stock check)
     pre_bom_csv = out_dir / "pre_eda_bom.csv"
@@ -282,7 +296,7 @@ def main() -> int:
         "- `hardware_portal.html` — Single-file zero-CDN interactive hardware engineering portal",
         "- `design_spec.json` — Verified power/thermal/crystal/pin-mux specification",
         "- `sch_plans/*_plan.json` & `*_preview.svg` — Linted declarative schematic blueprints + visual previews",
-        "- `sch_net_index.md`, `sch_review_pack.md`, `SCH_ERC_MATRIX_REPORT.md` & `sch_explorer.html` — Cross-sheet net index, Pin-Direction ERC & interactive signal explorer",
+        "- `sch_net_index.md`, `sch_review_pack.md`, `SCH_ERC_MATRIX_REPORT.md`, `SCH_NET_CLASSES.md`, `pre_eda.net` & `sch_explorer.html` — Full schematic review, net classes, Protel2/SPICE netlist & signal explorer",
         "- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification",
         "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Zero-collision PCB plan, CAD DXF & fab spec",
         "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, EMC/ESD audit & lab QC sheet",
@@ -342,6 +356,10 @@ def main() -> int:
             "spec": str(spec_path),
             "netIndex": str(net_index_md),
             "ercMatrixMd": str(erc_matrix_md),
+            "netClassesJson": str(netclass_json),
+            "netClassesMd": str(netclass_md),
+            "preEdaNet": str(pre_net_p),
+            "preEdaSpice": str(pre_cir_p),
             "reviewPack": str(rev_pack_md),
             "schExplorerHtml": str(sch_exp_html),
             "preBom": str(pre_bom_csv),

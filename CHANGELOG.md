@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v3.8.0] - 2026-12-06
+### Added
+- `scripts/sch_netclass_gen.py` (`eda_skill.py sch-netclass`): Automatic Schematic-to-PCB Net-Class & routing constraint generator (`GND`, `POWER_HIGH`, `POWER_LOGIC`, `DIFF_90R_USB`, `DIFF_120R_FIELD`, `RF_50R`, `CLK_XTAL`, `ANALOG_SENSITIVE`, `I2C_OD`, `SIGNAL_STD`) using IPC-2221 widths from `design_spec.json`, emitting `sch_net_classes.json` & `SCH_NET_CLASSES.md`.
+- `scripts/sch_netlist_gen.py` (`eda_skill.py sch-netlist`): Offline declarative schematic-to-Protel 2.0 (`.net`) & SPICE (`.cir`) netlist compiler enabling `netlist_audit.py` and `erc_topology_audit.py` execution BEFORE launching `lceda-pro`.
+- `scripts/eda/sch_netlabel_hygiene.js`: Live EasyEDA Pro multi-page NetFlag 10-grid alignment, Power/GND flag orientation & cross-sheet signal port auditor.
+- Wired Stages `4d`–`4e` into `concept_pipeline.py`, updated `references/02-schematic-rules.md`, and refreshed `examples/esp32-s3-epaper/`.
+
 ## [v3.7.0] - 2026-12-06
 ### Added
 - `scripts/sch_erc_matrix.py` (`eda_skill.py sch-erc`): Pin-direction ERC compatibility matrix (catches `OUTPUT`↔`OUTPUT` driver contention, `POWER_OUT`↔`POWER_OUT` rail fights, undriven `INPUT`s), mixed-voltage domain crossing audit (`bus_v` vs `mcu_vdd_v` without `ft_5v`/`level_shifter`), and differential-pair leg completeness/symmetry audit (`SCH_ERC_MATRIX_REPORT.md`), wired into `concept_pipeline.py` Stage `4c`.

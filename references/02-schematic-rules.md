@@ -80,16 +80,22 @@ To avoid hand-coding fragile raw `SCH_Source*` scripts from scratch, follow the 
    python scripts/eda_skill.py sch-gen spec-to-plan --spec design_spec.json --parts-geom parts_geom.json --out-dir sch_plans/
    python scripts/eda_skill.py sch-lint --plan sch_plans/P1_plan.json --parts-geom parts_geom.json --preview-svg preview_P1.svg
    python scripts/eda_skill.py sch-multipg --plans sch_plans/*_plan.json --parts-geom parts_geom.json --write-index sch_net_index.md
+   python scripts/eda_skill.py sch-erc --plans sch_plans/*_plan.json --spec design_spec.json --out-md SCH_ERC_MATRIX_REPORT.md
+   python scripts/eda_skill.py sch-netclass --plans sch_plans/*_plan.json --spec design_spec.json --out-json sch_net_classes.json --out-md SCH_NET_CLASSES.md
+   python scripts/eda_skill.py sch-netlist --plans sch_plans/*_plan.json --out-net pre_eda.net --out-spice pre_eda.cir
    python scripts/eda_skill.py sch-bom --plans sch_plans/*_plan.json --out-bom pre_bom.csv
    python scripts/eda_skill.py sch-doc --plans sch_plans/*_plan.json --spec design_spec.json --out sch_review_pack.md
+   python scripts/eda_skill.py sch-trace explore --plans sch_plans/*_plan.json --out-html sch_explorer.html
    ```
-   Verify `sch-lint`, `sch-multipg`, and `sch-bom` all return `PASS` (`0` block overlaps, `0` title-block intrusions, `0` colliding NetFlags, `0` pin-short/NoConnect conflicts, `0` cross-page duplicate designators, `0` split `3V3`/`3.3V` power rails, `0` cross-sheet net typos, clean pre-EDA BOM) and inspect `preview_P1.svg`, `sch_net_index.md`, and `sch_review_pack.md` before calling `lceda-pro`.
+   Verify `sch-lint`, `sch-multipg`, `sch-erc`, and `sch-bom` all return `PASS` (`0` block overlaps, `0` title-block intrusions, `0` colliding NetFlags, `0` pin-short/NoConnect/shorted-passive conflicts, `0` `OUTPUT`/`POWER_OUT` contention, `0` cross-voltage errors, `0` cross-page duplicate designators, `0` split `3V3`/`3.3V` power rails, `0` cross-sheet net typos, clean pre-EDA BOM) and inspect `preview_P1.svg`, `sch_explorer.html`, `SCH_NET_CLASSES.md`, and `sch_review_pack.md` before calling `lceda-pro`.
 3. **Build the page declaratively**:
    ```powershell
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/build_sch_sheet.js --config-var __SCH_PLAN__ --config-file sch_page_plan.json --save-evidence evidence/build_P1.json
    ```
-4. **Run the 5-Gate Schematic Self-Check**:
+4. **Run the Multi-Gate Live Schematic Self-Check**:
    - `verify_sch_grid.js` (`0` off-10-grid pins, `0` missing LCSC/footprint bindings)
+   - `sch_netlabel_hygiene.js` (`0` off-grid NetFlags, upright Power/GND flags, cross-sheet signal map)
+   - `sch_auto_annotate_and_clean.js` & `sch_title_block.js` (0 unannotated/duplicate designators, decluttered passive MPNs, uniform multi-page Title Block)
    - `audit_sch_aesthetics.js` (`0` stacked flags, `0` title-block intrusions, low stub ratio, horizontal labels)
    - `export_sch_audit.js` + `visual_png_audit.py` + `read_file` visual inspection of every 2400px `renderRegion` PNG
    - `netlist_audit.py` + `erc_topology_audit.py` (`0` dangling nets, `0` shorted passives, decoupling/I2C/CS/XTAL verified)

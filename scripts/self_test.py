@@ -948,7 +948,7 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
     for rel in (
-        "design_spec.json", "sch_net_index.md", "SCH_ERC_MATRIX_REPORT.md", "sch_review_pack.md", "sch_explorer.html", "pre_eda_bom.csv",
+        "design_spec.json", "sch_net_index.md", "SCH_ERC_MATRIX_REPORT.md", "sch_net_classes.json", "SCH_NET_CLASSES.md", "pre_eda.net", "sch_review_pack.md", "sch_explorer.html", "pre_eda_bom.csv",
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
@@ -1606,6 +1606,41 @@ def run_offline_suite(tmp: Path) -> None:
         "sch_erc_matrix.py FAIL (OUTPUT contention + 5V->3.3V violation + missing USB_DM)",
         [sys.executable, str(SCRIPTS_DIR / "sch_erc_matrix.py"), "--plans", str(bad_erc_plan), "--spec", str(bad_v_spec)],
         1,
+    )
+
+    # 9v. Schematic v3.8: sch_netclass_gen.py + sch_netlist_gen.py (Protel 2.0 + SPICE) & interoperability with netlist_audit.py
+    nc_json = tmp / "sch_net_classes.json"
+    nc_md = tmp / "SCH_NET_CLASSES.md"
+    run_cmd(
+        "sch_netclass_gen.py PASS (classifies ESP32-S3 nets into PCB Net Classes + IPC widths)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_netclass_gen.py"),
+            "--plans", *[str(p) for p in ex_sch_plans], "--spec", str(ex_spec),
+            "--out-json", str(nc_json), "--out-md", str(nc_md),
+        ],
+        0,
+    )
+    nc_obj = json.loads(nc_json.read_text(encoding="utf-8"))
+    nc_names = {c["name"] for c in nc_obj["classes"]}
+    assert {"GND", "POWER_HIGH", "POWER_LOGIC", "DIFF_90R_USB", "I2C_OD"}.issubset(nc_names), f"Missing expected net classes: {nc_names}"
+
+    pre_net = tmp / "pre_eda.net"
+    pre_cir = tmp / "pre_eda.cir"
+    run_cmd(
+        "sch_netlist_gen.py PASS (compiles sch_plans -> Protel 2.0 .net & SPICE .cir)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_netlist_gen.py"),
+            "--plans", *[str(p) for p in ex_sch_plans],
+            "--out-net", str(pre_net), "--out-spice", str(pre_cir),
+        ],
+        0,
+    )
+    assert pre_net.exists() and "(3V3" not in pre_net.read_text(encoding="utf-8") and "3V3" in pre_net.read_text(encoding="utf-8")
+    assert pre_cir.exists() and ".end" in pre_cir.read_text(encoding="utf-8")
+    run_cmd(
+        "erc_topology_audit.py PASS on sch_netlist_gen.py compiled Protel 2.0 netlist",
+        [sys.executable, str(SCRIPTS_DIR / "erc_topology_audit.py"), "--net", str(pre_net)],
+        0,
     )
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)

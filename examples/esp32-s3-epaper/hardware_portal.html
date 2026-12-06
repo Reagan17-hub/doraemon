@@ -42,7 +42,7 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
     <div class="kpi"><b>21</b>BOM SKUs</div>
     <div class="kpi"><b>5</b>SVG Blueprints</div>
     <div class="kpi"><b>6</b>Firmware Files</div>
-    <div class="kpi"><b>12</b>Reports</div>
+    <div class="kpi"><b>13</b>Reports</div>
   </div>
 </header>
 <nav>
@@ -50,7 +50,7 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
   <button onclick="showTab('blueprints',this)">Visual Blueprints (5)</button>
   <button onclick="showTab('bom',this)">BOM (21)</button>
   <button onclick="showTab('firmware',this)">Firmware &amp; 3D CAD (6)</button>
-  <button onclick="showTab('reports',this)">Engineering Reports (12)</button>
+  <button onclick="showTab('reports',this)">Engineering Reports (13)</button>
   <a class="nav-link" href="sch_explorer.html" target="_blank">Open Schematic Explorer &#8599;</a>
   <a class="nav-link" href="ibom.html" target="_blank">Open Interactive iBOM &#8599;</a>
   <button onclick="window.print()">Print / PDF</button>
@@ -719,6 +719,19 @@ flowchart LR
 ## ERC Warnings
 
 - **[WARN]** [ERC-UNDRIVEN] Net &#x27;UART_RX&#x27; has INPUT pin(s) (U1.RXD0) with no driver or pull resistor.
+</pre></div><div class="card"><h3>SCH_NET_CLASSES.md</h3><pre class="doc"># Schematic Net-Class &amp; PCB Routing Constraint Specification
+
+- **Classified Nets**: `22` across `7` Net Classes
+
+| Priority | Net Class | Min Width | Clearance | Impedance | Max Skew | Nets | Layout Guidance |
+| :---: | --- | ---: | ---: | :---: | ---: | --- | --- |
+| P1 | **DIFF_90R_USB** | 0.2 mm (7.9 mil) | 0.15 mm | 90D | &lt;= 1.0 mm | `USB_DM`, `USB_DP` | Matched 90 Ohm differential pair over unbroken GND; &lt;=2 vias |
+| P1 | **GND** | 0.4 mm (15.7 mil) | 0.18 mm | - | - | `GND` | Use unbroken In1/Bottom GND plane + &gt;=2 stitching vias per island |
+| P1 | **POWER_HIGH** | 0.5 mm (19.7 mil) | 0.2 mm | - | - | `5V`, `VBAT`, `VBUS` | Size per IPC-2221 (&gt;=20 mil) + multi-via transitions |
+| P2 | **CLK_XTAL** | 0.18 mm (7.1 mil) | 0.2 mm | 50S | - | `SPI1_SCK` | Keep crystal &lt;= 12mm, zero vias; add 33R damping on fast SPI_SCK |
+| P2 | **POWER_LOGIC** | 0.3 mm (11.8 mil) | 0.15 mm | - | - | `3V3` | Star/plane feed with 100nF bypass &lt;= 3mm from IC VDD pins |
+| P3 | **I2C_OD** | 0.15 mm (5.9 mil) | 0.15 mm | - | - | `I2C1_SCL`, `I2C1_SDA` | Open-drain bus; keep total bus capacitance &lt;= 400 pF |
+| P4 | **SIGNAL_STD** | 0.15 mm (5.9 mil) | 0.15 mm | - | - | `BOOT0`, `CHG_PROG`, `GPIO_BUZZER_DRIVE`, `NRST`, `SPI1_CS`, `SPI1_MISO`, `SPI1_MOSI`, `UART_RX` (+4) | Standard JLCPCB 6/6 mil signal routing |
 </pre></div><div class="card"><h3>sch_net_index.md</h3><pre class="doc"># Multi-Page Schematic Net Index
 
 - **Pages**: 2

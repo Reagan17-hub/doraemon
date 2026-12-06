@@ -155,6 +155,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/sch_doc_gen.py](./scripts/sch_doc_gen.py) | Generates schematic Power Tree Mermaid, Block Interconnect Mermaid, Signal Matrix & Peer-Review Checklist |
 | [scripts/sch_net_tracer.py](./scripts/sch_net_tracer.py) | Multi-page schematic signal tracer (`trace`), BFS component-to-component path finder (`path`) & interactive zero-CDN `sch_explorer.html` (`explore`) |
 | [scripts/sch_erc_matrix.py](./scripts/sch_erc_matrix.py) | Pin-direction ERC matrix (`OUTPUT`/`POWER_OUT` contention), mixed-voltage domain crossing & differential-pair symmetry auditor |
+| [scripts/sch_netclass_gen.py](./scripts/sch_netclass_gen.py) | Classifies every schematic net into PCB routing Net Classes (`POWER_HIGH`, `DIFF_90R_USB`, `RF_50R`, `CLK_XTAL`, `ANALOG`, `I2C_OD`) with IPC-2221 widths |
+| [scripts/sch_netlist_gen.py](./scripts/sch_netlist_gen.py) | Compiles declarative `sch_plans/*.json` offline into standard Protel 2.0 (`.net`) & SPICE (`.cir`) netlists before launching `lceda-pro` |
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/bom_risk_audit.py](./scripts/bom_risk_audit.py) | Supply-chain stock-buffer, single-SKU cost dominance, BGA/LGA/0201 package-DFA & mixed THT surcharge auditor |
@@ -211,6 +213,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/audit_sch_aesthetics.js](./scripts/eda/audit_sch_aesthetics.js) | Live schematic readability auditor (stacked flags, symbol overlap, title-block intrusion, stub ratio) |
 | [scripts/eda/sch_auto_annotate_and_clean.js](./scripts/eda/sch_auto_annotate_and_clean.js) | Live multi-page schematic hygiene, safe passive MPN-Name declutter, designator audit & instant `SCH_Drc` gate |
 | [scripts/eda/sch_title_block.js](./scripts/eda/sch_title_block.js) | Multi-page EasyEDA Pro Title Block stamper (`Title`, `Revision`, `Author`, `Date`, `Sheet i / N`) across every schematic sheet |
+| [scripts/eda/sch_netlabel_hygiene.js](./scripts/eda/sch_netlabel_hygiene.js) | Read-only live multi-page NetFlag 10-grid, Power/GND flag orientation & cross-sheet signal port auditor |
 | [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) | Ready-to-run `lceda-pro invoke` schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
 | [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |
 | [scripts/eda/create_pcb_outline.js](./scripts/eda/create_pcb_outline.js) | Declarative PCB board outline (`layerId = 11`), copper layer count & mounting-hole initializer from `design_spec.json` |

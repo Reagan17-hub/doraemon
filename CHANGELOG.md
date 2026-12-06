@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v7.2.0] - 2026-12-06
+### Added
+- `scripts/snubber_rc_calc.py` (`eda_skill.py snubber-calc`): Buck switching-node & relay contact RC snubber (`f_ring`, `Z_0`, E24 `R_snub`, `C_snub`, resistor dissipation & SMD package) solver.
+- `scripts/decoupling_pdn_calc.py` (`eda_skill.py pdn-cap`): Multi-decade decoupling capacitor `Z_target`, MLCC package ESL/SRF parallel impedance, and >100x anti-resonance gap auditor (**131 Python tools / 130 CLI subcommands / 38 JS scripts**).
+
 ## [v7.1.0] - 2026-12-06
 ### Added
 - `scripts/pcb_stiffness_calc.py` (`eda_skill.py mech-flex`): FR-4 PCB beam deflection, unsupported standoff span, and outer-fiber microstrain (`<= 500 uE`) MLCC flex-crack risk auditor.

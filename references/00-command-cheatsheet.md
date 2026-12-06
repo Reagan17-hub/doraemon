@@ -67,6 +67,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1** | RF 50Ω L-match & PWM-to-DAC RC filter calc | `python "$S/eda_skill.py" rf-match --freq-mhz 915 --r-load 25` & `pwm-dac --fpwm-khz 50 --bits 10 --r-ohm 10000 --c-uf 0.47 --order 2` |
 | **Phase 1** | PCB stackup SVG & connector AWG derating | `python "$S/eda_skill.py" stackup --spec design_spec.json --out-svg pcb_stackup.svg` & `conn-calc --family jst-ph --total-pins 4 --current-a 1.5` |
 | **Phase 1** | PCB MLCC flex strain & 32.768kHz RTC drift | `python "$S/eda_skill.py" mech-flex --span-mm 60 --thick-mm 1.6 --force-n 15` & `rtc-drift --temp-c 0 --max-sec-per-month 60` |
+| **Phase 1** | SW-node RC snubber & PDN decoupling Z_target | `python "$S/eda_skill.py" snubber-calc --vbus 24 --fsw-khz 500` & `pdn-cap --vrail 3.3 --di-a 0.5 --caps-uf 10 1 0.1` |
 | **Phase 5** | Offline Gerber layer viewer & SMT assembly map | `python "$S/eda_skill.py" gerber-view --gerber V1_Gerber.zip --out-html gerber_viewer.html` & `pcb-asm --pnp V1_PnP.csv --bom V1_BOM.csv --gerber V1_Gerber.zip --out-html assembly_map.html` |
 | **Phase 4** | Restore 4L stackup & uncut In1/In2 pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_4layer_finalize.js" --config-var __L4_CFG__ --config-json '{"in1Net":"GND","in2Net":"5V"}'` |
 | **Phase 4** | Stitch remaining power/GND islands safely | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_stitch_islands.js" --config-var __STITCH_CFG__ --config-json '{"nets":["GND","5V"]}'` |

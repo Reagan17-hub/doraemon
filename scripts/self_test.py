@@ -2671,6 +2671,28 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzd. v7.2: snubber_rc_calc.py & decoupling_pdn_calc.py (PASS/FAIL)
+    run_cmd(
+        "snubber_rc_calc.py PASS (24V 500kHz SW node RC snubber with 0.5W resistor)",
+        [sys.executable, str(SCRIPTS_DIR / "snubber_rc_calc.py"), "--vbus", "24", "--fsw-khz", "500", "--lpar-nh", "15", "--cpar-pf", "220", "--r-watt", "0.5"],
+        0,
+    )
+    run_cmd(
+        "snubber_rc_calc.py FAIL (0.1W 0603 snubber resistor overheats on 48V 500kHz SW node)",
+        [sys.executable, str(SCRIPTS_DIR / "snubber_rc_calc.py"), "--vbus", "48", "--fsw-khz", "500", "--lpar-nh", "15", "--cpar-pf", "220", "--r-watt", "0.1"],
+        1,
+    )
+    run_cmd(
+        "decoupling_pdn_calc.py PASS (0402 10uF/1uF/0.1uF x2 bank meets 3.3V 0.5A Z_target @ 20MHz)",
+        [sys.executable, str(SCRIPTS_DIR / "decoupling_pdn_calc.py"), "--vrail", "3.3", "--di-a", "0.5", "--package", "0402", "--caps-uf", "10", "1", "0.1", "--count-per-val", "2", "--f-target-mhz", "20"],
+        0,
+    )
+    run_cmd(
+        "decoupling_pdn_calc.py FAIL (10uF + 0.01uF 1000x anti-resonance gap & Z_bank > Z_target)",
+        [sys.executable, str(SCRIPTS_DIR / "decoupling_pdn_calc.py"), "--vrail", "1.8", "--di-a", "2.0", "--package", "0805", "--caps-uf", "10", "0.01", "--count-per-val", "1", "--f-target-mhz", "50"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

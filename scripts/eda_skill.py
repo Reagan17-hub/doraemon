@@ -121,6 +121,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "conn-calc":   ("connector_derating_calc.py","Connector multi-pin thermal derating & wire-gauge AWG harness solver"),
     "mech-flex":   ("pcb_stiffness_calc.py",  "PCB flex deflection, standoff span & MLCC microstrain (<=500uE) auditor"),
     "rtc-drift":   ("crystal_rtc_drift_calc.py","32.768 kHz RTC parabolic temperature drift & sec/month clock-error solver"),
+    "snubber-calc":("snubber_rc_calc.py",     "Switching-node & relay RC snubber damping, E24 R/C & wattage solver"),
+    "pdn-cap":     ("decoupling_pdn_calc.py", "PDN target impedance (Z_target), MLCC SRF & anti-resonance gap auditor"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

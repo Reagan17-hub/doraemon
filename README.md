@@ -65,12 +65,12 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (102 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (103 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
 │   ├── concept_to_spec.py               # One-sentence Chinese/English concept -> design_spec.json compiler
-│   ├── run_gate.py                      # Unified 13-gate closed-loop runner, 0-100 score & reports
+│   ├── run_gate.py                      # Unified 14-gate closed-loop runner (+ --strict-warnings), 0-100 score & reports
 │   ├── design_review_score.py           # 5-pillar 0-100 Hardware Readiness & Design-Margin Scorecard
 │   ├── remediation_advisor.py           # Failure/warning-to-action self-healing engine
 │   ├── render_dashboard.py              # Zero-CDN interactive HTML5 + SVG placement dashboard
@@ -130,6 +130,7 @@ eda-concept-to-fab/
 │   ├── bom_optimizer.py                 # 1–100 pcs cost curve, feeder-fee & substitute advisor
 │   ├── bom_risk_audit.py                # Supply-chain concentration, package-DFA & THT-cost auditor
 │   ├── bom_diff.py                      # BOM revision diff (V1->V2 ECO) & multi-board procurement merger with attrition
+│   ├── bom_cross_audit.py               # 4-way Schematic <-> BOM <-> PnP <-> Netlist designator & LCSC sync auditor
 │   ├── jlc_order_prep.py                # JLCPCB SMT BOM/CPL preflight sanitizer, rotation normalizer & polarity checklist
 │   ├── netlist_audit.py                 # Protel 2.0 netlist auditor & ECO diff guard
 │   ├── erc_topology_audit.py            # Real netlist circuit-topology ERC auditor

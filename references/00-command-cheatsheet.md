@@ -70,6 +70,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 5** | Build Hardware Portal & Pre-Tapeout Review UI | `python "$S/eda_skill.py" review-ui --spec design_spec.json --out design_review_checklist.html` & `portal --project-dir ./my_board --out ./my_board/hardware_portal.html` |
 | **Phase 5** | Turnkey 5–500 pcs PCBA quote & project audit | `python "$S/eda_skill.py" quote --spec design_spec.json --bom pre_eda_bom.csv --out-svg pcba_cost_curve.svg` & `audit-project --project-dir ./my_board` |
 | **Phase 5** | Sanitize JLCPCB BOM/CPL before SMT upload | `python "$S/eda_skill.py" jlc-prep --bom V1_BOM.csv --cpl V1_PnP.csv --out-dir jlc_ready/ [--fix-rotations]` |
+| **Phase 5** | 4-Way Sch↔BOM↔PnP↔Netlist sync self-check | `python "$S/eda_skill.py" cross-check --plans sch_plans/*_plan.json --bom pre_eda_bom.csv --net pre_eda.net --out-md CROSS_ARTIFACT_AUDIT.md` |
 | **Phase 5** | Pack & verify SHA-256 factory release | `python "$S/eda_skill.py" release-notes --project-dir ./my_board --rev V1.0 --out HW_RELEASE_NOTES.md` & `release_pack.py pack ...` |
 | **ECO E2–E5** | **One-Shot Mode B ECO Plan & Verify** | `python "$S/eda_skill.py" eco-run plan --before-plan P1_v1.json --after-plan P1_v2.json --before-net V1.net --lock design_lock.json --out-dir eco_plan/` & `eco-run verify ...` |
 | **ECO E2** | Blast-radius plan & lock-conflict check | `python "$S/eco_planner.py" plan --net before.net --lock design_lock.json --touch-components ... --add-nets ...` |

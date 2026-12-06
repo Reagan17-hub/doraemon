@@ -173,6 +173,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/bom_risk_audit.py](./scripts/bom_risk_audit.py) | Supply-chain stock-buffer, single-SKU cost dominance, BGA/LGA/0201 package-DFA & mixed THT surcharge auditor |
 | [scripts/bom_diff.py](./scripts/bom_diff.py) | Revision BOM diff (`V1->V2` ECO SKU/substitution report) & multi-board procurement CSV consolidator with SMT attrition |
+| [scripts/bom_cross_audit.py](./scripts/bom_cross_audit.py) | 4-way Schematic ↔ BOM ↔ Pick-and-Place ↔ Netlist synchronization self-check gate catching missing designators, qty drift & LCSC conflicts (`CROSS_ARTIFACT_AUDIT.md`) |
 | [scripts/jlc_order_prep.py](./scripts/jlc_order_prep.py) | JLCPCB SMT BOM/CPL preflight sanitizer (`Top`/`Bottom`, `[0,360)` rotations, `mm` units, BOM↔CPL cross-check & polarity checklist) |
 | [scripts/release_pack.py](./scripts/release_pack.py) | Packs and cryptographically verifies SHA-256 signed factory release ZIPs (`RELEASE_MANIFEST.json`) |
 | [scripts/hw_release_notes.py](./scripts/hw_release_notes.py) | Generates executive `HW_RELEASE_NOTES.md` & factory PCBA order cover letter with optional ECO BOM diff |

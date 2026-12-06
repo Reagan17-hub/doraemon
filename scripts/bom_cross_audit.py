@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""
+bom_cross_audit.py - 4-Way Schematic <-> BOM <-> Pick-and-Place <-> Netlist Self-Check Gate (`eda_skill.py cross-check`).
+
+Eliminates stale/mixed-revision manufacturing packages before submitting Gerbers/BOM/CPL to JLCPCB:
+  1. Expands comma/space-separated Designator lists in `BOM.csv` and verifies `Quantity` column matches
+     the exact count of designators on every row + detects duplicate designators.
+  2. Cross-checks exact designator sets across any provided combination of:
+     - Declarative Schematic plans (`--plans sch_plans/*_plan.json`)
+     - BOM CSV (`--bom BOM.csv`)
+     - Pick-and-Place / CPL CSV (`--pnp PnP.csv`)
+     - Protel 2.0 Netlist (`--net pre_eda.net`)
+  3. Detects LCSC part-number mismatches between schematic plans and `BOM.csv` (e.g. schematic says
+     `C25744`, stale BOM says `C21190`).
+  4. Emits `CROSS_ARTIFACT_AUDIT.md` + JSON summary; returns exit code `1` on ANY drift.
+
+Usage:
+  python scripts/bom_cross_audit.py --plans sch_plans/*_plan.json --bom pre_eda_bom.csv --out-md CROSS_ARTIFACT_AUDIT.md
+  python scripts/bom_cross_audit.py --bom JLC_BOM.csv --pnp JLC_CPL.csv --net V1_NET.net --json
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+from pathlib import Path
+
+DNP_SKIP_RE = re.compile(r"^(TP\d+|FID\d+|MH\d+|H\d+)$", re.IGNORECASE)
+
+
+def _split_des(raw: str) -> list[str]:
+    return [tok.strip().upper() for tok in re.split(r"[,;\s]+", raw or "") if tok.strip()]
+
+
+def _pick_col(headers: list[str], candidates: tuple[str, ...]) -> str | None:
+    low = {h.strip().lower(): h for h in headers}
+    for c in candidates:
+        if c in low:
+            return low[c]
+    for h in headers:
+        hl = h.strip().lower()
+        for c in candidates:
+            if c in hl:
+                return h
+    return None
+
+
+def _parse_plans(plan_paths: list[Path]) -> tuple[dict[str, str], list[str]]:
+    des_lcsc: dict[str, str] = {}
+    issues: list[str] = []
+    for pp in plan_paths:
+        plan = json.loads(pp.read_text(encoding="utf-8-sig"))
+        for c in (plan.get("components") or []):
+            if c.get("dnp"):
+                continue
+            des = str(c.get("designator") or "").strip().upper()
+            if not des or DNP_SKIP_RE.match(des):
+                continue
+            lcsc = str(c.get("lcsc") or "").strip().upper()
+            if des in des_lcsc:
+                issues.append(f"Duplicate designator '{des}' across schematic plans")
+            des_lcsc[des] = lcsc
+    return des_lcsc, issues
+
+
+def _parse_bom(bom_path: Path) -> tuple[dict[str, str], list[str]]:
+    des_lcsc: dict[str, str] = {}
+    issues: list[str] = []
+    with bom_path.open("r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        headers = reader.fieldnames or []
+        c_des = _pick_col(headers, ("designator", "designators", "refdes", "reference"))
+        c_lcsc = _pick_col(headers, ("lcsc part #", "lcsc part", "lcsc", "supplier part"))
+        c_qty = _pick_col(headers, ("quantity", "qty"))
+        if not c_des:
+            issues.append(f"BOM '{bom_path.name}' missing Designator column")
+            return des_lcsc, issues
+        for row_idx, row in enumerate(reader, 2):
+            des_list = [d for d in _split_des(row.get(c_des, "")) if not DNP_SKIP_RE.match(d)]
+            lcsc = str(row.get(c_lcsc, "") if c_lcsc else "").strip().upper()
+            if c_qty and row.get(c_qty, "").strip().isdigit():
+                q = int(row[c_qty].strip())
+                if q != len(des_list):
+                    issues.append(f"BOM row {row_idx}: Quantity={q} does not match {len(des_list)} designators ({','.join(des_list)})")
+            for d in des_list:
+                if d in des_lcsc:
+                    issues.append(f"Duplicate designator '{d}' in BOM '{bom_path.name}'")
+                des_lcsc[d] = lcsc
+    return des_lcsc, issues
+
+
+def _parse_pnp(pnp_path: Path) -> tuple[set[str], list[str]]:
+    seen: set[str] = set()
+    issues: list[str] = []
+    with pnp_path.open("r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        headers = reader.fieldnames or []
+        c_des = _pick_col(headers, ("designator", "refdes", "reference"))
+        if not c_des:
+            issues.append(f"PnP '{pnp_path.name}' missing Designator column")
+            return seen, issues
+        for row in reader:
+            for d in _split_des(row.get(c_des, "")):
+                if DNP_SKIP_RE.match(d):
+                    continue
+                if d in seen:
+                    issues.append(f"Duplicate designator '{d}' in PnP '{pnp_path.name}'")
+                seen.add(d)
+    return seen, issues
+
+
+def _parse_netlist(net_path: Path) -> set[str]:
+    """Parse Protel 2.0 component blocks `[ <DES> ... ]`."""
+    txt = net_path.read_text(encoding="utf-8-sig", errors="replace")
+    comps: set[str] = set()
+    lines = [ln.strip() for ln in txt.splitlines()]
+    for i, ln in enumerate(lines):
+        if ln == "[" and i + 1 < len(lines):
+            des = lines[i + 1].strip().upper()
+            if des and not DNP_SKIP_RE.match(des):
+                comps.add(des)
+    return comps
+
+
+def run_cross_audit(
+    plan_paths: list[Path],
+    bom_path: Path | None,
+    pnp_path: Path | None,
+    net_path: Path | None,
+) -> dict:
+    issues: list[str] = []
+    sets: dict[str, set[str]] = {}
+    sch_map: dict[str, str] = {}
+    bom_map: dict[str, str] = {}
+
+    if plan_paths:
+        sch_map, p_iss = _parse_plans(plan_paths)
+        issues.extend(p_iss)
+        sets["schematic"] = set(sch_map.keys())
+    if bom_path and bom_path.exists():
+        bom_map, b_iss = _parse_bom(bom_path)
+        issues.extend(b_iss)
+        sets["bom"] = set(bom_map.keys())
+    if pnp_path and pnp_path.exists():
+        pnp_set, c_iss = _parse_pnp(pnp_path)
+        issues.extend(c_iss)
+        sets["pnp"] = pnp_set
+    if net_path and net_path.exists():
+        sets["netlist"] = _parse_netlist(net_path)
+
+    if len(sets) < 2:
+        issues.append("Provide at least 2 artifact sources (--plans, --bom, --pnp, --net) for cross-artifact verification")
+
+    # Pairwise designator set consistency
+    names = list(sets.keys())
+    diffs: list[dict] = []
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            a, b = names[i], names[j]
+            only_a = sorted(sets[a] - sets[b])
+            only_b = sorted(sets[b] - sets[a])
+            if only_a:
+                issues.append(f"Designators in {a} but missing from {b}: {only_a[:10]}")
+            if only_b:
+                issues.append(f"Designators in {b} but missing from {a}: {only_b[:10]}")
+            if only_a or only_b:
+                diffs.append({"pair": f"{a} vs {b}", "onlyInA": only_a, "onlyInB": only_b})
+
+    # LCSC consistency between schematic & BOM
+    lcsc_mismatches: list[dict] = []
+    if sch_map and bom_map:
+        for des in sorted(set(sch_map) & set(bom_map)):
+            s_id, b_id = sch_map[des], bom_map[des]
+            if s_id and b_id and s_id != b_id:
+                lcsc_mismatches.append({"designator": des, "schematicLcsc": s_id, "bomLcsc": b_id})
+                issues.append(f"LCSC mismatch on {des}: schematic='{s_id}' vs BOM='{b_id}'")
+
+    return {
+        "passed": len(issues) == 0,
+        "sources": {k: len(v) for k, v in sets.items()},
+        "diffs": diffs,
+        "lcscMismatches": lcsc_mismatches,
+        "issues": issues,
+    }
+
+
+def render_md(res: dict) -> str:
+    verdict = "PASS" if res["passed"] else "FAIL"
+    lines = [
+        "# 4-Way Cross-Artifact Synchronization Self-Check Report",
+        "",
+        f"- **Status**: **{verdict}**",
+        "",
+        "| Artifact Source | Unique Designators |",
+        "| :--- | ---: |",
+    ]
+    for src, cnt in res["sources"].items():
+        lines.append(f"| `{src}` | {cnt} |")
+    if res["issues"]:
+        lines.extend(["", "## Synchronization Failures", ""])
+        for i in res["issues"]:
+            lines.append(f"- **[FAIL]** {i}")
+    else:
+        lines.extend(["", "## Verdict", "", "- All provided artifacts are 100% synchronized in designators, quantities, and LCSC IDs."])
+    return "\n".join(lines) + "\n"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="4-way Schematic <-> BOM <-> PnP <-> Netlist consistency self-check")
+    ap.add_argument("--plans", nargs="*", default=[], help="Optional sch_plans/*_plan.json files")
+    ap.add_argument("--bom", type=Path, help="Optional BOM CSV file")
+    ap.add_argument("--pnp", type=Path, help="Optional Pick-and-Place / CPL CSV file")
+    ap.add_argument("--net", type=Path, help="Optional Protel 2.0 .net file")
+    ap.add_argument("--out-md", type=Path, help="Optional Markdown report output path")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args()
+
+    res = run_cross_audit([Path(p) for p in args.plans], args.bom, args.pnp, args.net)
+    if args.out_md:
+        args.out_md.parent.mkdir(parents=True, exist_ok=True)
+        args.out_md.write_text(render_md(res), encoding="utf-8")
+
+    if args.json:
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        verdict = "PASS" if res["passed"] else "FAIL"
+        src_str = ", ".join(f"{k}={v}" for k, v in res["sources"].items())
+        print(f"[cross-check] {verdict} | {src_str} | issues={len(res['issues'])}")
+        for i in res["issues"]:
+            print(f"  [FAIL] {i}")
+    return 0 if res["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

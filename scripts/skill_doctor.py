@@ -20,6 +20,7 @@ import ast
 import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -149,6 +150,40 @@ def run_doctor() -> dict:
 
     pycache_dirs = [str(p.relative_to(SKILL_DIR)) for p in SKILL_DIR.rglob("__pycache__") if p.is_dir()]
 
+    # 7. CLI dispatch target existence & EasyEDA JS syntax verification (`node --check`)
+    missing_targets = [
+        f"{cmd} -> {script}"
+        for cmd, (script, _) in eda_skill.COMMANDS.items()
+        if not (SCRIPTS_DIR / script).exists()
+    ]
+    for mt in missing_targets:
+        errors.append(f"CLI command points to missing script: {mt}")
+
+    js_syntax_errors: list[str] = []
+    if node_bin and js_files:
+        checker = (
+            "const fs=require('fs');"
+            "const AF=Object.getPrototypeOf(async function(){}).constructor;"
+            "const bad=[];"
+            "for(const p of process.argv.slice(1)){"
+            "  try{ new AF(fs.readFileSync(p,'utf8')); }"
+            "  catch(e){ bad.push(p+': '+e.message); }"
+            "}"
+            "if(bad.length){ console.error(bad.join('\\n')); process.exit(1); }"
+        )
+        proc = subprocess.run(
+            [node_bin, "-e", checker, *[str(jf) for jf in js_files]],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if proc.returncode != 0:
+            for ln in (proc.stderr or "").splitlines():
+                if ln.strip():
+                    js_syntax_errors.append(f"JS syntax error: {ln.strip()[:160]}")
+    errors.extend(js_syntax_errors)
+
     return {
         "ok": len(errors) == 0,
         "environment": {
@@ -164,6 +199,8 @@ def run_doctor() -> dict:
         "checks": {
             "stdlibOnlyViolations": len(non_stdlib),
             "unregisteredScripts": len(unregistered),
+            "missingCliTargets": len(missing_targets),
+            "jsSyntaxErrors": len(js_syntax_errors),
             "brokenMarkdownLinks": len(broken_links),
             "subprocessEncodingWarnings": len(subproc_warns),
             "privacyLeaks": len(leaks),

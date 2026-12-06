@@ -222,6 +222,7 @@ def main() -> int:
     ap.add_argument("--layers", type=int, default=None)
     ap.add_argument("--boards", type=int, default=1)
     ap.add_argument("--strict-stock", action="store_true")
+    ap.add_argument("--strict-warnings", action="store_true", help="Treat any gate warning as a blocking failure (production sign-off mode)")
     ap.add_argument("--skip-online-stock", action="store_true", help="Skip live JLC HTTP query (offline test mode)")
     ap.add_argument("--emit-jlc-dir", type=Path, help="Emit JLCPCB-ready JLC_BOM.csv, JLC_CPL.csv & SMT_POLARITY_CHECKLIST.md")
     ap.add_argument("--write-report", "--write-eco-report", dest="write_report", type=Path, help="Write pre-filled Markdown Fab/ECO report to this path")
@@ -394,6 +395,13 @@ def main() -> int:
             if rc_pm != 0:
                 all_ok = False
 
+        if spec_data.get("power_budget"):
+            rc_sq, rep_sq = _run_py("power_seq_audit.py", ["--spec", str(args.spec)])
+            rep_sq["ok"] = bool(rep_sq.get("passed", rc_sq == 0))
+            gates["power_seq_audit"] = rep_sq
+            if rc_sq != 0:
+                all_ok = False
+
     # 7. Cross-Artifact Synchronization Guard (Netlist <-> BOM <-> PnP)
     counts_seen: dict[str, int] = {}
     if "netlist_audit" in gates and gates["netlist_audit"].get("componentCount") is not None:
@@ -415,6 +423,11 @@ def main() -> int:
 
     if not gates:
         ap.error("Provide at least one audit input (--spec, --lock/--snapshot, --net, --gerber/--bom/--pnp)")
+
+    if args.strict_warnings:
+        total_warns = sum(len(g.get("warnings") or []) for g in gates.values() if isinstance(g, dict))
+        if total_warns > 0:
+            all_ok = False
 
     sys.path.insert(0, str(SCRIPTS_DIR))
     from design_review_score import score_gate_report  # noqa: E402

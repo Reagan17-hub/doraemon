@@ -2,6 +2,14 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v5.7.0] - 2026-12-06
+### Added
+- `scripts/bom_cross_audit.py` (`eda_skill.py cross-check`): 4-way Schematic ↔ BOM ↔ Pick-and-Place ↔ Netlist synchronization self-check gate catching missing designators, BOM quantity-vs-designator mismatches, duplicate designators, and Schematic-vs-BOM LCSC ID conflicts (`CROSS_ARTIFACT_AUDIT.md`).
+- Upgraded `scripts/run_gate.py` to a **14-gate** closed-loop verification engine (automatically running Gate #14 `power_seq_audit` when `--spec` defines `power_budget`) and added `--strict-warnings` production sign-off mode.
+
+### Improved
+- Hardened `scripts/skill_doctor.py` (`eda_skill.py doctor --strict`): added live `node --check` JS syntax verification across all 34 `scripts/eda/*.js` scripts and CLI dispatch target-file existence validation (**104 Python tools / 103 CLI subcommands / 34 JS scripts**).
+
 ## [v5.6.0] - 2026-12-06
 ### Added
 - `scripts/sch_pin_compat_audit.py` (`eda_skill.py sch-compat`): Pre-EDA schematic interface compatibility auditor catching USB-C shared-CC1/CC2 single-resistor failures (E-marked PD cable trap), missing open-drain I2C pull-up resistors, and missing GND pins on I2C headers (`SCH_COMPAT_AUDIT.md`).

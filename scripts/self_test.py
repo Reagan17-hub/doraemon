@@ -2285,6 +2285,43 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zo. v5.7 Self-Check Upgrade: bom_cross_audit.py (4-way PASS + qty/LCSC FAIL) & run_gate Gate #14
+    ex_bom = SKILL_DIR / "examples" / "esp32-s3-epaper" / "pre_eda_bom.csv"
+    cross_md = tmp / "CROSS_ARTIFACT_AUDIT.md"
+    run_cmd(
+        "bom_cross_audit.py PASS (esp32-s3-epaper schematic plans <-> pre_eda_bom.csv 100% synced)",
+        [sys.executable, str(SCRIPTS_DIR / "bom_cross_audit.py"), "--plans", *[str(p) for p in ex_sch_plans], "--bom", str(ex_bom), "--out-md", str(cross_md)],
+        0,
+    )
+    assert cross_md.exists() and "**PASS**" in cross_md.read_text(encoding="utf-8")
+
+    bad_qty_bom = tmp / "bad_qty_bom.csv"
+    bad_qty_bom.write_text('Designator,Quantity,LCSC Part #\n"R1,R2",3,C25744\n', encoding="utf-8")
+    bad_pnp_sync = tmp / "bad_pnp_sync.csv"
+    bad_pnp_sync.write_text("Designator,Mid X,Mid Y,Layer,Rotation\nR1,10,10,Top,0\nR2,15,10,Top,0\n", encoding="utf-8")
+    run_cmd(
+        "bom_cross_audit.py FAIL (BOM Quantity=3 mismatches 2 designators R1,R2)",
+        [sys.executable, str(SCRIPTS_DIR / "bom_cross_audit.py"), "--bom", str(bad_qty_bom), "--pnp", str(bad_pnp_sync)],
+        1,
+    )
+
+    bad_lcsc_plan = tmp / "bad_lcsc_plan.json"
+    bad_lcsc_plan.write_text(json.dumps({"components": [{"designator": "R1", "lcsc": "C25744"}]}), encoding="utf-8")
+    bad_lcsc_bom = tmp / "bad_lcsc_bom.csv"
+    bad_lcsc_bom.write_text("Designator,Quantity,LCSC Part #\nR1,1,C21190\n", encoding="utf-8")
+    run_cmd(
+        "bom_cross_audit.py FAIL (schematic LCSC C25744 conflicts with stale BOM C21190)",
+        [sys.executable, str(SCRIPTS_DIR / "bom_cross_audit.py"), "--plans", str(bad_lcsc_plan), "--bom", str(bad_lcsc_bom)],
+        1,
+    )
+
+    p_g14 = run_cmd(
+        "run_gate.py Gate #14 power_seq_audit PASS on esp32-s3-epaper spec",
+        [sys.executable, str(SCRIPTS_DIR / "run_gate.py"), "--mode", "fab", "--spec", str(ex_spec), "--json"],
+        0,
+    )
+    assert "power_seq_audit" in json.loads(p_g14.stdout).get("gates", {})
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

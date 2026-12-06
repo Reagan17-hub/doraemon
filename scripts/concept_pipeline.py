@@ -193,6 +193,28 @@ def main() -> int:
     ):
         return 1
 
+    # Stage 8e-8g: Power Tree DAG + SVG, EMC/ESD Audit, Lab Bench & Factory QC Test Plan
+    power_tree_md = out_dir / "POWER_TREE_REPORT.md"
+    power_tree_svg = out_dir / "power_tree.svg"
+    if not record(
+        "8e. Power Distribution Tree & Thermal Cascade Audit",
+        [sys.executable, str(SCRIPTS_DIR / "power_tree_audit.py"), "--spec", str(spec_path), "--out-md", str(power_tree_md), "--out-svg", str(power_tree_svg)],
+    ):
+        return 1
+    emc_md = out_dir / "EMC_ESD_AUDIT.md"
+    if not record(
+        "8f. EMC, ESD Protection & Safety Clearance Audit",
+        [sys.executable, str(SCRIPTS_DIR / "emc_esd_audit.py"), "audit", "--spec", str(spec_path), "--plans", *[str(p) for p in plan_files], "--bom", str(pre_bom_csv), "--out-md", str(emc_md)],
+    ):
+        return 1
+    testplan_md = out_dir / "BRINGUP_TEST_PLAN.md"
+    testlog_csv = out_dir / "bench_test_log.csv"
+    if not record(
+        "8g. First-Power-On Lab Bench & Factory QC Test Plan",
+        [sys.executable, str(SCRIPTS_DIR / "bringup_testplan.py"), "--spec", str(spec_path), "--out-md", str(testplan_md), "--out-csv", str(testlog_csv)],
+    ):
+        return 1
+
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
     pcb_obj = json.loads(pcb_plan_json.read_text(encoding="utf-8"))
@@ -215,6 +237,7 @@ def main() -> int:
         "- `sch_net_index.md` & `sch_review_pack.md` — Cross-sheet net index, Power Tree & Block Mermaid diagrams, Peer-Review Checklist",
         "- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification",
         "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Zero-collision PCB plan, CAD DXF & fab spec",
+        "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, EMC/ESD audit & lab QC sheet",
         "- `firmware/board_pins.h`, `board_pins.py`, `bringup_smoke.py` & `bringup_smoke.ino` — Synced pin headers & bring-up self-tests",
         "",
         "## Next Step: Execute in EasyEDA Pro (`lceda-pro`)",
@@ -265,6 +288,11 @@ def main() -> int:
             "pcbSvg": str(pcb_svg),
             "mechDxf": str(board_dxf),
             "fabNotesMd": str(fab_notes_md),
+            "powerTreeMd": str(power_tree_md),
+            "powerTreeSvg": str(power_tree_svg),
+            "emcAuditMd": str(emc_md),
+            "testPlanMd": str(testplan_md),
+            "testLogCsv": str(testlog_csv),
             "boardH": str(board_h),
             "boardPy": str(board_py),
             "smokePy": str(smoke_py),

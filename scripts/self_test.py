@@ -950,6 +950,7 @@ def run_offline_suite(tmp: Path) -> None:
     for rel in (
         "design_spec.json", "sch_net_index.md", "sch_review_pack.md", "pre_eda_bom.csv",
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
+        "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "hardware_portal.html", "PIPELINE_SUMMARY.md",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino",
         "sch_plans/P1_plan.json", "sch_plans/P1_preview.svg",
@@ -1300,6 +1301,73 @@ def run_offline_suite(tmp: Path) -> None:
     )
     ptxt = portal_out.read_text(encoding="utf-8")
     assert "Hardware Engineering Portal" in ptxt and "filterBom" in ptxt and "SoftI2C" in ptxt
+
+    # 9o. power_tree_audit.py (PASS + dropout/overtemp FAIL), emc_esd_audit.py (audit PASS + missing flyback FAIL + clearance), bringup_testplan.py
+    pt_md = tmp / "POWER_TREE_REPORT.md"
+    pt_svg = tmp / "power_tree.svg"
+    run_cmd(
+        "power_tree_audit.py PASS on examples/esp32-s3-epaper (+ SVG & MD)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "power_tree_audit.py"),
+            "--spec", str(ex_spec), "--out-md", str(pt_md), "--out-svg", str(pt_svg),
+        ],
+        0,
+    )
+    assert pt_md.exists() and "Power Distribution Tree" in pt_md.read_text(encoding="utf-8")
+    assert pt_svg.exists() and "<svg" in pt_svg.read_text(encoding="utf-8")
+
+    bad_pt_spec = tmp / "bad_power_tree.json"
+    bad_pt_spec.write_text(json.dumps({
+        "power_budget": {
+            "input_source": "1S LiPo 3.0V-4.2V",
+            "rails": [
+                {"net": "VBAT", "voltage_v": 3.7, "vin_v": 3.7, "vin_min_v": 3.0, "typical_ma": 10, "peak_ma": 20, "max_current_ma": 1000, "source_rail": "INPUT", "regulator_type": "DIRECT"},
+                {"net": "3V3", "voltage_v": 3.3, "vin_v": 3.7, "vin_min_v": 3.0, "typical_ma": 200, "peak_ma": 500, "max_current_ma": 800, "source_rail": "VBAT", "regulator_type": "LDO", "regulator": "AMS1117-3.3"},
+            ],
+        }
+    }), encoding="utf-8")
+    run_cmd(
+        "power_tree_audit.py FAIL (AMS1117-3.3 dropout violation on 3.0V LiPo cutoff)",
+        [sys.executable, str(SCRIPTS_DIR / "power_tree_audit.py"), "--spec", str(bad_pt_spec)],
+        1,
+    )
+
+    emc_md = tmp / "EMC_ESD_AUDIT.md"
+    run_cmd(
+        "emc_esd_audit.py audit PASS on examples/esp32-s3-epaper",
+        [
+            sys.executable, str(SCRIPTS_DIR / "emc_esd_audit.py"), "audit",
+            "--spec", str(ex_spec), "--plans", *[str(p) for p in ex_sch_plans], "--out-md", str(emc_md),
+        ],
+        0,
+    )
+    assert emc_md.exists() and "ESD-USB" in emc_md.read_text(encoding="utf-8")
+
+    bad_emc_spec = tmp / "bad_emc.json"
+    bad_emc_spec.write_text(json.dumps({
+        "functional_blocks": [{"name": "Relay Actuator", "part_model": "SRD-05VDC-SL-C", "notes": "5V coil"}],
+        "power_budget": {"rails": [{"net": "5V", "voltage_v": 5.0}]},
+        "mechanical_and_stackup": {"copper_layers": 2},
+    }), encoding="utf-8")
+    run_cmd(
+        "emc_esd_audit.py audit FAIL (inductive relay missing flyback diode)",
+        [sys.executable, str(SCRIPTS_DIR / "emc_esd_audit.py"), "audit", "--spec", str(bad_emc_spec)],
+        1,
+    )
+    run_cmd(
+        "emc_esd_audit.py clearance PASS (325V DC coated IPC-2221B & IEC-60664 PD2)",
+        [sys.executable, str(SCRIPTS_DIR / "emc_esd_audit.py"), "clearance", "--voltage", "325", "--coated", "--pollution", "2"],
+        0,
+    )
+
+    tp_md = tmp / "BRINGUP_TEST_PLAN.md"
+    tp_csv = tmp / "bench_test_log.csv"
+    run_cmd(
+        "bringup_testplan.py PASS (Day-1 lab bench bring-up & factory QC CSV)",
+        [sys.executable, str(SCRIPTS_DIR / "bringup_testplan.py"), "--spec", str(ex_spec), "--out-md", str(tp_md), "--out-csv", str(tp_csv)],
+        0,
+    )
+    assert tp_md.exists() and "SHT30" in tp_md.read_text(encoding="utf-8") and "1-ColdCheck" in tp_csv.read_text(encoding="utf-8")
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

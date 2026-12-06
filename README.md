@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (53 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (56 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -76,6 +76,8 @@ eda-concept-to-fab/
 │   ├── render_dashboard.py              # Zero-CDN interactive HTML5 + SVG placement dashboard
 │   ├── project_portal.py                # Single-file zero-CDN Interactive Hardware Engineering Portal
 │   ├── spec_budget_audit.py             # Power, LDO thermal Tj, crystal CL & ECO metric delta
+│   ├── power_tree_audit.py              # Hierarchical power-rail DAG, cascaded current, dropout & SVG diagram
+│   ├── emc_esd_audit.py                 # External-port ESD/TVS, flyback & IPC-2221B/IEC-60664 clearance auditor
 │   ├── pinmux_audit.py                  # MCU pin-mux & bus completeness verifier
 │   ├── sch_layout_planner.py            # Non-overlapping A4/A3 multi-page schematic floorplanner
 │   ├── sch_subcircuit_gen.py            # MCU auto-fanout + 10-block sub-circuit, LED matrix & spec-to-plan compiler
@@ -118,6 +120,7 @@ eda-concept-to-fab/
 │   ├── release_pack.py                  # SHA-256 signed factory release archive pack/verify
 │   ├── gen_board_header.py              # Firmware board_pins.h / board_pins.py generator & netlist sync guard
 │   ├── bringup_fw_gen.py                # MicroPython & Arduino first-power-on bring-up smoke-test firmware gen
+│   ├── bringup_testplan.py              # Day-1 lab bench cold-check, rail tolerance & factory QC CSV generator
 │   ├── self_test.py                     # Standalone zero-dependency regression test suite
 │   └── eda/                             # Ready-to-run lceda-pro invoke JS bridge scripts
 │       ├── inspect_parts_geometry.js
@@ -182,7 +185,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 54 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 57 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

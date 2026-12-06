@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v3.1.0] - 2026-12-06
+### Added
+- `scripts/power_tree_audit.py` (`eda_skill.py power-tree`): Hierarchical power-rail DAG auditor with bottom-up cascaded converter current propagation (`LDO`/`BUCK`/`BOOST`), LDO dropout violation detection, peak `T_j` thermal margin checking, `POWER_TREE_REPORT.md`, and vector `power_tree.svg`.
+- `scripts/emc_esd_audit.py` (`eda_skill.py emc-audit`): External-port ESD/TVS, input PPTC/fuse, inductive flyback diode, RF keepout & stackup return-path auditor (`EMC_ESD_AUDIT.md`) plus exact IPC-2221B Table 6-1 clearance & IEC-60664-1 Pollution Degree 1/2/3 creepage calculator.
+- `scripts/bringup_testplan.py` (`eda_skill.py testplan`): Tailored Day-1 lab bench bring-up & production QC sheet generator (`BRINGUP_TEST_PLAN.md` + `bench_test_log.csv`) covering cold-board short checks, auto-sized bench PSU current limits, rail voltage windows, expected 7-bit I2C sensor address map, and thermal soak acceptance.
+- Wired all three stages (`8e`–`8g`) into `concept_pipeline.py` and refreshed `examples/esp32-s3-epaper/` + its unified `hardware_portal.html`.
+
 ## [v3.0.0] - 2026-12-06
 ### Added
 - `scripts/project_portal.py` (`eda_skill.py portal`): Single-file, zero-CDN Interactive Hardware Engineering Portal (`hardware_portal.html`) aggregating power rails, MCU pin-mux, inline SVG blueprints, searchable BOM, copyable firmware headers & bring-up smoke tests, and all Markdown engineering reports in one tabbed browser workbench.

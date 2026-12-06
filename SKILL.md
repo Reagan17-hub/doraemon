@@ -147,12 +147,13 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/spec_budget_audit.py](./scripts/spec_budget_audit.py) | Power tree, LDO thermal `T_j`, crystal `C_L`, 5V-tolerance, area/density, and ECO key-metric delta verifier |
 | [scripts/pinmux_audit.py](./scripts/pinmux_audit.py) | MCU pin-mux duplicate-pin conflict, 5V-tolerance, bus completeness & Markdown pinout generator |
 | [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py) | Generates non-overlapping A4/A3 multi-page schematic functional-block floorplans from `design_spec.json` |
-| [scripts/sch_subcircuit_gen.py](./scripts/sch_subcircuit_gen.py) | Auto-compiles MCU core (`sideStubs`/`staircases`/`noConnects`) + 10 parametric sub-circuits & `spec-to-plan` |
-| [scripts/sch_plan_lint.py](./scripts/sch_plan_lint.py) | Offline schematic blueprint linter (10-grid, overlaps, flags, pin-short/NC conflicts, `--parts-geom`) & SVG previewer |
+| [scripts/sch_subcircuit_gen.py](./scripts/sch_subcircuit_gen.py) | Auto-compiles MCU core (`sideStubs`/`staircases`/`noConnects`) + 15 parametric sub-circuits (incl. CH340C, W25Q64, VBAT ADC, BSS138, LEDs/Keys) & `spec-to-plan` |
+| [scripts/sch_plan_lint.py](./scripts/sch_plan_lint.py) | Offline schematic blueprint linter (10-grid, overlaps, flags, pin-short/NC/shorted-passive conflicts, readability score, `--parts-geom`) & SVG previewer |
 | [scripts/sch_multipg_audit.py](./scripts/sch_multipg_audit.py) | Multi-page schematic cross-sheet auditor (duplicate designators, split power rails, net typos, incomplete buses, Mermaid net index) |
 | [scripts/sch_bom_extract.py](./scripts/sch_bom_extract.py) | Pre-EDA schematic BOM CSV extractor (`jlc_stock_check`-ready) & reference-designator hygiene/gap auditor |
 | [scripts/sch_plan_diff.py](./scripts/sch_plan_diff.py) | Declarative schematic blueprint diff compiling `before/after` plans + lock check into `apply_sch_eco.js` JSON |
 | [scripts/sch_doc_gen.py](./scripts/sch_doc_gen.py) | Generates schematic Power Tree Mermaid, Block Interconnect Mermaid, Signal Matrix & Peer-Review Checklist |
+| [scripts/sch_net_tracer.py](./scripts/sch_net_tracer.py) | Multi-page schematic signal tracer (`trace`), BFS component-to-component path finder (`path`) & interactive zero-CDN `sch_explorer.html` (`explore`) |
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/bom_risk_audit.py](./scripts/bom_risk_audit.py) | Supply-chain stock-buffer, single-SKU cost dominance, BGA/LGA/0201 package-DFA & mixed THT surcharge auditor |
@@ -207,6 +208,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/apply_sch_eco.js](./scripts/eda/apply_sch_eco.js) | Surgical Mode B schematic ECO patcher (`replace` preserving `Unique ID` + 1.5s settle + incremental add/remove) |
 | [scripts/eda/verify_sch_grid.js](./scripts/eda/verify_sch_grid.js) | Pre-DRC schematic 10-grid parity, LCSC C-number, and footprint binding verifier |
 | [scripts/eda/audit_sch_aesthetics.js](./scripts/eda/audit_sch_aesthetics.js) | Live schematic readability auditor (stacked flags, symbol overlap, title-block intrusion, stub ratio) |
+| [scripts/eda/sch_auto_annotate_and_clean.js](./scripts/eda/sch_auto_annotate_and_clean.js) | Live multi-page schematic hygiene, safe passive MPN-Name declutter, designator audit & instant `SCH_Drc` gate |
 | [scripts/eda/export_sch_audit.js](./scripts/eda/export_sch_audit.js) | Ready-to-run `lceda-pro invoke` schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
 | [scripts/eda/snapshot_pcb.js](./scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |
 | [scripts/eda/create_pcb_outline.js](./scripts/eda/create_pcb_outline.js) | Declarative PCB board outline (`layerId = 11`), copper layer count & mounting-hole initializer from `design_spec.json` |

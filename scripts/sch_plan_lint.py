@@ -245,6 +245,21 @@ def lint_plan(
         if pref in nc_refs:
             failures.append(f"NoConnect conflict: '{pref}' is marked noConnect AND wired to net(s) {sorted(nset)}")
 
+    # Shorted 2-pin passive check (both pin 1 & pin 2 of R/C/L/D/F wired to the exact same net)
+    comp_pin_map: dict[str, dict[str, set[str]]] = {}
+    for pref, nset in pin_nets.items():
+        if "." in pref:
+            d, pn = pref.split(".", 1)
+            comp_pin_map.setdefault(d, {})[pn] = nset
+    for d, pmap in sorted(comp_pin_map.items()):
+        if d and d[0].upper() in ("R", "C", "L", "D", "F") and "1" in pmap and "2" in pmap:
+            shared = pmap["1"] & pmap["2"]
+            if shared:
+                failures.append(f"Shorted 2-pin passive '{d}': pins 1 & 2 both tied to net {sorted(shared)}")
+
+    # Schematic readability score (0-100)
+    readability = max(0, min(100, 100 - len(failures) * 20 - len(warnings) * 5))
+
     return {
         "ok": len(failures) == 0,
         "pageName": plan.get("pageName", "P1"),
@@ -256,6 +271,7 @@ def lint_plan(
         "sideStubCount": sum(len(s.get("pins") or []) for s in (plan.get("sideStubs") or [])),
         "staircaseCount": len(plan.get("staircases") or []),
         "noConnectCount": len(nc_refs),
+        "readabilityScore": readability,
         "warnings": warnings,
         "failures": failures,
     }

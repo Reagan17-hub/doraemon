@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v3.6.0] - 2026-12-06
+### Added
+- Expanded `scripts/sch_subcircuit_gen.py` from 10 to **15 production schematic sub-circuits**, adding `uart_usb_bridge` (CH340C + dual S8050 DTR/RTS auto-reset), `spi_flash_sd` (W25Q64 + 33Ω SCK damping + CS/WP/HOLD pull-ups), `adc_battery_sense` (100k/100k VBAT divider + 100nF), `level_shifter` (2-ch bidirectional 3V3↔5V BSS138), and `status_leds_keys` (Power/User LEDs + RC-debounced tactile switch), all auto-wired into `spec-to-plan`.
+- `scripts/sch_net_tracer.py` (`eda_skill.py sch-trace`): Multi-page schematic signal fanout tracer (`trace`), BFS component-to-component signal path finder (`path`), and zero-CDN Interactive Schematic Signal Explorer (`sch_explorer.html`), now emitted automatically by `concept_pipeline.py` (Stage `6b`) and linked in `hardware_portal.html`.
+- `scripts/eda/sch_auto_annotate_and_clean.js`: Live EasyEDA Pro multi-page schematic hygiene script performing unannotated/duplicate designator checks, safe passive MPN `Name` decluttering via `updateAttribute`, zero-length wire detection, and immediate `SCH_Drc.check`.
+- Enhanced `scripts/sch_plan_lint.py` with shorted 2-pin passive detection (pins 1 & 2 tied to the same net) and a `0–100` Schematic Readability Score.
+
 ## [v3.5.0] - 2026-12-06
 ### Added
 - `scripts/bom_diff.py` (`eda_skill.py bom-diff`): BOM revision diff (`diff`: added/removed/qty-changed SKUs & designator-level substitutions -> `BOM_DIFF_REPORT.md`) and multi-board procurement consolidator (`merge`: deduplicates SKUs across boards with configurable SMT feeder attrition buffer).

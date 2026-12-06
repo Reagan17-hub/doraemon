@@ -14,6 +14,11 @@ building blocks (consuming verified JLC SMT Golden Parts from `references/05-cir
   8. `mosfet_driver`   Low-side AO3400A NMOS buzzer/relay/motor stage + 100R gate + 10k PD + 1N4148WS flyback
   9. `rs485_can`       SP3485EN transceiver + 120R termination + SM712 TVS ESD + 100nF + 3-pin bus header
  10. `led_matrix`      Parameterized R x C homogeneous 0402 LED matrix on dedicated A3 page (`hideName: true`)
+ 11. `uart_usb_bridge` CH340C USB-UART bridge + dual S8050 auto-reset (DTR/RTS) + 1k TX/RX isolation + 100nF
+ 12. `spi_flash_sd`    W25Q64JVSIQ 8MB SPI NOR Flash + 10k CS/WP/HOLD pull-ups + 33R SCK damping + 100nF
+ 13. `adc_battery_sense` Low-Iq 100k/100k VBAT voltage divider + 100nF ADC anti-alias filter cap
+ 14. `level_shifter`   2-ch bidirectional 3V3<->5V BSS138 MOSFET I2C/UART level shifter + 4x 10k pull-ups
+ 15. `status_leds_keys` Power LED + User LED (1k limiters) + hardware-debounced User Tactile Key (10k + 100nF)
 
 Also provides `spec-to-plan` to compile a `design_spec.json` directly into lint-clean,
 conflict-free multi-page `sch_page_plan.json` files (`P1_plan.json`, `P2_matrix_plan.json`, ...).
@@ -41,6 +46,11 @@ ALL_COMPOSABLE_BLOCKS = [
     "i2c_pullups",
     "mosfet_driver",
     "rs485_can",
+    "uart_usb_bridge",
+    "spi_flash_sd",
+    "adc_battery_sense",
+    "level_shifter",
+    "status_leds_keys",
 ]
 
 
@@ -610,6 +620,189 @@ def gen_led_matrix_page(rows: int, cols: int, prefix: str, start_ref: int, page_
     }
 
 
+def gen_uart_usb_bridge(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """CH340C USB-to-UART bridge + dual S8050 DTR/RTS auto-reset + TX/RX 1k isolation."""
+    u_ch = refs.next("U")
+    c_dec = refs.next("C")
+    r_tx = refs.next("R")
+    r_rx = refs.next("R")
+    q_en = refs.next("Q")
+    q_io0 = refs.next("Q")
+    r_b1 = refs.next("R")
+    r_b2 = refs.next("R")
+    comps = [
+        {"designator": u_ch,  "lcsc": "C84681",  "x": bx + 140, "y": by + 240, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_dec, "lcsc": "C307331", "x": bx + 70,  "y": by + 150, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_tx,  "lcsc": "C21190",  "x": bx + 260, "y": by + 310, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_rx,  "lcsc": "C21190",  "x": bx + 260, "y": by + 250, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_b1,  "lcsc": "C25744",  "x": bx + 260, "y": by + 180, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_b2,  "lcsc": "C25744",  "x": bx + 260, "y": by + 120, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": q_en,  "lcsc": "C2146",   "x": bx + 370, "y": by + 180, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": q_io0, "lcsc": "C2146",   "x": bx + 370, "y": by + 110, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "CH_TXD",  "from": f"{u_ch}.2",  "to": f"{r_tx}.1",  "route": "HV"},
+        {"net": "CH_RXD",  "from": f"{u_ch}.3",  "to": f"{r_rx}.1",  "route": "HV"},
+        {"net": "CH_DTR",  "from": f"{u_ch}.13", "to": f"{r_b1}.1",  "route": "HV"},
+        {"net": "CH_RTS",  "from": f"{u_ch}.14", "to": f"{r_b2}.1",  "route": "HV"},
+        {"net": "DTR_B",   "from": f"{r_b1}.2",  "to": f"{q_en}.1",  "route": "HV"},
+        {"net": "RTS_B",   "from": f"{r_b2}.2",  "to": f"{q_io0}.1", "route": "HV"},
+        {"net": "CH_RTS",  "from": f"{q_en}.2",  "to": f"{r_b2}.1",  "route": "VH"},
+        {"net": "CH_DTR",  "from": f"{q_io0}.2", "to": f"{r_b1}.1",  "route": "VH"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 370, "taps": [f"{u_ch}.16", f"{u_ch}.4", f"{c_dec}.1"], "flag": {"type": "Power", "pos": bx + 140, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{u_ch}.1", f"{c_dec}.2"], "flag": {"type": "Ground", "pos": bx + 140, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": u_ch,  "side": "left",  "stubLen": 30, "pins": [{"pin": "5", "net": "USB_DP"}, {"pin": "6", "net": "USB_DM"}]},
+        {"comp": r_tx,  "side": "right", "stubLen": 30, "pins": [{"pin": "2", "net": "UART_RX"}]},
+        {"comp": r_rx,  "side": "right", "stubLen": 30, "pins": [{"pin": "2", "net": "UART_TX"}]},
+        {"comp": q_en,  "side": "right", "stubLen": 30, "pins": [{"pin": "3", "net": "NRST"}]},
+        {"comp": q_io0, "side": "right", "stubLen": 30, "pins": [{"pin": "3", "net": "BOOT0"}]},
+    ]
+    return {
+        "block": {"id": "UART_USB", "title": "USB-UART Bridge & Auto-Reset (CH340C)", "x": bx, "y": by, "width": 460, "height": 420},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_spi_flash_sd(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """W25Q64JVSIQ 8MB SPI NOR Flash + 10k CS/WP/HOLD pull-ups + 33R SCK damping + 100nF."""
+    u_fl = refs.next("U")
+    c_fl = refs.next("C")
+    r_cs = refs.next("R")
+    r_sck = refs.next("R")
+    comps = [
+        {"designator": u_fl,  "lcsc": "C179171", "x": bx + 200, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_fl,  "lcsc": "C307331", "x": bx + 310, "y": by + 200, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_cs,  "lcsc": "C25744",  "x": bx + 110, "y": by + 280, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_sck, "lcsc": "C25104",  "x": bx + 90,  "y": by + 160, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "FLASH_CS",  "from": f"{u_fl}.1",  "to": f"{r_cs}.2",  "route": "HV"},
+        {"net": "FLASH_SCK", "from": f"{r_sck}.2", "to": f"{u_fl}.6",  "route": "HV"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 330, "taps": [f"{u_fl}.8", f"{u_fl}.3", f"{u_fl}.7", f"{c_fl}.1", f"{r_cs}.1"], "flag": {"type": "Power", "pos": bx + 200, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 70,  "taps": [f"{u_fl}.4", f"{c_fl}.2"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": r_sck, "side": "left", "stubLen": 30, "pins": [{"pin": "1", "net": "SPI1_SCK"}]},
+        {"comp": u_fl,  "side": "left", "stubLen": 30, "pins": [{"pin": "5", "net": "SPI1_MOSI"}, {"pin": "2", "net": "SPI1_MISO"}]},
+    ]
+    return {
+        "block": {"id": "SPI_FLASH", "title": "SPI NOR Flash 8MB (W25Q64 + 33R SCK)", "x": bx, "y": by, "width": 380, "height": 380},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_adc_battery_sense(bx: int, by: int, refs: RefCounter) -> dict:
+    """Low-Iq 100k/100k VBAT voltage divider + 100nF ADC sample-and-hold filter cap."""
+    r_top = refs.next("R")
+    r_bot = refs.next("R")
+    c_filt = refs.next("C")
+    comps = [
+        {"designator": r_top,  "lcsc": "C25741",  "x": bx + 100, "y": by + 230, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_bot,  "lcsc": "C25741",  "x": bx + 100, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_filt, "lcsc": "C307331", "x": bx + 190, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "VBAT_ADC", "from": f"{r_top}.2", "to": f"{r_bot}.1",  "route": "VH"},
+        {"net": "VBAT_ADC", "from": f"{r_bot}.1", "to": f"{c_filt}.1", "route": "HV"},
+    ]
+    buses = [
+        {"net": "VBAT", "axis": "H", "fixed": by + 290, "taps": [f"{r_top}.1"], "flag": {"type": "Power", "pos": bx + 100, "dir": 1, "stubLen": 30}},
+        {"net": "GND",  "axis": "H", "fixed": by + 60,  "taps": [f"{r_bot}.2", f"{c_filt}.2"], "flag": {"type": "Ground", "pos": bx + 140, "dir": -1, "stubLen": 30}},
+    ]
+    return {
+        "block": {"id": "ADC_SENSE", "title": "VBAT ADC Sense Divider (100k/100k + 100nF)", "x": bx, "y": by, "width": 270, "height": 340},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+    }
+
+
+def gen_level_shifter(bx: int, by: int, refs: RefCounter) -> dict:
+    """2-channel bidirectional 3V3 <-> 5V BSS138 MOSFET I2C/UART level shifter."""
+    q1 = refs.next("Q")
+    q2 = refs.next("Q")
+    r_l1 = refs.next("R")
+    r_h1 = refs.next("R")
+    r_l2 = refs.next("R")
+    r_h2 = refs.next("R")
+    comps = [
+        {"designator": r_l1, "lcsc": "C25744", "x": bx + 90,  "y": by + 260, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": q1,   "lcsc": "C8545",  "x": bx + 180, "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_h1, "lcsc": "C25744", "x": bx + 280, "y": by + 260, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_l2, "lcsc": "C25744", "x": bx + 90,  "y": by + 140, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": q2,   "lcsc": "C8545",  "x": bx + 180, "y": by + 140, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_h2, "lcsc": "C25744", "x": bx + 280, "y": by + 140, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "LS_LV1", "from": f"{r_l1}.2", "to": f"{q1}.2", "route": "HV"},
+        {"net": "LS_HV1", "from": f"{q1}.3",   "to": f"{r_h1}.2", "route": "HV"},
+        {"net": "LS_LV2", "from": f"{r_l2}.2", "to": f"{q2}.2", "route": "HV"},
+        {"net": "LS_HV2", "from": f"{q2}.3",   "to": f"{r_h2}.2", "route": "HV"},
+    ]
+    buses = [
+        {"net": "3V3", "axis": "H", "fixed": by + 330, "taps": [f"{r_l1}.1", f"{r_l2}.1", f"{q1}.1", f"{q2}.1"], "flag": {"type": "Power", "pos": bx + 120, "dir": 1, "stubLen": 30}},
+        {"net": "5V",  "axis": "H", "fixed": by + 330, "taps": [f"{r_h1}.1", f"{r_h2}.1"], "flag": {"type": "Power", "pos": bx + 280, "dir": 1, "stubLen": 30}},
+    ]
+    return {
+        "block": {"id": "LVL_SHIFT", "title": "2-Ch 3V3<->5V BSS138 Level Shifter", "x": bx, "y": by, "width": 360, "height": 380},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+    }
+
+
+def gen_status_leds_keys(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """Power LED + User Status LED (1k limiters) + hardware-debounced User Tactile Key."""
+    r_pwr = refs.next("R")
+    d_pwr = refs.next("D")
+    r_usr = refs.next("R")
+    d_usr = refs.next("D")
+    sw_usr = refs.next("SW")
+    r_pu = refs.next("R")
+    c_deb = refs.next("C")
+    comps = [
+        {"designator": r_pwr,  "lcsc": "C21190",  "x": bx + 70,  "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": d_pwr,  "lcsc": "C72043",  "x": bx + 70,  "y": by + 150, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_usr,  "lcsc": "C21190",  "x": bx + 150, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": d_usr,  "lcsc": "C72041",  "x": bx + 150, "y": by + 150, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_pu,   "lcsc": "C25744",  "x": bx + 250, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": sw_usr, "lcsc": "C318884", "x": bx + 250, "y": by + 140, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_deb,  "lcsc": "C307331", "x": bx + 330, "y": by + 140, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "PWR_LED_A", "from": f"{r_pwr}.2", "to": f"{d_pwr}.1", "route": "VH"},
+        {"net": "USR_LED_A", "from": f"{r_usr}.2", "to": f"{d_usr}.1", "route": "VH"},
+        {"net": "USER_KEY",  "from": f"{r_pu}.2",  "to": f"{sw_usr}.1", "route": "VH"},
+        {"net": "USER_KEY",  "from": f"{sw_usr}.1", "to": f"{c_deb}.1", "route": "HV"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 310, "taps": [f"{r_pwr}.1", f"{r_pu}.1"], "flag": {"type": "Power", "pos": bx + 160, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 70,  "taps": [f"{d_pwr}.2", f"{d_usr}.2", f"{sw_usr}.2", f"{c_deb}.2"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": r_usr, "side": "left", "stubLen": 30, "pins": [{"pin": "1", "net": "STATUS_LED"}]},
+    ]
+    return {
+        "block": {"id": "UI_LED_KEY", "title": "Status LEDs & Debounced User Key", "x": bx, "y": by, "width": 400, "height": 360},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
 def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
     sizes = {
         "usbc_power": (540, 460),
@@ -621,6 +814,11 @@ def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
         "i2c_pullups": (270, 320),
         "mosfet_driver": (360, 380),
         "rs485_can": (420, 380),
+        "uart_usb_bridge": (460, 420),
+        "spi_flash_sd": (380, 380),
+        "adc_battery_sense": (270, 340),
+        "level_shifter": (360, 380),
+        "status_leds_keys": (400, 360),
     }
     if bname not in sizes:
         raise ValueError(f"Unknown block '{bname}'")
@@ -646,6 +844,16 @@ def _build_block(bname: str, bx: int, by: int, refs: RefCounter, rail: str, dec_
         return gen_mosfet_driver(bx, by, refs)
     if bname == "rs485_can":
         return gen_rs485_can(bx, by, refs)
+    if bname == "uart_usb_bridge":
+        return gen_uart_usb_bridge(bx, by, refs, rail=rail)
+    if bname == "spi_flash_sd":
+        return gen_spi_flash_sd(bx, by, refs, rail=rail)
+    if bname == "adc_battery_sense":
+        return gen_adc_battery_sense(bx, by, refs)
+    if bname == "level_shifter":
+        return gen_level_shifter(bx, by, refs)
+    if bname == "status_leds_keys":
+        return gen_status_leds_keys(bx, by, refs, rail=rail)
     raise ValueError(f"Unknown block '{bname}'")
 
 
@@ -768,6 +976,16 @@ def compile_spec_to_plans(spec: dict, parts_geom: dict | None = None) -> list[di
         blocks.append("mosfet_driver")
     if any(k in text_blob for k in ("rs485", "rs-485", "can_h", "canh", "max3485", "sp3485")):
         blocks.append("rs485_can")
+    if any(k in text_blob for k in ("ch340", "cp2102", "usb-uart", "usb_uart")):
+        blocks.append("uart_usb_bridge")
+    if any(k in text_blob for k in ("w25q", "nor flash", "spi flash", "sdcard", "microsd")):
+        blocks.append("spi_flash_sd")
+    if any(k in text_blob for k in ("vbat_adc", "battery_sense", "batt_adc", "adc_sense")):
+        blocks.append("adc_battery_sense")
+    if any(k in text_blob for k in ("level_shift", "bss138", "5v_i2c", "5v_uart")):
+        blocks.append("level_shifter")
+    if any(k in text_blob for k in ("status_led", "user_key", "user_button")):
+        blocks.append("status_leds_keys")
 
     refs = RefCounter()
     sheets = compose_sheets(

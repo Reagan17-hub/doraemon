@@ -948,7 +948,7 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
     for rel in (
-        "design_spec.json", "sch_net_index.md", "sch_review_pack.md", "pre_eda_bom.csv",
+        "design_spec.json", "sch_net_index.md", "sch_review_pack.md", "sch_explorer.html", "pre_eda_bom.csv",
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
@@ -1506,6 +1506,60 @@ def run_offline_suite(tmp: Path) -> None:
     run_cmd("thermal_enclosure_calc.py enclosure FAIL (8W trapped in tiny sealed plastic box)", [sys.executable, str(SCRIPTS_DIR / "thermal_enclosure_calc.py"), "enclosure", "--power-w", "8.0", "--w-mm", "50", "--d-mm", "40", "--h-mm", "15"], 1)
     run_cmd("thermal_enclosure_calc.py heatsink PASS (4W @ 40C, R_jc=3.0 -> R_sa_max=14 C/W)", [sys.executable, str(SCRIPTS_DIR / "thermal_enclosure_calc.py"), "heatsink", "--power-w", "4.0", "--t-amb", "40", "--r-jc", "3.0"], 0)
     run_cmd("thermal_enclosure_calc.py heatsink FAIL (30W through R_jc=3.0 -> impossible R_sa < 0)", [sys.executable, str(SCRIPTS_DIR / "thermal_enclosure_calc.py"), "heatsink", "--power-w", "30.0", "--t-amb", "40", "--r-jc", "3.0"], 1)
+
+    # 9t. Schematic Deep-Upgrade: 5 new sch_subcircuit_gen.py blocks + shorted-passive lint FAIL + sch_net_tracer.py (trace/path/explore)
+    new5_plan = tmp / "P_new5_plan.json"
+    run_cmd(
+        "sch_subcircuit_gen.py compose PASS (5 new blocks: CH340C, W25Q64, VBAT ADC, BSS138, LEDs/Keys)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "compose",
+            "--blocks", "uart_usb_bridge", "spi_flash_sd", "adc_battery_sense", "level_shifter", "status_leds_keys",
+            "--out", str(new5_plan),
+        ],
+        0,
+    )
+    run_cmd(
+        "sch_plan_lint.py PASS on all 5 new sub-circuit blocks (0 errors, 10-grid clean)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(new5_plan)],
+        0,
+    )
+
+    shorted_plan = tmp / "shorted_passive_plan.json"
+    shorted_plan.write_text(json.dumps({
+        "pageName": "P_BAD", "sheetSize": "A4",
+        "blocks": [{"id": "B1", "title": "Bad", "x": 40, "y": 200, "width": 300, "height": 200}],
+        "components": [{"designator": "R1", "lcsc": "C25744", "x": 120, "y": 300, "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10"}],
+        "connections": [],
+        "buses": [{"net": "GND", "axis": "H", "fixed": 240, "taps": ["R1.1", "R1.2"], "flag": {"type": "Ground", "pos": 120, "dir": -1, "stubLen": 30}}],
+    }), encoding="utf-8")
+    run_cmd(
+        "sch_plan_lint.py FAIL (shorted 2-pin passive R1 pins 1 & 2 both on GND)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(shorted_plan)],
+        1,
+    )
+
+    run_cmd(
+        "sch_net_tracer.py trace PASS (traces 3V3 fanout on examples/esp32-s3-epaper)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_net_tracer.py"), "trace", "--plans", *[str(p) for p in ex_sch_plans], "--net", "3V3"],
+        0,
+    )
+    run_cmd(
+        "sch_net_tracer.py trace FAIL (unknown net rejected)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_net_tracer.py"), "trace", "--plans", *[str(p) for p in ex_sch_plans], "--net", "NONEXISTENT_NET_XYZ"],
+        1,
+    )
+    run_cmd(
+        "sch_net_tracer.py path PASS (BFS signal path from J1 USB-C to F1 PPTC via VBUS)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_net_tracer.py"), "path", "--plans", *[str(p) for p in ex_sch_plans], "--from", "J1", "--to", "F1", "--include-power"],
+        0,
+    )
+    sch_exp_out = tmp / "test_sch_explorer.html"
+    run_cmd(
+        "sch_net_tracer.py explore PASS (generates zero-CDN interactive sch_explorer.html)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_net_tracer.py"), "explore", "--plans", *[str(p) for p in ex_sch_plans], "--out-html", str(sch_exp_out)],
+        0,
+    )
+    assert sch_exp_out.exists() and "showNet" in sch_exp_out.read_text(encoding="utf-8")
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

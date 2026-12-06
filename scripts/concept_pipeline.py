@@ -141,11 +141,17 @@ def main() -> int:
         if ok_s:
             stock_json_path.write_text(out_s, encoding="utf-8")
 
-    # Stage 6: Schematic Architecture & Peer-Review Pack
+    # Stage 6: Schematic Architecture & Peer-Review Pack + Interactive Signal Explorer
     rev_pack_md = out_dir / "sch_review_pack.md"
     if not record(
-        "6. Schematic Architecture & Review Pack",
+        "6a. Schematic Architecture & Review Pack",
         [sys.executable, str(SCRIPTS_DIR / "sch_doc_gen.py"), "--plans", *[str(p) for p in plan_files], "--spec", str(spec_path), "--out", str(rev_pack_md)],
+    ):
+        return 1
+    sch_exp_html = out_dir / "sch_explorer.html"
+    if not record(
+        "6b. Interactive Schematic Signal & Net Explorer",
+        [sys.executable, str(SCRIPTS_DIR / "sch_net_tracer.py"), "explore", "--plans", *[str(p) for p in plan_files], "--out-html", str(sch_exp_html)],
     ):
         return 1
 
@@ -270,7 +276,7 @@ def main() -> int:
         "- `hardware_portal.html` — Single-file zero-CDN interactive hardware engineering portal",
         "- `design_spec.json` — Verified power/thermal/crystal/pin-mux specification",
         "- `sch_plans/*_plan.json` & `*_preview.svg` — Linted declarative schematic blueprints + visual previews",
-        "- `sch_net_index.md` & `sch_review_pack.md` — Cross-sheet net index, Power Tree & Block Mermaid diagrams, Peer-Review Checklist",
+        "- `sch_net_index.md`, `sch_review_pack.md` & `sch_explorer.html` — Cross-sheet net index, Power Tree Mermaid & interactive signal explorer",
         "- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification",
         "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Zero-collision PCB plan, CAD DXF & fab spec",
         "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, EMC/ESD audit & lab QC sheet",
@@ -330,6 +336,7 @@ def main() -> int:
             "spec": str(spec_path),
             "netIndex": str(net_index_md),
             "reviewPack": str(rev_pack_md),
+            "schExplorerHtml": str(sch_exp_html),
             "preBom": str(pre_bom_csv),
             "pcbPlan": str(pcb_plan_json),
             "pcbSvg": str(pcb_svg),

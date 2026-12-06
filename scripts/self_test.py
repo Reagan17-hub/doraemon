@@ -2885,6 +2885,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzk. v7.9: pcb_trace_crosstalk_calc.py & watchdog_brownout_calc.py (PASS/FAIL — 300 tracked files!)
+    run_cmd(
+        "pcb_trace_crosstalk_calc.py PASS (4L H=0.20mm, 0.45mm gap, 30mm run -> NEXT=3.3% < 5%)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_trace_crosstalk_calc.py"), "--width-mm", "0.15", "--gap-mm", "0.45", "--height-mm", "0.20", "--parallel-mm", "30", "--tr-ns", "2.0", "--max-xtalk-pct", "5.0"],
+        0,
+    )
+    run_cmd(
+        "pcb_trace_crosstalk_calc.py FAIL (2L H=1.5mm with 0.20mm gap over 50mm run causes severe >25% NEXT crosstalk)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_trace_crosstalk_calc.py"), "--width-mm", "0.15", "--gap-mm", "0.20", "--height-mm", "1.50", "--parallel-mm", "50", "--tr-ns", "2.0", "--max-xtalk-pct", "5.0"],
+        1,
+    )
+    run_cmd(
+        "watchdog_brownout_calc.py PASS (12V->4.5V Buck 0.5W with 470uF cap survives 37ms > 25ms save time)",
+        [sys.executable, str(SCRIPTS_DIR / "watchdog_brownout_calc.py"), "--mode", "buck", "--vstart", "12", "--vmin", "4.5", "--pload-w", "0.5", "--c-uf", "470", "--t-save-ms", "25"],
+        0,
+    )
+    run_cmd(
+        "watchdog_brownout_calc.py FAIL (12V->4.5V Buck 2.0W with 100uF cap dies in ~2ms < 25ms Flash write)",
+        [sys.executable, str(SCRIPTS_DIR / "watchdog_brownout_calc.py"), "--mode", "buck", "--vstart", "12", "--vmin", "4.5", "--pload-w", "2.0", "--c-uf", "100", "--t-save-ms", "25"],
+        1,
+    )
+    run_cmd(
+        "watchdog_brownout_calc.py PASS (5V->3.6V LDO 50mA with 1000uF cap survives 21ms > 15ms EEPROM write)",
+        [sys.executable, str(SCRIPTS_DIR / "watchdog_brownout_calc.py"), "--mode", "ldo", "--vstart", "5.0", "--vmin", "3.6", "--iload-ma", "50", "--c-uf", "1000", "--t-save-ms", "15"],
+        0,
+    )
+    run_cmd(
+        "watchdog_brownout_calc.py FAIL (5V->3.6V LDO 200mA with 100uF cap dies in <1ms < 15ms save time)",
+        [sys.executable, str(SCRIPTS_DIR / "watchdog_brownout_calc.py"), "--mode", "ldo", "--vstart", "5.0", "--vmin", "3.6", "--iload-ma", "200", "--c-uf", "100", "--t-save-ms", "15"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

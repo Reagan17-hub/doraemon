@@ -227,6 +227,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/reset_supervisor_calc.py](./scripts/reset_supervisor_calc.py) | MCU power-on reset (POR) RC hold time, rail-ramp margin & external voltage supervisor threshold `V_th` window auditor |
 | [scripts/pcb_stencil_aperture_calc.py](./scripts/pcb_stencil_aperture_calc.py) | IPC-7525 SMT solder stencil aperture Area Ratio (`>= 0.66`), Aspect Ratio (`>= 1.5`) & fine-pitch paste-release auditor |
 | [scripts/relay_coil_driver_calc.py](./scripts/relay_coil_driver_calc.py) | Relay/solenoid coil driver (`bjt` forced-beta / `mosfet`), flyback diode `V_rrm`/`I_f` & resistive/inductive contact derating auditor |
+| [scripts/pcb_trace_crosstalk_calc.py](./scripts/pcb_trace_crosstalk_calc.py) | Microstrip parallel-trace near-end crosstalk (`NEXT %`), `3W/5W` spacing, `S/H` plane height & saturation-length auditor |
+| [scripts/watchdog_brownout_calc.py](./scripts/watchdog_brownout_calc.py) | Power-loss holdup capacitor (`C_hold`) derating & emergency Flash/EEPROM/SD write-time survival (`buck`/`ldo`) auditor |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

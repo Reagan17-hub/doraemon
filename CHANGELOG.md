@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v7.9.0] - 2026-12-06
+### Added
+- `scripts/pcb_trace_crosstalk_calc.py` (`eda_skill.py xtalk-calc`): Microstrip parallel-trace near-end crosstalk (`NEXT %`), `3W` spacing, `S/H` reference-plane ratio, and rise-time coupled-length saturation auditor.
+- `scripts/watchdog_brownout_calc.py` (`eda_skill.py wdt-calc`): Power-loss holdup capacitor (`C_hold`) derating and emergency Flash/EEPROM/SD-card write-time survival auditor (`buck` constant-power & `ldo` constant-current) (**145 Python tools / 144 CLI subcommands / 38 JS scripts / 549 PASS / 300 tracked files**).
+
 ## [v7.8.0] - 2026-12-06
 ### Added
 - `scripts/pcb_stencil_aperture_calc.py` (`eda_skill.py stencil-calc`): IPC-7525 SMT stencil aperture Area Ratio (`>= 0.66`), Aspect Ratio (`>= 1.5`), and solder-paste volume auditor for fine-pitch 0201/0402/QFN/BGA pads.

@@ -86,6 +86,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "review-ui":   ("review_checklist_gen.py","Tailored zero-CDN Interactive Pre-Tapeout Hardware Design Review workbench"),
     "power-tree":  ("power_tree_audit.py",    "Hierarchical power-rail DAG, cascaded current, dropout & thermal SVG auditor"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
+    "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "testplan":    ("bringup_testplan.py",    "Day-1 lab bench cold-check, power-on & factory QC test plan generator"),
     "dcdc":        ("dcdc_calc.py",           "Switching Buck & Boost DC-DC inductor, Isat & MLCC power-stage solver"),
     "ibom":        ("ibom_gen.py",            "Zero-CDN Interactive BOM & hand-soldering PCB workbench (Pre/Post-EDA)"),

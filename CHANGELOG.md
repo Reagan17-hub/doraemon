@@ -2,6 +2,14 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v4.8.0] - 2026-12-06
+### Added
+- `scripts/esd_tvs_selector.py` (`eda_skill.py tvs-calc`): Dedicated TVS/ESD standoff (`V_rwm >= V_work`), clamping headroom (`V_clamp <= V_ic_abs_max`), interface capacitance ceiling (`USB2 <= 3.5 pF`, `CAN-FD <= 15 pF`, `I2C/UART <= 30 pF`) & JLCPCB golden-part selector (`tvs`), plus Schottky vs high-side P-MOSFET reverse-polarity protection loss/thermal/gate-Zener solver (`rpp`).
+- Wired `test_fixture_gen.py` (`jig-plan`) into `concept_pipeline.py` (Stage `8r` -> `pogo_jig.scad` & `POGO_JIG_SPEC.md`).
+
+### Improved
+- Hardened `scripts/test_fixture_gen.py`: reads real `power_budget.rails` (`net`) and `pin_allocation.pins` (`NRST`/`SWD`/`UART`/`I2C`/`CAN`) from `design_spec.json`, and audits + automatically avoids Bottom-side component courtyards (`BOTTOM_PART_COLLISION`) and mounting-hole keepouts (`HOLE_COLLISION`).
+
 ## [v4.7.0] - 2026-12-06
 ### Added
 - `scripts/pcb_3d_preview.py` (`eda_skill.py pcb-3d`): Zero-CDN pure-HTML5-Canvas interactive 3D extruded PCB visualizer (`pcb_3d_preview.html`) with mouse-drag orbit, scroll/button zoom, Isometric/Top/Bottom/Edge camera presets, realistic Z-heights/materials, and JLCPCB soldermask themes.

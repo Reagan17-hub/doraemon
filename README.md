@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (88 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (89 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -80,6 +80,7 @@ eda-concept-to-fab/
 │   ├── spec_compare.py                  # Side-by-side hardware architecture & revision trade-off matrix comparator
 │   ├── power_tree_audit.py              # Hierarchical power-rail DAG, cascaded current, dropout & SVG diagram
 │   ├── emc_esd_audit.py                 # External-port ESD/TVS, flyback & IPC-2221B/IEC-60664 clearance auditor
+│   ├── esd_tvs_selector.py              # TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver
 │   ├── reliability_audit.py             # Component voltage/thermal derating & Telcordia FIT/MTBF reliability auditor
 │   ├── harness_gen.py                   # Connector pinout, wire-color & polarity-hazard Markdown/SVG spec generator
 │   ├── pcba_quote_est.py                # Turnkey 5–500 pcs PCBA batch cost & unit landed COGS estimator + SVG

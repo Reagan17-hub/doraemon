@@ -178,6 +178,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/bringup_testplan.py](./scripts/bringup_testplan.py) | Generates Day-1 lab bench cold-check, PSU current-limited power-on, I2C address & factory QC CSV (`BRINGUP_TEST_PLAN.md`, `bench_test_log.csv`) |
 | [scripts/power_tree_audit.py](./scripts/power_tree_audit.py) | Hierarchical power-rail DAG auditor: cascaded current, LDO dropout, `T_j` thermal margin, `POWER_TREE_REPORT.md` & `power_tree.svg` |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
+| [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/harness_gen.py](./scripts/harness_gen.py) | Extracts external connectors (`J*`, headers, LiPo JST-PH), maps standard wire colors & polarity warnings into `HARNESS_SPEC.md` & `harness_pinout.svg` |
 | [scripts/reliability_audit.py](./scripts/reliability_audit.py) | Audits capacitor voltage derating (IPC-9592), regulator `T_j` stress & Telcordia SR-332 parts-count FIT/MTBF into `RELIABILITY_REPORT.md` |
 | [scripts/pcba_quote_est.py](./scripts/pcba_quote_est.py) | Estimates turnkey JLCPCB-style PCB + SMT + BOM + Courier batch pricing (5–500 pcs) with `PCBA_QUOTE_ESTIMATE.md` & `pcba_cost_curve.svg` |

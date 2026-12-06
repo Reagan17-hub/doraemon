@@ -4,10 +4,12 @@ test_fixture_gen.py - Pogo-Pin Bed-of-Nails Production Test Fixture & OpenSCAD G
 
 Automates factory ICT / FCT bed-of-nails test jig planning from `design_spec.json`,
 `pcb_placement_plan.json`, and/or explicit probe coordinates (`--probes`):
-  1. Extracts existing `TP*` test points from placement or synthesizes a clean bottom-side
-     pogo-pin grid covering power rails, dual-GND return, reset, SWD/UART, and I2C buses.
-  2. Audits all pairwise probe-to-probe pitch against `--min-pitch-mm` (default 2.54 mm for P75-E2/P100)
-     and checks board-edge keepout clearance (`--edge-keepout-mm`, default 3.0 mm).
+  1. Extracts existing `TP*` test points from placement or synthesizes a collision-free bottom-side
+     pogo-pin grid covering actual `power_budget.rails`, dual-GND return, and `pin_allocation.pins`
+     debug/bus nets (NRST, SWD/UART, I2C, CAN).
+  2. Audits pairwise probe-to-probe pitch against `--min-pitch-mm` (default 2.54 mm for P75-E2/P100),
+     board-edge keepout clearance (`--edge-keepout-mm`, default 3.0 mm), Bottom-side component courtyard
+     collisions, and mounting-hole / alignment-pin keepout clearance.
   3. Emits a parametric 3D-printable OpenSCAD fixture (`pogo_jig.scad`) with PCB recess cradle,
      alignment guide pins, receptacle drill holes (e.g. R75-2S 1.32 mm), and bottom wire-channel.
   4. Emits a manufacturing & assembly report (`POGO_JIG_SPEC.md`) with probe coordinate table & jig BOM.
@@ -30,49 +32,146 @@ PROBE_SPECS = {
 }
 
 
-def _synthesize_probes(spec: dict, bw: float, bh: float, pitch: float, margin: float) -> list[dict]:
-    """Generate a clean bottom-side test-point grid covering power rails + debug signals."""
+def _collect_targets(spec: dict) -> list[tuple[str, str]]:
+    """Collect power rails & key debug/bus nets directly from design_spec.json."""
     targets: list[tuple[str, str]] = [("GND_A", "Power Return"), ("GND_B", "Power Return (Kelvin)")]
-    rails = ((spec.get("power_architecture") or {}).get("rails") or [])
+    seen = {"GND", "GND_A", "GND_B"}
+
+    rails = (spec.get("power_budget") or {}).get("rails") or (spec.get("power_architecture") or {}).get("rails") or []
     if isinstance(rails, list):
         for r in rails:
-            name = str(r.get("name") or r.get("rail") or "").strip()
-            if name and name.upper() != "GND":
-                targets.append((name, f"Power Rail ({r.get('voltage_v', '?')}V)"))
+            name = str(r.get("net") or r.get("name") or r.get("rail") or "").strip()
+            if name and name.upper() not in seen:
+                seen.add(name.upper())
+                v = r.get("voltage_v", "?")
+                targets.append((name, f"Power Rail ({v}V)"))
     elif isinstance(rails, dict):
         for k in rails.keys():
-            if k.upper() != "GND":
+            if k.upper() not in seen:
+                seen.add(k.upper())
                 targets.append((str(k), "Power Rail"))
+
     if len(targets) <= 2:
-        targets.extend([("VBUS_5V", "Power Input"), ("3V3", "Main Logic Rail")])
+        for fallback_net, role in (("VBUS_5V", "Power Input"), ("3V3", "Main Logic Rail")):
+            seen.add(fallback_net)
+            targets.append((fallback_net, role))
 
-    targets.extend([
-        ("NRST", "Reset / Recovery"),
-        ("SWDIO_TX", "Debug / Flash Data"),
-        ("SWCLK_RX", "Debug / Flash Clock"),
-        ("BOOT_IO", "Bootloader Strap"),
-        ("I2C_SDA", "Bus Sanity SDA"),
-        ("I2C_SCL", "Bus Sanity SCL"),
-    ])
+    pins = (spec.get("pin_allocation") or {}).get("pins") or []
+    priority_buses = ("SYS", "SWD", "DBG", "I2C", "CAN", "RS485")
+    for p in pins:
+        net = str(p.get("net") or "").strip()
+        bus = str(p.get("bus") or "").upper()
+        role = str(p.get("role") or "").upper()
+        if not net or net.upper() in seen:
+            continue
+        if any(bus.startswith(b) for b in priority_buses) or role in ("NRST", "SWDIO", "SWCLK", "UART_TX", "UART_RX", "BOOT0", "SDA", "SCL"):
+            seen.add(net.upper())
+            targets.append((net, f"{bus or 'SIG'} ({p.get('role') or 'Test'})"))
+            if len(targets) >= 14:
+                break
 
+    if len(targets) <= 4:
+        for fallback_net, role in (
+            ("NRST", "Reset / Recovery"),
+            ("SWDIO_TX", "Debug / Flash Data"),
+            ("SWCLK_RX", "Debug / Flash Clock"),
+            ("I2C_SDA", "Bus Sanity SDA"),
+            ("I2C_SCL", "Bus Sanity SCL"),
+        ):
+            if fallback_net not in seen:
+                seen.add(fallback_net)
+                targets.append((fallback_net, role))
+    return targets
+
+
+def _bottom_obstacles(placement: dict) -> list[dict]:
+    obs = []
+    for item in (placement.get("placements") or []):
+        des = str(item.get("designator") or "")
+        if des.upper().startswith("TP"):
+            continue
+        layer = str(item.get("layer", "Top")).lower()
+        if layer.startswith("b"):
+            obs.append({
+                "designator": des,
+                "x_mm": float(item.get("x_mm", 0.0)),
+                "y_mm": float(item.get("y_mm", 0.0)),
+                "w_mm": max(1.0, float(item.get("w_mm", 2.0))),
+                "h_mm": max(1.0, float(item.get("h_mm", 1.5))),
+            })
+    return obs
+
+
+def _point_hits_obstacle(
+    x: float,
+    y: float,
+    pad_r: float,
+    bottom_obs: list[dict],
+    holes: list[dict],
+    part_clearance: float = 0.8,
+) -> tuple[str | None, str]:
+    for ob in bottom_obs:
+        hw = ob["w_mm"] / 2.0 + pad_r + part_clearance
+        hh = ob["h_mm"] / 2.0 + pad_r + part_clearance
+        if abs(x - ob["x_mm"]) < hw and abs(y - ob["y_mm"]) < hh:
+            return (
+                "BOTTOM_PART_COLLISION",
+                f"collides with bottom-side component {ob['designator']} at ({ob['x_mm']:.2f}, {ob['y_mm']:.2f}) mm",
+            )
+    for h in holes:
+        hx = float(h.get("x_mm", h.get("x", 0.0)))
+        hy = float(h.get("y_mm", h.get("y", 0.0)))
+        hr = float(h.get("dia_mm", h.get("diameter_mm", 3.0))) / 2.0 + pad_r + 1.0
+        if math.hypot(x - hx, y - hy) < hr:
+            return (
+                "HOLE_COLLISION",
+                f"violates mounting-hole/alignment-pin keepout at ({hx:.2f}, {hy:.2f}) mm (r={hr:.2f} mm)",
+            )
+    return (None, "")
+
+
+def _synthesize_probes(
+    spec: dict,
+    bw: float,
+    bh: float,
+    pitch: float,
+    margin: float,
+    bottom_obs: list[dict],
+    holes: list[dict],
+) -> list[dict]:
+    """Generate a clean bottom-side test-point grid avoiding bottom parts & mounting holes."""
+    targets = _collect_targets(spec)
     step = max(pitch, 3.2)
-    usable_w = max(step, bw - 2 * (margin + 2.0))
-    cols = max(2, int(usable_w // step) + 1)
-    start_x = margin + 2.5
-    start_y = margin + 2.5
+    pad_r = 0.6
+    x_min = margin + 2.0
+    x_max = bw - margin - 1.0
+    y_min = margin + 2.0
+    y_max = bh - margin - 1.0
+
+    candidates: list[tuple[float, float]] = []
+    y = y_min
+    while y <= y_max + 1e-6:
+        x = x_min
+        while x <= x_max + 1e-6:
+            hit_type, _ = _point_hits_obstacle(x, y, pad_r, bottom_obs, holes)
+            if hit_type is None:
+                candidates.append((round(x, 2), round(y, 2)))
+            x += step
+        y += step
 
     probes: list[dict] = []
     for idx, (net, role) in enumerate(targets):
-        col = idx % cols
-        row = idx // cols
-        x = round(min(bw - margin - 0.5, start_x + col * step), 2)
-        y = round(min(bh - margin - 0.5, start_y + row * step), 2)
+        if idx < len(candidates):
+            px, py = candidates[idx]
+        else:
+            px = round(min(x_max, x_min + (idx % 6) * step), 2)
+            py = round(min(y_max, y_min + (idx // 6) * step), 2)
         probes.append({
             "id": f"TP{idx + 1}",
             "net": net,
             "role": role,
-            "x_mm": x,
-            "y_mm": y,
+            "x_mm": px,
+            "y_mm": py,
             "pad_dia_mm": 1.2,
             "source": "auto_synthesized",
         })
@@ -87,6 +186,8 @@ def _extract_probes(
     margin: float,
     bw: float,
     bh: float,
+    bottom_obs: list[dict],
+    holes: list[dict],
 ) -> list[dict]:
     if explicit_probes is not None:
         out = []
@@ -117,7 +218,7 @@ def _extract_probes(
             })
     if tp_found:
         return tp_found
-    return _synthesize_probes(spec, bw, bh, min_pitch, margin)
+    return _synthesize_probes(spec, bw, bh, min_pitch, margin, bottom_obs, holes)
 
 
 def audit_fixture(
@@ -127,6 +228,8 @@ def audit_fixture(
     min_pitch_mm: float,
     edge_keepout_mm: float,
     probe_series: str,
+    bottom_obs: list[dict],
+    holes: list[dict],
 ) -> dict:
     pinfo = PROBE_SPECS.get(probe_series, PROBE_SPECS["P75-E2"])
     violations: list[dict] = []
@@ -135,11 +238,19 @@ def audit_fixture(
     for i in range(len(probes)):
         pi = probes[i]
         x, y = pi["x_mm"], pi["y_mm"]
+        pad_r = pi.get("pad_dia_mm", 1.2) / 2.0
         if x < edge_keepout_mm or x > (bw - edge_keepout_mm) or y < edge_keepout_mm or y > (bh - edge_keepout_mm):
             violations.append({
                 "type": "EDGE_KEEPOUT",
                 "probes": [pi["id"]],
                 "detail": f"{pi['id']} ({pi['net']}) at ({x}, {y}) mm violates {edge_keepout_mm:.2f} mm edge keepout on {bw}x{bh} mm board",
+            })
+        hit_type, hit_msg = _point_hits_obstacle(x, y, pad_r, bottom_obs, holes)
+        if hit_type:
+            violations.append({
+                "type": hit_type,
+                "probes": [pi["id"]],
+                "detail": f"{pi['id']} ({pi['net']}) at ({x}, {y}) mm {hit_msg}",
             })
         for j in range(i + 1, len(probes)):
             pj = probes[j]
@@ -167,6 +278,8 @@ def audit_fixture(
         "minPitchRequiredMm": min_pitch_mm,
         "minPitchObservedMm": round(min_observed, 3),
         "edgeKeepoutMm": edge_keepout_mm,
+        "bottomObstaclesChecked": len(bottom_obs),
+        "mountingHolesChecked": len(holes),
         "violations": violations,
     }
 
@@ -199,15 +312,14 @@ def generate_scad(project: str, bw: float, bh: float, thick: float, probes: list
         lines.append(f"  [{p['x_mm']:.2f}, {p['y_mm']:.2f}], // {p['id']} ({p['net']})")
     lines.append("];")
 
-    if not holes:
-        holes = [
-            {"x_mm": 3.5, "y_mm": 3.5, "dia_mm": 2.8},
-            {"x_mm": round(bw - 3.5, 2), "y_mm": 3.5, "dia_mm": 2.8},
-            {"x_mm": 3.5, "y_mm": round(bh - 3.5, 2), "dia_mm": 2.8},
-            {"x_mm": round(bw - 3.5, 2), "y_mm": round(bh - 3.5, 2), "dia_mm": 2.8},
-        ]
+    align_holes = holes or [
+        {"x_mm": 3.5, "y_mm": 3.5, "dia_mm": 2.8},
+        {"x_mm": round(bw - 3.5, 2), "y_mm": 3.5, "dia_mm": 2.8},
+        {"x_mm": 3.5, "y_mm": round(bh - 3.5, 2), "dia_mm": 2.8},
+        {"x_mm": round(bw - 3.5, 2), "y_mm": round(bh - 3.5, 2), "dia_mm": 2.8},
+    ]
     lines.append("align_pins = [")
-    for h in holes:
+    for h in align_holes:
         hx = float(h.get("x_mm", h.get("x", 3.5)))
         hy = float(h.get("y_mm", h.get("y", 3.5)))
         hd = max(1.8, float(h.get("dia_mm", h.get("diameter_mm", 3.0))) - 0.25)
@@ -253,6 +365,7 @@ def render_markdown(project: str, bw: float, bh: float, audit: dict, probes: lis
         f"- **Probe Count**: `{audit['probeCount']}`",
         f"- **Min Probe Pitch**: `{audit['minPitchObservedMm']:.2f} mm` (Required `>= {audit['minPitchRequiredMm']:.2f} mm`)",
         f"- **Edge Keepout**: `>= {audit['edgeKeepoutMm']:.2f} mm`",
+        f"- **Collision Audit**: `{audit['bottomObstaclesChecked']}` bottom-side parts & `{audit['mountingHolesChecked']}` mounting holes checked",
         f"- **3D CAD Cradle**: `{scad_name}`",
         "",
         "## Probe Coordinate Table (DUT Origin Bottom-Left)",
@@ -287,7 +400,7 @@ def render_markdown(project: str, bw: float, bh: float, audit: dict, probes: lis
             "",
             "## Audit Verdict",
             "",
-            "- All pogo-pin spacings and board-edge keepouts satisfy production bed-of-nails fixture rules.",
+            "- All pogo-pin spacings, board-edge keepouts, bottom-side components, and mounting holes satisfy production bed-of-nails fixture rules.",
         ])
     return "\n".join(lines) + "\n"
 
@@ -320,9 +433,10 @@ def main() -> int:
     thick = float(mech.get("thickness_mm", 1.6))
     proj = (spec.get("project") or {}).get("friendly_name") or placement.get("project") or "Hardware DUT"
     holes = list(placement.get("mounting_holes") or mech.get("mounting_holes") or [])
+    bottom_obs = _bottom_obstacles(placement)
 
-    probes = _extract_probes(spec, placement, explicit_probes, args.min_pitch_mm, args.edge_keepout_mm, bw, bh)
-    audit = audit_fixture(probes, bw, bh, args.min_pitch_mm, args.edge_keepout_mm, args.probe_series)
+    probes = _extract_probes(spec, placement, explicit_probes, args.min_pitch_mm, args.edge_keepout_mm, bw, bh, bottom_obs, holes)
+    audit = audit_fixture(probes, bw, bh, args.min_pitch_mm, args.edge_keepout_mm, args.probe_series, bottom_obs, holes)
 
     scad_name = Path(args.out_scad).name if args.out_scad else "pogo_jig.scad"
     if args.out_scad:

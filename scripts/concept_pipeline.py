@@ -318,6 +318,17 @@ def main() -> int:
         [sys.executable, str(SCRIPTS_DIR / "pcb_3d_preview.py"), "--placement", str(pcb_plan_json), "--spec", str(spec_path), "--out", str(pcb_3d_html)],
     ):
         return 1
+    pogo_scad = out_dir / "pogo_jig.scad"
+    pogo_md = out_dir / "POGO_JIG_SPEC.md"
+    if not record(
+        "8r. Pogo-Pin Bed-of-Nails Production Test Fixture & OpenSCAD Cradle",
+        [
+            sys.executable, str(SCRIPTS_DIR / "test_fixture_gen.py"),
+            "--spec", str(spec_path), "--placement", str(pcb_plan_json),
+            "--out-scad", str(pogo_scad), "--out-md", str(pogo_md),
+        ],
+    ):
+        return 1
 
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -342,7 +353,7 @@ def main() -> int:
         "- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification",
         "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Zero-collision PCB plan, CAD DXF & fab spec",
         "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, EMC/ESD audit & lab QC sheet",
-        "- `ibom.html`, `pcb_3d_preview.html` & `enclosure.scad` — Interactive soldering BOM, 3D extruded PCB orbit viewer & parametric OpenSCAD enclosure",
+        "- `ibom.html`, `pcb_3d_preview.html`, `enclosure.scad`, `pogo_jig.scad` & `POGO_JIG_SPEC.md` — Interactive BOM, 3D PCB viewer, 3D enclosure & pogo-pin test jig",
         "- `HARNESS_SPEC.md`, `harness_pinout.svg` & `RELIABILITY_REPORT.md` — Connector pinout card & FIT/MTBF derating report",
         "- `PCBA_QUOTE_ESTIMATE.md`, `pcba_cost_curve.svg` & `PROJECT_AUDIT_CERTIFICATE.md` — Turnkey 5–500 pcs COGS curve & 0–100 sign-off certificate",
         "- `firmware/board_pins.h`, `board_pins.py`, `bringup_smoke.py` & `bringup_smoke.ino` — Synced pin headers & bring-up self-tests",
@@ -433,6 +444,8 @@ def main() -> int:
             "busAddressMapMd": str(bus_map_md),
             "reviewChecklistHtml": str(review_ui_html),
             "pcb3dHtml": str(pcb_3d_html),
+            "pogoJigScad": str(pogo_scad),
+            "pogoJigMd": str(pogo_md),
             "auditCertificateMd": str(audit_cert_md),
             "releaseNotesMd": str(rel_notes_md),
             "platformioIni": str(pio_ini),

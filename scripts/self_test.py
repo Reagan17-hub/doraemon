@@ -952,7 +952,7 @@ def run_offline_suite(tmp: Path) -> None:
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
-        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html",
+        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html", "pogo_jig.scad", "POGO_JIG_SPEC.md",
         "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md",
         "hardware_portal.html", "PIPELINE_SUMMARY.md",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
@@ -1939,6 +1939,44 @@ def run_offline_suite(tmp: Path) -> None:
             sys.executable, str(SCRIPTS_DIR / "test_fixture_gen.py"),
             "--spec", str(ex_spec), "--probes", str(edge_probes), "--edge-keepout-mm", "3.0",
         ],
+        1,
+    )
+
+    # 9zf. v4.8: test_fixture_gen.py bottom-part collision FAIL + esd_tvs_selector.py (tvs & rpp PASS/FAIL)
+    bot_place = tmp / "bot_place.json"
+    bot_place.write_text(json.dumps({
+        "board": {"width_mm": 70.0, "height_mm": 50.0},
+        "mounting_holes": [{"x_mm": 25.0, "y_mm": 25.0, "dia_mm": 3.2}],
+        "placements": [{"designator": "U9", "layer": "Bottom", "x_mm": 15.0, "y_mm": 15.0, "w_mm": 6.0, "h_mm": 6.0}],
+    }), encoding="utf-8")
+    hit_probes = tmp / "hit_probes.json"
+    hit_probes.write_text(json.dumps([
+        {"id": "TP1", "net": "3V3", "x_mm": 15.5, "y_mm": 15.5},
+        {"id": "TP2", "net": "GND", "x_mm": 35.0, "y_mm": 15.5},
+    ]), encoding="utf-8")
+    run_cmd(
+        "test_fixture_gen.py FAIL (probe collides with bottom-side component U9 courtyard)",
+        [sys.executable, str(SCRIPTS_DIR / "test_fixture_gen.py"), "--placement", str(bot_place), "--probes", str(hit_probes)],
+        1,
+    )
+    run_cmd(
+        "esd_tvs_selector.py tvs PASS (USB2 5V with low-Cj 2.5pF ESD clamp <= 6.5V)",
+        [sys.executable, str(SCRIPTS_DIR / "esd_tvs_selector.py"), "tvs", "--interface", "usb2", "--vwork", "5.0", "--ic-abs-max", "6.5", "--vrwm", "5.25", "--vclamp", "5.8", "--cj-pf", "2.5"],
+        0,
+    )
+    run_cmd(
+        "esd_tvs_selector.py tvs FAIL (200pF TVS ruins USB2 HS eye + Vclamp > IC abs-max)",
+        [sys.executable, str(SCRIPTS_DIR / "esd_tvs_selector.py"), "tvs", "--interface", "usb2", "--vwork", "5.0", "--ic-abs-max", "6.5", "--vrwm", "5.0", "--vclamp", "12.0", "--cj-pf", "200"],
+        1,
+    )
+    run_cmd(
+        "esd_tvs_selector.py rpp PASS (24V 2.5A P-MOSFET with 10V gate Zener clamp)",
+        [sys.executable, str(SCRIPTS_DIR / "esd_tvs_selector.py"), "rpp", "--vin", "24.0", "--iload-a", "2.5", "--pmos-rdson-mohm", "35", "--with-gate-zener"],
+        0,
+    )
+    run_cmd(
+        "esd_tvs_selector.py rpp FAIL (24V P-MOSFET missing gate Zener exceeds |Vgs_max|=20V)",
+        [sys.executable, str(SCRIPTS_DIR / "esd_tvs_selector.py"), "rpp", "--vin", "24.0", "--iload-a", "2.5", "--pmos-rdson-mohm", "35"],
         1,
     )
 

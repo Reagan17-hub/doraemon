@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v5.8.0] - 2026-12-06
+### Added
+- `scripts/sch_pin_fanout_audit.py` (`eda_skill.py sch-fanout`): Pre-EDA schematic net fanout, single-pin dangling signal net, floating `NRST`/`BOOT0`/`SPI*_CS` control-pin pull-resistor, and high-fanout clock advisory auditor (`SCH_FANOUT_AUDIT.md`).
+- `scripts/eda/sch_export_pdf_and_bom.js`: One-shot EasyEDA Pro schematic vector PDF, BOM CSV, and Protel 2.0 netlist base64 handover exporter (`eda_invoke.py --unpack-to`).
+- Upgraded `scripts/sch_signoff_pack.py` to a **15-stage** one-shot schematic sign-off pipeline (**105 Python tools / 104 CLI subcommands / 35 JS scripts**).
+
 ## [v5.7.0] - 2026-12-06
 ### Added
 - `scripts/bom_cross_audit.py` (`eda_skill.py cross-check`): 4-way Schematic ↔ BOM ↔ Pick-and-Place ↔ Netlist synchronization self-check gate catching missing designators, BOM quantity-vs-designator mismatches, duplicate designators, and Schematic-vs-BOM LCSC ID conflicts (`CROSS_ARTIFACT_AUDIT.md`).

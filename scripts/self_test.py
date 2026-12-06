@@ -2322,6 +2322,38 @@ def run_offline_suite(tmp: Path) -> None:
     )
     assert "power_seq_audit" in json.loads(p_g14.stdout).get("gates", {})
 
+    # 9zp. v5.8 Schematic Polish: sch_pin_fanout_audit.py (PASS + single-pin dangling FAIL + floating NRST FAIL)
+    fan_ok_plan = tmp / "fan_ok_plan.json"
+    fan_ok_plan.write_text(json.dumps({
+        "sheetName": "P1_FanOK",
+        "components": [
+            {"designator": "U1", "pins": {"1": "NRST", "2": "I2C1_SDA", "3": "3V3", "4": "GND"}},
+            {"designator": "R1", "pins": {"1": "3V3", "2": "NRST"}},
+            {"designator": "J1", "pins": {"1": "I2C1_SDA", "2": "GND"}},
+        ],
+    }), encoding="utf-8")
+    fan_md = tmp / "SCH_FANOUT_AUDIT.md"
+    run_cmd(
+        "sch_pin_fanout_audit.py PASS (all signal nets >=2 pins & NRST has pull-up R1)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_pin_fanout_audit.py"), "--plans", str(fan_ok_plan), "--out-md", str(fan_md)],
+        0,
+    )
+    assert fan_md.exists() and "**PASS**" in fan_md.read_text(encoding="utf-8")
+
+    fan_bad_plan = tmp / "fan_bad_plan.json"
+    fan_bad_plan.write_text(json.dumps({
+        "sheetName": "P1_FanBad",
+        "components": [
+            {"designator": "U1", "pins": {"1": "NRST", "2": "TYPO_DANGLING_SIG"}},
+            {"designator": "SW1", "pins": {"1": "NRST", "2": "GND"}},
+        ],
+    }), encoding="utf-8")
+    run_cmd(
+        "sch_pin_fanout_audit.py FAIL (single-pin dangling TYPO_DANGLING_SIG + floating NRST without pull resistor)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_pin_fanout_audit.py"), "--plans", str(fan_bad_plan)],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

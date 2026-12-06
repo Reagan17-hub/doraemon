@@ -90,6 +90,8 @@ def run_sch_signoff(
     rec("4c. Power-Rail Decoupling & Pull-Up Voltage Audit", "sch_power_integrity.py", ["--plans", *plan_strs, *spec_args, "--out-md", str(pwr_md)])
     compat_md = out_dir / "SCH_COMPAT_AUDIT.md"
     rec("4d. Interface Pinout, USB-C Dual-CC & I2C Pull-Up Audit", "sch_pin_compat_audit.py", ["--plans", *plan_strs, "--out-md", str(compat_md)])
+    fanout_md = out_dir / "SCH_FANOUT_AUDIT.md"
+    rec("4e. Pin-Fanout, Dangling-Net & Control-Pull Audit", "sch_pin_fanout_audit.py", ["--plans", *plan_strs, "--allow-single-pin", "--out-md", str(fanout_md)])
 
     # 5. Offline Protel 2.0 + SPICE Netlist Compile
     pre_net = out_dir / "pre_eda.net"
@@ -166,6 +168,7 @@ def run_sch_signoff(
             "diffPairMd": str(diff_md),
             "powerIntegrityMd": str(pwr_md),
             "compatAuditMd": str(compat_md),
+            "fanoutAuditMd": str(fanout_md),
             "preEdaNet": str(pre_net),
             "preEdaSpice": str(pre_cir),
             "netClassesJson": str(nc_json),

@@ -103,6 +103,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "led-calc":    ("led_driver_calc.py",     "LED string E24 limiter & WS2812B/RGB power + 3.3V->5V DIN threshold solver"),
     "creepage":    ("pcb_creepage_calc.py",   "IPC-2221B clearance & IEC 60664-1 high-voltage creepage/air-slot auditor"),
     "bms-calc":    ("battery_bms_calc.py",    "Multi-cell Li-Ion/LiFePO4 pack, balancing resistor thermal & UN38.3 auditor"),
+    "audio-calc":  ("audio_dac_amp_calc.py",  "Class-D/AB audio amp RMS power, speaker headroom & EMI LC filter solver"),
+    "stepper-calc":("stepper_driver_calc.py", "Stepper driver (TMC2209/A4988/DRV8825) Vref, step freq & thermal solver"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

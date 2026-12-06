@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v6.3.0] - 2026-12-06
+### Added
+- `scripts/audio_dac_amp_calc.py` (`eda_skill.py audio-calc`): Class-D/AB BTL/SE audio amplifier clean RMS power, speaker overload, supply rail brownout, thermal `T_j`, and 2nd-order Butterworth EMI LC filter solver.
+- `scripts/stepper_driver_calc.py` (`eda_skill.py stepper-calc`): TMC2209/A4988/DRV8825 stepper motor driver `V_ref` setpoint, microstep pulse-frequency ceiling, dual-coil thermal `T_j`, and `1.5x V_M` back-EMF bulk capacitor auditor (**113 Python tools / 112 CLI subcommands / 37 JS scripts**).
+
 ## [v6.2.0] - 2026-12-06
 ### Added
 - `scripts/pcb_creepage_calc.py` (`eda_skill.py creepage`): IPC-2221B Table 6-1 clearance & IEC 60664-1 creepage distance auditor across Pollution Degrees (PD1–PD3), CTI groups (I–IIIb), and Basic/Reinforced insulation with JLCPCB routed air-slot sizing.

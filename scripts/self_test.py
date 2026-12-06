@@ -2457,6 +2457,28 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zu. v6.3: audio_dac_amp_calc.py & stepper_driver_calc.py (PASS/FAIL)
+    run_cmd(
+        "audio_dac_amp_calc.py PASS (5V Class-D BTL into 4R 3.5W speaker, 1.5A rail)",
+        [sys.executable, str(SCRIPTS_DIR / "audio_dac_amp_calc.py"), "--vdd", "5.0", "--r-spk", "4.0", "--topology", "btl", "--amp-class", "D", "--spk-max-w", "3.5", "--rail-max-a", "1.5"],
+        0,
+    )
+    run_cmd(
+        "audio_dac_amp_calc.py FAIL (12V BTL into 4R overloads 3W speaker & 1A rail)",
+        [sys.executable, str(SCRIPTS_DIR / "audio_dac_amp_calc.py"), "--vdd", "12.0", "--r-spk", "4.0", "--spk-max-w", "3.0", "--rail-max-a", "1.0"],
+        1,
+    )
+    run_cmd(
+        "stepper_driver_calc.py PASS (TMC2209 24V 1.2A_rms 35V bulk cap)",
+        [sys.executable, str(SCRIPTS_DIR / "stepper_driver_calc.py"), "--driver", "tmc2209", "--vm", "24", "--irms-a", "1.2", "--rpm", "300", "--bulk-cap-v", "36"],
+        0,
+    )
+    run_cmd(
+        "stepper_driver_calc.py FAIL (TMC2209 36V VM exceeds 29V max & 25V cap blows)",
+        [sys.executable, str(SCRIPTS_DIR / "stepper_driver_calc.py"), "--driver", "tmc2209", "--vm", "36", "--irms-a", "1.2", "--bulk-cap-v", "25"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

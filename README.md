@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (49 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (51 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -84,6 +84,7 @@ eda-concept-to-fab/
 │   ├── sch_plan_diff.py                 # Declarative schematic diff -> apply_sch_eco.js patch compiler
 │   ├── sch_doc_gen.py                   # Schematic Power Tree, Block Interconnect Mermaid & review pack gen
 │   ├── pcb_calc.py                      # IPC-2221 trace/via, crystal, divider & LED calculator
+│   ├── battery_power_calc.py            # LiPo duty-cycle runtime & TP4056 safe R_PROG/thermal solver
 │   ├── impedance_calc.py                # JLCPCB 2L/4L 50R RF & 90R USB differential impedance calculator
 │   ├── jlc_stock_check.py               # Concurrent JLC SMT stock/price/search & BOM delta
 │   ├── bom_optimizer.py                 # 1–100 pcs cost curve, feeder-fee & substitute advisor
@@ -110,6 +111,7 @@ eda-concept-to-fab/
 │   ├── lock_manager.py                  # design_lock.json bootstrap & audited ECO override
 │   ├── lock_diff_guard.py               # Enforces design_lock.json invariants
 │   ├── eco_planner.py                   # ECO blast-radius planner & Unique ID guard
+│   ├── eco_pipeline.py                  # One-shot Mode B ECO plan & closed-loop verify orchestrator
 │   ├── eco_visual_diff.py               # Before/after PCB ECO SVG displacement overlay comparator
 │   ├── release_pack.py                  # SHA-256 signed factory release archive pack/verify
 │   ├── gen_board_header.py              # Firmware board_pins.h / board_pins.py generator & netlist sync guard
@@ -178,7 +180,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 50 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 52 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

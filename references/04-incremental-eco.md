@@ -58,4 +58,15 @@ An ECO revision is **NOT** complete until ALL FIVE gates pass:
      ```powershell
      python "<skill_dir>/scripts/run_gate.py" --mode eco --spec "<outDir>/design_spec.json" --before-spec "<outDir>/before_spec.json" --lock "<outDir>/design_lock.json" --snapshot "<outDir>/after_pcb_snapshot.json" --net "<outDir>/after.net" --before-net "<outDir>/before.net" --gerber "<outDir>/Board_Gerber.zip" --bom "<outDir>/Board_BOM.csv" --before-bom "<outDir>/before_bom.csv" --pnp "<outDir>/Board_PnP.csv" --write-eco-report "<outDir>/eco_report.md"
      ```
+
+## 5. Turnkey Two-Command Mode B Orchestrator (`eda_skill.py eco-run`)
+
+Instead of wiring individual ECO scripts manually, run the two-phase orchestrator:
+```powershell
+# Phase E2-E3: Diff plans, check locks (exit 2 on conflict), emit sch_eco.json, pcb_unlock.json & freezones
+python "<skill_dir>/scripts/eda_skill.py" eco-run plan --before-plan P1_v1.json --after-plan P1_v2.json --before-net before.net --lock design_lock.json --before-snapshot before_snap.json --out-dir eco_plan/
+
+# Phase E5: Verify UIDs, netlist diff, lock guard, PCB visual diff, Gerber diff & budget delta in one shot
+python "<skill_dir>/scripts/eda_skill.py" eco-run verify --before-net before.net --after-net after.net --lock design_lock.json --before-snapshot before_snap.json --after-snapshot after_snap.json --before-gerber V1_Gerber.zip --after-gerber V2_Gerber.zip --out-dir eco_verify/
+```
    - Confirm `OVERALL RESULT: PASS` and review the generated `eco_report.md`.

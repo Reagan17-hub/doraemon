@@ -1209,6 +1209,79 @@ def run_offline_suite(tmp: Path) -> None:
     )
     assert "SoftI2C" in smoke_py.read_text(encoding="utf-8") and "scanI2C" in smoke_ino.read_text(encoding="utf-8")
 
+    # 9m. eco_pipeline.py (plan CLEAN, plan LOCK_CONFLICT exit 2, verify PASS) & battery_power_calc.py (runtime/charger PASS & FAIL)
+    eco_plan_dir = tmp / "eco_plan_out"
+    run_cmd(
+        "eda_skill.py eco-run plan CLEAN (sch_eco + pcb_unlock + freezones + plan MD)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "eco-run", "plan",
+            "--before-plan", str(p1_gen), "--after-plan", str(p1_v2_f),
+            "--before-net", str(net_before), "--lock", str(lock_p),
+            "--before-snapshot", str(snap_v2_p), "--out-dir", str(eco_plan_dir),
+        ],
+        0,
+    )
+    for rel in ("sch_eco.json", "pcb_unlock.json", "eco_freezones.json", "ECO_EXECUTION_PLAN.md"):
+        assert (eco_plan_dir / rel).exists(), f"eco-run plan missing {rel}"
+
+    run_cmd(
+        "eda_skill.py eco-run plan LOCK_CONFLICT (removing locked J1 -> exit 2)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "eco-run", "plan",
+            "--before-plan", str(p1_gen), "--after-plan", str(p1_bad_lock_f),
+            "--before-net", str(net_before), "--lock", str(lock_p),
+            "--out-dir", str(tmp / "eco_plan_bad"),
+        ],
+        2,
+    )
+
+    eco_ver_dir = tmp / "eco_verify_out"
+    run_cmd(
+        "eda_skill.py eco-run verify PASS (UID + netlist + lock + PCB diff + Gerber diff + report)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "eco-run", "verify",
+            "--before-net", str(net_before), "--after-net", str(net_after),
+            "--lock", str(lock_p),
+            "--before-snapshot", str(snap_v2_p), "--after-snapshot", str(snap_v2_p),
+            "--before-manifest", str(man_before), "--after-manifest", str(man_after_ok),
+            "--before-gerber", str(g_ok), "--after-gerber", str(g_eco),
+            "--before-spec", str(spec_tpl), "--after-spec", str(spec_tpl),
+            "--out-dir", str(eco_ver_dir),
+        ],
+        0,
+    )
+    for rel in ("ECO_SIGNOFF_REPORT.md", "eco_visual_diff.html", "gerber_diff.html"):
+        assert (eco_ver_dir / rel).exists(), f"eco-run verify missing {rel}"
+
+    run_cmd(
+        "battery_power_calc.py runtime PASS (1000mAh deep-sleep >= 14 days)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "battery_power_calc.py"), "runtime",
+            "--capacity-mah", "1000", "--active-ma", "45", "--active-sec", "2",
+            "--sleep-ua", "35", "--sleep-sec", "58", "--target-days", "14",
+        ],
+        0,
+    )
+    run_cmd(
+        "battery_power_calc.py runtime FAIL (200mAh misses 30-day target)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "battery_power_calc.py"), "runtime",
+            "--capacity-mah", "200", "--active-ma", "45", "--active-sec", "2",
+            "--sleep-ua", "35", "--sleep-sec", "58", "--target-days", "30",
+        ],
+        1,
+    )
+    run_cmd(
+        "battery_power_calc.py charger PASS (1000mAh 0.5C TP4056 R_PROG & Tj)",
+        [sys.executable, str(SCRIPTS_DIR / "battery_power_calc.py"), "charger", "--capacity-mah", "1000", "--max-c-rate", "0.5"],
+        0,
+    )
+    run_cmd(
+        "battery_power_calc.py charger FAIL (1A charge without thermal vias -> Tj > 125C)",
+        [sys.executable, str(SCRIPTS_DIR / "battery_power_calc.py"), "charger", "--capacity-mah", "2000", "--max-c-rate", "0.5", "--rth-ja", "150"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

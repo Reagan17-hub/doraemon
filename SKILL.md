@@ -180,8 +180,10 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/lock_diff_guard.py](./scripts/lock_diff_guard.py) | Enforces `design_lock.json` invariants (outline, stackup, inner planes, locked coords, nets, budgets) |
 | [scripts/lock_manager.py](./scripts/lock_manager.py) | Bootstraps `design_lock.json` from `pcb_snapshot.json` (`init`) and logs audited ECO overrides (`override`) |
 | [scripts/eco_planner.py](./scripts/eco_planner.py) | Computes ECO blast radius, flags lock conflicts, emits `__ECO_UNLOCK__`, and guards schematic `Unique ID`s |
+| [scripts/eco_pipeline.py](./scripts/eco_pipeline.py) | One-shot Mode B ECO orchestrator (`plan`: `sch_eco.json` + `pcb_unlock.json` + freezones; `verify`: full regression & sign-off report) |
 | [scripts/eco_visual_diff.py](./scripts/eco_visual_diff.py) | Compares pre/post ECO PCB placements with displacement vector arrows in an interactive HTML5 SVG overlay |
 | [scripts/pcb_calc.py](./scripts/pcb_calc.py) | Engineering calculator for IPC-2221 trace/via width, crystal `C1/C2`, feedback dividers, and LED resistors |
+| [scripts/battery_power_calc.py](./scripts/battery_power_calc.py) | Portable IoT 1S LiPo duty-cycle runtime calculator (with LDO `I_q` trap check) & TP4056 `R_PROG`/thermal solver |
 | [scripts/impedance_calc.py](./scripts/impedance_calc.py) | JLCPCB 2L/4L controlled-impedance single-ended (50Ω RF) & differential (90Ω USB / 100Ω) microstrip calculator |
 | [scripts/self_test.py](./scripts/self_test.py) | Zero-dependency skill regression harness (offline by default; `--online` adds live JLC SMT tests) |
 | [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |

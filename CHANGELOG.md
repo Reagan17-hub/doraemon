@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v2.9.0] - 2026-12-06
+### Added
+- `scripts/eco_pipeline.py` (`eda_skill.py eco-run`): One-shot Mode B ECO orchestrator with `plan` (compiles `sch_eco.json`, enforces lock conflict exit 2, emits `pcb_unlock.json`, finds freezone slots, writes `ECO_EXECUTION_PLAN.md`) and `verify` (runs UID guard, netlist diff, lock diff guard, visual PCB displacement diff, Gerber visual diff, budget delta & `ECO_SIGNOFF_REPORT.md`).
+- `scripts/battery_power_calc.py` (`eda_skill.py batt-calc`): Portable IoT 1S LiPo duty-cycle runtime calculator (with LDO high-`I_q` trap detector & target-days validation) and TP4056 safe `<= 0.5C` `R_PROG` E24/JLC Basic resistor + worst-case `T_j` thermal solver.
+
 ## [v2.8.0] - 2026-12-05
 ### Added
 - `scripts/bom_risk_audit.py` (`eda_skill.py bom-risk`): Production supply-chain & assembly DFA risk auditor scoring stock buffers (`5×`), single-SKU cost concentration, blind-joint BGA/LGA/0201 packages, and mixed THT+SMD wave/hand-solder surcharges.

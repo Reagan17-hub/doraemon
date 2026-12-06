@@ -2,6 +2,15 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v4.4.0] - 2026-12-06
+### Added
+- `scripts/bus_addr_audit.py` (`eda_skill.py bus-audit`): I2C 7-bit address-collision auditor (32-chip database distinguishing hard fixed-address conflicts requiring `TCA9548A` from ADDR-pin strappable conflicts like `DS3231`+`MPU6050`), SPI CS verifier, and firmware-ready `BUS_ADDRESS_MAP.md` generator.
+- `scripts/opamp_filter_calc.py` (`eda_skill.py opamp`): Op-Amp E24 gain & minimum GBWP calculator (`non-inv`, `inv`) and series-resistor + Zener diode input clamp (`zener-clamp`) wattage/package solver.
+- Added explicit `eda_skill.py doctor --strict` gate and `PYTHONDONTWRITEBYTECODE: "1"` to `.github/workflows/ci.yml` & `.github/workflows/release.yml`.
+
+### Fixed
+- Fixed `scripts/skill_doctor.py` so runtime `__pycache__` directories created during standard `python scripts/self_test.py` runs no longer trigger false-positive `--strict` CI failures (reporting `pycacheCount` as telemetry instead).
+
 ## [v4.3.0] - 2026-12-06
 ### Added
 - `scripts/skill_doctor.py` (`eda_skill.py doctor [--strict]`): Fast meta-integrity & environment health auditor performing Python `ast` stdlib-only verification across all 81 scripts, CLI/doc registry sync checking, relative Markdown link validation, Windows `cp1252` `subprocess.run` encoding checks, and privacy/token leak scanning.

@@ -19,7 +19,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Run skill meta-integrity doctor (--strict)
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python scripts/eda_skill.py doctor --strict
       - name: Run full offline self-test suite
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
         run: python scripts/self_test.py
       - name: Package clean skill archive
         run: |

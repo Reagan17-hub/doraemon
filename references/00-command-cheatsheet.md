@@ -10,12 +10,12 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1–4** | **One-Shot Concept → Full Pre-EDA Pack** | `python "$S/eda_skill.py" pipeline --concept "<one-sentence idea>" --out-dir ./my_board [--online-stock]` |
 | **Phase 1** | Scaffold project workspace & contracts | `python "$S/init_project.py" --out-dir <dir> --name "<Name>" --width-mm 70 --height-mm 50 --layers 4 --max-bom-usd 15` |
 | **Phase 1** | Compile one-sentence idea into `design_spec.json` | `python "$S/concept_to_spec.py" --concept "<one-sentence idea>" --out design_spec.json --markdown` |
-| **Phase 1** | Trace/XTAL/LiPo/RC/ADC/Shunt/I2C/DC-DC calcs | `python "$S/eda_skill.py" calc trace --amps 1.0`, `dcdc buck --vin-max 12 --vout 3.3 --iout-a 1.5`, `analog i2c-pullup --vdd 3.3` |
+| **Phase 1** | Trace/XTAL/LiPo/RC/ADC/Shunt/I2C/DC-DC/OpAmp | `python "$S/eda_skill.py" calc trace --amps 1.0`, `dcdc buck --vin-max 12 --vout 3.3 --iout-a 1.5`, `opamp non-inv --gain 5` |
 | **Phase 1** | JLCPCB 4L 50Ω RF & 90Ω USB impedance calc | `python "$S/eda_skill.py" imp presets` / `imp diff --zdiff 90 --gap-mm 0.15 --stackup JLC3313` |
 | **Phase 1** | RF antenna, HS timing & Friis link-budget calc | `python "$S/eda_skill.py" rf-calc antenna --freq-mhz 2450`, `rf-calc timing --tr-ns 1 --len-mm 65`, `rf-calc link-budget --tx-dbm 20 --rx-sens-dbm -98 --freq-mhz 2450` |
 | **Phase 1** | Enclosure thermal rise & heatsink sizing | `python "$S/eda_skill.py" thermal enclosure --power-w 1.5 --w-mm 76 --d-mm 56 --h-mm 18` & `thermal heatsink --power-w 4 --r-jc 3` |
 | **Phase 1** | IPC-7351B footprints & 8-in-1 EE Calculator UI | `python "$S/eda_skill.py" footprint qfn --pins 32 --pitch 0.5 --body 5 --ep 3.2 --out-svg qfn32.svg` & `calc-ui --out hw_calculators.html` |
-| **Phase 2** | Verify power, thermal, crystal & pin-mux | `python "$S/spec_budget_audit.py" --spec design_spec.json` & `python "$S/pinmux_audit.py" --spec design_spec.json --markdown` |
+| **Phase 2** | Verify power, thermal, crystal, pin-mux & I2C | `python "$S/spec_budget_audit.py" --spec design_spec.json`, `pinmux_audit.py --spec design_spec.json` & `eda_skill.py bus-audit --spec design_spec.json` |
 | **Phase 2** | Power-rail DAG, thermal cascade & EMC/ESD audit | `python "$S/eda_skill.py" power-tree --spec design_spec.json --out-svg power_tree.svg` & `emc-audit audit --spec design_spec.json` |
 | **Phase 2** | Component derating & FIT/MTBF reliability audit | `python "$S/eda_skill.py" reliability --spec design_spec.json --bom pre_eda_bom.csv --out-md RELIABILITY_REPORT.md` & `compliance --spec design_spec.json` |
 | **Phase 2** | Live JLC SMT stock, price & search | `python "$S/jlc_stock_check.py" --bom BOM.csv --boards 5 --strict-stock` / `--search "10k 0402" --basic-only` |

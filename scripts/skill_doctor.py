@@ -148,8 +148,6 @@ def run_doctor() -> dict:
         errors.append(f"Personal path or token leak detected in: {leaks}")
 
     pycache_dirs = [str(p.relative_to(SKILL_DIR)) for p in SKILL_DIR.rglob("__pycache__") if p.is_dir()]
-    if pycache_dirs:
-        warnings.append(f"Stray __pycache__ directories present: {pycache_dirs}")
 
     return {
         "ok": len(errors) == 0,

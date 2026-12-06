@@ -1816,6 +1816,29 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
 
+    # 9zb. v4.4: bus_addr_audit.py (I2C map PASS, strappable WARN, fixed-address hard collision FAIL) & opamp_filter_calc.py
+    bus_md = tmp / "BUS_ADDRESS_MAP.md"
+    run_cmd(
+        "bus_addr_audit.py PASS on examples/esp32-s3-epaper (+ firmware BUS_ADDRESS_MAP.md)",
+        [sys.executable, str(SCRIPTS_DIR / "bus_addr_audit.py"), "--spec", str(ex_spec), "--out-md", str(bus_md)],
+        0,
+    )
+    assert bus_md.exists() and "0x44" in bus_md.read_text(encoding="utf-8")
+    run_cmd(
+        "bus_addr_audit.py FAIL (two fixed-address 0x38 AHT20 sensors collide on I2C1)",
+        [sys.executable, str(SCRIPTS_DIR / "bus_addr_audit.py"), "--devices", "AHT20", "AHT20"],
+        1,
+    )
+    run_cmd(
+        "bus_addr_audit.py --strict FAIL (DS3231 0x68 + MPU6050 0x68 default collision)",
+        [sys.executable, str(SCRIPTS_DIR / "bus_addr_audit.py"), "--devices", "DS3231", "MPU6050", "--strict"],
+        1,
+    )
+    run_cmd("opamp_filter_calc.py non-inv PASS (Av=5, Rg=10k, 20kHz)", [sys.executable, str(SCRIPTS_DIR / "opamp_filter_calc.py"), "non-inv", "--gain", "5.0", "--rg-k", "10", "--bw-khz", "20"], 0)
+    run_cmd("opamp_filter_calc.py inv PASS (Av=-4.7, Rin=10k)", [sys.executable, str(SCRIPTS_DIR / "opamp_filter_calc.py"), "inv", "--gain", "4.7", "--rin-k", "10"], 0)
+    run_cmd("opamp_filter_calc.py zener-clamp PASS (24V -> 5.1V @ 10mA)", [sys.executable, str(SCRIPTS_DIR / "opamp_filter_calc.py"), "zener-clamp", "--vin-max", "24", "--vclamp", "5.1", "--iload-ma", "10"], 0)
+    run_cmd("opamp_filter_calc.py zener-clamp FAIL (Vin <= Vclamp)", [sys.executable, str(SCRIPTS_DIR / "opamp_filter_calc.py"), "zener-clamp", "--vin-max", "3.3", "--vclamp", "5.1"], 1)
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

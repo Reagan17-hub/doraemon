@@ -146,6 +146,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/project_portal.py](./scripts/project_portal.py) | Compiles a single-file zero-CDN Interactive Hardware Engineering Portal (`hardware_portal.html`) uniting specs, SVGs, BOM, firmware & reports |
 | [scripts/spec_budget_audit.py](./scripts/spec_budget_audit.py) | Power tree, LDO thermal `T_j`, crystal `C_L`, 5V-tolerance, area/density, and ECO key-metric delta verifier |
 | [scripts/pinmux_audit.py](./scripts/pinmux_audit.py) | MCU pin-mux duplicate-pin conflict, 5V-tolerance, bus completeness & Markdown pinout generator |
+| [scripts/bus_addr_audit.py](./scripts/bus_addr_audit.py) | Audits I2C 7-bit address collisions (32-chip DB with ADDR-strap remedies), SPI CS allocation & firmware `BUS_ADDRESS_MAP.md` |
 | [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py) | Generates non-overlapping A4/A3 multi-page schematic functional-block floorplans from `design_spec.json` |
 | [scripts/sch_subcircuit_gen.py](./scripts/sch_subcircuit_gen.py) | Auto-compiles MCU core (`sideStubs`/`staircases`/`noConnects`) + 20 parametric sub-circuits (incl. CH340C, W25Q64, BSS138, OLED, DRV8833, MAX98357A, LMV358, TJA1051T) & `spec-to-plan` |
 | [scripts/sch_plan_lint.py](./scripts/sch_plan_lint.py) | Offline schematic blueprint linter (10-grid, overlaps, flags, pin-short/NC/shorted-passive conflicts, readability score, `--parts-geom`) & SVG previewer |
@@ -207,6 +208,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_calc.py](./scripts/pcb_calc.py) | Engineering calculator for IPC-2221 trace/via width, crystal `C1/C2`, feedback dividers, and LED resistors |
 | [scripts/battery_power_calc.py](./scripts/battery_power_calc.py) | Portable IoT 1S LiPo duty-cycle runtime calculator (with LDO `I_q` trap check) & TP4056 `R_PROG`/thermal solver |
 | [scripts/analog_calc.py](./scripts/analog_calc.py) | Everyday embedded analog calculator (`rc-filter`, `adc-sense` divider, current `shunt` + INA gain, NXP `i2c-pullup`) |
+| [scripts/opamp_filter_calc.py](./scripts/opamp_filter_calc.py) | Op-Amp E24 gain/GBWP (`non-inv`, `inv`) & Zener over-voltage clamp (`zener-clamp`) wattage/package solver |
 | [scripts/dcdc_calc.py](./scripts/dcdc_calc.py) | Switching Buck & Boost DC-DC power-stage solver (E6 inductor `L`, `I_peak`/`I_sat`, MLCC DC-bias derated `C_out`, Schottky sizing) |
 | [scripts/rf_hs_calc.py](./scripts/rf_hs_calc.py) | RF antenna wavelength/keepout/EMI via pitch, high-speed trace timing/critical-length & Friis wireless link-budget calculator |
 | [scripts/thermal_enclosure_calc.py](./scripts/thermal_enclosure_calc.py) | System-level enclosure steady-state temperature rise (`plastic`/`aluminum`, sealed/vented) & heatsink `R_th_sa` sizing solver |

@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v7.5.0] - 2026-12-06
+### Added
+- `scripts/current_sense_amp_calc.py` (`eda_skill.py csa-calc`): Current-sense amplifier (`INA180`/`INA240`/`INA219`) common-mode voltage limit, ADC full-scale clipping, shunt power derating, and low-current `V_os` accuracy auditor.
+- `scripts/pcb_teardrop_annular_audit.py` (`eda_skill.py annular-calc`): PCB via/PTH copper annular ring (`AR`), plating aspect ratio (`<= 10:1`), inner-plane antipad clearance, and teardrop recommendation auditor (**137 Python tools / 136 CLI subcommands / 38 JS scripts / 517 PASS**).
+
 ## [v7.4.0] - 2026-12-06
 ### Added
 - `scripts/buck_inductor_sat_audit.py` (`eda_skill.py ind-sat`): Buck/Boost power inductor peak & RMS current, elevated-ambient ferrite `I_sat` thermal derating (`>= 15%` margin), ripple ratio, and hot copper DCR dissipation auditor.

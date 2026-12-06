@@ -219,6 +219,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_fiducial_panel_audit.py](./scripts/pcb_fiducial_panel_audit.py) | JLCPCB/SMT optical fiducial count, non-collinear triangle area, pad/mask geometry & `>= 3.8 mm` conveyor-rail clearance auditor |
 | [scripts/buck_inductor_sat_audit.py](./scripts/buck_inductor_sat_audit.py) | Buck/Boost power inductor hot-ambient ferrite saturation derating (`I_peak` vs `I_sat_hot`), ripple ratio & hot DCR loss auditor |
 | [scripts/level_shifter_calc.py](./scripts/level_shifter_calc.py) | Bidirectional MOSFET (`BSS138`) `V_gs(th)`/rise-time/sink-current & unidirectional divider `V_ih`/ESD-clamp/RC-bandwidth auditor |
+| [scripts/current_sense_amp_calc.py](./scripts/current_sense_amp_calc.py) | Current-sense amplifier (`INA180`/`INA240`/`INA219`) common-mode voltage, ADC clipping, shunt derating & low-current `V_os` error auditor |
+| [scripts/pcb_teardrop_annular_audit.py](./scripts/pcb_teardrop_annular_audit.py) | PCB via/PTH copper annular ring (`AR`), plating aspect ratio (`<= 10:1`), inner-plane antipad clearance & teardrop auditor |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

@@ -2757,6 +2757,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzg. v7.5: current_sense_amp_calc.py & pcb_teardrop_annular_audit.py (PASS/FAIL)
+    run_cmd(
+        "current_sense_amp_calc.py PASS (24V 5A 10mOhm G=50 -> 2.5V ADC, 0.25W shunt, 7.5% Vos err @ 0.2A)",
+        [sys.executable, str(SCRIPTS_DIR / "current_sense_amp_calc.py"), "--vbus", "24", "--vcm-max", "26", "--imax-a", "5", "--imin-a", "0.2", "--r-shunt-mohm", "10", "--gain", "50", "--vadc", "3.3", "--r-watt", "1.0"],
+        0,
+    )
+    run_cmd(
+        "current_sense_amp_calc.py FAIL (48V bus exceeds INA180 26V V_cm_max + output clips 3.3V ADC)",
+        [sys.executable, str(SCRIPTS_DIR / "current_sense_amp_calc.py"), "--vbus", "48", "--vcm-max", "26", "--imax-a", "10", "--r-shunt-mohm", "10", "--gain", "50", "--vadc", "3.3", "--r-watt", "0.5"],
+        1,
+    )
+    run_cmd(
+        "current_sense_amp_calc.py FAIL (low-current Vos error > 10% at 50mA with 5mOhm shunt & 150uV Vos)",
+        [sys.executable, str(SCRIPTS_DIR / "current_sense_amp_calc.py"), "--vbus", "12", "--imax-a", "5", "--imin-a", "0.05", "--r-shunt-mohm", "5", "--gain", "50", "--vos-uv", "150", "--max-err-pct", "10"],
+        1,
+    )
+    run_cmd(
+        "pcb_teardrop_annular_audit.py PASS (standard 0.30/0.60mm via on 1.6mm board with 0.90mm antipad)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_teardrop_annular_audit.py"), "--kind", "via", "--fhs-mm", "0.30", "--pad-mm", "0.60", "--board-thick-mm", "1.6", "--antipad-mm", "0.90"],
+        0,
+    )
+    run_cmd(
+        "pcb_teardrop_annular_audit.py FAIL (0.30/0.40mm via has 0.025mm AR breakout + 0.15mm drill on 2.0mm > 10:1)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_teardrop_annular_audit.py"), "--kind", "via", "--fhs-mm", "0.15", "--pad-mm", "0.25", "--board-thick-mm", "2.4"],
+        1,
+    )
+    run_cmd(
+        "pcb_teardrop_annular_audit.py FAIL (PTH lead 0.80mm FHS with 1.00mm pad < 0.15mm PTH annular ring)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_teardrop_annular_audit.py"), "--kind", "pth", "--fhs-mm", "0.80", "--pad-mm", "1.00", "--board-thick-mm", "1.6"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

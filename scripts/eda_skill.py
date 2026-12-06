@@ -143,6 +143,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "scap-calc":   ("supercap_backup_calc.py","RTC/SRAM supercapacitor backup runtime, leakage & charge-limiter auditor"),
     "mux-led":     ("led_matrix_mux_calc.py", "Multiplexed R x C LED matrix peak/avg current, row driver & flicker auditor"),
     "stamp-hole":  ("pcb_castellated_hole_audit.py","Castellated module (stamp-hole) drill, annular ring & pad-gap DFM auditor"),
+    "bga-esc":     ("pcb_bga_escape_audit.py","BGA dog-bone escape routing, POFV microvia need & signal-layer estimator"),
+    "rtd-calc":    ("thermocouple_rtd_calc.py","PT100/PT1000 RTD self-heating, 2/3/4-wire lead error & R_ref ADC auditor"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

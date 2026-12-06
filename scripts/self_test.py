@@ -3013,6 +3013,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzo. v8.3: pcb_bga_escape_audit.py & thermocouple_rtd_calc.py (PASS/FAIL)
+    run_cmd(
+        "pcb_bga_escape_audit.py PASS (0.80mm BGA, 0.40mm ball, 0.45mm via -> 0.141mm dogbone clr, 1 tr/ch, 6L)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_bga_escape_audit.py"), "--pitch-mm", "0.80", "--ball-pad-mm", "0.40", "--via-pad-mm", "0.45", "--trace-mm", "0.10", "--space-mm", "0.10", "--rows", "8", "--avail-sig-layers", "4"],
+        0,
+    )
+    run_cmd(
+        "pcb_bga_escape_audit.py FAIL (0.50mm fine-pitch BGA cannot fit 0.45mm mechanical dog-bone via without POFV)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_bga_escape_audit.py"), "--pitch-mm", "0.50", "--ball-pad-mm", "0.28", "--via-pad-mm", "0.45", "--trace-mm", "0.10", "--space-mm", "0.10", "--rows", "10"],
+        1,
+    )
+    run_cmd(
+        "pcb_bga_escape_audit.py FAIL (16x16 0.80mm BGA needs >= 8 signal layers with 1 tr/ch, fails on 2 sig layers)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_bga_escape_audit.py"), "--pitch-mm", "0.80", "--ball-pad-mm", "0.40", "--via-pad-mm", "0.45", "--rows", "16", "--avail-sig-layers", "2"],
+        1,
+    )
+    run_cmd(
+        "thermocouple_rtd_calc.py PASS (PT100 4-wire @ 100C with 1.0mA excitation -> 0.07C self-heat, 0C lead err)",
+        [sys.executable, str(SCRIPTS_DIR / "thermocouple_rtd_calc.py"), "--r0-ohm", "100", "--temp-c", "100", "--iexc-ma", "1.0", "--wires", "4", "--rlead-ohm", "0.5", "--rref-ohm", "430"],
+        0,
+    )
+    run_cmd(
+        "thermocouple_rtd_calc.py FAIL (PT100 2-wire with 0.5Ohm/wire cable introduces +2.6C lead offset error)",
+        [sys.executable, str(SCRIPTS_DIR / "thermocouple_rtd_calc.py"), "--r0-ohm", "100", "--temp-c", "100", "--iexc-ma", "1.0", "--wires", "2", "--rlead-ohm", "0.5", "--rref-ohm", "430"],
+        1,
+    )
+    run_cmd(
+        "thermocouple_rtd_calc.py FAIL (PT1000 driven at 2.0mA causes > 2.7C self-heating error + clips 1k R_ref)",
+        [sys.executable, str(SCRIPTS_DIR / "thermocouple_rtd_calc.py"), "--r0-ohm", "1000", "--temp-c", "100", "--iexc-ma", "2.0", "--wires", "4", "--rref-ohm", "1000"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

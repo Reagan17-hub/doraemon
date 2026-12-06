@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v8.3.0] - 2026-12-06
+### Added
+- `scripts/pcb_bga_escape_audit.py` (`eda_skill.py bga-esc`): BGA diagonal dog-bone via clearance, Via-in-Pad (POFV) detection, inter-pad channel capacity, and minimum escape signal-layer estimator.
+- `scripts/thermocouple_rtd_calc.py` (`eda_skill.py rtd-calc`): PT100/PT1000 Callendar-Van Dusen resistance, excitation self-heating error (`dT_self`), 2-wire vs 3/4-wire Kelvin lead error, and ratiometric `R_ref` ADC saturation auditor (**153 Python tools / 152 CLI subcommands / 40 JS scripts / 583 PASS**).
+
 ## [v8.2.0] - 2026-12-06
 ### Added
 - `scripts/led_matrix_mux_calc.py` (`eda_skill.py mux-led`): Time-multiplexed R×C LED matrix & 7-segment display peak/average current, all-ON common/row driver overload guard, and flicker-free refresh-rate auditor.

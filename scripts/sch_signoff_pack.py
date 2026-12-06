@@ -70,17 +70,22 @@ def run_sch_signoff(
         svg_outs.append(str(svg_p))
         rec(f"1. Sheet Lint & Blueprint SVG ({p.name})", "sch_plan_lint.py", ["--plan", str(p), *geom_args, "--preview-svg", str(svg_p)])
 
-    # 2. Multi-page cross-sheet audit
+    # 2. Multi-page cross-sheet audit & hierarchy map
     net_idx_md = out_dir / "sch_net_index.md"
-    rec("2. Multi-Page Cross-Sheet Audit", "sch_multipg_audit.py", ["--plans", *plan_strs, *geom_args, "--write-index", str(net_idx_md)])
+    rec("2a. Multi-Page Cross-Sheet Audit", "sch_multipg_audit.py", ["--plans", *plan_strs, *geom_args, "--write-index", str(net_idx_md)])
+    hier_md = out_dir / "SCH_HIERARCHY_MAP.md"
+    hier_svg = out_dir / "sch_hierarchy.svg"
+    rec("2b. Multi-Page Hierarchy & Sheet-Port SVG", "sch_hierarchy_audit.py", ["--plans", *plan_strs, "--out-md", str(hier_md), "--out-svg", str(hier_svg)])
 
     # 3. Golden IC Pinout & Polarity Check
     pinout_md = out_dir / "SCH_PINOUT_AUDIT.md"
     rec("3. Golden IC Pinout & VIN/GND Polarity Audit", "sch_part_check.py", ["--plans", *plan_strs, "--out-md", str(pinout_md)])
 
-    # 4. Pin-Direction ERC & Voltage-Domain Matrix
+    # 4. Pin-Direction ERC & Differential-Pair Symmetry Audit
     erc_mat_md = out_dir / "SCH_ERC_MATRIX_REPORT.md"
-    rec("4. Pin-Direction ERC & Voltage-Domain Matrix", "sch_erc_matrix.py", ["--plans", *plan_strs, *spec_args, *geom_args, "--out-md", str(erc_mat_md)])
+    rec("4a. Pin-Direction ERC & Voltage-Domain Matrix", "sch_erc_matrix.py", ["--plans", *plan_strs, *spec_args, *geom_args, "--out-md", str(erc_mat_md)])
+    diff_md = out_dir / "SCH_DIFF_PAIR_AUDIT.md"
+    rec("4b. Differential-Pair Symmetry & Short Audit", "sch_diff_pair_audit.py", ["--plans", *plan_strs, "--out-md", str(diff_md)])
 
     # 5. Offline Protel 2.0 + SPICE Netlist Compile
     pre_net = out_dir / "pre_eda.net"
@@ -148,8 +153,11 @@ def run_sch_signoff(
         "artifacts": {
             "previewSvgs": svg_outs,
             "netIndexMd": str(net_idx_md),
+            "hierarchyMd": str(hier_md),
+            "hierarchySvg": str(hier_svg),
             "pinoutAuditMd": str(pinout_md),
             "ercMatrixMd": str(erc_mat_md),
+            "diffPairMd": str(diff_md),
             "preEdaNet": str(pre_net),
             "preEdaSpice": str(pre_cir),
             "netClassesJson": str(nc_json),

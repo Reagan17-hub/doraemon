@@ -2126,6 +2126,60 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zk. v5.3 Schematic Milestone: 3 new blocks (23 total) + sch_hierarchy_audit.py + sch_diff_pair_audit.py
+    sch23_plan = tmp / "P_new3_blocks.json"
+    run_cmd(
+        "sch_subcircuit_gen.py compose PASS (new blocks: sd_card_slot, rtc_battery, sensor_i2c_env)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "compose", "--blocks", "sd_card_slot", "rtc_battery", "sensor_i2c_env", "--out", str(sch23_plan)],
+        0,
+    )
+    run_cmd(
+        "sch_plan_lint.py PASS on new 23-block schematic additions",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(sch23_plan)],
+        0,
+    )
+    hier_md = tmp / "SCH_HIERARCHY_MAP.md"
+    hier_svg = tmp / "sch_hierarchy.svg"
+    stm_plans = sorted((SKILL_DIR / "examples" / "stm32-can-motor-ctrl" / "sch_plans").glob("*_plan.json"))
+    run_cmd(
+        "sch_hierarchy_audit.py PASS (2-page stm32-can-motor-ctrl hierarchy + SVG)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_hierarchy_audit.py"), "--plans", *[str(p) for p in stm_plans], "--out-md", str(hier_md), "--out-svg", str(hier_svg)],
+        0,
+    )
+    assert hier_svg.exists() and "Multi-Page Schematic Hierarchy" in hier_svg.read_text(encoding="utf-8")
+
+    bad_hier = tmp / "bad_hier_plan.json"
+    bad_hier.write_text(json.dumps({
+        "sheetName": "P1_Bad",
+        "components": [{"designator": "U1", "pins": {"1": "PORT_ORPHAN_SIG", "2": "I2C1_SDA"}}],
+    }), encoding="utf-8")
+    run_cmd(
+        "sch_hierarchy_audit.py FAIL (orphan PORT_* + split I2C1_SDA without I2C1_SCL)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_hierarchy_audit.py"), "--plans", str(bad_hier)],
+        1,
+    )
+
+    diff_md = tmp / "SCH_DIFF_PAIR_AUDIT.md"
+    run_cmd(
+        "sch_diff_pair_audit.py PASS (esp32-s3-epaper symmetric USB/diff pairs)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_diff_pair_audit.py"), "--plans", *[str(p) for p in ex_sch_plans], "--out-md", str(diff_md)],
+        0,
+    )
+    bad_diff = tmp / "bad_diff_plan.json"
+    bad_diff.write_text(json.dumps({
+        "sheetName": "P1_BadDiff",
+        "components": [
+            {"designator": "U1", "pins": {"1": "USB_DP", "2": "USB_DM"}},
+            {"designator": "R1", "value": "22R", "pins": {"1": "USB_DP", "2": "USB_DP_CONN"}},
+            {"designator": "J1", "pins": {"1": "USB_DP_CONN", "2": "USB_DM"}},
+        ],
+    }), encoding="utf-8")
+    run_cmd(
+        "sch_diff_pair_audit.py FAIL (incomplete/asymmetric USB_DP missing matching resistor on USB_DM)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_diff_pair_audit.py"), "--plans", str(bad_diff)],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

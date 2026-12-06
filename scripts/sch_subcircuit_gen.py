@@ -24,6 +24,9 @@ building blocks (consuming verified JLC SMT Golden Parts from `references/05-cir
  18. `audio_i2s_amp`   MAX98357A Class-D I2S speaker amp + 100k SD pull-up + 100nF/10uF + 2-pin speaker header
  19. `opamp_buffer`    LMV358 rail-to-rail op-amp buffer/sensor front-end + input RC anti-alias filter + 100nF
  20. `can_transceiver` TJA1051T/3 CAN-FD transceiver + 120R split termination (60R+60R+4.7nF) + TVS + header
+ 21. `sd_card_slot`    MicroSD/TF SPI/SDIO slot (TF-01A C91145) + 4x 10k pull-ups + 100nF/10uF local decoupling
+ 22. `rtc_battery`     PCF8563/DS3231 I2C RTC + CR1220 backup cell + 32.768kHz XTAL + 100nF + INT pull-up
+ 23. `sensor_i2c_env`  SHT40/BME280 I2C precision environment sensor + 100nF decoupling + 4-pin Qwiic header
 
 Also provides `spec-to-plan` to compile a `design_spec.json` directly into lint-clean,
 conflict-free multi-page `sch_page_plan.json` files (`P1_plan.json`, `P2_matrix_plan.json`, ...).
@@ -61,6 +64,9 @@ ALL_COMPOSABLE_BLOCKS = [
     "audio_i2s_amp",
     "opamp_buffer",
     "can_transceiver",
+    "sd_card_slot",
+    "rtc_battery",
+    "sensor_i2c_env",
 ]
 
 
@@ -989,6 +995,108 @@ def gen_can_transceiver(bx: int, by: int, refs: RefCounter, rail: str = "5V") ->
     }
 
 
+def gen_sd_card_slot(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """MicroSD/TF card socket (TF-01A C91145) + 4x 10k SPI pull-ups + 100nF/10uF decoupling."""
+    j_sd = refs.next("J")
+    r_cs = refs.next("R")
+    r_di = refs.next("R")
+    r_do = refs.next("R")
+    r_cd = refs.next("R")
+    c_hf = refs.next("C")
+    c_blk = refs.next("C")
+    comps = [
+        {"designator": c_hf,  "lcsc": "C307331", "x": bx + 70,  "y": by + 180, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_blk, "lcsc": "C96446",  "x": bx + 130, "y": by + 180, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_cs,  "lcsc": "C25744",  "x": bx + 190, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_di,  "lcsc": "C25744",  "x": bx + 240, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_do,  "lcsc": "C25744",  "x": bx + 290, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_cd,  "lcsc": "C25744",  "x": bx + 340, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_sd,  "lcsc": "C91145",  "x": bx + 390, "y": by + 150, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "SD_CS",   "from": f"{r_cs}.2", "to": f"{j_sd}.2", "route": "VH"},
+        {"net": "SD_MOSI", "from": f"{r_di}.2", "to": f"{j_sd}.3", "route": "VH"},
+        {"net": "SD_MISO", "from": f"{r_do}.2", "to": f"{j_sd}.7", "route": "VH"},
+        {"net": "SD_CD",   "from": f"{r_cd}.2", "to": f"{j_sd}.9", "route": "VH"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 320, "taps": [f"{c_hf}.1", f"{c_blk}.1", f"{r_cs}.1", f"{r_di}.1", f"{r_do}.1", f"{r_cd}.1", f"{j_sd}.4"], "flag": {"type": "Power", "pos": bx + 210, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{c_hf}.2", f"{c_blk}.2", f"{j_sd}.6"], "flag": {"type": "Ground", "pos": bx + 210, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": j_sd, "side": "left", "stubLen": 30, "pins": [{"pin": "5", "net": "SD_SCK"}]},
+    ]
+    return {
+        "block": {"id": "SD_CARD", "title": "MicroSD / TF SPI Card Slot (TF-01A)", "x": bx, "y": by, "width": 460, "height": 380},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_rtc_battery(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """I2C RTC (PCF8563 C7440) + 32.768kHz XTAL + CR1220 coin-cell backup + 100nF + INT pull-up."""
+    u_rtc = refs.next("U")
+    y_rtc = refs.next("Y")
+    bt_rtc = refs.next("BT")
+    c_dec = refs.next("C")
+    r_int = refs.next("R")
+    comps = [
+        {"designator": bt_rtc, "lcsc": "C70377",  "x": bx + 80,  "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": y_rtc,  "lcsc": "C32346",  "x": bx + 150, "y": by + 130, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_dec,  "lcsc": "C307331", "x": bx + 150, "y": by + 240, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_rtc,  "lcsc": "C7440",   "x": bx + 260, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_int,  "lcsc": "C25744",  "x": bx + 350, "y": by + 240, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "RTC_X1",   "from": f"{y_rtc}.1",  "to": f"{u_rtc}.1", "route": "HV"},
+        {"net": "RTC_X2",   "from": f"{y_rtc}.2",  "to": f"{u_rtc}.2", "route": "HV"},
+        {"net": "RTC_INT",  "from": f"{r_int}.2",  "to": f"{u_rtc}.3", "route": "VH"},
+        {"net": "VBAT_RTC", "from": f"{bt_rtc}.1", "to": f"{u_rtc}.8", "route": "HV"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 320, "taps": [f"{c_dec}.1", f"{r_int}.1"], "flag": {"type": "Power", "pos": bx + 220, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{bt_rtc}.2", f"{c_dec}.2", f"{u_rtc}.4"], "flag": {"type": "Ground", "pos": bx + 220, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": u_rtc, "side": "right", "stubLen": 30, "pins": [{"pin": "5", "net": "I2C1_SDA"}, {"pin": "6", "net": "I2C1_SCL"}]},
+    ]
+    return {
+        "block": {"id": "RTC_BACKUP", "title": "I2C Real-Time Clock & CR1220 Backup", "x": bx, "y": by, "width": 420, "height": 380},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_sensor_i2c_env(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """Precision I2C environment sensor (SHT40 C2685341) + 100nF decoupling + 4-pin Qwiic header."""
+    u_sen = refs.next("U")
+    c_dec = refs.next("C")
+    j_qwc = refs.next("J")
+    comps = [
+        {"designator": c_dec, "lcsc": "C307331", "x": bx + 80,  "y": by + 180, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_sen, "lcsc": "C2685341","x": bx + 180, "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_qwc, "lcsc": "C160404", "x": bx + 300, "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "I2C1_SDA", "from": f"{u_sen}.1", "to": f"{j_qwc}.3", "route": "HV"},
+        {"net": "I2C1_SCL", "from": f"{u_sen}.2", "to": f"{j_qwc}.4", "route": "HV"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 290, "taps": [f"{c_dec}.1", f"{u_sen}.3", f"{j_qwc}.2"], "flag": {"type": "Power", "pos": bx + 180, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 70,  "taps": [f"{c_dec}.2", f"{u_sen}.4", f"{j_qwc}.1"], "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
+    ]
+    return {
+        "block": {"id": "I2C_ENV_SENSOR", "title": "I2C Temp/Humidity Sensor & Qwiic Port", "x": bx, "y": by, "width": 360, "height": 350},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+    }
+
+
 def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
     sizes = {
         "usbc_power": (540, 460),
@@ -1010,6 +1118,9 @@ def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
         "audio_i2s_amp": (420, 380),
         "opamp_buffer": (380, 360),
         "can_transceiver": (460, 390),
+        "sd_card_slot": (460, 380),
+        "rtc_battery": (420, 380),
+        "sensor_i2c_env": (360, 350),
     }
     if bname not in sizes:
         raise ValueError(f"Unknown block '{bname}'")
@@ -1055,6 +1166,12 @@ def _build_block(bname: str, bx: int, by: int, refs: RefCounter, rail: str, dec_
         return gen_opamp_buffer(bx, by, refs, rail=rail)
     if bname == "can_transceiver":
         return gen_can_transceiver(bx, by, refs)
+    if bname == "sd_card_slot":
+        return gen_sd_card_slot(bx, by, refs, rail=rail)
+    if bname == "rtc_battery":
+        return gen_rtc_battery(bx, by, refs, rail=rail)
+    if bname == "sensor_i2c_env":
+        return gen_sensor_i2c_env(bx, by, refs, rail=rail)
     raise ValueError(f"Unknown block '{bname}'")
 
 

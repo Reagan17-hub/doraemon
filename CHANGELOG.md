@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v5.3.0] - 2026-12-06
+### Added
+- `scripts/sch_hierarchy_audit.py` (`eda_skill.py sch-hier`): Multi-page schematic hierarchy, cross-sheet signal interconnect map, orphan `PORT_*` detection, split I2C bus audit, and `sch_hierarchy.svg` block diagram generator.
+- `scripts/sch_diff_pair_audit.py` (`eda_skill.py sch-diffpair`): Schematic differential-pair (`USB`/`CAN`/`RS485`/`LVDS`) completeness, leg-to-leg passive symmetry, and accidental passive-bridge short auditor (`SCH_DIFF_PAIR_AUDIT.md`).
+- `scripts/eda/sch_bom_sync.js`: Live multi-page EasyEDA Pro schematic LCSC/Footprint/RefDes completeness auditor and safe `updateAttribute` BOM attribute syncer.
+- Expanded `scripts/sch_subcircuit_gen.py` from 20 to **23 golden 10-grid sub-circuit blocks** (`sd_card_slot`, `rtc_battery`, `sensor_i2c_env`) and upgraded `scripts/sch_signoff_pack.py` to an **11-stage** one-shot schematic sign-off pipeline (reaching **100 Python tools / 99 CLI subcommands / 32 JS scripts**).
+
 ## [v5.2.0] - 2026-12-06
 ### Added
 - `scripts/uart_spi_timing_calc.py` (`eda_skill.py serial-calc`): UART integer/fractional BRG + clock ppm framing-error auditor (`<= 2.0%`) and SPI MISO round-trip setup-margin timing solver accounting for PCB propagation, slave `t_CO`, MCU `t_SU`, and digital isolator round-trip delay.

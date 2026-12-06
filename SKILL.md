@@ -241,6 +241,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_slot_milling_audit.py](./scripts/pcb_slot_milling_audit.py) | PCB plated/non-plated milling slot width (`>= 0.50`/`0.80 mm`), CNC router internal corner radius & copper clearance DFM auditor |
 | [scripts/pcb_mounting_hole_audit.py](./scripts/pcb_mounting_hole_audit.py) | Metric `M2`/`M2.5`/`M3`/`M4` PCB mounting-hole ISO drill fit, screw-head/standoff keepout & FR-4 edge-web strength auditor |
 | [scripts/adc_vref_noise_calc.py](./scripts/adc_vref_noise_calc.py) | ADC effective bits (`ENOB`), `LSB` size, `VREF`/front-end RMS noise floor & Nyquist anti-aliasing filter (`f_c < f_s/2`) auditor |
+| [scripts/pcb_testpoint_density_audit.py](./scripts/pcb_testpoint_density_audit.py) | ICT / flying-probe test-point pad diameter, center pitch, tall-component shadow keepout & board-edge clamp DFM auditor |
+| [scripts/hall_sensor_magnet_calc.py](./scripts/hall_sensor_magnet_calc.py) | Hall-effect switch cylindrical NdFeB (`N35`–`N52`) axial flux `B(z)`, high-temp demagnetization & `>= 1.5x B_op` trigger auditor |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

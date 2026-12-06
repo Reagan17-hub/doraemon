@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v8.6.0] - 2026-12-06
+### Added
+- `scripts/pcb_testpoint_density_audit.py` (`eda_skill.py tp-dfm`): ICT bed-of-nails & flying-probe test-point pad diameter, center pitch, tall-component probe-barrel shadow keepout, and board-edge clamp DFM auditor.
+- `scripts/hall_sensor_magnet_calc.py` (`eda_skill.py hall-calc`): Hall-effect sensor cylindrical NdFeB (`N35`/`N42`/`N48`/`N52`) exact axial magnetic flux `B(z)`, thermal demagnetization derating, and `>= 1.5x B_op_max` trigger margin auditor (**159 Python tools / 158 CLI subcommands / 40 JS scripts / 609 PASS**).
+
 ## [v8.5.0] - 2026-12-06
 ### Added
 - `scripts/pcb_mounting_hole_audit.py` (`eda_skill.py mount-hole`): Metric `M2`/`M2.5`/`M3`/`M4` PCB mounting-hole ISO drill fit, screw-head/standoff keepout diameter, and FR-4 edge-web strength auditor.

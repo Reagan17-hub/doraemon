@@ -3119,6 +3119,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzr. v8.6: pcb_testpoint_density_audit.py & hall_sensor_magnet_calc.py (PASS/FAIL)
+    run_cmd(
+        "pcb_testpoint_density_audit.py PASS (ICT 1.0mm pad, 2.54mm pitch, 3.5mm edge, 2.0mm clr to 5mm part)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_testpoint_density_audit.py"), "--mode", "ict", "--pad-mm", "1.0", "--pitch-mm", "2.54", "--edge-mm", "3.5", "--near-comp-h-mm", "5.0", "--near-comp-clr-mm", "2.0"],
+        0,
+    )
+    run_cmd(
+        "pcb_testpoint_density_audit.py FAIL (ICT 0.7mm pad + 1.5mm pitch collides + 1.0mm clr under 10mm cap)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_testpoint_density_audit.py"), "--mode", "ict", "--pad-mm", "0.7", "--pitch-mm", "1.5", "--edge-mm", "2.0", "--near-comp-h-mm", "10.0", "--near-comp-clr-mm", "1.0"],
+        1,
+    )
+    run_cmd(
+        "pcb_testpoint_density_audit.py PASS (flying-probe 0.85mm pad, 1.30mm pitch, 3.2mm edge)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_testpoint_density_audit.py"), "--mode", "flying-probe", "--pad-mm", "0.85", "--pitch-mm", "1.30", "--edge-mm", "3.2"],
+        0,
+    )
+    run_cmd(
+        "hall_sensor_magnet_calc.py PASS (N52 6x3mm cylinder @ 5mm air gap -> ~56mT >> 1.5x 10mT B_op_max)",
+        [sys.executable, str(SCRIPTS_DIR / "hall_sensor_magnet_calc.py"), "--grade", "N52", "--dia-mm", "6.0", "--thick-mm", "3.0", "--gap-mm", "5.0", "--bop-max-mt", "10.0", "--tamb-c", "55"],
+        0,
+    )
+    run_cmd(
+        "hall_sensor_magnet_calc.py FAIL (tiny N35 3x1mm magnet @ 10mm gap delivers <2mT << 15mT required)",
+        [sys.executable, str(SCRIPTS_DIR / "hall_sensor_magnet_calc.py"), "--grade", "N35", "--dia-mm", "3.0", "--thick-mm", "1.0", "--gap-mm", "10.0", "--bop-max-mt", "10.0"],
+        1,
+    )
+    run_cmd(
+        "hall_sensor_magnet_calc.py FAIL (N52 magnet at 95C > 80C suffers irreversible demagnetization)",
+        [sys.executable, str(SCRIPTS_DIR / "hall_sensor_magnet_calc.py"), "--grade", "N52", "--dia-mm", "6.0", "--thick-mm", "3.0", "--gap-mm", "5.0", "--bop-max-mt", "10.0", "--tamb-c", "95"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

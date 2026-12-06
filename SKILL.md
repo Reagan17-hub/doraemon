@@ -199,6 +199,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/stepper_driver_calc.py](./scripts/stepper_driver_calc.py) | TMC2209/A4988/DRV8825 stepper driver `V_ref` setpoint, microstep pulse rate, dual-coil thermal `T_j` & VM back-EMF cap solver |
 | [scripts/touch_cap_calc.py](./scripts/touch_cap_calc.py) | Capacitive touch pad overlay dielectric (`acrylic`/`glass`/`abs`/`fr4`), finger coupling delta (`pF`) & parasitic SNR auditor |
 | [scripts/display_if_calc.py](./scripts/display_if_calc.py) | Display interface (`i2c`/`spi`/`qspi`/`rgb565`) bandwidth, max FPS, framebuffer SRAM & series-LED backlight boost solver |
+| [scripts/pcb_via_current_calc.py](./scripts/pcb_via_current_calc.py) | IPC-2152 PTH via ampacity, minimum parallel via count (`1.25x` margin), barrel DC resistance & via inductance (`nH`) solver |
+| [scripts/regulator_eff_calc.py](./scripts/regulator_eff_calc.py) | LDO vs Synchronous Buck efficiency, junction temperature `T_j`, dropout headroom & power-saved architecture selector |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

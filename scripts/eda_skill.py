@@ -107,6 +107,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "stepper-calc":("stepper_driver_calc.py", "Stepper driver (TMC2209/A4988/DRV8825) Vref, step freq & thermal solver"),
     "touch-calc":  ("touch_cap_calc.py",      "Capacitive touch pad overlay dielectric, coupling delta & SNR auditor"),
     "disp-calc":   ("display_if_calc.py",     "Display SPI/QSPI/I2C/RGB bandwidth, max FPS, SRAM & backlight boost solver"),
+    "via-calc":    ("pcb_via_current_calc.py","IPC-2152 via ampacity, parallel via count, DC drop & inductance solver"),
+    "reg-calc":    ("regulator_eff_calc.py",  "LDO vs Synchronous Buck efficiency, thermal Tj & dropout architecture selector"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

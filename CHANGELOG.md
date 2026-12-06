@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v6.5.0] - 2026-12-06
+### Added
+- `scripts/pcb_via_current_calc.py` (`eda_skill.py via-calc`): IPC-2152 plated-through-hole via current capacity, parallel via count (`1.25x` safety margin), DC voltage drop, aspect ratio, and parasitic inductance (`nH`) solver.
+- `scripts/regulator_eff_calc.py` (`eda_skill.py reg-calc`): Side-by-side LDO vs Synchronous Buck efficiency, thermal `T_j`, dropout headroom, and power-saved architecture selector (`LDO_OK` vs `BUCK_REQUIRED`, `--force-ldo`) (**117 Python tools / 116 CLI subcommands / 37 JS scripts**).
+
 ## [v6.4.0] - 2026-12-06
 ### Added
 - `scripts/touch_cap_calc.py` (`eda_skill.py touch-calc`): Capacitive touch pad overlay dielectric (`acrylic`/`glass`/`abs`/`polycarbonate`/`fr4`), finger coupling delta (`pF`), and base parasitic SNR auditor.

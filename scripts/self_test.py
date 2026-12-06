@@ -2501,6 +2501,28 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zw. v6.5: pcb_via_current_calc.py & regulator_eff_calc.py (PASS/FAIL)
+    run_cmd(
+        "pcb_via_current_calc.py PASS (4x 0.3mm vias carrying 3.0A @ 20C rise)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_via_current_calc.py"), "--drill-mm", "0.3", "--current-a", "3.0", "--dt-c", "20", "--actual-vias", "4"],
+        0,
+    )
+    run_cmd(
+        "pcb_via_current_calc.py FAIL (single 0.2mm via overloaded by 5.0A power rail)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_via_current_calc.py"), "--drill-mm", "0.2", "--current-a", "5.0", "--actual-vias", "1"],
+        1,
+    )
+    run_cmd(
+        "regulator_eff_calc.py PASS (5V->3.3V @ 0.25A SOT-223 LDO is thermally safe)",
+        [sys.executable, str(SCRIPTS_DIR / "regulator_eff_calc.py"), "--vin", "5.0", "--vout", "3.3", "--iout-a", "0.25", "--rth-ja-ldo", "90", "--force-ldo"],
+        0,
+    )
+    run_cmd(
+        "regulator_eff_calc.py FAIL (12V->3.3V @ 0.5A --force-ldo overheats Tj > 115C -> Buck required)",
+        [sys.executable, str(SCRIPTS_DIR / "regulator_eff_calc.py"), "--vin", "12.0", "--vout", "3.3", "--iout-a", "0.5", "--rth-ja-ldo", "90", "--force-ldo"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

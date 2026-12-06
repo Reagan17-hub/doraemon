@@ -1729,6 +1729,33 @@ def run_offline_suite(tmp: Path) -> None:
     ):
         assert (sch_so_dir / rel).exists(), f"sch-signoff missing expected artifact: {rel}"
 
+    # 9y. v4.1: footprint_calc.py (chip/soic/qfn PASS + invalid FAIL), hw_release_notes.py & calc_workbench.py
+    fp_chip_svg = tmp / "r0603.svg"
+    fp_qfn_svg = tmp / "qfn32.svg"
+    run_cmd("footprint_calc.py chip PASS (0603 Level B + CAD SVG)", [sys.executable, str(SCRIPTS_DIR / "footprint_calc.py"), "chip", "--pkg", "0603", "--out-svg", str(fp_chip_svg)], 0)
+    run_cmd("footprint_calc.py qfn PASS (QFN-32 EP 3.2mm + 65% stencil pane + SVG)", [sys.executable, str(SCRIPTS_DIR / "footprint_calc.py"), "qfn", "--pins", "32", "--pitch", "0.5", "--body", "5.0", "--ep", "3.2", "--out-svg", str(fp_qfn_svg)], 0)
+    run_cmd("footprint_calc.py soic PASS (SOIC-8 1.27mm)", [sys.executable, str(SCRIPTS_DIR / "footprint_calc.py"), "soic", "--pins", "8", "--pitch", "1.27", "--span", "6.0"], 0)
+    run_cmd("footprint_calc.py soic FAIL (odd pin count 7 rejected)", [sys.executable, str(SCRIPTS_DIR / "footprint_calc.py"), "soic", "--pins", "7", "--pitch", "1.27", "--span", "6.0"], 1)
+    assert fp_chip_svg.exists() and "<svg" in fp_chip_svg.read_text(encoding="utf-8") and fp_qfn_svg.exists()
+
+    rn_md = tmp / "HW_RELEASE_NOTES.md"
+    run_cmd(
+        "hw_release_notes.py PASS (aggregates showcase + ECO BOM diff + factory cover letter)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "hw_release_notes.py"),
+            "--project-dir", str(SKILL_DIR / "examples" / "esp32-s3-epaper"),
+            "--rev", "V1.0", "--before-bom", str(bom_v1), "--out", str(rn_md),
+        ],
+        0,
+    )
+    rn_txt = rn_md.read_text(encoding="utf-8")
+    assert "Factory Fab & SMT Assembly Order Checklist" in rn_txt and "ECO BOM Revision Delta" in rn_txt
+
+    calc_html = tmp / "hw_calculators.html"
+    run_cmd("calc_workbench.py PASS (8-in-1 offline EE calculator workbench)", [sys.executable, str(SCRIPTS_DIR / "calc_workbench.py"), "--out", str(calc_html)], 0)
+    ctxt = calc_html.read_text(encoding="utf-8")
+    assert "calcTrace" in ctxt and "calcBuck" in ctxt and "calcRf" in ctxt and "calcTh" in ctxt
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

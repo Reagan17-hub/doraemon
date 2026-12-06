@@ -42,7 +42,7 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
     <div class="kpi"><b>21</b>BOM SKUs</div>
     <div class="kpi"><b>6</b>SVG Blueprints</div>
     <div class="kpi"><b>6</b>Firmware Files</div>
-    <div class="kpi"><b>14</b>Reports</div>
+    <div class="kpi"><b>15</b>Reports</div>
   </div>
 </header>
 <nav>
@@ -50,9 +50,10 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
   <button onclick="showTab('blueprints',this)">Visual Blueprints (6)</button>
   <button onclick="showTab('bom',this)">BOM (21)</button>
   <button onclick="showTab('firmware',this)">Firmware &amp; 3D CAD (6)</button>
-  <button onclick="showTab('reports',this)">Engineering Reports (14)</button>
+  <button onclick="showTab('reports',this)">Engineering Reports (15)</button>
   <a class="nav-link" href="sch_explorer.html" target="_blank">Open Schematic Explorer &#8599;</a>
   <a class="nav-link" href="ibom.html" target="_blank">Open Interactive iBOM &#8599;</a>
+  <a class="nav-link" href="hw_calculators.html" target="_blank">EE Calculators &#8599;</a>
   <button onclick="window.print()">Print / PDF</button>
 </nav>
 <section id="tab-overview" class="tab active">
@@ -621,6 +622,76 @@ Include this file inside the final Gerber release archive (`README_FAB.md`) for 
 | `2` | `GND (-)` | Black |
 
 &gt; **WARNING**: CRITICAL: Verify JST-PH 2.0mm Red(+)/Black(-) polarity with DMM before plugging LiPo! Off-the-shelf battery packs vary by vendor.
+</pre></div><div class="card"><h3>HW_RELEASE_NOTES.md</h3><pre class="doc"># Hardware Release Notes &amp; Factory Cover Letter — ESP32-S3 E-Paper Desk Widget (V1.0)
+
+- **Release Revision**: `V1.0` | **Date**: `2026-12-06`
+- **Target MCU**: `ESP32-S3-WROOM-1-N16R8`
+- **PCB Fabrication Spec**: `70.0 × 50.0 mm`, `4`-Layer FR-4 (`1.6 mm`), Surface Finish: `Lead-Free HASL`, Copper: `1 oz`
+- **Product Summary**: 做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内
+- **Revision Notes**: Initial Concept-to-Fab verified release (100/100 Grade A+).
+
+## Power Architecture Summary
+
+| Rail | Nominal V | Peak Current | Regulator |
+| --- | ---: | ---: | --- |
+| `5V` | 5.0 V | 80.0 mA | Direct via 750mA PPTC |
+| `3V3` | 3.3 V | 335.0 mA | AMS1117-3.3 (C6186, SOT-223, 1A) |
+
+## Engineering Verification Highlights
+
+- **Pre-Fab Maturity Certificate**: **Overall Verdict**: **PASS** | **Maturity Score**: **`100 / 100` (Grade `A+`)**
+- **EMC / ESD / Safety Audit**: **Overall Status**: **PASS** (Passed: 6/6, Warnings: 0, Errors: 0)
+- **Reliability &amp; MTBF**: **Estimated Failure Rate (Telcordia SR-332 Baseline)**: `104.3 FIT` @ 25 °C -&gt; **MTBF ≈ 9,587,728 hrs (1094.5 yrs)**
+- **Prototype Batch Estimate (5 pcs)**: `| 5 pcs | $7.00 | $49.09 (feeders $39) | $2.65 | $18.00 | $76.75 | **$15.35** |`
+
+## Factory Fab &amp; SMT Assembly Order Checklist
+
+- [ ] Upload Gerber ZIP (`.GTL/.GBL/.G1/.G2/.GTO/.GBO/.GTS/.GBS/.GTP/.GBP/.GKO/.DRL`) and confirm exact board outline dimensions.
+- [ ] Confirm `4-layer` impedance stackup (`JLC04161H-3313` if USB 90Ω / RF 50Ω controlled impedance requested).
+- [ ] Upload `JLC_BOM.csv` &amp; `JLC_CPL.csv`; inspect component rotations on JLCPCB 3D/2D SMT viewer against `ibom.html` &amp; `SMT_POLARITY_CHECKLIST.md`.
+- [ ] On arrival, execute Phase 1 Cold-Board Short-Circuit Check in `BRINGUP_TEST_PLAN.md` BEFORE applying power.
+
+## Release Package Inventory (39 Artifacts)
+
+- `bench_test_log.csv`
+- `board_mech.dxf`
+- `board_pins.h`
+- `board_pins.py`
+- `BOM_RISK_REPORT.md`
+- `bringup_smoke.ino`
+- `bringup_smoke.py`
+- `BRINGUP_TEST_PLAN.md`
+- `design_spec.json`
+- `EMC_ESD_AUDIT.md`
+- `enclosure.scad`
+- `FAB_SPEC_NOTES.md`
+- `hardware_portal.html`
+- `harness_pinout.svg`
+- `HARNESS_SPEC.md`
+- `hw_calculators.html`
+- `ibom.html`
+- `panel_preview.svg`
+- `pcb_placement_plan.json`
+- `pcb_plan_preview.svg`
+- `pcba_cost_curve.svg`
+- `PCBA_QUOTE_ESTIMATE.md`
+- `power_tree.svg`
+- `POWER_TREE_REPORT.md`
+- `pre_eda.net`
+- `pre_eda_bom.csv`
+- `PROJECT_AUDIT_CERTIFICATE.md`
+- `RELIABILITY_REPORT.md`
+- `SCH_ERC_MATRIX_REPORT.md`
+- `sch_explorer.html`
+- `sch_floorplan.json`
+- `sch_net_classes.json`
+- `SCH_NET_CLASSES.md`
+- `sch_net_index.md`
+- `SCH_PINOUT_AUDIT.md`
+- `sch_plans/P1_plan.json`
+- `sch_plans/P1_preview.svg`
+- `sch_plans/P2_plan.json`
+- `sch_review_pack.md`
 </pre></div><div class="card"><h3>PCBA_QUOTE_ESTIMATE.md</h3><pre class="doc"># Turnkey PCBA Batch Quote &amp; Unit COGS Estimate — ESP32-S3 E-Paper Desk Widget
 
 - **PCB Spec**: `70.0 × 50.0 mm`, `4`-layer, `HASL`, `Single-Side SMT`

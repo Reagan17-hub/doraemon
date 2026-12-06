@@ -14,6 +14,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1** | JLCPCB 4L 50Ω RF & 90Ω USB impedance calc | `python "$S/eda_skill.py" imp presets` / `imp diff --zdiff 90 --gap-mm 0.15 --stackup JLC3313` |
 | **Phase 1** | RF antenna, HS timing & Friis link-budget calc | `python "$S/eda_skill.py" rf-calc antenna --freq-mhz 2450`, `rf-calc timing --tr-ns 1 --len-mm 65`, `rf-calc link-budget --tx-dbm 20 --rx-sens-dbm -98 --freq-mhz 2450` |
 | **Phase 1** | Enclosure thermal rise & heatsink sizing | `python "$S/eda_skill.py" thermal enclosure --power-w 1.5 --w-mm 76 --d-mm 56 --h-mm 18` & `thermal heatsink --power-w 4 --r-jc 3` |
+| **Phase 1** | IPC-7351B footprints & 8-in-1 EE Calculator UI | `python "$S/eda_skill.py" footprint qfn --pins 32 --pitch 0.5 --body 5 --ep 3.2 --out-svg qfn32.svg` & `calc-ui --out hw_calculators.html` |
 | **Phase 2** | Verify power, thermal, crystal & pin-mux | `python "$S/spec_budget_audit.py" --spec design_spec.json` & `python "$S/pinmux_audit.py" --spec design_spec.json --markdown` |
 | **Phase 2** | Power-rail DAG, thermal cascade & EMC/ESD audit | `python "$S/eda_skill.py" power-tree --spec design_spec.json --out-svg power_tree.svg` & `emc-audit audit --spec design_spec.json` |
 | **Phase 2** | Component derating & FIT/MTBF reliability audit | `python "$S/eda_skill.py" reliability --spec design_spec.json --bom pre_eda_bom.csv --out-md RELIABILITY_REPORT.md` |
@@ -60,7 +61,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 5** | Connector pinout & wire-harness SVG/MD spec | `python "$S/eda_skill.py" harness --spec design_spec.json --plans sch_plans/*.json --out-md HARNESS_SPEC.md --out-svg harness_pinout.svg` |
 | **Phase 5** | Build unified single-file Hardware Portal | `python "$S/eda_skill.py" portal --project-dir ./my_board --out ./my_board/hardware_portal.html` |
 | **Phase 5** | Turnkey 5–500 pcs PCBA quote & project audit | `python "$S/eda_skill.py" quote --spec design_spec.json --bom pre_eda_bom.csv --out-svg pcba_cost_curve.svg` & `audit-project --project-dir ./my_board` |
-| **Phase 5** | Pack & verify SHA-256 factory release | `python "$S/release_pack.py" pack --name <slug> --rev 1.0.0 --out release.zip --files ... --dirs jlc_smt` & `release_pack.py verify --archive release.zip` |
+| **Phase 5** | Pack & verify SHA-256 factory release | `python "$S/eda_skill.py" release-notes --project-dir ./my_board --rev V1.0 --out HW_RELEASE_NOTES.md` & `release_pack.py pack ...` |
 | **ECO E2–E5** | **One-Shot Mode B ECO Plan & Verify** | `python "$S/eda_skill.py" eco-run plan --before-plan P1_v1.json --after-plan P1_v2.json --before-net V1.net --lock design_lock.json --out-dir eco_plan/` & `eco-run verify ...` |
 | **ECO E2** | Blast-radius plan & lock-conflict check | `python "$S/eco_planner.py" plan --net before.net --lock design_lock.json --touch-components ... --add-nets ...` |
 | **ECO E2** | Audited unlock override (if authorized) | `python "$S/lock_manager.py" override --lock design_lock.json --rev 1.1.0 --summary "..." --unlock-component J1 --refresh-from after_snap.json` |

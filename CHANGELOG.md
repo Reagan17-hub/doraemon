@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v4.1.0] - 2026-12-06
+### Added
+- `scripts/footprint_calc.py` (`eda_skill.py footprint`): IPC-7351B SMD land-pattern & courtyard calculator (`chip` 0402–1206, `soic`/`tssop`, `qfn` with 65% stencil paste window-pane split & thermal-via guidance) plus scaled 2D CAD SVG drawing exporter.
+- `scripts/hw_release_notes.py` (`eda_skill.py release-notes`): Executive Hardware Revision Release Notes & Factory PCBA Order Cover Letter generator (`HW_RELEASE_NOTES.md`) aggregating stackup, power rails, audit certificates, optional ECO BOM diff & JLCPCB upload checklist.
+- `scripts/calc_workbench.py` (`eda_skill.py calc-ui`): Zero-CDN single-file 8-in-1 offline Interactive Hardware Engineering Calculator HTML suite (`hw_calculators.html`), now linked directly in `hardware_portal.html`!
+
 ## [v4.0.0] - 2026-12-06
 ### Added
 - `scripts/sch_signoff_pack.py` (`eda_skill.py sch-signoff`): One-shot 9-stage Schematic Sign-Off & Handover Packager uniting per-sheet lint + color-coded SVG preview, multi-page cross-sheet audit, Golden IC pinout verification, Pin-Direction ERC matrix, offline Protel 2.0/SPICE compilation, circuit-topology ERC, PCB Net-Class directives, BOM extraction, peer-review architecture pack, and interactive signal explorer into `SCH_SIGNOFF_REPORT.md`.

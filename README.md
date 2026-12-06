@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (74 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (77 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -104,6 +104,8 @@ eda-concept-to-fab/
 │   ├── dcdc_calc.py                     # Switching Buck & Boost DC-DC inductor, Isat & MLCC power-stage solver
 │   ├── rf_hs_calc.py                    # RF antenna keepout/pitch, high-speed timing & Friis link-budget solver
 │   ├── thermal_enclosure_calc.py        # System enclosure steady-state temperature rise & heatsink R_th_sa solver
+│   ├── footprint_calc.py                # IPC-7351B SMD land-pattern, courtyard & QFN stencil window-pane + SVG calc
+│   ├── calc_workbench.py                # Zero-CDN 8-in-1 offline Interactive Hardware Engineering Calculator HTML suite
 │   ├── impedance_calc.py                # JLCPCB 2L/4L 50R RF & 90R USB differential impedance calculator
 │   ├── jlc_stock_check.py               # Concurrent JLC SMT stock/price/search & BOM delta
 │   ├── bom_optimizer.py                 # 1–100 pcs cost curve, feeder-fee & substitute advisor
@@ -136,6 +138,7 @@ eda-concept-to-fab/
 │   ├── eco_pipeline.py                  # One-shot Mode B ECO plan & closed-loop verify orchestrator
 │   ├── eco_visual_diff.py               # Before/after PCB ECO SVG displacement overlay comparator
 │   ├── release_pack.py                  # SHA-256 signed factory release archive pack/verify
+│   ├── hw_release_notes.py              # Hardware revision release notes & factory PCBA cover letter generator
 │   ├── gen_board_header.py              # Firmware board_pins.h / board_pins.py generator & netlist sync guard
 │   ├── bringup_fw_gen.py                # MicroPython & Arduino first-power-on bring-up smoke-test firmware gen
 │   ├── bringup_testplan.py              # Day-1 lab bench cold-check, rail tolerance & factory QC CSV generator
@@ -210,7 +213,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 75 Python tools use Python 3.10+ stdlib only (plus 31 ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 78 Python tools use Python 3.10+ stdlib only (plus 31 ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

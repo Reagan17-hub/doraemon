@@ -125,6 +125,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "pdn-cap":     ("decoupling_pdn_calc.py", "PDN target impedance (Z_target), MLCC SRF & anti-resonance gap auditor"),
     "opto-calc":   ("opto_isolator_calc.py",  "Optocoupler 50% EOL CTR aging derating & collector saturation overdrive solver"),
     "smt-fid":     ("pcb_fiducial_panel_audit.py","SMT optical fiducial geometry, non-collinear area & conveyor-rail clearance auditor"),
+    "ind-sat":     ("buck_inductor_sat_audit.py","Buck/Boost power inductor hot saturation derating, ripple & DCR loss auditor"),
+    "lvl-shift":   ("level_shifter_calc.py",  "MOSFET (BSS138) bidirectional & resistor-divider logic level-shifter timing auditor"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

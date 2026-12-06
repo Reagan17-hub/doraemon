@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v7.4.0] - 2026-12-06
+### Added
+- `scripts/buck_inductor_sat_audit.py` (`eda_skill.py ind-sat`): Buck/Boost power inductor peak & RMS current, elevated-ambient ferrite `I_sat` thermal derating (`>= 15%` margin), ripple ratio, and hot copper DCR dissipation auditor.
+- `scripts/level_shifter_calc.py` (`eda_skill.py lvl-shift`): Bidirectional MOSFET (`BSS138`/`2N7002`) `V_gs(th)` overdrive, RC rise-time `t_r` & combined `I_ol` sink-current auditor (`mosfet`), plus unidirectional resistor-divider `V_ih`/ESD-clamp & `-3dB` RC bandwidth auditor (`divider`) (**135 Python tools / 134 CLI subcommands / 38 JS scripts / 509 PASS**).
+
 ## [v7.3.0] - 2026-12-06
 ### Added
 - `scripts/opto_isolator_calc.py` (`eda_skill.py opto-calc`): Industrial optocoupler (`PC817`/`EL357N`/`TLP291`) LED forward current, input resistor wattage, 50% End-of-Life (EOL) CTR aging derating, and collector saturation overdrive (`>= 1.5x` / `2.0x`) solver.

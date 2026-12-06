@@ -2725,6 +2725,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzf. v7.4: buck_inductor_sat_audit.py & level_shifter_calc.py (PASS/FAIL)
+    run_cmd(
+        "buck_inductor_sat_audit.py PASS (12V->3.3V 2A 500kHz 4.7uH with 4.5A Isat / 3.5A Irms @ 55C)",
+        [sys.executable, str(SCRIPTS_DIR / "buck_inductor_sat_audit.py"), "--vin", "12", "--vout", "3.3", "--iout-a", "2.0", "--fsw-khz", "500", "--l-uh", "4.7", "--isat-a", "4.5", "--irms-a", "3.5"],
+        0,
+    )
+    run_cmd(
+        "buck_inductor_sat_audit.py FAIL (undersized 2.5A Isat inductor saturates at 85C under 2.5A Buck peak)",
+        [sys.executable, str(SCRIPTS_DIR / "buck_inductor_sat_audit.py"), "--vin", "12", "--vout", "3.3", "--iout-a", "2.0", "--fsw-khz", "500", "--l-uh", "4.7", "--isat-a", "2.5", "--irms-a", "2.2", "--tamb-c", "85"],
+        1,
+    )
+    run_cmd(
+        "level_shifter_calc.py mosfet PASS (BSS138 3.3V<->5V with 4.7k pull-ups @ 400kHz I2C)",
+        [sys.executable, str(SCRIPTS_DIR / "level_shifter_calc.py"), "mosfet", "--vlow", "3.3", "--vhigh", "5.0", "--vth-max", "1.5", "--r-low", "4700", "--r-high", "4700", "--cbus-pf", "50", "--max-tr-ns", "300"],
+        0,
+    )
+    run_cmd(
+        "level_shifter_calc.py mosfet FAIL (BSS138 Vth=1.5V on 1.8V rail + 10k pull-up violates 300ns I2C t_r)",
+        [sys.executable, str(SCRIPTS_DIR / "level_shifter_calc.py"), "mosfet", "--vlow", "1.8", "--vhigh", "5.0", "--vth-max", "1.5", "--r-low", "10000", "--r-high", "10000", "--cbus-pf", "50", "--max-tr-ns", "300"],
+        1,
+    )
+    run_cmd(
+        "level_shifter_calc.py divider PASS (5V->3.3V 1k/2k divider @ 1MHz SPI has >10MHz -3dB BW)",
+        [sys.executable, str(SCRIPTS_DIR / "level_shifter_calc.py"), "divider", "--vhigh", "5.0", "--vlow", "3.3", "--r-top", "1000", "--r-bot", "2000", "--cload-pf", "20", "--freq-khz", "1000"],
+        0,
+    )
+    run_cmd(
+        "level_shifter_calc.py divider FAIL (100k/200k divider kills 1MHz SPI clock via RC low-pass)",
+        [sys.executable, str(SCRIPTS_DIR / "level_shifter_calc.py"), "divider", "--vhigh", "5.0", "--vlow", "3.3", "--r-top", "100000", "--r-bot", "200000", "--cload-pf", "20", "--freq-khz", "1000"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

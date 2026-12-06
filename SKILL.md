@@ -201,6 +201,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/display_if_calc.py](./scripts/display_if_calc.py) | Display interface (`i2c`/`spi`/`qspi`/`rgb565`) bandwidth, max FPS, framebuffer SRAM & series-LED backlight boost solver |
 | [scripts/pcb_via_current_calc.py](./scripts/pcb_via_current_calc.py) | IPC-2152 PTH via ampacity, minimum parallel via count (`1.25x` margin), barrel DC resistance & via inductance (`nH`) solver |
 | [scripts/regulator_eff_calc.py](./scripts/regulator_eff_calc.py) | LDO vs Synchronous Buck efficiency, junction temperature `T_j`, dropout headroom & power-saved architecture selector |
+| [scripts/pcb_trace_impedance_audit.py](./scripts/pcb_trace_impedance_audit.py) | Edge-coupled differential microstrip impedance (`90Ω`/`100Ω`/`120Ω` ±10%) & intra-pair length skew-to-UI (`% UI`) auditor |
+| [scripts/heatsink_fan_calc.py](./scripts/heatsink_fan_calc.py) | PCB 1oz/2oz copper-pour heatsink area (`cm²`) solver (`copper`) & forced-air cooling fan CFM / m³/h airflow solver (`airflow`) |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

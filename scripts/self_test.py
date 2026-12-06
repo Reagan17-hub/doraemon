@@ -2523,6 +2523,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zx. v6.6: pcb_trace_impedance_audit.py & heatsink_fan_calc.py (PASS/FAIL)
+    run_cmd(
+        "pcb_trace_impedance_audit.py PASS (JLC3313 0.16mm W / 0.15mm S -> ~90R USB 2.0 HS, 1.5mm skew OK)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_trace_impedance_audit.py"), "--width-mm", "0.16", "--gap-mm", "0.15", "--dielectric-mm", "0.10", "--er", "4.05", "--target-ohm", "90", "--bitrate-mbps", "480", "--skew-mm", "1.5"],
+        0,
+    )
+    run_cmd(
+        "pcb_trace_impedance_audit.py FAIL (0.6mm wide trace drops Z_diff far below 90R & 25mm skew blows UI)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_trace_impedance_audit.py"), "--width-mm", "0.60", "--gap-mm", "0.15", "--dielectric-mm", "0.10", "--target-ohm", "90", "--bitrate-mbps", "480", "--skew-mm", "25"],
+        1,
+    )
+    run_cmd(
+        "heatsink_fan_calc.py copper PASS (1.2W SMD IC on 14 cm^2 1oz copper stays below 115C)",
+        [sys.executable, str(SCRIPTS_DIR / "heatsink_fan_calc.py"), "copper", "--power-w", "1.2", "--tamb-c", "35", "--tj-max-c", "115", "--copper-oz", "1", "--actual-cm2", "14"],
+        0,
+    )
+    run_cmd(
+        "heatsink_fan_calc.py copper FAIL (4.0W SMD IC exceeds bare PCB natural-convection asymptote)",
+        [sys.executable, str(SCRIPTS_DIR / "heatsink_fan_calc.py"), "copper", "--power-w", "4.0", "--tamb-c", "40", "--tj-max-c", "115", "--actual-cm2", "6"],
+        1,
+    )
+    run_cmd(
+        "heatsink_fan_calc.py airflow PASS (45W chassis @ 15C rise cooled by 10 CFM fan)",
+        [sys.executable, str(SCRIPTS_DIR / "heatsink_fan_calc.py"), "airflow", "--power-w", "45", "--dt-air-c", "15", "--fan-cfm", "10"],
+        0,
+    )
+    run_cmd(
+        "heatsink_fan_calc.py airflow FAIL (45W chassis @ 10C rise under-cooled by 4 CFM fan)",
+        [sys.executable, str(SCRIPTS_DIR / "heatsink_fan_calc.py"), "airflow", "--power-w", "45", "--dt-air-c", "10", "--fan-cfm", "4"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

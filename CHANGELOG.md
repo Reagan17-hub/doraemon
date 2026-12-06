@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v6.6.0] - 2026-12-06
+### Added
+- `scripts/pcb_trace_impedance_audit.py` (`eda_skill.py diff-calc`): Edge-coupled differential microstrip impedance (`90Ω USB` / `100Ω ETH` / `120Ω CAN` ±10%) and intra-pair length skew-to-UI (`ps` & `% UI`) phase-error auditor.
+- `scripts/heatsink_fan_calc.py` (`eda_skill.py cool-calc`): SMD 1oz/2oz PCB copper-pour thermal area (`cm²`) solver (`copper`) and forced-air cooling fan CFM / m³/h airflow solver (`airflow`) (**119 Python tools / 118 CLI subcommands / 37 JS scripts**).
+
 ## [v6.5.0] - 2026-12-06
 ### Added
 - `scripts/pcb_via_current_calc.py` (`eda_skill.py via-calc`): IPC-2152 plated-through-hole via current capacity, parallel via count (`1.25x` safety margin), DC voltage drop, aspect ratio, and parasitic inductance (`nH`) solver.

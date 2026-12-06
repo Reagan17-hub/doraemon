@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v5.1.0] - 2026-12-06
+### Added
+- `scripts/can_rs485_calc.py` (`eda_skill.py bus-phy`): ISO 11898-2 CAN / CAN-FD cable-length, unterminated stub ceiling, split-termination corner & resistor wattage auditor (`can`), plus TIA/EIA-485 32-UL fanout & `>= 200 mV` failsafe idle bias solver (`rs485`).
+- `scripts/adc_sensor_calc.py` (`eda_skill.py adc-calc`): SAR ADC sample-and-hold `< 0.5 LSB` RC acquisition settling auditor (`acq`, catching high-Z battery divider droop) and NTC Beta-equation thermistor sensitivity (`counts/C`) solver (`ntc`).
+
 ## [v5.0.0] - 2026-12-06
 ### Added
 - `scripts/power_seq_audit.py` (`eda_skill.py seq-audit`): Multi-rail power-on sequencing, parent-before-child monotonicity, IO-to-core back-powering (latch-up) hazard, and NRST reset hold-margin auditor emitting `POWER_SEQ_AUDIT.md` and `power_seq_timing.svg`.

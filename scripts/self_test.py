@@ -2042,6 +2042,48 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zi. v5.1: can_rs485_calc.py (CAN stub/cable + RS-485 UL/failsafe) & adc_sensor_calc.py (ADC S&H + NTC)
+    run_cmd(
+        "can_rs485_calc.py can PASS (1Mbps CAN, 25m trunk, 0.2m stub, 120R 0.25W)",
+        [sys.executable, str(SCRIPTS_DIR / "can_rs485_calc.py"), "can", "--bitrate-kbps", "1000", "--cable-m", "25", "--stub-m", "0.2"],
+        0,
+    )
+    run_cmd(
+        "can_rs485_calc.py can FAIL (0.5m unterminated stub violates 2Mbps CAN-FD 0.15m limit)",
+        [sys.executable, str(SCRIPTS_DIR / "can_rs485_calc.py"), "can", "--bitrate-kbps", "2000", "--cable-m", "15", "--stub-m", "0.5"],
+        1,
+    )
+    run_cmd(
+        "can_rs485_calc.py rs485 PASS (16x 1/4-UL nodes, 5V 560R failsafe bias >= 200mV)",
+        [sys.executable, str(SCRIPTS_DIR / "can_rs485_calc.py"), "rs485", "--nodes", "16", "--ul-per-node", "0.25", "--vcc", "5.0", "--r-bias-ohm", "560"],
+        0,
+    )
+    run_cmd(
+        "can_rs485_calc.py rs485 FAIL (4.7k bias on 3.3V yields < 200mV idle differential noise)",
+        [sys.executable, str(SCRIPTS_DIR / "can_rs485_calc.py"), "rs485", "--nodes", "8", "--vcc", "3.3", "--r-bias-ohm", "4700"],
+        1,
+    )
+    run_cmd(
+        "adc_sensor_calc.py acq PASS (12-bit ADC, 10k source, 800ns sample settles < 0.5 LSB)",
+        [sys.executable, str(SCRIPTS_DIR / "adc_sensor_calc.py"), "acq", "--bits", "12", "--rsource-ohm", "10000", "--cadc-pf", "5", "--tsamp-ns", "800"],
+        0,
+    )
+    run_cmd(
+        "adc_sensor_calc.py acq FAIL (100k battery divider @ 300ns sample fails 0.5-LSB settling)",
+        [sys.executable, str(SCRIPTS_DIR / "adc_sensor_calc.py"), "acq", "--bits", "12", "--rsource-ohm", "100000", "--cadc-pf", "5", "--tsamp-ns", "300"],
+        1,
+    )
+    run_cmd(
+        "adc_sensor_calc.py ntc PASS (10k B3950 NTC + 10k pull-up 0..85C sensitivity OK)",
+        [sys.executable, str(SCRIPTS_DIR / "adc_sensor_calc.py"), "ntc", "--r25-ohm", "10000", "--beta", "3950", "--rpull-ohm", "10000", "--bits", "12"],
+        0,
+    )
+    run_cmd(
+        "adc_sensor_calc.py ntc FAIL (100 Ohm pull-up saturates 10k NTC at 0C < 2 cnt/C)",
+        [sys.executable, str(SCRIPTS_DIR / "adc_sensor_calc.py"), "ntc", "--r25-ohm", "10000", "--beta", "3950", "--rpull-ohm", "100", "--bits", "10", "--tmin-c", "0", "--tmax-c", "85"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

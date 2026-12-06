@@ -348,6 +348,16 @@ def main() -> int:
         ],
     ):
         return 1
+    stackup_md = out_dir / "PCB_STACKUP_SPEC.md"
+    stackup_svg = out_dir / "pcb_stackup.svg"
+    if not record(
+        "8u. JLCPCB 2L/4L/6L PCB Stackup Spec & Vector Cross-Section SVG",
+        [
+            sys.executable, str(SCRIPTS_DIR / "pcb_stackup_planner.py"),
+            "--spec", str(spec_path), "--out-md", str(stackup_md), "--out-svg", str(stackup_svg),
+        ],
+    ):
+        return 1
 
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -468,6 +478,8 @@ def main() -> int:
             "powerSeqMd": str(seq_md),
             "powerSeqSvg": str(seq_svg),
             "schViewerHtml": str(sch_viewer_html),
+            "stackupMd": str(stackup_md),
+            "stackupSvg": str(stackup_svg),
             "auditCertificateMd": str(audit_cert_md),
             "releaseNotesMd": str(rel_notes_md),
             "platformioIni": str(pio_ini),

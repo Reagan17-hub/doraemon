@@ -952,7 +952,7 @@ def run_offline_suite(tmp: Path) -> None:
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
-        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html", "pogo_jig.scad", "POGO_JIG_SPEC.md", "POWER_SEQ_AUDIT.md", "power_seq_timing.svg", "sch_viewer.html",
+        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html", "pogo_jig.scad", "POGO_JIG_SPEC.md", "POWER_SEQ_AUDIT.md", "power_seq_timing.svg", "sch_viewer.html", "PCB_STACKUP_SPEC.md", "pcb_stackup.svg",
         "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md",
         "hardware_portal.html", "PIPELINE_SUMMARY.md",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
@@ -2626,6 +2626,26 @@ def run_offline_suite(tmp: Path) -> None:
     run_cmd(
         "dac_pwm_filter_calc.py FAIL (1kHz 1st-order 1k/0.1uF RC has massive ripple > 1 LSB @ 10-bit)",
         [sys.executable, str(SCRIPTS_DIR / "dac_pwm_filter_calc.py"), "--fpwm-khz", "1", "--vdd", "3.3", "--bits", "10", "--r-ohm", "1000", "--c-uf", "0.1", "--order", "1"],
+        1,
+    )
+
+    # 9zzb. v7.0 Milestone: pcb_stackup_planner.py (SVG + MD) & connector_derating_calc.py (PASS/FAIL)
+    stk_md = tmp / "PCB_STACKUP_SPEC.md"
+    stk_svg = tmp / "pcb_stackup.svg"
+    run_cmd(
+        "pcb_stackup_planner.py PASS (4L JLC04161H-7628 stackup + vector cross-section SVG)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_stackup_planner.py"), "--spec", str(ex_spec), "--out-md", str(stk_md), "--out-svg", str(stk_svg)],
+        0,
+    )
+    assert stk_svg.exists() and "PCB Stackup Cross-Section" in stk_svg.read_text(encoding="utf-8")
+    run_cmd(
+        "connector_derating_calc.py PASS (JST-PH 4-pin 1.5A within 0.85x derated 1.7A limit)",
+        [sys.executable, str(SCRIPTS_DIR / "connector_derating_calc.py"), "--family", "jst-ph", "--total-pins", "4", "--power-pins", "1", "--current-a", "1.5"],
+        0,
+    )
+    run_cmd(
+        "connector_derating_calc.py FAIL (JST-SH 6-pin overloaded by 1.5A > 0.75A derated limit)",
+        [sys.executable, str(SCRIPTS_DIR / "connector_derating_calc.py"), "--family", "jst-sh", "--total-pins", "6", "--power-pins", "1", "--current-a", "1.5"],
         1,
     )
 

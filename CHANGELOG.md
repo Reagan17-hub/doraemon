@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v7.0.0] - 2026-12-06
+### Added
+- `scripts/pcb_stackup_planner.py` (`eda_skill.py stackup`): JLCPCB 2L/4L/6L stackup preset planner (`JLC02161H`, `JLC04161H-7628`, `JLC04161H-3313`, `JLC06161H-3313`) emitting 50Ω/90Ω impedance reference widths, `PCB_STACKUP_SPEC.md`, and a vector cross-section diagram `pcb_stackup.svg` (wired into `concept_pipeline.py` Stage `8u`).
+- `scripts/connector_derating_calc.py` (`eda_skill.py conn-calc`): Multi-pin connector thermal derating (`JST-SH`/`PH`/`XH`, `2.54mm Header`, `USB-C`, `KF301`, `XT30`/`XT60`) and wire-gauge AWG harness solver.
+- `scripts/eda/pcb_bom_pnp_sync.js`: Read-only live EasyEDA Pro PCB footprint outline-bounds & designator integrity auditor (**127 Python tools / 126 CLI subcommands / 38 JS scripts**).
+
 ## [v6.9.0] - 2026-12-06
 ### Added
 - `scripts/rf_matching_calc.py` (`eda_skill.py rf-match`): RF 50Ω low-pass L-network impedance matching (`L_nH`, `C_pF`, loaded `Q`, `-3dB` bandwidth) and free-space/FR-4 quarter-wave (`λ/4`) stub solver.

@@ -209,6 +209,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_copper_weight_calc.py](./scripts/pcb_copper_weight_calc.py) | Side-by-side 1oz vs 2oz PCB copper trace resistance (`mOhm`), IR-drop (`%` of rail) & ohmic heat loss comparator |
 | [scripts/rf_matching_calc.py](./scripts/rf_matching_calc.py) | RF 50Ω L-network impedance matching (`L_nH`, `C_pF`, `Q`, `-3dB` BW) & air/FR-4 quarter-wave (`λ/4`) stub solver |
 | [scripts/dac_pwm_filter_calc.py](./scripts/dac_pwm_filter_calc.py) | MCU PWM-to-Analog DAC 1st/2nd-order RC low-pass ripple (`mVpp` / `LSB`) & 1% step settling-time solver |
+| [scripts/pcb_stackup_planner.py](./scripts/pcb_stackup_planner.py) | JLCPCB 2L/4L/6L stackup preset planner (`JLC04161H-7628`/`3313`), 50Ω/90Ω widths, `PCB_STACKUP_SPEC.md` & `pcb_stackup.svg` |
+| [scripts/connector_derating_calc.py](./scripts/connector_derating_calc.py) | Connector multi-pin thermal derating (`JST-PH`/`XH`, `USB-C`, `KF301`, `XT30`/`XT60`) & wire-gauge AWG solver |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |
@@ -295,6 +297,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/pcb_stitch_islands.js](./scripts/eda/pcb_stitch_islands.js) | Clearance-verified (`>= 23 mil` L1+L4) inner-plane stitching via placer for remaining power/GND islands |
 | [scripts/eda/audit_pcb_rules.js](./scripts/eda/audit_pcb_rules.js) | Read-only pre-export PCB copper layer, min via/trace, ratline & categorized DRC auditor |
 | [scripts/eda/pcb_pre_fab_checklist.js](./scripts/eda/pcb_pre_fab_checklist.js) | Read-only final pre-Gerber manufacturing gate (board outline, designator integrity, fiducials, silk DFM, pours, ratlines & DRC) |
+| [scripts/eda/pcb_bom_pnp_sync.js](./scripts/eda/pcb_bom_pnp_sync.js) | Read-only live EasyEDA Pro PCB footprint outline-bounds & designator completeness auditor |
 | [scripts/eda/export_fab_bundle.js](./scripts/eda/export_fab_bundle.js) | Ready-to-run `lceda-pro invoke` Gerber/BOM/PnP/PNG/DRC/OrderURL exporter (`ONLINE` & `half_offline`) |
 | [references/00-command-cheatsheet.md](./references/00-command-cheatsheet.md) | One-page phase-indexed CLI cheat sheet for Mode A, Mode B ECO, and skill self-test |
 | [references/05-circuit-patterns.md](./references/05-circuit-patterns.md) | Proven sub-circuit checklists (USB-C, LDO/Buck, LiPo, MCU/XTAL, I2C/SPI) & live-verified JLC golden parts |

@@ -139,6 +139,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "wdt-calc":    ("watchdog_brownout_calc.py","Power-loss holdup capacitor (C_hold) & Flash/SD write-survival auditor"),
     "ret-path":    ("pcb_return_path_audit.py","High-speed signal return-path split-plane detour, loop nH & lambda/20 EMI auditor"),
     "buzz-calc":   ("buzzer_piezo_calc.py",   "Piezo & magnetic buzzer driver, bleed resistor, flyback & SPL distance auditor"),
+    "gold-finger": ("pcb_gold_finger_audit.py","Card-edge gold-finger bevel setback, slot thickness & ENIG/Hard-Gold DFM auditor"),
+    "scap-calc":   ("supercap_backup_calc.py","RTC/SRAM supercapacitor backup runtime, leakage & charge-limiter auditor"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

@@ -231,6 +231,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/watchdog_brownout_calc.py](./scripts/watchdog_brownout_calc.py) | Power-loss holdup capacitor (`C_hold`) derating & emergency Flash/EEPROM/SD write-time survival (`buck`/`ldo`) auditor |
 | [scripts/pcb_return_path_audit.py](./scripts/pcb_return_path_audit.py) | High-speed signal return-path split-plane detour, stitching-via loop inductance (`nH`) & `λ/20` EMI slot-antenna auditor |
 | [scripts/buzzer_piezo_calc.py](./scripts/buzzer_piezo_calc.py) | Piezo & magnetic buzzer driver (bleed resistor, GPIO current guard, flyback diode) & inverse-square SPL distance auditor |
+| [scripts/pcb_gold_finger_audit.py](./scripts/pcb_gold_finger_audit.py) | Card-edge gold-finger bevel setback (`>= 0.40 mm`), slot thickness tolerance & surface finish (`ENIG`/`hard-gold`) DFM auditor |
+| [scripts/supercap_backup_calc.py](./scripts/supercap_backup_calc.py) | RTC/SRAM supercapacitor backup runtime (with leakage self-discharge), voltage derating & charge-limiter resistor auditor |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |
@@ -319,6 +321,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/pcb_pre_fab_checklist.js](./scripts/eda/pcb_pre_fab_checklist.js) | Read-only final pre-Gerber manufacturing gate (board outline, designator integrity, fiducials, silk DFM, pours, ratlines & DRC) |
 | [scripts/eda/pcb_bom_pnp_sync.js](./scripts/eda/pcb_bom_pnp_sync.js) | Read-only live EasyEDA Pro PCB footprint outline-bounds & designator completeness auditor |
 | [scripts/eda/pcb_net_length_report.js](./scripts/eda/pcb_net_length_report.js) | Read-only live EasyEDA Pro PCB per-net copper track length (`mm`) & via-count profiler |
+| [scripts/eda/pcb_drc_summary.js](./scripts/eda/pcb_drc_summary.js) | Read-only live EasyEDA Pro PCB DRC rule-category aggregator & top-offender summary exporter |
 | [scripts/eda/export_fab_bundle.js](./scripts/eda/export_fab_bundle.js) | Ready-to-run `lceda-pro invoke` Gerber/BOM/PnP/PNG/DRC/OrderURL exporter (`ONLINE` & `half_offline`) |
 | [references/00-command-cheatsheet.md](./references/00-command-cheatsheet.md) | One-page phase-indexed CLI cheat sheet for Mode A, Mode B ECO, and skill self-test |
 | [references/05-circuit-patterns.md](./references/05-circuit-patterns.md) | Proven sub-circuit checklists (USB-C, LDO/Buck, LiPo, MCU/XTAL, I2C/SPI) & live-verified JLC golden parts |

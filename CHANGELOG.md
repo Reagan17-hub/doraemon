@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v8.1.0] - 2026-12-06
+### Added
+- `scripts/pcb_gold_finger_audit.py` (`eda_skill.py gold-finger`): Card-edge gold-finger bevel setback (`>= 0.40 mm`), slot thickness tolerance, pad gap, and `ENIG` / `hard-gold` finish DFM auditor.
+- `scripts/supercap_backup_calc.py` (`eda_skill.py scap-calc`): RTC/SRAM supercapacitor backup runtime (including leakage self-discharge), voltage derating, and charge-limiter resistor peak-current auditor.
+- `scripts/eda/pcb_drc_summary.js`: Read-only live EasyEDA Pro PCB DRC rule-category aggregator & top-offender summary exporter (**149 Python tools / 148 CLI subcommands / 40 JS scripts / 567 PASS / 306 tracked files**).
+
 ## [v8.0.0] - 2026-12-06
 ### Added
 - `scripts/pcb_return_path_audit.py` (`eda_skill.py ret-path`): High-speed signal return-path split-plane detour, stitching-via loop inductance (`nH`), and `λ/20` EMI slot-radiator auditor.

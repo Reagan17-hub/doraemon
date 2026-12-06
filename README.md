@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (146 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (148 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -123,6 +123,8 @@ eda-concept-to-fab/
 │   ├── watchdog_brownout_calc.py        # Power-loss holdup capacitor (C_hold) & Flash/SD write-survival auditor
 │   ├── pcb_return_path_audit.py         # High-speed signal return-path split-plane detour, loop nH & EMI auditor
 │   ├── buzzer_piezo_calc.py             # Piezo & magnetic buzzer driver, bleed resistor, flyback & SPL auditor
+│   ├── pcb_gold_finger_audit.py         # Card-edge gold-finger bevel setback, slot thickness & ENIG/Hard-Gold DFM auditor
+│   ├── supercap_backup_calc.py          # RTC/SRAM supercapacitor backup runtime, leakage & charge-limiter auditor
 │   ├── emc_esd_audit.py                 # External-port ESD/TVS, flyback & IPC-2221B/IEC-60664 clearance auditor
 │   ├── esd_tvs_selector.py              # TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver
 │   ├── crystal_osc_audit.py             # Quartz crystal ST AN2867 startup gain margin, drive level & PPM auditor

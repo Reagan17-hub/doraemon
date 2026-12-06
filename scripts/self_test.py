@@ -2949,6 +2949,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzm. v8.1: pcb_gold_finger_audit.py & supercap_backup_calc.py (PASS/FAIL — 40 JS scripts!)
+    run_cmd(
+        "pcb_gold_finger_audit.py PASS (ENIG 1.6mm board, 0.50mm bevel setback, 1.0mm pitch / 0.70mm pad)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_gold_finger_audit.py"), "--finish", "enig", "--thick-mm", "1.6", "--slot-mm", "1.6", "--edge-setback-mm", "0.50", "--pitch-mm", "1.0", "--pad-w-mm", "0.70"],
+        0,
+    )
+    run_cmd(
+        "pcb_gold_finger_audit.py FAIL (HASL finish + 0.20mm setback peeled by chamfer blade + wrong thickness)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_gold_finger_audit.py"), "--finish", "hasl", "--thick-mm", "1.2", "--slot-mm", "1.6", "--edge-setback-mm", "0.20"],
+        1,
+    )
+    run_cmd(
+        "supercap_backup_calc.py PASS (0.47F 5.5V cap charged to 3.0V via 100R -> 31.3h EOL @ 4uA > 24h target)",
+        [sys.executable, str(SCRIPTS_DIR / "supercap_backup_calc.py"), "--cap-f", "0.47", "--vcap-max", "5.5", "--vsrc", "3.3", "--vdiode", "0.3", "--vmin", "1.8", "--iload-ua", "2.0", "--ileak-ua", "2.0", "--rchg-ohm", "100", "--target-hours", "24"],
+        0,
+    )
+    run_cmd(
+        "supercap_backup_calc.py FAIL (0.10F cap gives <9h < 48h target + 10R charge resistor draws 300mA brown-out)",
+        [sys.executable, str(SCRIPTS_DIR / "supercap_backup_calc.py"), "--cap-f", "0.10", "--vcap-max", "5.5", "--vsrc", "3.3", "--vdiode", "0.3", "--vmin", "1.8", "--iload-ua", "2.0", "--ileak-ua", "2.0", "--rchg-ohm", "10", "--isrc-max-ma", "50", "--target-hours", "48"],
+        1,
+    )
+    run_cmd(
+        "supercap_backup_calc.py FAIL (2.7V supercap over-volted on 3.3V rail -> electrolyte breakdown)",
+        [sys.executable, str(SCRIPTS_DIR / "supercap_backup_calc.py"), "--cap-f", "1.0", "--vcap-max", "2.7", "--vsrc", "3.3", "--vdiode", "0.3", "--target-hours", "24"],
+        1,
+    )
+    run_cmd(
+        "pcb_gold_finger_audit.py PASS (M.2 0.8mm hard-gold card-edge with 0.45mm setback)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_gold_finger_audit.py"), "--finish", "hard-gold", "--thick-mm", "0.8", "--slot-mm", "0.8", "--edge-setback-mm", "0.45", "--pitch-mm", "0.50", "--pad-w-mm", "0.35"],
+        0,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

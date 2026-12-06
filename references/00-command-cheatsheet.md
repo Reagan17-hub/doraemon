@@ -64,6 +64,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1** | Diff-pair impedance/skew & copper/fan cooling | `python "$S/eda_skill.py" diff-calc --width-mm 0.16 --gap-mm 0.15 --target-ohm 90` & `cool-calc airflow --power-w 45 --dt-air-c 15` |
 | **Phase 1** | Power budget matrix & EMI Pi/CM filter calc | `python "$S/eda_skill.py" pwr-table --spec design_spec.json --out-md POWER_BUDGET_MATRIX.md` & `emi-calc pi --l-uh 4.7 --fsw-khz 500` |
 | **Phase 1** | Off-grid solar MPPT & 1oz/2oz copper IR-drop | `python "$S/eda_skill.py" solar-calc --load-mw 120 --autonomy-days 5` & `cu-calc --vrail 5 --current-a 4 --length-mm 80 --width-mm 1.5` |
+| **Phase 1** | RF 50Ω L-match & PWM-to-DAC RC filter calc | `python "$S/eda_skill.py" rf-match --freq-mhz 915 --r-load 25` & `pwm-dac --fpwm-khz 50 --bits 10 --r-ohm 10000 --c-uf 0.47 --order 2` |
 | **Phase 5** | Offline Gerber layer viewer & SMT assembly map | `python "$S/eda_skill.py" gerber-view --gerber V1_Gerber.zip --out-html gerber_viewer.html` & `pcb-asm --pnp V1_PnP.csv --bom V1_BOM.csv --gerber V1_Gerber.zip --out-html assembly_map.html` |
 | **Phase 4** | Restore 4L stackup & uncut In1/In2 pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_4layer_finalize.js" --config-var __L4_CFG__ --config-json '{"in1Net":"GND","in2Net":"5V"}'` |
 | **Phase 4** | Stitch remaining power/GND islands safely | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_stitch_islands.js" --config-var __STITCH_CFG__ --config-json '{"nets":["GND","5V"]}'` |

@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v6.9.0] - 2026-12-06
+### Added
+- `scripts/rf_matching_calc.py` (`eda_skill.py rf-match`): RF 50Ω low-pass L-network impedance matching (`L_nH`, `C_pF`, loaded `Q`, `-3dB` bandwidth) and free-space/FR-4 quarter-wave (`λ/4`) stub solver.
+- `scripts/dac_pwm_filter_calc.py` (`eda_skill.py pwm-dac`): MCU PWM-to-Analog DAC 1st/2nd-order RC low-pass filter ripple (`mVpp` & `LSB` ceiling) and 1% settling-time solver (**125 Python tools / 124 CLI subcommands / 37 JS scripts**).
+
 ## [v6.8.0] - 2026-12-06
 ### Added
 - `scripts/solar_mppt_calc.py` (`eda_skill.py solar-calc`): Off-grid IoT solar panel wattage (with 1.45x MPPT/dust margin), cold-weather `V_oc` over-voltage guard, and zero-sun overcast autonomy battery (`mAh`) solver.

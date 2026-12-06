@@ -2607,6 +2607,28 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zza. v6.9: rf_matching_calc.py & dac_pwm_filter_calc.py (PASS/FAIL)
+    run_cmd(
+        "rf_matching_calc.py PASS (915MHz LoRa 50R->25R L-network Q=1.0 + lambda/4)",
+        [sys.executable, str(SCRIPTS_DIR / "rf_matching_calc.py"), "--freq-mhz", "915", "--z-src", "50", "--r-load", "25"],
+        0,
+    )
+    run_cmd(
+        "rf_matching_calc.py FAIL (extreme 50R->0.2R mismatch Q > 10 requires multi-stage match)",
+        [sys.executable, str(SCRIPTS_DIR / "rf_matching_calc.py"), "--freq-mhz", "915", "--z-src", "50", "--r-load", "0.2"],
+        1,
+    )
+    run_cmd(
+        "dac_pwm_filter_calc.py PASS (50kHz 2nd-order 10k/0.47uF RC achieves < 1 LSB @ 10-bit)",
+        [sys.executable, str(SCRIPTS_DIR / "dac_pwm_filter_calc.py"), "--fpwm-khz", "50", "--vdd", "3.3", "--bits", "10", "--r-ohm", "10000", "--c-uf", "0.47", "--order", "2"],
+        0,
+    )
+    run_cmd(
+        "dac_pwm_filter_calc.py FAIL (1kHz 1st-order 1k/0.1uF RC has massive ripple > 1 LSB @ 10-bit)",
+        [sys.executable, str(SCRIPTS_DIR / "dac_pwm_filter_calc.py"), "--fpwm-khz", "1", "--vdd", "3.3", "--bits", "10", "--r-ohm", "1000", "--c-uf", "0.1", "--order", "1"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

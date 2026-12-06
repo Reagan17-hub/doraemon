@@ -96,6 +96,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "audit-project": ("project_audit.py",     "Unified pre-fab project completeness & 5-gate 0-100 maturity sign-off auditor"),
     "header":      ("gen_board_header.py",    "Generate firmware board_pins.h / board_pins.py"),
     "fw-smoke":    ("bringup_fw_gen.py",      "Generate MicroPython & Arduino bring-up smoke-test firmware"),
+    "fw-scaffold": ("fw_scaffold_gen.py",     "MCU boot-strap/PSRAM pin guard & ready-to-build PlatformIO scaffolder"),
+    "compliance":  ("compliance_audit.py",    "RoHS 3, FCC/CE RED modular RF, UN38.3 LiPo & SELV/LVD compliance pre-check"),
     "release":     ("release_pack.py",        "Pack & SHA-256 verify factory release ZIPs"),
     "test":        ("self_test.py",           "Run skill regression self-test suite"),
 }

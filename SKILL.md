@@ -169,6 +169,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/hw_release_notes.py](./scripts/hw_release_notes.py) | Generates executive `HW_RELEASE_NOTES.md` & factory PCBA order cover letter with optional ECO BOM diff |
 | [scripts/gen_board_header.py](./scripts/gen_board_header.py) | Generates synced firmware `board_pins.h` / `board_pins.py` and verifies schematic netlist alignment |
 | [scripts/bringup_fw_gen.py](./scripts/bringup_fw_gen.py) | Generates ready-to-flash MicroPython (`bringup_smoke.py`) & Arduino C++ (`bringup_smoke.ino`) board bring-up self-tests |
+| [scripts/fw_scaffold_gen.py](./scripts/fw_scaffold_gen.py) | Audits MCU boot-strap/flash/PSRAM/input-only pin traps (`ESP32-S3`/`ESP32`/`STM32`) and generates ready-to-build `platformio.ini` |
+| [scripts/compliance_audit.py](./scripts/compliance_audit.py) | Pre-checks RoHS 3 lead-free finish, FCC/CE RED modular RF, UN38.3/IEC-62133 LiPo safety & SELV/LVD voltage boundaries (`COMPLIANCE_PRECHECK.md`) |
 | [scripts/bringup_testplan.py](./scripts/bringup_testplan.py) | Generates Day-1 lab bench cold-check, PSU current-limited power-on, I2C address & factory QC CSV (`BRINGUP_TEST_PLAN.md`, `bench_test_log.csv`) |
 | [scripts/power_tree_audit.py](./scripts/power_tree_audit.py) | Hierarchical power-rail DAG auditor: cascaded current, LDO dropout, `T_j` thermal margin, `POWER_TREE_REPORT.md` & `power_tree.svg` |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |

@@ -1,0 +1,117 @@
+{
+  "mcu": "ESP32-S3-WROOM-1-N16R8",
+  "mcu_vdd_v": 3.3,
+  "require_system_pins": true,
+  "pins": [
+    {
+      "mcu_pin": "EN",
+      "net": "NRST",
+      "bus": "SYS",
+      "role": "NRST",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "10k pull-up + 100nF"
+    },
+    {
+      "mcu_pin": "GPIO19",
+      "net": "USB_DM",
+      "bus": "USB",
+      "role": "DM",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "none"
+    },
+    {
+      "mcu_pin": "GPIO20",
+      "net": "USB_DP",
+      "bus": "USB",
+      "role": "DP",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "none"
+    },
+    {
+      "mcu_pin": "TXD0",
+      "net": "UART_TX",
+      "bus": "DBG",
+      "role": "UART_TX",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "header"
+    },
+    {
+      "mcu_pin": "RXD0",
+      "net": "UART_RX",
+      "bus": "DBG",
+      "role": "UART_RX",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "header"
+    },
+    {
+      "mcu_pin": "GPIO8",
+      "net": "I2C1_SDA",
+      "bus": "I2C1",
+      "role": "SDA",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "level_shifter": false,
+      "pull": "4.7k pull-up to 3V3"
+    },
+    {
+      "mcu_pin": "GPIO9",
+      "net": "I2C1_SCL",
+      "bus": "I2C1",
+      "role": "SCL",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "level_shifter": false,
+      "pull": "4.7k pull-up to 3V3"
+    },
+    {
+      "mcu_pin": "GPIO10",
+      "net": "SPI1_CS",
+      "bus": "SPI1",
+      "role": "CS",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "10k pull-up to 3V3"
+    },
+    {
+      "mcu_pin": "GPIO12",
+      "net": "SPI1_SCK",
+      "bus": "SPI1",
+      "role": "SCK",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "none"
+    },
+    {
+      "mcu_pin": "GPIO11",
+      "net": "SPI1_MOSI",
+      "bus": "SPI1",
+      "role": "MOSI",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "none"
+    },
+    {
+      "mcu_pin": "GPIO13",
+      "net": "SPI1_MISO",
+      "bus": "SPI1",
+      "role": "MISO",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "none"
+    },
+    {
+      "mcu_pin": "GPIO4",
+      "net": "GPIO_BUZZER_DRIVE",
+      "bus": "GPIO",
+      "role": "IO",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "10k pull-down/up per circuit"
+    }
+  ]
+}

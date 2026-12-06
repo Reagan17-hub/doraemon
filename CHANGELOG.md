@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v4.2.0] - 2026-12-06
+### Added
+- `scripts/fw_scaffold_gen.py` (`eda_skill.py fw-scaffold`): Silicon-specific MCU boot-strapping/flash/Octal-PSRAM/input-only pin safety guard (`ESP32-S3`, `ESP32`, `STM32`, `RP2040`) plus ready-to-compile `platformio.ini` & `pins_map.json` scaffolder.
+- `scripts/compliance_audit.py` (`eda_skill.py compliance`): Regulatory & shipping compliance pre-checker screening RoHS 3 lead-free surface finish, FCC Part 15C / CE RED modular RF approval, UN38.3 / IEC 62133 lithium battery shipping rules, and IEC 62368-1 SELV 60V DC boundary (`COMPLIANCE_PRECHECK.md`).
+- Wired `fw-scaffold`, `compliance`, `calc-ui`, and `release-notes` into `concept_pipeline.py` (Stages `8b2`, `8m`, `8n`, `11b`) and surfaced `platformio.ini` in `project_portal.py`; passed **305+ verified self-tests**.
+
 ## [v4.1.0] - 2026-12-06
 ### Added
 - `scripts/footprint_calc.py` (`eda_skill.py footprint`): IPC-7351B SMD land-pattern & courtyard calculator (`chip` 0402–1206, `soic`/`tssop`, `qfn` with 65% stencil paste window-pane split & thermal-via guidance) plus scaled 2D CAD SVG drawing exporter.

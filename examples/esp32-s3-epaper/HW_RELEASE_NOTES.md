@@ -4,7 +4,7 @@
 - **Target MCU**: `ESP32-S3-WROOM-1-N16R8`
 - **PCB Fabrication Spec**: `70.0 × 50.0 mm`, `4`-Layer FR-4 (`1.6 mm`), Surface Finish: `Lead-Free HASL`, Copper: `1 oz`
 - **Product Summary**: 做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内
-- **Revision Notes**: Initial Concept-to-Fab verified release (100/100 Grade A+).
+- **Revision Notes**: Full Concept-to-Fab verified release (100/100 Grade A+).
 
 ## Power Architecture Summary
 
@@ -27,7 +27,7 @@
 - [ ] Upload `JLC_BOM.csv` & `JLC_CPL.csv`; inspect component rotations on JLCPCB 3D/2D SMT viewer against `ibom.html` & `SMT_POLARITY_CHECKLIST.md`.
 - [ ] On arrival, execute Phase 1 Cold-Board Short-Circuit Check in `BRINGUP_TEST_PLAN.md` BEFORE applying power.
 
-## Release Package Inventory (39 Artifacts)
+## Release Package Inventory (41 Artifacts)
 
 - `bench_test_log.csv`
 - `board_mech.dxf`
@@ -37,6 +37,7 @@
 - `bringup_smoke.ino`
 - `bringup_smoke.py`
 - `BRINGUP_TEST_PLAN.md`
+- `COMPLIANCE_PRECHECK.md`
 - `design_spec.json`
 - `EMC_ESD_AUDIT.md`
 - `enclosure.scad`
@@ -51,6 +52,7 @@
 - `pcb_plan_preview.svg`
 - `pcba_cost_curve.svg`
 - `PCBA_QUOTE_ESTIMATE.md`
+- `pins_map.json`
 - `power_tree.svg`
 - `POWER_TREE_REPORT.md`
 - `pre_eda.net`
@@ -67,4 +69,3 @@
 - `sch_plans/P1_plan.json`
 - `sch_plans/P1_preview.svg`
 - `sch_plans/P2_plan.json`
-- `sch_review_pack.md`

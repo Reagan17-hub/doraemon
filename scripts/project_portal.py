@@ -107,8 +107,8 @@ def build_portal(project_dir: Path) -> tuple[str, dict]:
 
     # 4. Firmware, 3D CAD & QC files
     fw_candidates = []
-    for pat in ("board_pins.h", "board_pins.py", "bringup_smoke.py", "bringup_smoke.ino",
-                "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino",
+    for pat in ("board_pins.h", "board_pins.py", "bringup_smoke.py", "bringup_smoke.ino", "platformio.ini",
+                "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
                 "enclosure.scad", "bench_test_log.csv"):
         fp = project_dir / pat
         if fp.exists() and fp.is_file():

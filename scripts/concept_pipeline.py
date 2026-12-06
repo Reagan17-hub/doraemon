@@ -210,6 +210,12 @@ def main() -> int:
         [sys.executable, str(SCRIPTS_DIR / "bringup_fw_gen.py"), "--spec", str(spec_path), "--out-py", str(smoke_py), "--out-ino", str(smoke_ino)],
     ):
         return 1
+    pio_ini = fw_dir / "platformio.ini"
+    if not record(
+        "8b2. MCU Strapping Guard & PlatformIO Scaffold",
+        [sys.executable, str(SCRIPTS_DIR / "fw_scaffold_gen.py"), "--spec", str(spec_path), "--out-dir", str(fw_dir)],
+    ):
+        return 1
 
     # Stage 8c: Mechanical CAD DXF & Factory Fabrication Spec Notes
     board_dxf = out_dir / "board_mech.dxf"
@@ -282,6 +288,18 @@ def main() -> int:
         [sys.executable, str(SCRIPTS_DIR / "pcba_quote_est.py"), "--spec", str(spec_path), "--bom", str(pre_bom_csv), "--out-md", str(quote_md), "--out-svg", str(quote_svg)],
     ):
         return 1
+    comp_md = out_dir / "COMPLIANCE_PRECHECK.md"
+    if not record(
+        "8m. Regulatory Compliance Pre-Check (RoHS/FCC/UN38.3)",
+        [sys.executable, str(SCRIPTS_DIR / "compliance_audit.py"), "--spec", str(spec_path), "--out-md", str(comp_md)],
+    ):
+        return 1
+    calc_html = out_dir / "hw_calculators.html"
+    if not record(
+        "8n. Offline 8-in-1 EE Calculator Workbench",
+        [sys.executable, str(SCRIPTS_DIR / "calc_workbench.py"), "--out", str(calc_html)],
+    ):
+        return 1
 
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -343,11 +361,17 @@ def main() -> int:
     ):
         return 1
 
-    # Stage 11: Final Unified Project Completeness & Maturity Sign-Off Certificate
+    # Stage 11: Final Unified Project Completeness & Maturity Sign-Off Certificate + Release Notes
     audit_cert_md = out_dir / "PROJECT_AUDIT_CERTIFICATE.md"
     if not record(
-        "11. Unified Project Maturity & Sign-Off Audit",
+        "11a. Unified Project Maturity & Sign-Off Audit",
         [sys.executable, str(SCRIPTS_DIR / "project_audit.py"), "--project-dir", str(out_dir), "--min-score", "90", "--out-md", str(audit_cert_md)],
+    ):
+        return 1
+    rel_notes_md = out_dir / "HW_RELEASE_NOTES.md"
+    if not record(
+        "11b. Hardware Release Notes & Factory Cover Letter",
+        [sys.executable, str(SCRIPTS_DIR / "hw_release_notes.py"), "--project-dir", str(out_dir), "--rev", "V1.0", "--out", str(rel_notes_md)],
     ):
         return 1
 
@@ -386,7 +410,11 @@ def main() -> int:
             "reliabilityMd": str(rel_md),
             "quoteMd": str(quote_md),
             "quoteSvg": str(quote_svg),
+            "complianceMd": str(comp_md),
+            "calculatorsHtml": str(calc_html),
             "auditCertificateMd": str(audit_cert_md),
+            "releaseNotesMd": str(rel_notes_md),
+            "platformioIni": str(pio_ini),
             "boardH": str(board_h),
             "boardPy": str(board_py),
             "smokePy": str(smoke_py),

@@ -952,9 +952,10 @@ def run_offline_suite(tmp: Path) -> None:
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
-        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "PROJECT_AUDIT_CERTIFICATE.md",
+        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html",
+        "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md",
         "hardware_portal.html", "PIPELINE_SUMMARY.md",
-        "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino",
+        "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
         "sch_plans/P1_plan.json", "sch_plans/P1_preview.svg",
     ):
         assert (pipe_dir / rel).exists(), f"Pipeline missing expected artifact: {rel}"
@@ -1755,6 +1756,53 @@ def run_offline_suite(tmp: Path) -> None:
     run_cmd("calc_workbench.py PASS (8-in-1 offline EE calculator workbench)", [sys.executable, str(SCRIPTS_DIR / "calc_workbench.py"), "--out", str(calc_html)], 0)
     ctxt = calc_html.read_text(encoding="utf-8")
     assert "calcTrace" in ctxt and "calcBuck" in ctxt and "calcRf" in ctxt and "calcTh" in ctxt
+
+    # 9z. v4.2: fw_scaffold_gen.py (strapping PASS + ESP32-S3 PSRAM / ESP32 input-only FAIL) & compliance_audit.py (PASS + leaded RoHS FAIL)
+    fw_sc_dir = tmp / "fw_scaf"
+    run_cmd(
+        "fw_scaffold_gen.py PASS on examples/esp32-s3-epaper (0 strapping errors + platformio.ini)",
+        [sys.executable, str(SCRIPTS_DIR / "fw_scaffold_gen.py"), "--spec", str(ex_spec), "--out-dir", str(fw_sc_dir)],
+        0,
+    )
+    assert "esp32-s3-devkitc-1" in (fw_sc_dir / "platformio.ini").read_text(encoding="utf-8")
+
+    bad_psram_spec = tmp / "bad_psram_spec.json"
+    bad_psram_spec.write_text(json.dumps({
+        "pin_allocation": {"mcu": "ESP32-S3-WROOM-1-N16R8", "pins": [{"mcu_pin": "GPIO35", "net": "SPI_MOSI", "bus": "SPI1", "role": "MOSI"}]}
+    }), encoding="utf-8")
+    run_cmd(
+        "fw_scaffold_gen.py FAIL (ESP32-S3-N16R8 GPIO35 Octal-PSRAM conflict)",
+        [sys.executable, str(SCRIPTS_DIR / "fw_scaffold_gen.py"), "--spec", str(bad_psram_spec)],
+        1,
+    )
+    bad_inonly_spec = tmp / "bad_inonly_spec.json"
+    bad_inonly_spec.write_text(json.dumps({
+        "pin_allocation": {"mcu": "ESP32-WROOM-32E", "pins": [{"mcu_pin": "GPIO34", "net": "I2C_SDA", "bus": "I2C1", "role": "SDA"}]}
+    }), encoding="utf-8")
+    run_cmd(
+        "fw_scaffold_gen.py FAIL (ESP32 input-only GPIO34 used as I2C SDA output)",
+        [sys.executable, str(SCRIPTS_DIR / "fw_scaffold_gen.py"), "--spec", str(bad_inonly_spec)],
+        1,
+    )
+
+    comp_md = tmp / "COMPLIANCE_PRECHECK.md"
+    run_cmd(
+        "compliance_audit.py PASS on examples/esp32-s3-epaper (RoHS + FCC modular + UN38.3 + SELV)",
+        [sys.executable, str(SCRIPTS_DIR / "compliance_audit.py"), "--spec", str(ex_spec), "--out-md", str(comp_md)],
+        0,
+    )
+    assert comp_md.exists() and "RF-MODULAR" in comp_md.read_text(encoding="utf-8")
+
+    bad_rohs_spec = tmp / "bad_rohs.json"
+    bad_rohs_spec.write_text(json.dumps({
+        "mechanical_and_stackup": {"surface_finish": "HASL (with lead)"},
+        "power_budget": {"rails": [{"net": "5V", "voltage_v": 5.0}]},
+    }), encoding="utf-8")
+    run_cmd(
+        "compliance_audit.py FAIL (--strict-rohs rejects leaded HASL finish)",
+        [sys.executable, str(SCRIPTS_DIR / "compliance_audit.py"), "--spec", str(bad_rohs_spec), "--strict-rohs"],
+        1,
+    )
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

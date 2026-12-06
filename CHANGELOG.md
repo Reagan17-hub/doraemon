@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v5.2.0] - 2026-12-06
+### Added
+- `scripts/uart_spi_timing_calc.py` (`eda_skill.py serial-calc`): UART integer/fractional BRG + clock ppm framing-error auditor (`<= 2.0%`) and SPI MISO round-trip setup-margin timing solver accounting for PCB propagation, slave `t_CO`, MCU `t_SU`, and digital isolator round-trip delay.
+- `scripts/led_driver_calc.py` (`eda_skill.py led-calc`): LED series headroom + E24 current-limiting resistor wattage/package solver (`string`) and addressable WS2812B/SK6812 RGB array peak current + `3.3V -> 5V (0.7*VDD=3.5V)` DIN logic-threshold trap auditor (`rgb`).
+
 ## [v5.1.0] - 2026-12-06
 ### Added
 - `scripts/can_rs485_calc.py` (`eda_skill.py bus-phy`): ISO 11898-2 CAN / CAN-FD cable-length, unterminated stub ceiling, split-termination corner & resistor wattage auditor (`can`), plus TIA/EIA-485 32-UL fanout & `>= 200 mV` failsafe idle bias solver (`rs485`).

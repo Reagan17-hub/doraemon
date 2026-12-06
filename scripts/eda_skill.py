@@ -89,6 +89,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "motor-calc":  ("motor_driver_calc.py",   "H-bridge motor/solenoid thermal, flyback diode & shunt current-limit solver"),
     "bus-phy":     ("can_rs485_calc.py",      "CAN-FD & RS-485 termination, stub length, Unit-Load & failsafe bias auditor"),
     "adc-calc":    ("adc_sensor_calc.py",     "SAR ADC S&H <0.5 LSB acquisition settling & NTC thermistor divider solver"),
+    "serial-calc": ("uart_spi_timing_calc.py","UART baud-rate error & SPI MISO round-trip setup timing budget auditor"),
+    "led-calc":    ("led_driver_calc.py",     "LED string E24 limiter & WS2812B/RGB power + 3.3V->5V DIN threshold solver"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

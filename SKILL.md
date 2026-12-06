@@ -181,6 +181,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/motor_driver_calc.py](./scripts/motor_driver_calc.py) | H-bridge motor/solenoid hot conduction + PWM thermal `T_j`, inductive flyback diode `V_rrm` & current-sense `R_shunt` SMD package solver |
 | [scripts/can_rs485_calc.py](./scripts/can_rs485_calc.py) | ISO 11898-2 CAN-FD cable/stub/split-termination auditor & TIA/EIA-485 Unit-Load (`<= 32 UL`) + failsafe idle bias (`>= 200 mV`) solver |
 | [scripts/adc_sensor_calc.py](./scripts/adc_sensor_calc.py) | SAR ADC sample-and-hold `< 0.5 LSB` RC settling solver (`acq`) & NTC thermistor Beta divider sensitivity auditor (`ntc`) |
+| [scripts/uart_spi_timing_calc.py](./scripts/uart_spi_timing_calc.py) | UART BRG divider + clock ppm framing-error (`<= 2%`) & SPI MISO round-trip/isolator setup-margin timing auditor |
+| [scripts/led_driver_calc.py](./scripts/led_driver_calc.py) | LED series headroom + E24 resistor wattage solver (`string`) & WS2812B/SK6812 array current + 3.3V→5V DIN logic-threshold auditor (`rgb`) |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

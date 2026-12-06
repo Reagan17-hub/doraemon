@@ -2084,6 +2084,48 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zj. v5.2: uart_spi_timing_calc.py (UART baud error + SPI isolator round-trip) & led_driver_calc.py (string + WS2812B)
+    run_cmd(
+        "uart_spi_timing_calc.py uart PASS (72MHz fractional BRG @ 921600 bps < 2% error)",
+        [sys.executable, str(SCRIPTS_DIR / "uart_spi_timing_calc.py"), "uart", "--pclk-mhz", "72", "--baud", "921600", "--fractional"],
+        0,
+    )
+    run_cmd(
+        "uart_spi_timing_calc.py uart FAIL (16MHz integer 16x BRG @ 115200 bps = 3.55% garbled UART)",
+        [sys.executable, str(SCRIPTS_DIR / "uart_spi_timing_calc.py"), "uart", "--pclk-mhz", "16", "--baud", "115200", "--oversample", "16"],
+        1,
+    )
+    run_cmd(
+        "uart_spi_timing_calc.py spi PASS (20MHz SPI, 60mm trace, 12ns tCO + 5ns tSU < 25ns half-cycle)",
+        [sys.executable, str(SCRIPTS_DIR / "uart_spi_timing_calc.py"), "spi", "--sclk-mhz", "20", "--trace-mm", "60", "--tco-ns", "12", "--tsu-ns", "5"],
+        0,
+    )
+    run_cmd(
+        "uart_spi_timing_calc.py spi FAIL (20MHz SPI through 45ns digital isolator violates 25ns setup budget)",
+        [sys.executable, str(SCRIPTS_DIR / "uart_spi_timing_calc.py"), "spi", "--sclk-mhz", "20", "--trace-mm", "60", "--tco-ns", "12", "--tsu-ns", "5", "--iso-rt-ns", "45"],
+        1,
+    )
+    run_cmd(
+        "led_driver_calc.py string PASS (5V single 2.1V LED @ 10mA -> E24 300 Ohm 0402)",
+        [sys.executable, str(SCRIPTS_DIR / "led_driver_calc.py"), "string", "--vin", "5.0", "--vf", "2.1", "--count", "1", "--iled-ma", "10"],
+        0,
+    )
+    run_cmd(
+        "led_driver_calc.py string FAIL (3x 3.2V white LEDs on 5V rail -> negative headroom)",
+        [sys.executable, str(SCRIPTS_DIR / "led_driver_calc.py"), "string", "--vin", "5.0", "--vf", "3.2", "--count", "3", "--iled-ma", "15"],
+        1,
+    )
+    run_cmd(
+        "led_driver_calc.py rgb PASS (24x WS2812B @ 5V with 74AHCT level shifter & 2A PSU)",
+        [sys.executable, str(SCRIPTS_DIR / "led_driver_calc.py"), "rgb", "--count", "24", "--supply-v", "5.0", "--mcu-logic-v", "3.3", "--psu-max-a", "2.0", "--level-shifter"],
+        0,
+    )
+    run_cmd(
+        "led_driver_calc.py rgb FAIL (3.3V MCU directly driving 5V WS2812B DIN < 3.5V VIH_min)",
+        [sys.executable, str(SCRIPTS_DIR / "led_driver_calc.py"), "rgb", "--count", "16", "--supply-v", "5.0", "--mcu-logic-v", "3.3"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

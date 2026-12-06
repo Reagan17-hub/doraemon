@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v8.5.0] - 2026-12-06
+### Added
+- `scripts/pcb_mounting_hole_audit.py` (`eda_skill.py mount-hole`): Metric `M2`/`M2.5`/`M3`/`M4` PCB mounting-hole ISO drill fit, screw-head/standoff keepout diameter, and FR-4 edge-web strength auditor.
+- `scripts/adc_vref_noise_calc.py` (`eda_skill.py adc-noise`): ADC effective bits (`ENOB`), `LSB` resolution, `VREF`/front-end RMS noise degradation, and Nyquist anti-aliasing filter (`f_c < f_s / 2`) auditor.
+- **600+ Verified Self-Tests Milestone**: Reached **601 / 601 PASS** automated tests across **157 Python tools / 156 CLI subcommands / 40 EasyEDA Pro JS scripts** with `doctor --strict` 0 errors / 0 warnings.
+
 ## [v8.4.0] - 2026-12-06
 ### Added
 - `scripts/crystal_load_cap_tuning.py` (`eda_skill.py xtal-tune`): Lab bring-up crystal measured-PPM pullability (`TS ppm/pF`) & symmetric E12 `C1`/`C2` trim-capacitor solver.

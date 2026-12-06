@@ -80,6 +80,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1** | Multiplexed LED matrix & castellated module | `python "$S/eda_skill.py" mux-led --rows 4 --cols 8 --r-seg-ohm 100` & `stamp-hole --pitch-mm 2.0 --hole-mm 0.80 --pad-w-mm 1.40` |
 | **Phase 1** | BGA dog-bone fanout & PT100/PT1000 RTD calc | `python "$S/eda_skill.py" bga-esc --pitch-mm 0.80 --ball-pad-mm 0.40 --rows 12` & `rtd-calc --r0-ohm 100 --iexc-ma 1.0 --wires 4` |
 | **Phase 1** | Crystal PPM trim & PCB milling slot DFM | `python "$S/eda_skill.py" xtal-tune --measured-ppm 45 --cl-pf 12 --c-pin-pf 15` & `slot-dfm --kind pth --width-mm 0.65 --length-mm 1.80` |
+| **Phase 1** | Metric mounting-hole & ADC ENOB noise audit | `python "$S/eda_skill.py" mount-hole --screw M3 --drill-mm 3.2 --keepout-dia-mm 7.0 --edge-center-mm 4.0` & `adc-noise --bits 12 --vref-noise-uv 150` |
 | **Phase 5** | Offline Gerber layer viewer & SMT assembly map | `python "$S/eda_skill.py" gerber-view --gerber V1_Gerber.zip --out-html gerber_viewer.html` & `pcb-asm --pnp V1_PnP.csv --bom V1_BOM.csv --gerber V1_Gerber.zip --out-html assembly_map.html` |
 | **Phase 4** | Restore 4L stackup & uncut In1/In2 pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_4layer_finalize.js" --config-var __L4_CFG__ --config-json '{"in1Net":"GND","in2Net":"5V"}'` |
 | **Phase 4** | Stitch remaining power/GND islands safely | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_stitch_islands.js" --config-var __STITCH_CFG__ --config-json '{"nets":["GND","5V"]}'` |

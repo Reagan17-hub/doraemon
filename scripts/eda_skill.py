@@ -147,6 +147,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "rtd-calc":    ("thermocouple_rtd_calc.py","PT100/PT1000 RTD self-heating, 2/3/4-wire lead error & R_ref ADC auditor"),
     "xtal-tune":   ("crystal_load_cap_tuning.py","Crystal measured-PPM pullability & C1/C2 E12 trim capacitor solver"),
     "slot-dfm":    ("pcb_slot_milling_audit.py","PCB plated/non-plated milling slot width, corner radius & copper clearance DFM"),
+    "mount-hole":  ("pcb_mounting_hole_audit.py","Metric M2/M2.5/M3/M4 mounting-hole drill, screw-head keepout & edge-web auditor"),
+    "adc-noise":   ("adc_vref_noise_calc.py", "ADC ENOB, LSB size, VREF ripple noise floor & Nyquist anti-aliasing auditor"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

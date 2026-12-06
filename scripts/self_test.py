@@ -3077,6 +3077,48 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzq. v8.5: pcb_mounting_hole_audit.py & adc_vref_noise_calc.py (PASS/FAIL — crosses 600+ PASS milestone!)
+    run_cmd(
+        "pcb_mounting_hole_audit.py PASS (M3 3.2mm drill, 7.0mm keepout, 4.0mm edge center -> 2.4mm web)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_mounting_hole_audit.py"), "--screw", "M3", "--drill-mm", "3.2", "--keepout-dia-mm", "7.0", "--edge-center-mm", "4.0", "--board-thick-mm", "1.6"],
+        0,
+    )
+    run_cmd(
+        "pcb_mounting_hole_audit.py PASS (M2 2.2mm drill, 5.2mm keepout, 3.0mm edge center -> 1.9mm web)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_mounting_hole_audit.py"), "--screw", "M2", "--drill-mm", "2.2", "--keepout-dia-mm", "5.2", "--edge-center-mm", "3.0"],
+        0,
+    )
+    run_cmd(
+        "pcb_mounting_hole_audit.py FAIL (M3 with 2.9mm tight drill + 5.0mm keepout crushed by 6mm screw head)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_mounting_hole_audit.py"), "--screw", "M3", "--drill-mm", "2.9", "--keepout-dia-mm", "5.0", "--edge-center-mm", "4.0"],
+        1,
+    )
+    run_cmd(
+        "pcb_mounting_hole_audit.py FAIL (M3 hole 2.5mm from edge leaves 0.9mm web < 1.6mm -> corner fracture)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_mounting_hole_audit.py"), "--screw", "M3", "--drill-mm", "3.2", "--keepout-dia-mm", "7.0", "--edge-center-mm", "2.5", "--board-thick-mm", "1.6"],
+        1,
+    )
+    run_cmd(
+        "adc_vref_noise_calc.py PASS (12-bit 3.3V ADC, 150uV VREF + 100uV in -> 11.4 ENOB >= 10.5 & 10kHz < 50kHz Nyquist)",
+        [sys.executable, str(SCRIPTS_DIR / "adc_vref_noise_calc.py"), "--bits", "12", "--vref", "3.3", "--vref-noise-uv", "150", "--vin-noise-uv", "100", "--min-enob", "10.5", "--fs-khz", "100", "--fc-khz", "10"],
+        0,
+    )
+    run_cmd(
+        "adc_vref_noise_calc.py PASS (16-bit 2.5V ADC with quiet 20uV REF3025 -> 14.3 ENOB >= 13.5)",
+        [sys.executable, str(SCRIPTS_DIR / "adc_vref_noise_calc.py"), "--bits", "16", "--vref", "2.5", "--vref-noise-uv", "20", "--vin-noise-uv", "30", "--min-enob", "13.5"],
+        0,
+    )
+    run_cmd(
+        "adc_vref_noise_calc.py FAIL (5000uV noisy Buck rail on VREF collapses 12-bit ADC to ~7.5 ENOB)",
+        [sys.executable, str(SCRIPTS_DIR / "adc_vref_noise_calc.py"), "--bits", "12", "--vref", "3.3", "--vref-noise-uv", "5000", "--vin-noise-uv", "200", "--min-enob", "10.5"],
+        1,
+    )
+    run_cmd(
+        "adc_vref_noise_calc.py FAIL (60kHz RC cutoff >= 50kHz Nyquist at 100kHz sample rate -> aliasing)",
+        [sys.executable, str(SCRIPTS_DIR / "adc_vref_noise_calc.py"), "--bits", "12", "--vref", "3.3", "--vref-noise-uv", "100", "--min-enob", "10.5", "--fs-khz", "100", "--fc-khz", "60"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

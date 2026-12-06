@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v3.5.0] - 2026-12-06
+### Added
+- `scripts/bom_diff.py` (`eda_skill.py bom-diff`): BOM revision diff (`diff`: added/removed/qty-changed SKUs & designator-level substitutions -> `BOM_DIFF_REPORT.md`) and multi-board procurement consolidator (`merge`: deduplicates SKUs across boards with configurable SMT feeder attrition buffer).
+- `scripts/thermal_enclosure_calc.py` (`eda_skill.py thermal`): System-level enclosure steady-state temperature rise calculator (`enclosure`: plastic/aluminum, sealed/vented, JEITA 45 °C LiPo ceiling guard) and heatsink sizing solver (`heatsink`: computes max `R_th_sa` & flags impossible thermal budgets).
+- `scripts/eda/pcb_pre_fab_checklist.js`: Read-only final pre-Gerber `lceda-pro` manufacturing readiness gate auditing board outline closure, designator annotation/uniqueness, optical fiducials, silkscreen DFM, copper pours, ratlines, and PCB DRC violations.
+
 ## [v3.4.0] - 2026-12-06
 ### Added
 - `scripts/pcba_quote_est.py` (`eda_skill.py quote`): Turnkey JLCPCB-style PCBA batch cost & unit landed COGS estimator across `5 / 10 / 50 / 100 / 500` units (bare PCB, SMT setup/stencil/joints/extended feeders, volume BOM, shipping) with `PCBA_QUOTE_ESTIMATE.md` and stacked-bar `pcba_cost_curve.svg`.

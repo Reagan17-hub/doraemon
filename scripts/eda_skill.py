@@ -80,6 +80,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "reliability": ("reliability_audit.py",   "Component voltage/thermal derating & Telcordia FIT/MTBF reliability auditor"),
     "quote":       ("pcba_quote_est.py",      "Turnkey PCBA batch cost & unit landed COGS estimator (5-500 pcs + SVG)"),
     "rf-calc":     ("rf_hs_calc.py",          "RF antenna wavelength/keepout, HS timing/termination & Friis link-budget calc"),
+    "thermal":     ("thermal_enclosure_calc.py", "Enclosure steady-state thermal rise & heatsink R_th_sa sizing solver"),
+    "bom-diff":    ("bom_diff.py",            "BOM revision diff (V1->V2 ECO) & multi-board procurement merger with attrition"),
     "audit-project": ("project_audit.py",     "Unified pre-fab project completeness & 5-gate 0-100 maturity sign-off auditor"),
     "header":      ("gen_board_header.py",    "Generate firmware board_pins.h / board_pins.py"),
     "fw-smoke":    ("bringup_fw_gen.py",      "Generate MicroPython & Arduino bring-up smoke-test firmware"),

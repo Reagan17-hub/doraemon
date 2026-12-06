@@ -156,6 +156,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/bom_risk_audit.py](./scripts/bom_risk_audit.py) | Supply-chain stock-buffer, single-SKU cost dominance, BGA/LGA/0201 package-DFA & mixed THT surcharge auditor |
+| [scripts/bom_diff.py](./scripts/bom_diff.py) | Revision BOM diff (`V1->V2` ECO SKU/substitution report) & multi-board procurement CSV consolidator with SMT attrition |
 | [scripts/release_pack.py](./scripts/release_pack.py) | Packs and cryptographically verifies SHA-256 signed factory release ZIPs (`RELEASE_MANIFEST.json`) |
 | [scripts/gen_board_header.py](./scripts/gen_board_header.py) | Generates synced firmware `board_pins.h` / `board_pins.py` and verifies schematic netlist alignment |
 | [scripts/bringup_fw_gen.py](./scripts/bringup_fw_gen.py) | Generates ready-to-flash MicroPython (`bringup_smoke.py`) & Arduino C++ (`bringup_smoke.ino`) board bring-up self-tests |
@@ -197,6 +198,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/analog_calc.py](./scripts/analog_calc.py) | Everyday embedded analog calculator (`rc-filter`, `adc-sense` divider, current `shunt` + INA gain, NXP `i2c-pullup`) |
 | [scripts/dcdc_calc.py](./scripts/dcdc_calc.py) | Switching Buck & Boost DC-DC power-stage solver (E6 inductor `L`, `I_peak`/`I_sat`, MLCC DC-bias derated `C_out`, Schottky sizing) |
 | [scripts/rf_hs_calc.py](./scripts/rf_hs_calc.py) | RF antenna wavelength/keepout/EMI via pitch, high-speed trace timing/critical-length & Friis wireless link-budget calculator |
+| [scripts/thermal_enclosure_calc.py](./scripts/thermal_enclosure_calc.py) | System-level enclosure steady-state temperature rise (`plastic`/`aluminum`, sealed/vented) & heatsink `R_th_sa` sizing solver |
 | [scripts/impedance_calc.py](./scripts/impedance_calc.py) | JLCPCB 2L/4L controlled-impedance single-ended (50Ω RF) & differential (90Ω USB / 100Ω) microstrip calculator |
 | [scripts/self_test.py](./scripts/self_test.py) | Zero-dependency skill regression harness (offline by default; `--online` adds live JLC SMT tests) |
 | [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |
@@ -223,6 +225,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/pcb_4layer_finalize.js](./scripts/eda/pcb_4layer_finalize.js) | Idempotent 4-layer restore, `In1`/`In2` inset copper pours, inner-track hygiene, and ratline/DRC audit |
 | [scripts/eda/pcb_stitch_islands.js](./scripts/eda/pcb_stitch_islands.js) | Clearance-verified (`>= 23 mil` L1+L4) inner-plane stitching via placer for remaining power/GND islands |
 | [scripts/eda/audit_pcb_rules.js](./scripts/eda/audit_pcb_rules.js) | Read-only pre-export PCB copper layer, min via/trace, ratline & categorized DRC auditor |
+| [scripts/eda/pcb_pre_fab_checklist.js](./scripts/eda/pcb_pre_fab_checklist.js) | Read-only final pre-Gerber manufacturing gate (board outline, designator integrity, fiducials, silk DFM, pours, ratlines & DRC) |
 | [scripts/eda/export_fab_bundle.js](./scripts/eda/export_fab_bundle.js) | Ready-to-run `lceda-pro invoke` Gerber/BOM/PnP/PNG/DRC/OrderURL exporter (`ONLINE` & `half_offline`) |
 | [references/00-command-cheatsheet.md](./references/00-command-cheatsheet.md) | One-page phase-indexed CLI cheat sheet for Mode A, Mode B ECO, and skill self-test |
 | [references/05-circuit-patterns.md](./references/05-circuit-patterns.md) | Proven sub-circuit checklists (USB-C, LDO/Buck, LiPo, MCU/XTAL, I2C/SPI) & live-verified JLC golden parts |

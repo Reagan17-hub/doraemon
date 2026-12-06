@@ -1480,6 +1480,33 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9s. bom_diff.py (diff + merge with attrition) & thermal_enclosure_calc.py (enclosure/heatsink PASS & FAIL)
+    bom_v1 = tmp / "bom_v1.csv"
+    bom_v2 = tmp / "bom_v2.csv"
+    bom_v1.write_text("Designator,Comment,Footprint,LCSC,Quantity\nR1,10k,0402,C25744,1\nC1,100nF,0402,C307331,1\nU1,AMS1117-3.3,SOT-223,C6186,1\n", encoding="utf-8")
+    bom_v2.write_text("Designator,Comment,Footprint,LCSC,Quantity\nR1,4.7k,0402,C25900,1\nC1,100nF,0402,C307331,2\nU1,AMS1117-3.3,SOT-223,C6186,1\nD1,1N4148WS,SOD-323,C2128,1\n", encoding="utf-8")
+    bdiff_md = tmp / "BOM_DIFF_REPORT.md"
+    run_cmd(
+        "bom_diff.py diff PASS (detects added D1, qty-changed C1 & R1 substitution)",
+        [sys.executable, str(SCRIPTS_DIR / "bom_diff.py"), "diff", "--before", str(bom_v1), "--after", str(bom_v2), "--out-md", str(bdiff_md)],
+        0,
+    )
+    bdiff_txt = bdiff_md.read_text(encoding="utf-8")
+    assert "Designator Part Substitutions" in bdiff_txt and "R1" in bdiff_txt and "C2128" in bdiff_txt
+
+    merged_csv = tmp / "merged_order.csv"
+    run_cmd(
+        "bom_diff.py merge PASS (consolidates 2 BOMs x 10 sets with SMT attrition)",
+        [sys.executable, str(SCRIPTS_DIR / "bom_diff.py"), "merge", "--boms", str(bom_v1), str(bom_v2), "--boards", "10", "--out", str(merged_csv)],
+        0,
+    )
+    assert merged_csv.exists() and "Attrition_Spare" in merged_csv.read_text(encoding="utf-8")
+
+    run_cmd("thermal_enclosure_calc.py enclosure PASS (0.8W in 76x56x18mm plastic)", [sys.executable, str(SCRIPTS_DIR / "thermal_enclosure_calc.py"), "enclosure", "--power-w", "0.8", "--w-mm", "76", "--d-mm", "56", "--h-mm", "18"], 0)
+    run_cmd("thermal_enclosure_calc.py enclosure FAIL (8W trapped in tiny sealed plastic box)", [sys.executable, str(SCRIPTS_DIR / "thermal_enclosure_calc.py"), "enclosure", "--power-w", "8.0", "--w-mm", "50", "--d-mm", "40", "--h-mm", "15"], 1)
+    run_cmd("thermal_enclosure_calc.py heatsink PASS (4W @ 40C, R_jc=3.0 -> R_sa_max=14 C/W)", [sys.executable, str(SCRIPTS_DIR / "thermal_enclosure_calc.py"), "heatsink", "--power-w", "4.0", "--t-amb", "40", "--r-jc", "3.0"], 0)
+    run_cmd("thermal_enclosure_calc.py heatsink FAIL (30W through R_jc=3.0 -> impossible R_sa < 0)", [sys.executable, str(SCRIPTS_DIR / "thermal_enclosure_calc.py"), "heatsink", "--power-w", "30.0", "--t-amb", "40", "--r-jc", "3.0"], 1)
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

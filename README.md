@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (64 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (66 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -95,10 +95,12 @@ eda-concept-to-fab/
 │   ├── analog_calc.py                   # RC filter, ADC divider, current shunt & NXP I2C pull-up solver
 │   ├── dcdc_calc.py                     # Switching Buck & Boost DC-DC inductor, Isat & MLCC power-stage solver
 │   ├── rf_hs_calc.py                    # RF antenna keepout/pitch, high-speed timing & Friis link-budget solver
+│   ├── thermal_enclosure_calc.py        # System enclosure steady-state temperature rise & heatsink R_th_sa solver
 │   ├── impedance_calc.py                # JLCPCB 2L/4L 50R RF & 90R USB differential impedance calculator
 │   ├── jlc_stock_check.py               # Concurrent JLC SMT stock/price/search & BOM delta
 │   ├── bom_optimizer.py                 # 1–100 pcs cost curve, feeder-fee & substitute advisor
 │   ├── bom_risk_audit.py                # Supply-chain concentration, package-DFA & THT-cost auditor
+│   ├── bom_diff.py                      # BOM revision diff (V1->V2 ECO) & multi-board procurement merger with attrition
 │   ├── netlist_audit.py                 # Protel 2.0 netlist auditor & ECO diff guard
 │   ├── erc_topology_audit.py            # Real netlist circuit-topology ERC auditor
 │   ├── dft_bringup_audit.py             # DFT flashability auditor & bringup_checklist generator
@@ -155,6 +157,7 @@ eda-concept-to-fab/
 │       ├── pcb_4layer_finalize.js
 │       ├── pcb_stitch_islands.js
 │       ├── audit_pcb_rules.js
+│       ├── pcb_pre_fab_checklist.js
 │       └── export_fab_bundle.js
 ├── resources/
 │   ├── design_spec.template.json
@@ -172,7 +175,8 @@ eda-concept-to-fab/
 
 ```bash
 # Single command compiles Concept -> design_spec.json, audited multi-page sch_plans/*.json + SVGs,
-# sch_review_pack.md, pre_eda_bom.csv, collision-free pcb_placement_plan.json + SVG, and board_pins.h/.py:
+# sch_review_pack.md, pre_eda_bom.csv, pcb_placement_plan.json + SVG, board_mech.dxf, enclosure.scad,
+# ibom.html, hardware_portal.html, POWER_TREE/EMC/RELIABILITY/HARNESS/QUOTE/TESTPLAN & 100/100 A+ certificate:
 python scripts/eda_skill.py pipeline \
   --concept "做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内" \
   --out-dir ./epaper-desk-widget
@@ -193,7 +197,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 65 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 67 Python tools use Python 3.10+ stdlib only (plus 26 ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

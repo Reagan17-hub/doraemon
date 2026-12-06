@@ -952,7 +952,7 @@ def run_offline_suite(tmp: Path) -> None:
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
-        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html",
+        "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md",
         "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md",
         "hardware_portal.html", "PIPELINE_SUMMARY.md",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
@@ -1838,6 +1838,42 @@ def run_offline_suite(tmp: Path) -> None:
     run_cmd("opamp_filter_calc.py inv PASS (Av=-4.7, Rin=10k)", [sys.executable, str(SCRIPTS_DIR / "opamp_filter_calc.py"), "inv", "--gain", "4.7", "--rin-k", "10"], 0)
     run_cmd("opamp_filter_calc.py zener-clamp PASS (24V -> 5.1V @ 10mA)", [sys.executable, str(SCRIPTS_DIR / "opamp_filter_calc.py"), "zener-clamp", "--vin-max", "24", "--vclamp", "5.1", "--iload-ma", "10"], 0)
     run_cmd("opamp_filter_calc.py zener-clamp FAIL (Vin <= Vclamp)", [sys.executable, str(SCRIPTS_DIR / "opamp_filter_calc.py"), "zener-clamp", "--vin-max", "3.3", "--vclamp", "5.1"], 1)
+
+    # 9zc. v4.5: jlc_order_prep.py (BOM/CPL sanitize PASS + mismatch/C99 FAIL) & spec_compare.py (ESP32-S3 vs STM32 showcases)
+    raw_bom = tmp / "raw_jlc_bom.csv"
+    raw_cpl = tmp / "raw_jlc_cpl.csv"
+    raw_bom.write_text("Comment,Designator,Footprint,LCSC Part #\n10k,R1,0402,C25744\nAMS1117-3.3,U1,SOT-223,C6186\n", encoding="utf-8")
+    raw_cpl.write_text("Designator,Mid X,Mid Y,Layer,Rotation\nR1,10.5,20.25,TopLayer,-90\nU1,30.0,15.0,BottomLayer,360\n", encoding="utf-8")
+    jlc_ready_dir = tmp / "jlc_ready"
+    run_cmd(
+        "jlc_order_prep.py PASS (sanitizes TopLayer/BottomLayer, -90->270, 360->0 & checklist)",
+        [sys.executable, str(SCRIPTS_DIR / "jlc_order_prep.py"), "--bom", str(raw_bom), "--cpl", str(raw_cpl), "--out-dir", str(jlc_ready_dir)],
+        0,
+    )
+    cpl_txt = (jlc_ready_dir / "JLC_CPL_READY.csv").read_text(encoding="utf-8")
+    assert "Top,270" in cpl_txt and "Bottom,0" in cpl_txt and (jlc_ready_dir / "JLC_UPLOAD_CHECKLIST.md").exists()
+
+    bad_cpl = tmp / "bad_jlc_cpl.csv"
+    bad_cpl.write_text("Designator,Mid X,Mid Y,Layer,Rotation\nR1,10,20,Top,0\nU99,5,5,Top,0\n", encoding="utf-8")
+    run_cmd(
+        "jlc_order_prep.py FAIL (CPL part U99 missing from BOM)",
+        [sys.executable, str(SCRIPTS_DIR / "jlc_order_prep.py"), "--bom", str(raw_bom), "--cpl", str(bad_cpl), "--out-dir", str(tmp / "jlc_bad")],
+        1,
+    )
+
+    cmp_md = tmp / "SPEC_COMPARE.md"
+    run_cmd(
+        "spec_compare.py PASS (side-by-side ESP32-S3 E-Paper vs STM32 CAN Motor Controller)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "spec_compare.py"),
+            "--dir-a", str(SKILL_DIR / "examples" / "esp32-s3-epaper"),
+            "--dir-b", str(SKILL_DIR / "examples" / "stm32-can-motor-ctrl"),
+            "--out-md", str(cmp_md),
+        ],
+        0,
+    )
+    cmp_txt = cmp_md.read_text(encoding="utf-8")
+    assert "ESP32-S3" in cmp_txt and "STM32" in cmp_txt and "Turnkey COGS (50 pcs)" in cmp_txt
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

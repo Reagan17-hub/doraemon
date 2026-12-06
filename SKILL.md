@@ -145,6 +145,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/render_dashboard.py](./scripts/render_dashboard.py) | Renders single-file interactive HTML5 review dashboard with Top/Bottom SVG PCB component placement map |
 | [scripts/project_portal.py](./scripts/project_portal.py) | Compiles a single-file zero-CDN Interactive Hardware Engineering Portal (`hardware_portal.html`) uniting specs, SVGs, BOM, firmware & reports |
 | [scripts/spec_budget_audit.py](./scripts/spec_budget_audit.py) | Power tree, LDO thermal `T_j`, crystal `C_L`, 5V-tolerance, area/density, and ECO key-metric delta verifier |
+| [scripts/spec_compare.py](./scripts/spec_compare.py) | Side-by-side hardware architecture & revision trade-off comparator (`SPEC_COMPARE.md`: area, power, Tj, 5–500pcs COGS, MTBF) |
 | [scripts/pinmux_audit.py](./scripts/pinmux_audit.py) | MCU pin-mux duplicate-pin conflict, 5V-tolerance, bus completeness & Markdown pinout generator |
 | [scripts/bus_addr_audit.py](./scripts/bus_addr_audit.py) | Audits I2C 7-bit address collisions (32-chip DB with ADDR-strap remedies), SPI CS allocation & firmware `BUS_ADDRESS_MAP.md` |
 | [scripts/sch_layout_planner.py](./scripts/sch_layout_planner.py) | Generates non-overlapping A4/A3 multi-page schematic functional-block floorplans from `design_spec.json` |
@@ -166,6 +167,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/bom_risk_audit.py](./scripts/bom_risk_audit.py) | Supply-chain stock-buffer, single-SKU cost dominance, BGA/LGA/0201 package-DFA & mixed THT surcharge auditor |
 | [scripts/bom_diff.py](./scripts/bom_diff.py) | Revision BOM diff (`V1->V2` ECO SKU/substitution report) & multi-board procurement CSV consolidator with SMT attrition |
+| [scripts/jlc_order_prep.py](./scripts/jlc_order_prep.py) | JLCPCB SMT BOM/CPL preflight sanitizer (`Top`/`Bottom`, `[0,360)` rotations, `mm` units, BOM↔CPL cross-check & polarity checklist) |
 | [scripts/release_pack.py](./scripts/release_pack.py) | Packs and cryptographically verifies SHA-256 signed factory release ZIPs (`RELEASE_MANIFEST.json`) |
 | [scripts/hw_release_notes.py](./scripts/hw_release_notes.py) | Generates executive `HW_RELEASE_NOTES.md` & factory PCBA order cover letter with optional ECO BOM diff |
 | [scripts/gen_board_header.py](./scripts/gen_board_header.py) | Generates synced firmware `board_pins.h` / `board_pins.py` and verifies schematic netlist alignment |

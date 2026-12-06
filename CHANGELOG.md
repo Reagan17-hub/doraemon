@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v4.5.0] - 2026-12-06
+### Added
+- `scripts/jlc_order_prep.py` (`eda_skill.py jlc-prep`): JLCPCB SMT BOM/CPL preflight sanitizer normalizing column headers, `Top`/`Bottom` layer labels, `mm` coordinates, `[0, 360)` rotations (with optional `--fix-rotations` offsets), BOM↔CPL designator cross-checking, and generating `JLC_BOM_READY.csv`, `JLC_CPL_READY.csv`, and `JLC_UPLOAD_CHECKLIST.md`.
+- `scripts/spec_compare.py` (`eda_skill.py compare`): Side-by-side hardware architecture & revision trade-off comparator contrasting board area/stackup, MCU/pins, cascaded peak current, worst `T_j`, 5/50/500-pcs turnkey COGS, MTBF, and functional block diffs (`SPEC_COMPARE.md`).
+- Wired `bus_addr_audit.py` into `concept_pipeline.py` (Stage `8o` -> `BUS_ADDRESS_MAP.md`).
+
 ## [v4.4.0] - 2026-12-06
 ### Added
 - `scripts/bus_addr_audit.py` (`eda_skill.py bus-audit`): I2C 7-bit address-collision auditor (32-chip database distinguishing hard fixed-address conflicts requiring `TCA9548A` from ADDR-pin strappable conflicts like `DS3231`+`MPU6050`), SPI CS verifier, and firmware-ready `BUS_ADDRESS_MAP.md` generator.

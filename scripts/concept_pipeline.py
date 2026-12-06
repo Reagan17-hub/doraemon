@@ -300,6 +300,12 @@ def main() -> int:
         [sys.executable, str(SCRIPTS_DIR / "calc_workbench.py"), "--out", str(calc_html)],
     ):
         return 1
+    bus_map_md = out_dir / "BUS_ADDRESS_MAP.md"
+    if not record(
+        "8o. I2C 7-Bit Address & SPI Bus Allocation Audit",
+        [sys.executable, str(SCRIPTS_DIR / "bus_addr_audit.py"), "--spec", str(spec_path), "--out-md", str(bus_map_md)],
+    ):
+        return 1
 
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -412,6 +418,7 @@ def main() -> int:
             "quoteSvg": str(quote_svg),
             "complianceMd": str(comp_md),
             "calculatorsHtml": str(calc_html),
+            "busAddressMapMd": str(bus_map_md),
             "auditCertificateMd": str(audit_cert_md),
             "releaseNotesMd": str(rel_notes_md),
             "platformioIni": str(pio_ini),

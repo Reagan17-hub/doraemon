@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v7.1.0] - 2026-12-06
+### Added
+- `scripts/pcb_stiffness_calc.py` (`eda_skill.py mech-flex`): FR-4 PCB beam deflection, unsupported standoff span, and outer-fiber microstrain (`<= 500 uE`) MLCC flex-crack risk auditor.
+- `scripts/crystal_rtc_drift_calc.py` (`eda_skill.py rtc-drift`): 32.768 kHz tuning-fork crystal parabolic temperature drift (`-0.035 ppm/°C²`), `C_L` mismatch, and seconds/month calendar clock-error solver (**129 Python tools / 128 CLI subcommands / 38 JS scripts**).
+
 ## [v7.0.0] - 2026-12-06
 ### Added
 - `scripts/pcb_stackup_planner.py` (`eda_skill.py stackup`): JLCPCB 2L/4L/6L stackup preset planner (`JLC02161H`, `JLC04161H-7628`, `JLC04161H-3313`, `JLC06161H-3313`) emitting 50Ω/90Ω impedance reference widths, `PCB_STACKUP_SPEC.md`, and a vector cross-section diagram `pcb_stackup.svg` (wired into `concept_pipeline.py` Stage `8u`).

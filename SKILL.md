@@ -211,6 +211,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/dac_pwm_filter_calc.py](./scripts/dac_pwm_filter_calc.py) | MCU PWM-to-Analog DAC 1st/2nd-order RC low-pass ripple (`mVpp` / `LSB`) & 1% step settling-time solver |
 | [scripts/pcb_stackup_planner.py](./scripts/pcb_stackup_planner.py) | JLCPCB 2L/4L/6L stackup preset planner (`JLC04161H-7628`/`3313`), 50Ω/90Ω widths, `PCB_STACKUP_SPEC.md` & `pcb_stackup.svg` |
 | [scripts/connector_derating_calc.py](./scripts/connector_derating_calc.py) | Connector multi-pin thermal derating (`JST-PH`/`XH`, `USB-C`, `KF301`, `XT30`/`XT60`) & wire-gauge AWG solver |
+| [scripts/pcb_stiffness_calc.py](./scripts/pcb_stiffness_calc.py) | FR-4 PCB flex deflection, unsupported standoff span & MLCC ceramic flex-crack microstrain (`<= 500 uE`) auditor |
+| [scripts/crystal_rtc_drift_calc.py](./scripts/crystal_rtc_drift_calc.py) | 32.768 kHz tuning-fork crystal parabolic temperature drift (`-0.035 ppm/°C²`), `C_L` mismatch & sec/month RTC clock-error solver |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

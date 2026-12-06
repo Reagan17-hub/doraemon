@@ -119,6 +119,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "pwm-dac":     ("dac_pwm_filter_calc.py", "MCU PWM-to-Analog DAC 1st/2nd-order RC ripple (<1 LSB) & settling solver"),
     "stackup":     ("pcb_stackup_planner.py", "JLCPCB 2L/4L/6L PCB stackup planner, impedance widths & cross-section SVG"),
     "conn-calc":   ("connector_derating_calc.py","Connector multi-pin thermal derating & wire-gauge AWG harness solver"),
+    "mech-flex":   ("pcb_stiffness_calc.py",  "PCB flex deflection, standoff span & MLCC microstrain (<=500uE) auditor"),
+    "rtc-drift":   ("crystal_rtc_drift_calc.py","32.768 kHz RTC parabolic temperature drift & sec/month clock-error solver"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

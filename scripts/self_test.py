@@ -2649,6 +2649,28 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzc. v7.1: pcb_stiffness_calc.py & crystal_rtc_drift_calc.py (PASS/FAIL)
+    run_cmd(
+        "pcb_stiffness_calc.py PASS (40mm span, 40mm wide, 1.6mm FR-4 @ 10N < 500 uE MLCC limit)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_stiffness_calc.py"), "--span-mm", "40", "--width-mm", "40", "--thick-mm", "1.6", "--force-n", "10"],
+        0,
+    )
+    run_cmd(
+        "pcb_stiffness_calc.py FAIL (120mm thin 0.8mm PCB @ 20N exceeds 500 uE MLCC flex-crack limit)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_stiffness_calc.py"), "--span-mm", "120", "--width-mm", "30", "--thick-mm", "0.8", "--force-n", "20"],
+        1,
+    )
+    run_cmd(
+        "crystal_rtc_drift_calc.py PASS (32.768kHz @ 25C +/-20ppm stays within 90 sec/month)",
+        [sys.executable, str(SCRIPTS_DIR / "crystal_rtc_drift_calc.py"), "--temp-c", "25", "--initial-ppm", "20", "--max-sec-per-month", "90"],
+        0,
+    )
+    run_cmd(
+        "crystal_rtc_drift_calc.py FAIL (32.768kHz @ -10C drifts > 150 sec/month -> DS3231 TCXO required)",
+        [sys.executable, str(SCRIPTS_DIR / "crystal_rtc_drift_calc.py"), "--temp-c", "-10", "--initial-ppm", "20", "--max-sec-per-month", "60"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

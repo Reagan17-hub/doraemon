@@ -14,6 +14,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1** | JLCPCB 4L 50Ω RF & 90Ω USB impedance calc | `python "$S/eda_skill.py" imp presets` / `imp diff --zdiff 90 --gap-mm 0.15 --stackup JLC3313` |
 | **Phase 2** | Verify power, thermal, crystal & pin-mux | `python "$S/spec_budget_audit.py" --spec design_spec.json` & `python "$S/pinmux_audit.py" --spec design_spec.json --markdown` |
 | **Phase 2** | Power-rail DAG, thermal cascade & EMC/ESD audit | `python "$S/eda_skill.py" power-tree --spec design_spec.json --out-svg power_tree.svg` & `emc-audit audit --spec design_spec.json` |
+| **Phase 2** | Component derating & FIT/MTBF reliability audit | `python "$S/eda_skill.py" reliability --spec design_spec.json --bom pre_eda_bom.csv --out-md RELIABILITY_REPORT.md` |
 | **Phase 2** | Live JLC SMT stock, price & search | `python "$S/jlc_stock_check.py" --bom BOM.csv --boards 5 --strict-stock` / `--search "10k 0402" --basic-only` |
 | **Phase 2** | Batch cost curve, feeder-fee & supply-risk audit | `python "$S/bom_optimizer.py" --bom BOM.csv --boards 5 --find-alternatives` & `eda_skill.py bom-risk --bom BOM.csv --boards 50` |
 | **Phase 2** | Pre-placement symbol pinout & 10-grid parity | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/inspect_parts_geometry.js" --config-var __LCSC_IDS__ --config-json '["C3001172","C165948"]' --save-value parts_geom.json` |
@@ -50,6 +51,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 5** | **13-Gate Fab Audit + SMT + Dashboard + BringUp** | `python "$S/run_gate.py" --mode fab --spec design_spec.json --lock design_lock.json --snapshot pcb_snapshot.json --net outputs/V1_NET.net --gerber outputs/V1_Gerber.zip --bom outputs/V1_BOM.csv --pnp outputs/V1_PickAndPlace.csv --images outputs/V1_*.png --emit-jlc-dir jlc_smt --write-report outputs/fab_report.md --write-html outputs/dashboard.html --write-bringup outputs/bringup.md` |
 | **Phase 5** | Generate bring-up smoke-test firmware (Py/INO) | `python "$S/eda_skill.py" fw-smoke --spec design_spec.json --out-py bringup_smoke.py --out-ino bringup_smoke.ino` |
 | **Phase 5** | Generate lab bench bring-up & factory QC plan | `python "$S/eda_skill.py" testplan --spec design_spec.json --out-md BRINGUP_TEST_PLAN.md --out-csv bench_test_log.csv` |
+| **Phase 5** | Connector pinout & wire-harness SVG/MD spec | `python "$S/eda_skill.py" harness --spec design_spec.json --plans sch_plans/*.json --out-md HARNESS_SPEC.md --out-svg harness_pinout.svg` |
 | **Phase 5** | Build unified single-file Hardware Portal | `python "$S/eda_skill.py" portal --project-dir ./my_board --out ./my_board/hardware_portal.html` |
 | **Phase 5** | Pack & verify SHA-256 factory release | `python "$S/release_pack.py" pack --name <slug> --rev 1.0.0 --out release.zip --files ... --dirs jlc_smt` & `release_pack.py verify --archive release.zip` |
 | **ECO E2–E5** | **One-Shot Mode B ECO Plan & Verify** | `python "$S/eda_skill.py" eco-run plan --before-plan P1_v1.json --after-plan P1_v2.json --before-net V1.net --lock design_lock.json --out-dir eco_plan/` & `eco-run verify ...` |

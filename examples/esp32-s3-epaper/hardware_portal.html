@@ -18,6 +18,12 @@ section.tab.active{display:block}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}
 .card{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:16px;margin-bottom:16px}
 .card h3{margin:0 0 10px;font-size:15px;color:#93c5fd}
+.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.card-head h3{margin:0}
+.copy-btn{background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px;font-weight:600}
+.copy-btn:hover{border-color:#38bdf8;background:#0f172a}
+.nav-link{background:#065f46;color:#ecfdf5;border:1px solid #10b981;border-radius:6px;padding:7px 14px;text-decoration:none;font-size:13px;font-weight:600;margin-left:auto}
+.nav-link:hover{background:#047857}
 .svg-wrap svg{width:100%;height:auto;max-height:520px;border-radius:6px;border:1px solid #334155}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:7px 10px;border-bottom:1px solid #1e293b;text-align:left}
@@ -34,17 +40,19 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
   <div class="kpis">
     <div class="kpi"><b>70.0 × 50.0 mm</b>4-Layer PCB</div>
     <div class="kpi"><b>21</b>BOM SKUs</div>
-    <div class="kpi"><b>3</b>SVG Blueprints</div>
-    <div class="kpi"><b>4</b>Firmware Files</div>
-    <div class="kpi"><b>7</b>Reports</div>
+    <div class="kpi"><b>4</b>SVG Blueprints</div>
+    <div class="kpi"><b>6</b>Firmware Files</div>
+    <div class="kpi"><b>9</b>Reports</div>
   </div>
 </header>
 <nav>
   <button class="active" onclick="showTab('overview',this)">Overview &amp; Pin-Mux</button>
-  <button onclick="showTab('blueprints',this)">Visual Blueprints (3)</button>
+  <button onclick="showTab('blueprints',this)">Visual Blueprints (4)</button>
   <button onclick="showTab('bom',this)">BOM (21)</button>
-  <button onclick="showTab('firmware',this)">Firmware &amp; Bring-Up (4)</button>
-  <button onclick="showTab('reports',this)">Engineering Reports (7)</button>
+  <button onclick="showTab('firmware',this)">Firmware &amp; 3D CAD (6)</button>
+  <button onclick="showTab('reports',this)">Engineering Reports (9)</button>
+  <a class="nav-link" href="ibom.html" target="_blank">Open Interactive iBOM &#8599;</a>
+  <button onclick="window.print()">Print / PDF</button>
 </nav>
 <section id="tab-overview" class="tab active">
   <div class="grid2">
@@ -59,7 +67,107 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
   </div>
 </section>
 <section id="tab-blueprints" class="tab">
-  <div class="card"><h3>panel_preview.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 634.8 610.0"><rect x="0" y="0" width="634.8" height="610.0" fill="#0f172a"/><rect x="45.0" y="45.0" width="544.8" height="520.0" fill="#1e293b" stroke="#94a3b8" stroke-width="2" rx="4"/><text x="45.0" y="31.0" font-family="sans-serif" font-size="15" font-weight="bold" fill="#f8fafc">JLCPCB VCUT Panel: 3x4 = 12 boards (220.0x210.0 mm, 90.9% util)</text><rect x="57.4" y="428.8" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="144.0" y="494.7" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B1</text><rect x="230.7" y="428.8" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="317.4" y="494.7" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B2</text><rect x="404.0" y="428.8" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="490.7" y="494.7" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B3</text><rect x="57.4" y="305.0" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="144.0" y="370.9" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B4</text><rect x="230.7" y="305.0" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="317.4" y="370.9" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B5</text><rect x="404.0" y="305.0" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="490.7" y="370.9" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B6</text><rect x="57.4" y="181.2" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="144.0" y="247.1" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B7</text><rect x="230.7" y="181.2" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="317.4" y="247.1" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B8</text><rect x="404.0" y="181.2" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="490.7" y="247.1" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B9</text><rect x="57.4" y="57.4" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="144.0" y="123.3" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B10</text><rect x="230.7" y="57.4" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="317.4" y="123.3" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B11</text><rect x="404.0" y="57.4" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="490.7" y="123.3" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B12</text><circle cx="51.2" cy="558.8" r="2.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.5"/><circle cx="583.6" cy="558.8" r="2.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.5"/><circle cx="51.2" cy="51.2" r="2.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.5"/><circle cx="583.6" cy="51.2" r="2.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.5"/><circle cx="64.8" cy="558.8" r="2.0" fill="#f59e0b" stroke="#fef08a" stroke-width="1"/><circle cx="570.0" cy="558.8" r="2.0" fill="#f59e0b" stroke="#fef08a" stroke-width="1"/><circle cx="72.2" cy="51.2" r="2.0" fill="#f59e0b" stroke="#fef08a" stroke-width="1"/></svg>
+  <div class="card"><h3>harness_pinout.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 748 480" width="748" height="480" style="background:#0f172a;font-family:Segoe UI,Arial,sans-serif;border-radius:10px">
+<text x="24" y="30" fill="#f8fafc" font-size="16" font-weight="700">Connector Pinout &amp; Wire-Harness Reference — ESP32-S3 E-Paper Desk Widget</text>
+<text x="24" y="49" fill="#94a3b8" font-size="11">Total Connectors/Headers: 4 | Color-coded standard harness convention (Red=PWR, Black=GND, Blue=SDA/DM, Yellow=SCL/DP)</text>
+<rect x="24" y="66" width="340" height="160" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+<text x="38" y="90" fill="#38bdf8" font-size="13" font-weight="700">HDR_DBG</text>
+<text x="112" y="90" fill="#e2e8f0" font-size="11.5">DBG Interface Header (from design_</text>
+<line x1="34" y1="100" x2="354" y2="100" stroke="#334155" stroke-width="1" />
+<rect x="38" y="107" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="119" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">1</text>
+<circle cx="94" cy="115" r="5.5" fill="#f97316" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="119" fill="#f1f5f9" font-size="11">3V3</text>
+<text x="350" y="119" text-anchor="end" fill="#94a3b8" font-size="10">Orange</text>
+<rect x="38" y="131" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="143" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">2</text>
+<circle cx="94" cy="139" r="5.5" fill="#10b981" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="143" fill="#f1f5f9" font-size="11">UART_TX (TXD0)</text>
+<text x="350" y="143" text-anchor="end" fill="#94a3b8" font-size="10">Green</text>
+<rect x="38" y="155" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="167" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">3</text>
+<circle cx="94" cy="163" r="5.5" fill="#a855f7" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="167" fill="#f1f5f9" font-size="11">UART_RX (RXD0)</text>
+<text x="350" y="167" text-anchor="end" fill="#94a3b8" font-size="10">Purple</text>
+<rect x="38" y="179" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="191" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">4</text>
+<circle cx="94" cy="187" r="5.5" fill="#1e293b" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="191" fill="#f1f5f9" font-size="11">GND</text>
+<text x="350" y="191" text-anchor="end" fill="#94a3b8" font-size="10">Black</text>
+<rect x="384" y="66" width="340" height="160" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+<text x="398" y="90" fill="#38bdf8" font-size="13" font-weight="700">HDR_I2C1</text>
+<text x="472" y="90" fill="#e2e8f0" font-size="11.5">I2C1 Interface Header (from design</text>
+<line x1="394" y1="100" x2="714" y2="100" stroke="#334155" stroke-width="1" />
+<rect x="398" y="107" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="119" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">1</text>
+<circle cx="454" cy="115" r="5.5" fill="#f97316" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="119" fill="#f1f5f9" font-size="11">3V3</text>
+<text x="710" y="119" text-anchor="end" fill="#94a3b8" font-size="10">Orange</text>
+<rect x="398" y="131" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="143" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">2</text>
+<circle cx="454" cy="139" r="5.5" fill="#3b82f6" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="143" fill="#f1f5f9" font-size="11">I2C1_SDA (GPIO8)</text>
+<text x="710" y="143" text-anchor="end" fill="#94a3b8" font-size="10">Blue</text>
+<rect x="398" y="155" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="167" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">3</text>
+<circle cx="454" cy="163" r="5.5" fill="#eab308" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="167" fill="#f1f5f9" font-size="11">I2C1_SCL (GPIO9)</text>
+<text x="710" y="167" text-anchor="end" fill="#94a3b8" font-size="10">Yellow</text>
+<rect x="398" y="179" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="191" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">4</text>
+<circle cx="454" cy="187" r="5.5" fill="#1e293b" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="191" fill="#f1f5f9" font-size="11">GND</text>
+<text x="710" y="191" text-anchor="end" fill="#94a3b8" font-size="10">Black</text>
+<rect x="24" y="246" width="340" height="208" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+<text x="38" y="270" fill="#38bdf8" font-size="13" font-weight="700">HDR_SPI1</text>
+<text x="112" y="270" fill="#e2e8f0" font-size="11.5">SPI1 Interface Header (from design</text>
+<line x1="34" y1="280" x2="354" y2="280" stroke="#334155" stroke-width="1" />
+<rect x="38" y="287" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="299" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">1</text>
+<circle cx="94" cy="295" r="5.5" fill="#f97316" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="299" fill="#f1f5f9" font-size="11">3V3</text>
+<text x="350" y="299" text-anchor="end" fill="#94a3b8" font-size="10">Orange</text>
+<rect x="38" y="311" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="323" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">2</text>
+<circle cx="94" cy="319" r="5.5" fill="#a855f7" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="323" fill="#f1f5f9" font-size="11">SPI1_CS (GPIO10)</text>
+<text x="350" y="323" text-anchor="end" fill="#94a3b8" font-size="10">Purple</text>
+<rect x="38" y="335" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="347" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">3</text>
+<circle cx="94" cy="343" r="5.5" fill="#eab308" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="347" fill="#f1f5f9" font-size="11">SPI1_SCK (GPIO12)</text>
+<text x="350" y="347" text-anchor="end" fill="#94a3b8" font-size="10">Yellow</text>
+<rect x="38" y="359" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="371" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">4</text>
+<circle cx="94" cy="367" r="5.5" fill="#3b82f6" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="371" fill="#f1f5f9" font-size="11">SPI1_MOSI (GPIO11)</text>
+<text x="350" y="371" text-anchor="end" fill="#94a3b8" font-size="10">Blue</text>
+<rect x="38" y="383" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="395" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">5</text>
+<circle cx="94" cy="391" r="5.5" fill="#10b981" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="395" fill="#f1f5f9" font-size="11">SPI1_MISO (GPIO13)</text>
+<text x="350" y="395" text-anchor="end" fill="#94a3b8" font-size="10">Green</text>
+<rect x="38" y="407" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="419" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">6</text>
+<circle cx="94" cy="415" r="5.5" fill="#1e293b" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="419" fill="#f1f5f9" font-size="11">GND</text>
+<text x="350" y="419" text-anchor="end" fill="#94a3b8" font-size="10">Black</text>
+<rect x="384" y="246" width="340" height="126" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+<text x="398" y="270" fill="#38bdf8" font-size="13" font-weight="700">J_BAT</text>
+<text x="472" y="270" fill="#e2e8f0" font-size="11.5">1S LiPo Battery JST-PH 2.0mm (2-Pi</text>
+<line x1="394" y1="280" x2="714" y2="280" stroke="#334155" stroke-width="1" />
+<rect x="398" y="287" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="299" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">1</text>
+<circle cx="454" cy="295" r="5.5" fill="#ef4444" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="299" fill="#f1f5f9" font-size="11">VBAT (+3.0..4.2V)</text>
+<text x="710" y="299" text-anchor="end" fill="#94a3b8" font-size="10">Red</text>
+<rect x="398" y="311" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="323" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">2</text>
+<circle cx="454" cy="319" r="5.5" fill="#1e293b" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="323" fill="#f1f5f9" font-size="11">GND (-)</text>
+<text x="710" y="323" text-anchor="end" fill="#94a3b8" font-size="10">Black</text>
+<text x="398" y="350" fill="#fbbf24" font-size="9.5">! CRITICAL: Verify JST-PH 2.0mm Red(+)/Black(-) polarity</text>
+</svg></div></div><div class="card"><h3>panel_preview.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 634.8 610.0"><rect x="0" y="0" width="634.8" height="610.0" fill="#0f172a"/><rect x="45.0" y="45.0" width="544.8" height="520.0" fill="#1e293b" stroke="#94a3b8" stroke-width="2" rx="4"/><text x="45.0" y="31.0" font-family="sans-serif" font-size="15" font-weight="bold" fill="#f8fafc">JLCPCB VCUT Panel: 3x4 = 12 boards (220.0x210.0 mm, 90.9% util)</text><rect x="57.4" y="428.8" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="144.0" y="494.7" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B1</text><rect x="230.7" y="428.8" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="317.4" y="494.7" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B2</text><rect x="404.0" y="428.8" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="490.7" y="494.7" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B3</text><rect x="57.4" y="305.0" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="144.0" y="370.9" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B4</text><rect x="230.7" y="305.0" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="317.4" y="370.9" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B5</text><rect x="404.0" y="305.0" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="490.7" y="370.9" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B6</text><rect x="57.4" y="181.2" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="144.0" y="247.1" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B7</text><rect x="230.7" y="181.2" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="317.4" y="247.1" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B8</text><rect x="404.0" y="181.2" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="490.7" y="247.1" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B9</text><rect x="57.4" y="57.4" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="144.0" y="123.3" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B10</text><rect x="230.7" y="57.4" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="317.4" y="123.3" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B11</text><rect x="404.0" y="57.4" width="173.3" height="123.8" fill="#14532d" stroke="#facc15" stroke-width="2" rx="2"/><text x="490.7" y="123.3" text-anchor="middle" font-family="monospace" font-size="12" fill="#fde047">B12</text><circle cx="51.2" cy="558.8" r="2.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.5"/><circle cx="583.6" cy="558.8" r="2.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.5"/><circle cx="51.2" cy="51.2" r="2.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.5"/><circle cx="583.6" cy="51.2" r="2.5" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.5"/><circle cx="64.8" cy="558.8" r="2.0" fill="#f59e0b" stroke="#fef08a" stroke-width="1"/><circle cx="570.0" cy="558.8" r="2.0" fill="#f59e0b" stroke="#fef08a" stroke-width="1"/><circle cx="72.2" cy="51.2" r="2.0" fill="#f59e0b" stroke="#fef08a" stroke-width="1"/></svg>
 </div></div><div class="card"><h3>pcb_plan_preview.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920.0 680.0"><rect x="0" y="0" width="920.0" height="680.0" fill="#0f172a"/><rect x="40.0" y="40.0" width="840.0" height="600.0" fill="#14532d" stroke="#facc15" stroke-width="3" rx="6"/><text x="40.0" y="28.0" font-family="sans-serif" font-size="16" font-weight="bold" fill="#f8fafc">PCB Placement Plan (70.0x50.0 mm, 35 parts)</text><rect x="580.6" y="308.2" width="27.6" height="18.0" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="594.4" y="321.2" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C1</text><rect x="580.0" y="412.0" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="590.8" y="423.2" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C10</text><rect x="307.0" y="430.6" width="27.6" height="18.0" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="320.8" y="443.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C2</text><rect x="446.2" y="178.6" width="27.6" height="18.0" fill="#fb7185" fill-opacity="0.32" stroke="#fb7185" stroke-width="2" rx="3"/><text x="460.0" y="191.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C3</text><rect x="529.0" y="109.0" width="27.6" height="18.0" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="542.8" y="122.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C4</text><rect x="313.0" y="463.0" width="27.6" height="18.0" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="326.8" y="476.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C5</text><rect x="318.4" y="380.8" width="21.6" height="14.4" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="329.2" y="392.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C6</text><rect x="580.0" y="448.0" width="21.6" height="14.4" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="590.8" y="459.2" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C7</text><rect x="439.6" y="530.8" width="21.6" height="14.4" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="450.4" y="542.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C8</text><rect x="608.8" y="416.8" width="21.6" height="14.4" fill="#4ade80" fill-opacity="0.32" stroke="#4ade80" stroke-width="2" rx="3"/><text x="619.6" y="428.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">C9</text><rect x="487.0" y="168.4" width="66.0" height="38.4" fill="#fb7185" fill-opacity="0.32" stroke="#fb7185" stroke-width="2" rx="3"/><text x="520.0" y="191.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">D1</text><rect x="211.6" y="208.6" width="26.4" height="18.0" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="224.8" y="221.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">D2</text><rect x="425.2" y="145.0" width="33.6" height="22.8" fill="#fb7185" fill-opacity="0.32" stroke="#fb7185" stroke-width="2" rx="3"/><text x="442.0" y="160.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">F1</text><rect x="403.0" y="46.0" width="114.0" height="91.2" fill="#f59e0b" fill-opacity="0.32" stroke="#f59e0b" stroke-width="2" rx="3"/><text x="460.0" y="95.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">J1</text><rect x="584.8" y="228.4" width="81.6" height="62.4" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="625.6" y="263.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">J2</text><rect x="185.2" y="320.8" width="129.6" height="38.4" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="250.0" y="344.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">J3</text><rect x="209.2" y="248.8" width="81.6" height="62.4" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="250.0" y="284.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">J4</text><rect x="368.8" y="160.0" width="38.4" height="36.0" fill="#fb7185" fill-opacity="0.32" stroke="#fb7185" stroke-width="2" rx="3"/><text x="388.0" y="182.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">Q1</text><rect x="248.8" y="204.4" width="38.4" height="36.0" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="268.0" y="226.4" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">Q2</text><rect x="497.2" y="145.6" width="21.6" height="14.4" fill="#fb7185" fill-opacity="0.32" stroke="#fb7185" stroke-width="2" rx="3"/><text x="508.0" y="156.8" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R1</text><rect x="316.0" y="230.8" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="326.8" y="242.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R10</text><rect x="526.0" y="145.6" width="21.6" height="14.4" fill="#fb7185" fill-opacity="0.32" stroke="#fb7185" stroke-width="2" rx="3"/><text x="536.8" y="156.8" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R2</text><rect x="652.0" y="162.4" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="662.8" y="173.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R3</text><rect x="373.6" y="121.6" width="21.6" height="14.4" fill="#fb7185" fill-opacity="0.32" stroke="#fb7185" stroke-width="2" rx="3"/><text x="384.4" y="132.8" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R4</text><rect x="614.8" y="445.6" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="625.6" y="456.8" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R5</text><rect x="150.4" y="379.6" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="161.2" y="390.8" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R6</text><rect x="620.8" y="308.8" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="631.6" y="320.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R7</text><rect x="277.6" y="416.8" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="288.4" y="428.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R8</text><rect x="304.0" y="205.6" width="21.6" height="14.4" fill="#cbd5e1" fill-opacity="0.32" stroke="#cbd5e1" stroke-width="2" rx="3"/><text x="314.8" y="216.8" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">R9</text><rect x="581.2" y="335.2" width="69.6" height="69.6" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="616.0" y="374.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">SW1</text><rect x="184.0" y="370.0" width="69.6" height="69.6" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="218.8" y="408.8" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">SW2</text><rect x="349.0" y="217.0" width="222.0" height="306.0" fill="#38bdf8" fill-opacity="0.32" stroke="#38bdf8" stroke-width="2" rx="3"/><text x="460.0" y="374.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">U1</text><rect x="264.4" y="367.6" width="40.8" height="40.8" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="284.8" y="392.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">U2</text><rect x="299.2" y="253.6" width="40.8" height="40.8" fill="#60a5fa" fill-opacity="0.32" stroke="#60a5fa" stroke-width="2" rx="3"/><text x="319.6" y="278.0" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">U3</text><rect x="568.0" y="130.0" width="69.6" height="79.2" fill="#fb7185" fill-opacity="0.32" stroke="#fb7185" stroke-width="2" rx="3"/><text x="602.8" y="173.6" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">U4</text></svg>
 </div></div><div class="card"><h3>power_tree.svg</h3><div class="svg-wrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 894 206" width="894" height="206" style="background:#0f172a;font-family:Segoe UI,Arial,sans-serif;border-radius:10px">
 <text x="32" y="30" fill="#f8fafc" font-size="16" font-weight="700">Power Distribution Tree &amp; Thermal Cascade</text>
@@ -101,7 +209,7 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
   </div>
 </section>
 <section id="tab-firmware" class="tab">
-  <div class="card"><h3>board_pins.h</h3><pre><code>/*
+  <div class="card"><div class="card-head"><h3>board_pins.h</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>/*
  * Auto-generated by eda-concept-to-fab (gen_board_header.py) — DO NOT HAND-EDIT
  * Board   : ESP32-S3 E-Paper Desk Widget (esp32-s3-e-paper-desk-widget)
  * MCU     : ESP32-S3-WROOM-1-N16R8
@@ -127,7 +235,7 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
 #define PIN_SPI1_MOSI        11    /* GPIO11 | SPI1 | none */
 #define PIN_SPI1_MISO        13    /* GPIO13 | SPI1 | none */
 #define PIN_GPIO_BUZZER_DRIVE 4    /* GPIO4 | GPIO | 10k pull-down/up per circuit */
-</code></pre></div><div class="card"><h3>board_pins.py</h3><pre><code>&quot;&quot;&quot;Auto-generated by eda-concept-to-fab (gen_board_header.py) — DO NOT HAND-EDIT.&quot;&quot;&quot;
+</code></pre></div><div class="card"><div class="card-head"><h3>board_pins.py</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>&quot;&quot;&quot;Auto-generated by eda-concept-to-fab (gen_board_header.py) — DO NOT HAND-EDIT.&quot;&quot;&quot;
 BOARD_NAME = &quot;esp32-s3-e-paper-desk-widget&quot;
 BOARD_MCU = &quot;ESP32-S3-WROOM-1-N16R8&quot;
 SPEC_SHA = &quot;9b5a1d2b&quot;
@@ -148,7 +256,7 @@ PINS = {
     &quot;SPI1_MISO&quot;: 13,  # GPIO13 (SPI1)
     &quot;GPIO_BUZZER_DRIVE&quot;: 4,  # GPIO4 (GPIO)
 }
-</code></pre></div><div class="card"><h3>bringup_smoke.py</h3><pre><code>&quot;&quot;&quot;Auto-generated MicroPython Bring-Up Smoke Test for ESP32-S3 E-Paper Desk Widget (ESP32-S3-WROOM-1-N16R8).&quot;&quot;&quot;
+</code></pre></div><div class="card"><div class="card-head"><h3>bringup_smoke.py</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>&quot;&quot;&quot;Auto-generated MicroPython Bring-Up Smoke Test for ESP32-S3 E-Paper Desk Widget (ESP32-S3-WROOM-1-N16R8).&quot;&quot;&quot;
 import time
 from machine import Pin, SoftI2C, PWM
 
@@ -183,7 +291,7 @@ def run_bringup():
 
 if __name__ == &quot;__main__&quot;:
     run_bringup()
-</code></pre></div><div class="card"><h3>bringup_smoke.ino</h3><pre><code>// Auto-generated Arduino/C++ Bring-Up Smoke Test for ESP32-S3 E-Paper Desk Widget (ESP32-S3-WROOM-1-N16R8)
+</code></pre></div><div class="card"><div class="card-head"><h3>bringup_smoke.ino</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>// Auto-generated Arduino/C++ Bring-Up Smoke Test for ESP32-S3 E-Paper Desk Widget (ESP32-S3-WROOM-1-N16R8)
 #include &lt;Arduino.h&gt;
 #include &lt;Wire.h&gt;
 
@@ -232,6 +340,118 @@ void loop() {
   Serial.printf(&quot;[HEARTBEAT] tick=%lu\n&quot;, (unsigned long)(tick++));
   delay(1000);
 }
+</code></pre></div><div class="card"><div class="card-head"><h3>enclosure.scad</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>// ============================================================================
+// Parametric 3D-Printable Enclosure — ESP32-S3 E-Paper Desk Widget
+// Generated automatically by eda-concept-to-fab (`enclosure_scad_gen.py`)
+// ============================================================================
+
+PART = &quot;assembly&quot;; // Options: &quot;assembly&quot;, &quot;base&quot;, &quot;lid&quot;
+
+BOARD_W      = 70.00;
+BOARD_H      = 50.00;
+PCB_THICK    = 1.60;
+WALL         = 2.20;
+CLEARANCE    = 0.60;
+STANDOFF_H   = 4.50;
+INNER_H      = 14.00;
+CORNER_R     = 3.00;
+LIP_H        = 2.00;
+LIP_GAP      = 0.25;
+$fn          = 40;
+
+outer_w = BOARD_W + 2 * (WALL + CLEARANCE);
+outer_d = BOARD_H + 2 * (WALL + CLEARANCE);
+outer_h = WALL + INNER_H;
+pcb_ox  = WALL + CLEARANCE;
+pcb_oy  = WALL + CLEARANCE;
+port_z  = WALL + STANDOFF_H + PCB_THICK - 0.4;
+
+MOUNT_HOLES = [
+    [4.0, 4.0, 2.5], // Boss 1
+    [66.0, 4.0, 2.5], // Boss 2
+    [4.0, 46.0, 2.5], // Boss 3
+    [66.0, 46.0, 2.5], // Boss 4
+];
+
+module rounded_box(w, d, h, r) {
+  hull() {
+    for (x = [r, w - r], y = [r, d - r])
+      translate([x, y, 0]) cylinder(h = h, r = r);
+  }
+}
+
+module base_shell() {
+  difference() {
+    union() {
+      // Outer shell minus cavity
+      difference() {
+        rounded_box(outer_w, outer_d, outer_h, CORNER_R);
+        translate([WALL, WALL, WALL])
+          rounded_box(outer_w - 2*WALL, outer_d - 2*WALL, INNER_H + 1.0, max(1.0, CORNER_R - WALL));
+      }
+      // Internal PCB mounting standoffs
+      for (h = MOUNT_HOLES) {
+        translate([pcb_ox + h[0], pcb_oy + h[1], WALL])
+          cylinder(h = STANDOFF_H, d = h[2] + 3.2);
+      }
+    }
+    // Screw pilot holes in standoffs
+    for (h = MOUNT_HOLES) {
+      translate([pcb_ox + h[0], pcb_oy + h[1], WALL + 0.8])
+        cylinder(h = STANDOFF_H + 1.0, d = max(1.8, h[2] - 0.3));
+    }
+    // J1 (USB-C) on TOP wall
+    translate([pcb_ox + 35.0 - 5.50, outer_d - WALL - CLEARANCE - 1.5, port_z])
+      cube([11.00, WALL + CLEARANCE + 2.0, 4.80]);
+  }
+}
+
+module lid_shell() {
+  difference() {
+    union() {
+      rounded_box(outer_w, outer_d, WALL, CORNER_R);
+      // Snap-fit inner alignment lip
+      translate([WALL + LIP_GAP, WALL + LIP_GAP, WALL])
+        difference() {
+          rounded_box(outer_w - 2*(WALL + LIP_GAP), outer_d - 2*(WALL + LIP_GAP), LIP_H, max(0.8, CORNER_R - WALL));
+          translate([1.4, 1.4, -0.5])
+            rounded_box(outer_w - 2*(WALL + LIP_GAP + 1.4), outer_d - 2*(WALL + LIP_GAP + 1.4), LIP_H + 1.0, max(0.5, CORNER_R - WALL - 1.4));
+        }
+    }
+    // Auto-detected Display Viewing Window
+    translate([(outer_w - 47.6)/2, (outer_d - 31.0)/2, -0.5])
+      cube([47.6, 31.0, WALL + 2.0]);
+    // Acoustic Vent Grille for Buzzer
+    for (i = [-2:2])
+      translate([outer_w - WALL - 12 + i*2.2, outer_d/2 - 5, -0.5])
+        cube([1.1, 10.0, WALL + 2.0]);
+  }
+}
+
+if (PART == &quot;base&quot;) {
+  base_shell();
+} else if (PART == &quot;lid&quot;) {
+  lid_shell();
+} else {
+  color(&quot;SlateGray&quot;) base_shell();
+  translate([0, outer_d + 10, 0]) color(&quot;SteelBlue&quot;) lid_shell();
+}
+</code></pre></div><div class="card"><div class="card-head"><h3>bench_test_log.csv</h3><button class="copy-btn" onclick="copyCode(this)">Copy</button></div><pre><code>Step_ID,Phase,Test_Item,Target_Min,Target_Max,Unit,Measured_Value,Pass_Fail,Technician_Notes
+T01,0-Visual,&quot;Board Outline &amp; Polarity Check (70.0x50.0 mm, 4L)&quot;,0,0,defects,,,&quot;Verify IC pin-1 dots, diode cathodes, electrolytic polarity, and no solder bridges on fine-pitch pins.&quot;
+T02,1-ColdCheck,Resistance-to-GND on rail 5V (Power OFF),100,INF,Ohm,,,&quot;Measure with DMM resistance/diode mode (red on 5V, black on GND). Abort if &lt; 50 Ohm.&quot;
+T03,1-ColdCheck,Resistance-to-GND on rail 3V3 (Power OFF),100,INF,Ohm,,,&quot;Measure with DMM resistance/diode mode (red on 3V3, black on GND). Abort if &lt; 50 Ohm.&quot;
+T04,2-PowerOn,Idle Input Current @ 5.0V (PSU I_lim = 250 mA),1,198,mA,,,Set bench PSU to 5.0V / 250 mA current limit before switching output ON.
+T05,2-PowerOn,Rail Voltage 5V (Direct via 750mA PPTC),4.75,5.25,V,,,Tolerance +/-5% around 5.00V nominal.
+T06,2-PowerOn,&quot;Rail Voltage 3V3 (AMS1117-3.3 (C6186, SOT-223, 1A))&quot;,3.20,3.40,V,,,Tolerance +/-3% around 3.30V nominal.
+T07,3-Digital,MCU Reset Pin NRST (EN) Idle High,2.80,3.46,V,,,Verify reset button pulls low to &lt; 0.2V and cleanly rebounds on release.
+T08,3-Digital,USB Enumeration (ESP32-S3-WROOM-1-N16R8 CDC/JTAG or Bootloader),1,1,device,,,Connect USB-C to host PC; verify COM/CDC port enumerates without VBUS droop.
+T09,3-Digital,&quot;I2C1 Idle Pull-Up &amp; Device Scan (SDA=GPIO8, SCL=GPIO9)&quot;,2.80,3.46,V / ACK,,,&quot;Run firmware/bringup_smoke.py or .ino; expect ACK from: SHT30(0x44 / 0x45), AHT20(0x38).&quot;
+T10,3-Digital,SPI Chip-Select SPI1_CS (GPIO10) Idle High,2.80,3.46,V,,,Confirm external pull-up holds CS deselected during MCU reset/boot.
+T11,4-Functional,Subsystem Smoke Test: E-Paper Display Interface (24-pin FPC E-Paper + Boost),PASS,PASS,bool,,,SPI + BUSY/RST/DC GPIOs; include Schottky boost circuit per panel datasheet.
+T12,4-Functional,Subsystem Smoke Test: Temperature &amp; Humidity Sensor (SHT30 / AHT20 (I2C)),PASS,PASS,bool,,,Keep thermally isolated from LDO/MCU heat sources; add board cutout slot if precision needed.
+T13,4-Functional,Subsystem Smoke Test: Buzzer &amp; Driver (Passive Buzzer + NMOS + 1N4148WS),PASS,PASS,bool,,,Include antiparallel flyback diode (1N4148WS C2128) and 10k gate pulldown.
+T14,4-Functional,Subsystem Smoke Test: LiPo Charger &amp; Power-Path (TP4056-42-ESOP8 + SS34 + P-MOSFET),PASS,PASS,bool,,,TP4056 (C16581) + P-MOSFET &amp; SS34 (C8678) USB power-path so load never blocks charge termination.
+T15,4-Thermal,10-Min Peak Load Thermal Soak (PSU I_lim = 550 mA),20,70,degC,,,&quot;Verify no regulator, charger, or inductor exceeds 70 C case temp at 25 C ambient.&quot;
 </code></pre></div>
 </section>
 <section id="tab-reports" class="tab">
@@ -306,6 +526,48 @@ Include this file inside the final Gerber release archive (`README_FAB.md`) for 
 | **Min Trace / Space** | `&gt;= 5 mil / 5 mil` (0.127 mm) |
 | **Min Mechanical Via** | `0.30 mm` drill / `0.55–0.60 mm` pad (`12/24 mil`, tented) |
 | **Workmanship Standard** | IPC-A-600 Class 2, 100% Flying-Probe Electrical Test (E-Test) |
+</pre></div><div class="card"><h3>HARNESS_SPEC.md</h3><pre class="doc"># Connector Pinout &amp; Wire-Harness Specification — ESP32-S3 E-Paper Desk Widget
+
+- **Total Connectors / Headers**: `4`
+- **Wire Gauge Guidance**: `22–24 AWG` for power rails (`VBUS`/`VBAT`/`5V`/`GND`), `26–28 AWG` for signal buses (`I2C`/`SPI`/`UART`).
+
+## `HDR_DBG` — DBG Interface Header (from design_spec) (`LCSC: -`)
+
+| Pin | Net / Signal | Recommended Wire Color |
+| --- | --- | --- |
+| `1` | `3V3` | Orange |
+| `2` | `UART_TX (TXD0)` | Green |
+| `3` | `UART_RX (RXD0)` | Purple |
+| `4` | `GND` | Black |
+
+## `HDR_I2C1` — I2C1 Interface Header (from design_spec) (`LCSC: -`)
+
+| Pin | Net / Signal | Recommended Wire Color |
+| --- | --- | --- |
+| `1` | `3V3` | Orange |
+| `2` | `I2C1_SDA (GPIO8)` | Blue |
+| `3` | `I2C1_SCL (GPIO9)` | Yellow |
+| `4` | `GND` | Black |
+
+## `HDR_SPI1` — SPI1 Interface Header (from design_spec) (`LCSC: -`)
+
+| Pin | Net / Signal | Recommended Wire Color |
+| --- | --- | --- |
+| `1` | `3V3` | Orange |
+| `2` | `SPI1_CS (GPIO10)` | Purple |
+| `3` | `SPI1_SCK (GPIO12)` | Yellow |
+| `4` | `SPI1_MOSI (GPIO11)` | Blue |
+| `5` | `SPI1_MISO (GPIO13)` | Green |
+| `6` | `GND` | Black |
+
+## `J_BAT` — 1S LiPo Battery JST-PH 2.0mm (2-Pin) (`LCSC: C131337`)
+
+| Pin | Net / Signal | Recommended Wire Color |
+| --- | --- | --- |
+| `1` | `VBAT (+3.0..4.2V)` | Red |
+| `2` | `GND (-)` | Black |
+
+&gt; **WARNING**: CRITICAL: Verify JST-PH 2.0mm Red(+)/Black(-) polarity with DMM before plugging LiPo! Off-the-shelf battery packs vary by vendor.
 </pre></div><div class="card"><h3>POWER_TREE_REPORT.md</h3><pre class="doc"># Power Distribution Tree &amp; Thermal Cascade Report
 
 - **Input Source**: `USB-C 5V (TYPE-C-31-M-12 C165948 + dual 5.1k CC C25905 + USBLC6 ESD C2827654)`
@@ -329,6 +591,28 @@ flowchart LR
   INPUT --&gt;|&quot;415 mA&quot;| 5V[&quot;5V 5V (DIRECT)&lt;br/&gt;415 mA pk | Tj 25C&quot;]
   5V --&gt;|&quot;335 mA&quot;| 3V3[&quot;3V3 3.3V (LDO)&lt;br/&gt;335 mA pk | Tj 76C&quot;]
 ```
+</pre></div><div class="card"><h3>RELIABILITY_REPORT.md</h3><pre class="doc"># Hardware Reliability, Derating &amp; MTBF Report — ESP32-S3 E-Paper Desk Widget
+
+- **Audit Status**: **PASS** (Errors: 0, Warnings: 0)
+- **Analyzed Parts**: `35` | **Max Rail Voltage**: `5.0 V` | **Worst Peak `T_j`**: `76.3 °C`
+- **Estimated Failure Rate (Telcordia SR-332 Baseline)**: `104.3 FIT` @ 25 °C -&gt; **MTBF ≈ 9,587,728 hrs (1094.5 yrs)**
+- **Elevated Ambient (50 °C)**: `546.42 FIT` -&gt; **MTBF ≈ 1,830,094 hrs (208.9 yrs)**
+- **Predicted Field Survival**: `1-Year (25 °C) = 99.909%` | `3-Year (25 °C) = 99.726%` | `1-Year (50 °C) = 99.522%`
+
+## Failure-Rate Contributors by Component Class (25 °C)
+
+| Component Class | Qty | Base FIT Contribution | Share (%) |
+| --- | ---: | ---: | ---: |
+| `CONNECTOR` | 4 | 32.00 | 30.7% |
+| `IC_OTHER` | 4 | 32.00 | 30.7% |
+| `MECH_SW_BZ` | 2 | 20.00 | 19.2% |
+| `DIODE_FET` | 4 | 12.00 | 11.5% |
+| `MLCC` | 10 | 5.00 | 4.8% |
+| `RESISTOR` | 11 | 3.30 | 3.2% |
+
+## Derating &amp; Thermal Stress Findings
+
+- All checked component voltage and thermal stress margins are within acceptable limits.
 </pre></div><div class="card"><h3>sch_net_index.md</h3><pre class="doc"># Multi-Page Schematic Net Index
 
 - **Pages**: 2
@@ -445,6 +729,14 @@ function filterBom(q){
   q=(q||'').trim().toUpperCase();
   document.querySelectorAll('.bom-row').forEach(function(r){
     r.style.display=(!q || r.dataset.s.indexOf(q)>=0)?'':'none';
+  });
+}
+function copyCode(btn){
+  var pre = btn.closest('.card').querySelector('pre');
+  if (!pre) return;
+  navigator.clipboard.writeText(pre.innerText).then(function(){
+    btn.textContent = 'Copied!';
+    setTimeout(function(){ btn.textContent = 'Copy'; }, 1400);
   });
 }
 </script>

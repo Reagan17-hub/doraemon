@@ -76,6 +76,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "dcdc":        ("dcdc_calc.py",           "Switching Buck & Boost DC-DC inductor, Isat & MLCC power-stage solver"),
     "ibom":        ("ibom_gen.py",            "Zero-CDN Interactive BOM & hand-soldering PCB workbench (Pre/Post-EDA)"),
     "enclosure":   ("enclosure_scad_gen.py",  "Parametric 3D-printable OpenSCAD (.scad) enclosure & port cutout generator"),
+    "harness":     ("harness_gen.py",         "External connector pinout, wire-color & polarity-hazard Markdown/SVG spec"),
+    "reliability": ("reliability_audit.py",   "Component voltage/thermal derating & Telcordia FIT/MTBF reliability auditor"),
     "header":      ("gen_board_header.py",    "Generate firmware board_pins.h / board_pins.py"),
     "fw-smoke":    ("bringup_fw_gen.py",      "Generate MicroPython & Arduino bring-up smoke-test firmware"),
     "release":     ("release_pack.py",        "Pack & SHA-256 verify factory release ZIPs"),

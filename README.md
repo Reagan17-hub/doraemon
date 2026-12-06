@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (59 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (61 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -78,6 +78,8 @@ eda-concept-to-fab/
 │   ├── spec_budget_audit.py             # Power, LDO thermal Tj, crystal CL & ECO metric delta
 │   ├── power_tree_audit.py              # Hierarchical power-rail DAG, cascaded current, dropout & SVG diagram
 │   ├── emc_esd_audit.py                 # External-port ESD/TVS, flyback & IPC-2221B/IEC-60664 clearance auditor
+│   ├── reliability_audit.py             # Component voltage/thermal derating & Telcordia FIT/MTBF reliability auditor
+│   ├── harness_gen.py                   # Connector pinout, wire-color & polarity-hazard Markdown/SVG spec generator
 │   ├── pinmux_audit.py                  # MCU pin-mux & bus completeness verifier
 │   ├── sch_layout_planner.py            # Non-overlapping A4/A3 multi-page schematic floorplanner
 │   ├── sch_subcircuit_gen.py            # MCU auto-fanout + 10-block sub-circuit, LED matrix & spec-to-plan compiler
@@ -188,7 +190,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 60 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 62 Python tools use Python 3.10+ stdlib only. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

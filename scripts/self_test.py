@@ -951,7 +951,8 @@ def run_offline_suite(tmp: Path) -> None:
         "design_spec.json", "sch_net_index.md", "sch_review_pack.md", "pre_eda_bom.csv",
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
-        "ibom.html", "enclosure.scad", "hardware_portal.html", "PIPELINE_SUMMARY.md",
+        "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
+        "hardware_portal.html", "PIPELINE_SUMMARY.md",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino",
         "sch_plans/P1_plan.json", "sch_plans/P1_preview.svg",
     ):
@@ -1300,7 +1301,7 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
     ptxt = portal_out.read_text(encoding="utf-8")
-    assert "Hardware Engineering Portal" in ptxt and "filterBom" in ptxt and "SoftI2C" in ptxt
+    assert "Hardware Engineering Portal" in ptxt and "filterBom" in ptxt and "SoftI2C" in ptxt and "copyCode" in ptxt and "Open Interactive iBOM" in ptxt
 
     # 9o. power_tree_audit.py (PASS + dropout/overtemp FAIL), emc_esd_audit.py (audit PASS + missing flyback FAIL + clearance), bringup_testplan.py
     pt_md = tmp / "POWER_TREE_REPORT.md"
@@ -1407,6 +1408,42 @@ def run_offline_suite(tmp: Path) -> None:
     )
     scad_txt = scad_out.read_text(encoding="utf-8")
     assert "module base_shell()" in scad_txt and "module lid_shell()" in scad_txt and "MOUNT_HOLES" in scad_txt
+
+    # 9q. harness_gen.py (MD + SVG pinout card) & reliability_audit.py (PASS + under-rated MLCC FAIL)
+    h_md = tmp / "HARNESS_SPEC.md"
+    h_svg = tmp / "harness_pinout.svg"
+    run_cmd(
+        "harness_gen.py PASS (connector pinout tables & color-coded SVG reference)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "harness_gen.py"),
+            "--spec", str(ex_spec), "--plans", *[str(p) for p in ex_sch_plans],
+            "--out-md", str(h_md), "--out-svg", str(h_svg),
+        ],
+        0,
+    )
+    assert h_md.exists() and "J_BAT" in h_md.read_text(encoding="utf-8") and "<svg" in h_svg.read_text(encoding="utf-8")
+
+    rel_md = tmp / "RELIABILITY_REPORT.md"
+    run_cmd(
+        "reliability_audit.py PASS (parts-count FIT/MTBF & thermal/voltage derating)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "reliability_audit.py"),
+            "--spec", str(ex_spec), "--bom", str(SKILL_DIR / "examples" / "esp32-s3-epaper" / "pre_eda_bom.csv"),
+            "--out-md", str(rel_md),
+        ],
+        0,
+    )
+    assert rel_md.exists() and "MTBF" in rel_md.read_text(encoding="utf-8")
+
+    bad_cap_bom = tmp / "bad_cap_bom.csv"
+    bad_cap_bom.write_text("Designator,Comment,Footprint,LCSC,Quantity\nC1,10uF 6.3V X5R,0603,C19702,1\n", encoding="utf-8")
+    bad_cap_spec = tmp / "bad_cap_spec.json"
+    bad_cap_spec.write_text(json.dumps({"power_budget": {"rails": [{"net": "12V", "voltage_v": 12.0}]}}), encoding="utf-8")
+    run_cmd(
+        "reliability_audit.py FAIL (6.3V MLCC placed on 12V rail)",
+        [sys.executable, str(SCRIPTS_DIR / "reliability_audit.py"), "--spec", str(bad_cap_spec), "--bom", str(bad_cap_bom)],
+        1,
+    )
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v3.3.0] - 2026-12-06
+### Added
+- `scripts/harness_gen.py` (`eda_skill.py harness`): External connector pinout, color-coded wire-harness spec & LiPo JST-PH polarity-hazard generator emitting `HARNESS_SPEC.md` and `harness_pinout.svg`.
+- `scripts/reliability_audit.py` (`eda_skill.py reliability`): Component voltage/thermal derating auditor (IPC-9592 MLCC voltage headroom + worst-case `T_j`) and Telcordia SR-332 parts-count FIT/MTBF & 1-yr/3-yr field survival estimator (`RELIABILITY_REPORT.md`).
+- Upgraded `scripts/project_portal.py` with one-click `Copy` buttons on every Firmware/3D CAD code block, embedded `enclosure.scad` & `bench_test_log.csv` inspection, `Open Interactive iBOM` quick-launch button, and `Print / PDF` export.
+- Wired Stages `8j`–`8k` into `concept_pipeline.py` and refreshed `examples/esp32-s3-epaper/` + `hardware_portal.html`.
+
 ## [v3.2.0] - 2026-12-06
 ### Added
 - `scripts/ibom_gen.py` (`eda_skill.py ibom`): Zero-CDN Interactive BOM & hand-soldering PCB workbench (`ibom.html`) supporting both Pre-EDA (`pcb_placement_plan.json`) and Post-EDA (`PickAndPlace.csv`), with grouped BOM search, click-to-highlight neon footprints, Pin-1 dots, mirrored Bottom bench flip, and `localStorage` placement progress.

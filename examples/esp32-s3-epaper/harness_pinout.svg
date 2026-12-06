@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 748 480" width="748" height="480" style="background:#0f172a;font-family:Segoe UI,Arial,sans-serif;border-radius:10px">
+<text x="24" y="30" fill="#f8fafc" font-size="16" font-weight="700">Connector Pinout &amp; Wire-Harness Reference — ESP32-S3 E-Paper Desk Widget</text>
+<text x="24" y="49" fill="#94a3b8" font-size="11">Total Connectors/Headers: 4 | Color-coded standard harness convention (Red=PWR, Black=GND, Blue=SDA/DM, Yellow=SCL/DP)</text>
+<rect x="24" y="66" width="340" height="160" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+<text x="38" y="90" fill="#38bdf8" font-size="13" font-weight="700">HDR_DBG</text>
+<text x="112" y="90" fill="#e2e8f0" font-size="11.5">DBG Interface Header (from design_</text>
+<line x1="34" y1="100" x2="354" y2="100" stroke="#334155" stroke-width="1" />
+<rect x="38" y="107" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="119" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">1</text>
+<circle cx="94" cy="115" r="5.5" fill="#f97316" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="119" fill="#f1f5f9" font-size="11">3V3</text>
+<text x="350" y="119" text-anchor="end" fill="#94a3b8" font-size="10">Orange</text>
+<rect x="38" y="131" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="143" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">2</text>
+<circle cx="94" cy="139" r="5.5" fill="#10b981" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="143" fill="#f1f5f9" font-size="11">UART_TX (TXD0)</text>
+<text x="350" y="143" text-anchor="end" fill="#94a3b8" font-size="10">Green</text>
+<rect x="38" y="155" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="167" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">3</text>
+<circle cx="94" cy="163" r="5.5" fill="#a855f7" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="167" fill="#f1f5f9" font-size="11">UART_RX (RXD0)</text>
+<text x="350" y="167" text-anchor="end" fill="#94a3b8" font-size="10">Purple</text>
+<rect x="38" y="179" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="191" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">4</text>
+<circle cx="94" cy="187" r="5.5" fill="#1e293b" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="191" fill="#f1f5f9" font-size="11">GND</text>
+<text x="350" y="191" text-anchor="end" fill="#94a3b8" font-size="10">Black</text>
+<rect x="384" y="66" width="340" height="160" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+<text x="398" y="90" fill="#38bdf8" font-size="13" font-weight="700">HDR_I2C1</text>
+<text x="472" y="90" fill="#e2e8f0" font-size="11.5">I2C1 Interface Header (from design</text>
+<line x1="394" y1="100" x2="714" y2="100" stroke="#334155" stroke-width="1" />
+<rect x="398" y="107" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="119" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">1</text>
+<circle cx="454" cy="115" r="5.5" fill="#f97316" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="119" fill="#f1f5f9" font-size="11">3V3</text>
+<text x="710" y="119" text-anchor="end" fill="#94a3b8" font-size="10">Orange</text>
+<rect x="398" y="131" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="143" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">2</text>
+<circle cx="454" cy="139" r="5.5" fill="#3b82f6" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="143" fill="#f1f5f9" font-size="11">I2C1_SDA (GPIO8)</text>
+<text x="710" y="143" text-anchor="end" fill="#94a3b8" font-size="10">Blue</text>
+<rect x="398" y="155" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="167" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">3</text>
+<circle cx="454" cy="163" r="5.5" fill="#eab308" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="167" fill="#f1f5f9" font-size="11">I2C1_SCL (GPIO9)</text>
+<text x="710" y="167" text-anchor="end" fill="#94a3b8" font-size="10">Yellow</text>
+<rect x="398" y="179" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="191" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">4</text>
+<circle cx="454" cy="187" r="5.5" fill="#1e293b" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="191" fill="#f1f5f9" font-size="11">GND</text>
+<text x="710" y="191" text-anchor="end" fill="#94a3b8" font-size="10">Black</text>
+<rect x="24" y="246" width="340" height="208" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+<text x="38" y="270" fill="#38bdf8" font-size="13" font-weight="700">HDR_SPI1</text>
+<text x="112" y="270" fill="#e2e8f0" font-size="11.5">SPI1 Interface Header (from design</text>
+<line x1="34" y1="280" x2="354" y2="280" stroke="#334155" stroke-width="1" />
+<rect x="38" y="287" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="299" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">1</text>
+<circle cx="94" cy="295" r="5.5" fill="#f97316" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="299" fill="#f1f5f9" font-size="11">3V3</text>
+<text x="350" y="299" text-anchor="end" fill="#94a3b8" font-size="10">Orange</text>
+<rect x="38" y="311" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="323" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">2</text>
+<circle cx="94" cy="319" r="5.5" fill="#a855f7" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="323" fill="#f1f5f9" font-size="11">SPI1_CS (GPIO10)</text>
+<text x="350" y="323" text-anchor="end" fill="#94a3b8" font-size="10">Purple</text>
+<rect x="38" y="335" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="347" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">3</text>
+<circle cx="94" cy="343" r="5.5" fill="#eab308" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="347" fill="#f1f5f9" font-size="11">SPI1_SCK (GPIO12)</text>
+<text x="350" y="347" text-anchor="end" fill="#94a3b8" font-size="10">Yellow</text>
+<rect x="38" y="359" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="371" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">4</text>
+<circle cx="94" cy="367" r="5.5" fill="#3b82f6" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="371" fill="#f1f5f9" font-size="11">SPI1_MOSI (GPIO11)</text>
+<text x="350" y="371" text-anchor="end" fill="#94a3b8" font-size="10">Blue</text>
+<rect x="38" y="383" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="395" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">5</text>
+<circle cx="94" cy="391" r="5.5" fill="#10b981" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="395" fill="#f1f5f9" font-size="11">SPI1_MISO (GPIO13)</text>
+<text x="350" y="395" text-anchor="end" fill="#94a3b8" font-size="10">Green</text>
+<rect x="38" y="407" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="59" y="419" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">6</text>
+<circle cx="94" cy="415" r="5.5" fill="#1e293b" stroke="#f8fafc" stroke-width="0.9" />
+<text x="108" y="419" fill="#f1f5f9" font-size="11">GND</text>
+<text x="350" y="419" text-anchor="end" fill="#94a3b8" font-size="10">Black</text>
+<rect x="384" y="246" width="340" height="126" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
+<text x="398" y="270" fill="#38bdf8" font-size="13" font-weight="700">J_BAT</text>
+<text x="472" y="270" fill="#e2e8f0" font-size="11.5">1S LiPo Battery JST-PH 2.0mm (2-Pi</text>
+<line x1="394" y1="280" x2="714" y2="280" stroke="#334155" stroke-width="1" />
+<rect x="398" y="287" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="299" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">1</text>
+<circle cx="454" cy="295" r="5.5" fill="#ef4444" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="299" fill="#f1f5f9" font-size="11">VBAT (+3.0..4.2V)</text>
+<text x="710" y="299" text-anchor="end" fill="#94a3b8" font-size="10">Red</text>
+<rect x="398" y="311" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />
+<text x="419" y="323" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">2</text>
+<circle cx="454" cy="319" r="5.5" fill="#1e293b" stroke="#f8fafc" stroke-width="0.9" />
+<text x="468" y="323" fill="#f1f5f9" font-size="11">GND (-)</text>
+<text x="710" y="323" text-anchor="end" fill="#94a3b8" font-size="10">Black</text>
+<text x="398" y="350" fill="#fbbf24" font-size="9.5">! CRITICAL: Verify JST-PH 2.0mm Red(+)/Black(-) polarity</text>
+</svg>

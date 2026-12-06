@@ -229,6 +229,21 @@ def main() -> int:
     ):
         return 1
 
+    # Stage 8j-8k: Connector Wire-Harness Pinout SVG/MD & Reliability / Derating / MTBF Audit
+    harness_md = out_dir / "HARNESS_SPEC.md"
+    harness_svg = out_dir / "harness_pinout.svg"
+    if not record(
+        "8j. Connector Pinout & Wire-Harness Spec",
+        [sys.executable, str(SCRIPTS_DIR / "harness_gen.py"), "--spec", str(spec_path), "--plans", *[str(p) for p in plan_files], "--out-md", str(harness_md), "--out-svg", str(harness_svg)],
+    ):
+        return 1
+    rel_md = out_dir / "RELIABILITY_REPORT.md"
+    if not record(
+        "8k. Component Derating & FIT/MTBF Reliability Audit",
+        [sys.executable, str(SCRIPTS_DIR / "reliability_audit.py"), "--spec", str(spec_path), "--bom", str(pre_bom_csv), "--out-md", str(rel_md)],
+    ):
+        return 1
+
     # Stage 9: Executive PIPELINE_SUMMARY.md
     spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
     pcb_obj = json.loads(pcb_plan_json.read_text(encoding="utf-8"))
@@ -253,6 +268,7 @@ def main() -> int:
         "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Zero-collision PCB plan, CAD DXF & fab spec",
         "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, EMC/ESD audit & lab QC sheet",
         "- `ibom.html` & `enclosure.scad` — Interactive soldering/inspection BOM & 3D-printable parametric OpenSCAD enclosure",
+        "- `HARNESS_SPEC.md`, `harness_pinout.svg` & `RELIABILITY_REPORT.md` — Connector pinout card & FIT/MTBF derating report",
         "- `firmware/board_pins.h`, `board_pins.py`, `bringup_smoke.py` & `bringup_smoke.ino` — Synced pin headers & bring-up self-tests",
         "",
         "## Next Step: Execute in EasyEDA Pro (`lceda-pro`)",
@@ -310,6 +326,9 @@ def main() -> int:
             "testLogCsv": str(testlog_csv),
             "ibomHtml": str(ibom_html),
             "enclosureScad": str(enclosure_scad),
+            "harnessMd": str(harness_md),
+            "harnessSvg": str(harness_svg),
+            "reliabilityMd": str(rel_md),
             "boardH": str(board_h),
             "boardPy": str(board_py),
             "smokePy": str(smoke_py),

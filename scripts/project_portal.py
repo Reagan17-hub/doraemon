@@ -105,10 +105,11 @@ def build_portal(project_dir: Path) -> tuple[str, dict]:
         tds = "".join(f"<td>{html.escape(str(row.get(k, '')))}</td>" for k in bom_headers)
         bom_tr.append(f'<tr class="bom-row" data-s="{html.escape(search_txt)}">{tds}</tr>')
 
-    # 4. Firmware files
+    # 4. Firmware, 3D CAD & QC files
     fw_candidates = []
     for pat in ("board_pins.h", "board_pins.py", "bringup_smoke.py", "bringup_smoke.ino",
-                "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino"):
+                "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino",
+                "enclosure.scad", "bench_test_log.csv"):
         fp = project_dir / pat
         if fp.exists() and fp.is_file():
             fw_candidates.append(fp)
@@ -116,7 +117,14 @@ def build_portal(project_dir: Path) -> tuple[str, dict]:
     for fp in fw_candidates:
         rel = fp.relative_to(project_dir).as_posix()
         code = html.escape(fp.read_text(encoding="utf-8", errors="replace"))
-        fw_blocks.append(f'<div class="card"><h3>{html.escape(rel)}</h3><pre><code>{code}</code></pre></div>')
+        fw_blocks.append(
+            f'<div class="card"><div class="card-head"><h3>{html.escape(rel)}</h3>'
+            f'<button class="copy-btn" onclick="copyCode(this)">Copy</button></div>'
+            f'<pre><code>{code}</code></pre></div>'
+        )
+
+    has_ibom = (project_dir / "ibom.html").exists()
+    ibom_btn = '<a class="nav-link" href="ibom.html" target="_blank">Open Interactive iBOM &#8599;</a>' if has_ibom else ""
 
     # 5. Markdown reports & sibling artifact links
     md_files = sorted(p for p in project_dir.glob("*.md") if p.is_file())
@@ -153,6 +161,12 @@ section.tab.active{{display:block}}
 .grid2{{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}}
 .card{{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:16px;margin-bottom:16px}}
 .card h3{{margin:0 0 10px;font-size:15px;color:#93c5fd}}
+.card-head{{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}}
+.card-head h3{{margin:0}}
+.copy-btn{{background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px;font-weight:600}}
+.copy-btn:hover{{border-color:#38bdf8;background:#0f172a}}
+.nav-link{{background:#065f46;color:#ecfdf5;border:1px solid #10b981;border-radius:6px;padding:7px 14px;text-decoration:none;font-size:13px;font-weight:600;margin-left:auto}}
+.nav-link:hover{{background:#047857}}
 .svg-wrap svg{{width:100%;height:auto;max-height:520px;border-radius:6px;border:1px solid #334155}}
 table{{width:100%;border-collapse:collapse;font-size:13px}}
 th,td{{padding:7px 10px;border-bottom:1px solid #1e293b;text-align:left}}
@@ -178,8 +192,10 @@ input.search{{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #3
   <button class="active" onclick="showTab('overview',this)">Overview &amp; Pin-Mux</button>
   <button onclick="showTab('blueprints',this)">Visual Blueprints ({len(svg_files)})</button>
   <button onclick="showTab('bom',this)">BOM ({len(bom_rows)})</button>
-  <button onclick="showTab('firmware',this)">Firmware &amp; Bring-Up ({len(fw_candidates)})</button>
+  <button onclick="showTab('firmware',this)">Firmware &amp; 3D CAD ({len(fw_candidates)})</button>
   <button onclick="showTab('reports',this)">Engineering Reports ({len(md_files)})</button>
+  {ibom_btn}
+  <button onclick="window.print()">Print / PDF</button>
 </nav>
 <section id="tab-overview" class="tab active">
   <div class="grid2">
@@ -220,6 +236,14 @@ function filterBom(q){{
   q=(q||'').trim().toUpperCase();
   document.querySelectorAll('.bom-row').forEach(function(r){{
     r.style.display=(!q || r.dataset.s.indexOf(q)>=0)?'':'none';
+  }});
+}}
+function copyCode(btn){{
+  var pre = btn.closest('.card').querySelector('pre');
+  if (!pre) return;
+  navigator.clipboard.writeText(pre.innerText).then(function(){{
+    btn.textContent = 'Copied!';
+    setTimeout(function(){{ btn.textContent = 'Copy'; }}, 1400);
   }});
 }}
 </script>

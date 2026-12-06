@@ -40,6 +40,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "sch-erc":     ("sch_erc_matrix.py",      "Pin-direction ERC matrix, voltage-domain crossing & diff-pair symmetry auditor"),
     "sch-netclass":("sch_netclass_gen.py",    "Schematic-to-PCB Net-Class & routing constraint directive generator"),
     "sch-netlist": ("sch_netlist_gen.py",     "Compile declarative schematic plans -> Protel 2.0 (.net) & SPICE (.cir) netlists"),
+    "sch-renum":   ("sch_refdes_renumber.py", "Geographical left-to-right/top-to-bottom schematic RefDes annotator + remap"),
+    "sch-variant": ("sch_variant_gen.py",     "Schematic assembly variant & DNP (Do Not Populate) BOM / EasyEDA config manager"),
     "sch-bom":     ("sch_bom_extract.py",     "Pre-EDA schematic BOM extractor & refdes hygiene auditor"),
     "sch-diff":    ("sch_plan_diff.py",       "Declarative schematic blueprint diff -> surgical ECO JSON"),
     "sch-doc":     ("sch_doc_gen.py",         "Schematic Power Tree, Block Mermaid & Peer-Review pack gen"),

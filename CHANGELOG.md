@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v3.9.0] - 2026-12-06
+### Added
+- `scripts/sch_refdes_renumber.py` (`eda_skill.py sch-renum`): Geographical Top-to-Bottom / Left-to-Right multi-page schematic reference-designator annotator preserving `--lock` ECO designators, atomically rewriting every wire/bus/stub/staircase/noConnect reference, and emitting `refdes_remap.json`.
+- `scripts/sch_variant_gen.py` (`eda_skill.py sch-variant`): Schematic assembly variant & DNP (`Do Not Populate`) manager generating variant-specific `BOM_<variant>.csv`, `dnp_config_<variant>.json`, and side-by-side `SCH_VARIANTS_MATRIX.md`.
+- `scripts/eda/sch_dnp_and_bom_attrs.js`: Safe EasyEDA Pro live DNP (`Add into BOM = No`, `Convert to PCB = Yes`) & variant `Value` attribute syncer via `updateAttribute`.
+- Upgraded `scripts/sch_plan_lint.py` SVG blueprint renderer with family color-coded component glyphs (`U*`/`J*`/`R*`/`C*`/`D*`/`Q*`/`L*`), LCSC sub-labels, `DNP` red slash markers, and structured Title Block summary; refreshed `examples/esp32-s3-epaper/sch_plans/P1_preview.svg` & `hardware_portal.html`.
+
 ## [v3.8.0] - 2026-12-06
 ### Added
 - `scripts/sch_netclass_gen.py` (`eda_skill.py sch-netclass`): Automatic Schematic-to-PCB Net-Class & routing constraint generator (`GND`, `POWER_HIGH`, `POWER_LOGIC`, `DIFF_90R_USB`, `DIFF_120R_FIELD`, `RF_50R`, `CLK_XTAL`, `ANALOG_SENSITIVE`, `I2C_OD`, `SIGNAL_STD`) using IPC-2221 widths from `design_spec.json`, emitting `sch_net_classes.json` & `SCH_NET_CLASSES.md`.

@@ -1643,6 +1643,49 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
 
+    # 9w. Schematic v3.9: sch_refdes_renumber.py (geographical + locked refs) & sch_variant_gen.py (DNP/swap PASS + unknown FAIL)
+    renum_dir = tmp / "renum_plans"
+    renum_map = tmp / "refdes_remap.json"
+    run_cmd(
+        "sch_refdes_renumber.py PASS (geographical renumbering preserving locked J1 & U1)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_refdes_renumber.py"),
+            "--plans", *[str(p) for p in ex_sch_plans], "--out-dir", str(renum_dir),
+            "--lock", "J1", "U1", "--out-map", str(renum_map),
+        ],
+        0,
+    )
+    rm_obj = json.loads(renum_map.read_text(encoding="utf-8"))
+    assert rm_obj["fullMap"]["J1"] == "J1" and rm_obj["fullMap"]["U1"] == "U1"
+    run_cmd(
+        "sch_plan_lint.py PASS on geographically renumbered schematic plan",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(renum_dir / ex_sch_plans[0].name)],
+        0,
+    )
+
+    var_dir = tmp / "sch_variants"
+    run_cmd(
+        "sch_variant_gen.py PASS (generates PROD_LITE DNP/swap BOM, EasyEDA config & matrix)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_variant_gen.py"),
+            "--plans", *[str(p) for p in ex_sch_plans],
+            "--variant", "PROD_LITE", "--dnp", "Q1", "D1", "--swap", "R1=C25900:4.7k",
+            "--out-dir", str(var_dir),
+        ],
+        0,
+    )
+    assert (var_dir / "BOM_PROD_LITE.csv").exists() and (var_dir / "dnp_config_PROD_LITE.json").exists()
+    assert "SWAP:C25900" in (var_dir / "SCH_VARIANTS_MATRIX.md").read_text(encoding="utf-8")
+    run_cmd(
+        "sch_variant_gen.py FAIL (unknown designator in --dnp rejected)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_variant_gen.py"),
+            "--plans", *[str(p) for p in ex_sch_plans],
+            "--variant", "BAD", "--dnp", "NONEXISTENT_999", "--out-dir", str(tmp / "bad_var"),
+        ],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

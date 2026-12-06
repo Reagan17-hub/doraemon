@@ -293,8 +293,10 @@ def render_preview_svg(plan: dict) -> str:
     elems = [
         f'<rect x="0" y="0" width="{w}" height="{h}" fill="#f8fafc" stroke="#0f172a" stroke-width="4"/>',
         f'<rect x="{w - m - sh["tbW"]}" y="{h - m - sh["tbH"]}" width="{sh["tbW"]}" height="{sh["tbH"]}" '
-        f'fill="#e2e8f0" stroke="#64748b" stroke-dasharray="8,4" stroke-width="2"/>',
-        f'<text x="{w - m - sh["tbW"] + 16}" y="{h - m - sh["tbH"]/2}" font-family="sans-serif" font-size="22" fill="#475569">Title Block Keepout ({sheet_size})</text>',
+        f'fill="#e2e8f0" stroke="#475569" stroke-width="2"/>',
+        f'<text x="{w - m - sh["tbW"] + 16}" y="{h - m - sh["tbH"] + 36}" font-family="sans-serif" font-size="20" font-weight="bold" fill="#0f172a">Sheet: {html.escape(str(plan.get("pageName","P1")))} ({sheet_size})</text>',
+        f'<text x="{w - m - sh["tbW"] + 16}" y="{h - m - sh["tbH"] + 68}" font-family="monospace" font-size="14" fill="#334155">Blocks: {len(plan.get("blocks") or [])} | Parts: {len(plan.get("components") or [])} | Buses: {len(plan.get("buses") or [])}</text>',
+        f'<text x="{w - m - sh["tbW"] + 16}" y="{h - m - sh["tbH"] + 98}" font-family="sans-serif" font-size="13" fill="#64748b">Title Block Keepout — eda-concept-to-fab</text>',
     ]
     for b in (plan.get("blocks") or []):
         bx, by, bw, bh = b["x"], sy(b["y"] + b["height"]), b["width"], b["height"]
@@ -372,11 +374,29 @@ def render_preview_svg(plan: dict) -> str:
             elems.append(f'<line x1="{cx}" y1="{sy(cy)}" x2="{cx}" y2="{sy(y2)}" stroke="#7c3aed" stroke-width="3" stroke-dasharray="4,2"/>')
             elems.append(f'<text x="{cx + 8}" y="{sy(y2) + 4}" font-family="monospace" font-size="12" fill="#6d28d9">{cnt} stairs</text>')
 
+    comp_palette = {
+        "U": ("#dbeafe", "#1d4ed8", "#1e3a8a", 72, 46),
+        "J": ("#ccfbf1", "#0f766e", "#134e4a", 68, 42),
+        "R": ("#fef3c7", "#b45309", "#78350f", 54, 34),
+        "C": ("#cffafe", "#0e7490", "#164e63", 54, 34),
+        "D": ("#ffe4e6", "#be123c", "#881337", 54, 34),
+        "Q": ("#f3e8ff", "#7e22ce", "#581c87", 58, 38),
+        "L": ("#ecfccb", "#4d7c0f", "#365314", 58, 36),
+    }
     for c in (plan.get("components") or []):
         cx, cy = float(c["x"]), sy(c["y"])
-        des = html.escape(str(c.get("designator", "")))
-        elems.append(f'<rect x="{cx - 28}" y="{cy - 18}" width="56" height="36" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/>')
-        elems.append(f'<text x="{cx}" y="{cy + 6}" text-anchor="middle" font-family="monospace" font-size="16" font-weight="bold" fill="#78350f">{des}</text>')
+        raw_des = str(c.get("designator", ""))
+        des = html.escape(raw_des)
+        lcsc = html.escape(str(c.get("lcsc", "")))
+        pref = raw_des[0].upper() if raw_des else "R"
+        fill, stroke, txt_c, bw_c, bh_c = comp_palette.get(pref, ("#fef3c7", "#b45309", "#78350f", 56, 36))
+        dash = ' stroke-dasharray="4,3"' if c.get("dnp") else ""
+        elems.append(f'<rect x="{cx - bw_c/2}" y="{cy - bh_c/2}" width="{bw_c}" height="{bh_c}" fill="{fill}" stroke="{stroke}" stroke-width="2"{dash} rx="4"/>')
+        elems.append(f'<text x="{cx}" y="{cy + (1 if lcsc else 5)}" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="{txt_c}">{des}</text>')
+        if lcsc:
+            elems.append(f'<text x="{cx}" y="{cy + 14}" text-anchor="middle" font-family="monospace" font-size="9" fill="#475569">{lcsc}</text>')
+        if c.get("dnp"):
+            elems.append(f'<line x1="{cx - bw_c/2}" y1="{cy - bh_c/2}" x2="{cx + bw_c/2}" y2="{cy + bh_c/2}" stroke="#dc2626" stroke-width="2.5"/>')
 
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">' + "".join(elems) + "</svg>\n"
 

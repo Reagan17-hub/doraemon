@@ -113,6 +113,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "cool-calc":   ("heatsink_fan_calc.py",   "PCB copper-pour thermal area (cm^2) & forced-air cooling fan CFM solver"),
     "pwr-table":   ("power_budget_table.py",  "Multi-mode power budget matrix, PPTC headroom & battery runtime report"),
     "emi-calc":    ("emi_filter_calc.py",     "Power Pi-filter damping/attenuation & common-mode choke EMI solver"),
+    "solar-calc":  ("solar_mppt_calc.py",     "Off-grid IoT solar panel wattage, MPPT V_oc & overcast battery solver"),
+    "cu-calc":     ("pcb_copper_weight_calc.py","1oz vs 2oz PCB copper trace IR-drop (%) & ohmic thermal loss comparator"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

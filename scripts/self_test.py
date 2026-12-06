@@ -2585,6 +2585,28 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zz. v6.8: solar_mppt_calc.py & pcb_copper_weight_calc.py (PASS/FAIL)
+    run_cmd(
+        "solar_mppt_calc.py PASS (120mW IoT node, 2.5W panel, 5000mAh 5-day autonomy)",
+        [sys.executable, str(SCRIPTS_DIR / "solar_mppt_calc.py"), "--load-mw", "120", "--sun-hours", "3.0", "--autonomy-days", "5", "--panel-w", "2.5", "--battery-mah", "5000"],
+        0,
+    )
+    run_cmd(
+        "solar_mppt_calc.py FAIL (0.5W panel & 1000mAh battery fail 5-day autonomy + cold Voc blows charger)",
+        [sys.executable, str(SCRIPTS_DIR / "solar_mppt_calc.py"), "--load-mw", "120", "--sun-hours", "3.0", "--autonomy-days", "5", "--panel-w", "0.5", "--battery-mah", "1000", "--panel-voc", "22", "--charger-vmax", "24"],
+        1,
+    )
+    run_cmd(
+        "pcb_copper_weight_calc.py PASS (2oz 1.5mm x 80mm trace @ 4A/5V stays < 2% IR-drop)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_copper_weight_calc.py"), "--vrail", "5.0", "--current-a", "4.0", "--length-mm", "80", "--width-mm", "1.5", "--copper-oz", "2"],
+        0,
+    )
+    run_cmd(
+        "pcb_copper_weight_calc.py FAIL (1oz 0.5mm x 100mm trace @ 4A/5V drops > 2% rail)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_copper_weight_calc.py"), "--vrail", "5.0", "--current-a", "4.0", "--length-mm", "100", "--width-mm", "0.5", "--copper-oz", "1"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

@@ -205,6 +205,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/heatsink_fan_calc.py](./scripts/heatsink_fan_calc.py) | PCB 1oz/2oz copper-pour heatsink area (`cm²`) solver (`copper`) & forced-air cooling fan CFM / m³/h airflow solver (`airflow`) |
 | [scripts/power_budget_table.py](./scripts/power_budget_table.py) | Compiles `design_spec.json` into an executive `POWER_BUDGET_MATRIX.md` contrasting typical/peak rail mW, PPTC headroom & battery runtime |
 | [scripts/emi_filter_calc.py](./scripts/emi_filter_calc.py) | Power-rail C-L-C Pi-filter cutoff, switching attenuation & Q-factor damping (`pi`) + common-mode choke insertion loss solver (`cm`) |
+| [scripts/solar_mppt_calc.py](./scripts/solar_mppt_calc.py) | Off-grid IoT solar panel wattage, cold-temp MPPT `V_oc` safety & overcast autonomy battery capacity (`mAh`) solver |
+| [scripts/pcb_copper_weight_calc.py](./scripts/pcb_copper_weight_calc.py) | Side-by-side 1oz vs 2oz PCB copper trace resistance (`mOhm`), IR-drop (`%` of rail) & ohmic heat loss comparator |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

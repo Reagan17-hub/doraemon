@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v6.8.0] - 2026-12-06
+### Added
+- `scripts/solar_mppt_calc.py` (`eda_skill.py solar-calc`): Off-grid IoT solar panel wattage (with 1.45x MPPT/dust margin), cold-weather `V_oc` over-voltage guard, and zero-sun overcast autonomy battery (`mAh`) solver.
+- `scripts/pcb_copper_weight_calc.py` (`eda_skill.py cu-calc`): Side-by-side 1oz vs 2oz PCB copper trace hot resistance, IR-drop (`<= 2%` rail audit), and ohmic heat dissipation comparator (**123 Python tools / 122 CLI subcommands / 37 JS scripts**).
+
 ## [v6.7.0] - 2026-12-06
 ### Added
 - `scripts/power_budget_table.py` (`eda_skill.py pwr-table`): Compiles `design_spec.json` into an executive `POWER_BUDGET_MATRIX.md` with per-rail typical/peak mW, cascaded input current vs PPTC protection hold, and optional battery runtime estimate.

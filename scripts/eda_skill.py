@@ -137,6 +137,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "relay-calc":  ("relay_coil_driver_calc.py","Relay/solenoid coil driver (BJT beta/MOSFET), flyback diode & contact auditor"),
     "xtalk-calc":  ("pcb_trace_crosstalk_calc.py","Microstrip parallel-trace crosstalk (NEXT %), 3W rule & S/H auditor"),
     "wdt-calc":    ("watchdog_brownout_calc.py","Power-loss holdup capacitor (C_hold) & Flash/SD write-survival auditor"),
+    "ret-path":    ("pcb_return_path_audit.py","High-speed signal return-path split-plane detour, loop nH & lambda/20 EMI auditor"),
+    "buzz-calc":   ("buzzer_piezo_calc.py",   "Piezo & magnetic buzzer driver, bleed resistor, flyback & SPL distance auditor"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

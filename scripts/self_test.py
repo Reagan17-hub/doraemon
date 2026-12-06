@@ -2917,6 +2917,38 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzl. v8.0: pcb_return_path_audit.py & buzzer_piezo_calc.py (PASS/FAIL — Major v8.0.0!)
+    run_cmd(
+        "pcb_return_path_audit.py PASS (2ns edge with 3mm GND stitching-via detour -> 2.55nH < 5nH & < 30mm lambda/20)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_return_path_audit.py"), "--tr-ns", "2.0", "--detour-mm", "3.0", "--max-loop-nh", "5.0"],
+        0,
+    )
+    run_cmd(
+        "pcb_return_path_audit.py FAIL (1ns fast edge crossing 20mm plane split -> 17nH loop & >15mm lambda/20 EMI slot)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_return_path_audit.py"), "--tr-ns", "1.0", "--detour-mm", "20.0", "--max-loop-nh", "5.0"],
+        1,
+    )
+    run_cmd(
+        "buzzer_piezo_calc.py PASS (3.3V 16R magnetic buzzer with transistor driver + flyback diode, 65dB @ 1m)",
+        [sys.executable, str(SCRIPTS_DIR / "buzzer_piezo_calc.py"), "--kind", "magnetic", "--vdd", "3.3", "--rcoil-ohm", "16", "--driver", "transistor", "--flyback-diode", "--spl-10cm-db", "85", "--dist-cm", "100"],
+        0,
+    )
+    run_cmd(
+        "buzzer_piezo_calc.py FAIL (direct GPIO drive on 16R magnetic buzzer draws 206mA & missing flyback diode)",
+        [sys.executable, str(SCRIPTS_DIR / "buzzer_piezo_calc.py"), "--kind", "magnetic", "--vdd", "3.3", "--rcoil-ohm", "16", "--driver", "gpio"],
+        1,
+    )
+    run_cmd(
+        "buzzer_piezo_calc.py PASS (single-ended piezo buzzer with 1k bleed resistor & 66dB @ 50cm)",
+        [sys.executable, str(SCRIPTS_DIR / "buzzer_piezo_calc.py"), "--kind", "piezo", "--vdd", "3.3", "--driver", "single-ended", "--rbleed-ohm", "1000", "--spl-10cm-db", "80", "--dist-cm", "50"],
+        0,
+    )
+    run_cmd(
+        "buzzer_piezo_calc.py FAIL (single-ended piezo buzzer missing parallel bleed resistor stays silent)",
+        [sys.executable, str(SCRIPTS_DIR / "buzzer_piezo_calc.py"), "--kind", "piezo", "--vdd", "3.3", "--driver", "single-ended", "--rbleed-ohm", "0"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

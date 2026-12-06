@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v8.0.0] - 2026-12-06
+### Added
+- `scripts/pcb_return_path_audit.py` (`eda_skill.py ret-path`): High-speed signal return-path split-plane detour, stitching-via loop inductance (`nH`), and `λ/20` EMI slot-radiator auditor.
+- `scripts/buzzer_piezo_calc.py` (`eda_skill.py buzz-calc`): Piezo & magnetic buzzer driver (parallel bleed resistor, GPIO over-current guard, flyback diode) and inverse-square acoustic SPL distance auditor.
+- `scripts/eda/pcb_net_length_report.js`: Read-only live EasyEDA Pro PCB per-net copper track length (`mm`) & via-count profiler (**147 Python tools / 146 CLI subcommands / 39 JS scripts / 558 PASS / 303 tracked files**).
+
 ## [v7.9.0] - 2026-12-06
 ### Added
 - `scripts/pcb_trace_crosstalk_calc.py` (`eda_skill.py xtalk-calc`): Microstrip parallel-trace near-end crosstalk (`NEXT %`), `3W` spacing, `S/H` reference-plane ratio, and rise-time coupled-length saturation auditor.

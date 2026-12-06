@@ -233,6 +233,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/buzzer_piezo_calc.py](./scripts/buzzer_piezo_calc.py) | Piezo & magnetic buzzer driver (bleed resistor, GPIO current guard, flyback diode) & inverse-square SPL distance auditor |
 | [scripts/pcb_gold_finger_audit.py](./scripts/pcb_gold_finger_audit.py) | Card-edge gold-finger bevel setback (`>= 0.40 mm`), slot thickness tolerance & surface finish (`ENIG`/`hard-gold`) DFM auditor |
 | [scripts/supercap_backup_calc.py](./scripts/supercap_backup_calc.py) | RTC/SRAM supercapacitor backup runtime (with leakage self-discharge), voltage derating & charge-limiter resistor auditor |
+| [scripts/led_matrix_mux_calc.py](./scripts/led_matrix_mux_calc.py) | Time-multiplexed R×C LED matrix / 7-segment peak/average current, all-ON row-driver sink & flicker-free refresh auditor |
+| [scripts/pcb_castellated_hole_audit.py](./scripts/pcb_castellated_hole_audit.py) | Castellated module (stamp-hole) half-hole drill (`>= 0.60 mm`), annular ring (`>= 0.25 mm`) & pad-gap DFM auditor |
 | [scripts/emc_esd_audit.py](./scripts/emc_esd_audit.py) | External-port ESD/TVS, flyback & EMI return-path auditor (`EMC_ESD_AUDIT.md`) + IPC-2221B/IEC-60664 clearance/creepage calculator |
 | [scripts/esd_tvs_selector.py](./scripts/esd_tvs_selector.py) | TVS/ESD standoff, clamping-margin & interface capacitance (`C_j`) solver + Schottky vs P-MOSFET reverse-polarity protection (`rpp`) calculator |
 | [scripts/crystal_osc_audit.py](./scripts/crystal_osc_audit.py) | Quartz crystal ST AN2867 startup gain margin (`GM >= 5x`), drive level (`DL_max`), E12 `C1/C2` & protocol PPM error budget auditor |

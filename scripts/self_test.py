@@ -2981,6 +2981,38 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
 
+    # 9zzn. v8.2: led_matrix_mux_calc.py & pcb_castellated_hole_audit.py (PASS/FAIL — 150 CLI subcommands!)
+    run_cmd(
+        "led_matrix_mux_calc.py PASS (4x8 matrix, 3.3V, 100R -> 11mA pk, 2.75mA avg, 88mA row < 200mA @ 120Hz)",
+        [sys.executable, str(SCRIPTS_DIR / "led_matrix_mux_calc.py"), "--rows", "4", "--cols", "8", "--vdd", "3.3", "--vf", "2.0", "--r-seg-ohm", "100", "--row-drv-max-ma", "200", "--col-drv-max-ma", "20", "--refresh-hz", "120"],
+        0,
+    )
+    run_cmd(
+        "led_matrix_mux_calc.py FAIL (8-col all-ON 88mA exceeds 20mA direct MCU GPIO row pin + 40Hz flicker)",
+        [sys.executable, str(SCRIPTS_DIR / "led_matrix_mux_calc.py"), "--rows", "4", "--cols", "8", "--vdd", "3.3", "--vf", "2.0", "--r-seg-ohm", "100", "--row-drv-max-ma", "20", "--refresh-hz", "40"],
+        1,
+    )
+    run_cmd(
+        "led_matrix_mux_calc.py FAIL (33R seg resistor exceeds 20mA col driver & 40mA LED pulse limit on 5V)",
+        [sys.executable, str(SCRIPTS_DIR / "led_matrix_mux_calc.py"), "--rows", "4", "--cols", "8", "--vdd", "5.0", "--vf", "2.0", "--r-seg-ohm", "33", "--col-drv-max-ma", "20", "--led-imax-ma", "40"],
+        1,
+    )
+    run_cmd(
+        "pcb_castellated_hole_audit.py PASS (2.0mm pitch, 0.80mm half-hole, 1.40mm pad -> 0.30mm AR & 0.60mm gap)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_castellated_hole_audit.py"), "--pitch-mm", "2.0", "--hole-mm", "0.80", "--pad-w-mm", "1.40", "--finish", "enig"],
+        0,
+    )
+    run_cmd(
+        "pcb_castellated_hole_audit.py FAIL (0.40mm micro half-hole < 0.60mm JLCPCB min + 0.15mm AR peels during routing)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_castellated_hole_audit.py"), "--pitch-mm", "1.27", "--hole-mm", "0.40", "--pad-w-mm", "0.70"],
+        1,
+    )
+    run_cmd(
+        "pcb_castellated_hole_audit.py FAIL (1.27mm pitch with 1.15mm pad leaves only 0.12mm gap < 0.30mm burr risk)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_castellated_hole_audit.py"), "--pitch-mm", "1.27", "--hole-mm", "0.60", "--pad-w-mm", "1.15"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

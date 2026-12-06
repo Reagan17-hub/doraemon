@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v8.2.0] - 2026-12-06
+### Added
+- `scripts/led_matrix_mux_calc.py` (`eda_skill.py mux-led`): Time-multiplexed R×C LED matrix & 7-segment display peak/average current, all-ON common/row driver overload guard, and flicker-free refresh-rate auditor.
+- `scripts/pcb_castellated_hole_audit.py` (`eda_skill.py stamp-hole`): Castellated sub-module (stamp-hole) half-hole drill (`>= 0.60 mm`), copper annular ring (`>= 0.25 mm`), pad-to-pad burr gap (`>= 0.30 mm`), and ENIG finish DFM auditor.
+- **150 CLI Subcommands Milestone**: Reached **151 Python tools / 150 CLI subcommands / 40 EasyEDA Pro JS scripts / 575 PASS**.
+
 ## [v8.1.0] - 2026-12-06
 ### Added
 - `scripts/pcb_gold_finger_audit.py` (`eda_skill.py gold-finger`): Card-edge gold-finger bevel setback (`>= 0.40 mm`), slot thickness tolerance, pad gap, and `ENIG` / `hard-gold` finish DFM auditor.

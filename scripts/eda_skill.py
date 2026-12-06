@@ -105,6 +105,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "bms-calc":    ("battery_bms_calc.py",    "Multi-cell Li-Ion/LiFePO4 pack, balancing resistor thermal & UN38.3 auditor"),
     "audio-calc":  ("audio_dac_amp_calc.py",  "Class-D/AB audio amp RMS power, speaker headroom & EMI LC filter solver"),
     "stepper-calc":("stepper_driver_calc.py", "Stepper driver (TMC2209/A4988/DRV8825) Vref, step freq & thermal solver"),
+    "touch-calc":  ("touch_cap_calc.py",      "Capacitive touch pad overlay dielectric, coupling delta & SNR auditor"),
+    "disp-calc":   ("display_if_calc.py",     "Display SPI/QSPI/I2C/RGB bandwidth, max FPS, SRAM & backlight boost solver"),
     "emc-audit":   ("emc_esd_audit.py",       "EMC/ESD/TVS protection & IPC-2221B/IEC-60664 clearance/creepage auditor"),
     "tvs-calc":    ("esd_tvs_selector.py",    "TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver"),
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),

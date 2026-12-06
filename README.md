@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (112 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (114 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -89,6 +89,8 @@ eda-concept-to-fab/
 │   ├── battery_bms_calc.py              # Multi-cell Li-Ion/LiFePO4 pack, balancing resistor thermal & UN38.3 auditor
 │   ├── audio_dac_amp_calc.py            # Class-D/AB audio amp RMS power, speaker headroom & EMI LC filter solver
 │   ├── stepper_driver_calc.py           # Stepper driver (TMC2209/A4988/DRV8825) Vref, step freq & thermal solver
+│   ├── touch_cap_calc.py                # Capacitive touch pad overlay dielectric, coupling delta & SNR auditor
+│   ├── display_if_calc.py               # Display SPI/QSPI/I2C/RGB bandwidth, max FPS, SRAM & backlight boost solver
 │   ├── emc_esd_audit.py                 # External-port ESD/TVS, flyback & IPC-2221B/IEC-60664 clearance auditor
 │   ├── esd_tvs_selector.py              # TVS/ESD clamping margin, interface Cj ceiling & Schottky vs P-MOS RPP solver
 │   ├── crystal_osc_audit.py             # Quartz crystal ST AN2867 startup gain margin, drive level & PPM auditor

@@ -2479,6 +2479,28 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zv. v6.4: touch_cap_calc.py & display_if_calc.py (PASS/FAIL)
+    run_cmd(
+        "touch_cap_calc.py PASS (10mm pad under 2mm acrylic, 12pF base -> reliable delta)",
+        [sys.executable, str(SCRIPTS_DIR / "touch_cap_calc.py"), "--pad-dia-mm", "10", "--overlay-mat", "acrylic", "--overlay-mm", "2.0", "--c-base-pf", "12"],
+        0,
+    )
+    run_cmd(
+        "touch_cap_calc.py FAIL (5mm pad under 8mm ABS plastic -> C_touch < 0.35pF dead touch)",
+        [sys.executable, str(SCRIPTS_DIR / "touch_cap_calc.py"), "--pad-dia-mm", "5", "--overlay-mat", "abs", "--overlay-mm", "8.0", "--c-base-pf", "20"],
+        1,
+    )
+    run_cmd(
+        "display_if_calc.py PASS (320x240x16 @ 20fps over 40MHz SPI + boost backlight)",
+        [sys.executable, str(SCRIPTS_DIR / "display_if_calc.py"), "--width", "320", "--height", "240", "--bpp", "16", "--fps", "20", "--interface", "spi", "--bus-mhz", "40", "--bl-series", "4", "--vsys", "3.3", "--has-bl-boost"],
+        0,
+    )
+    run_cmd(
+        "display_if_calc.py FAIL (320x240x16 @ 60fps overflows 10MHz SPI & 4x series BL needs boost)",
+        [sys.executable, str(SCRIPTS_DIR / "display_if_calc.py"), "--width", "320", "--height", "240", "--bpp", "16", "--fps", "60", "--interface", "spi", "--bus-mhz", "10", "--bl-series", "4", "--vsys", "3.3"],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

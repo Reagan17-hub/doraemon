@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v6.4.0] - 2026-12-06
+### Added
+- `scripts/touch_cap_calc.py` (`eda_skill.py touch-calc`): Capacitive touch pad overlay dielectric (`acrylic`/`glass`/`abs`/`polycarbonate`/`fr4`), finger coupling delta (`pF`), and base parasitic SNR auditor.
+- `scripts/display_if_calc.py` (`eda_skill.py disp-calc`): Display interface (`i2c`/`spi`/`qspi`/`rgb565`) pixel bandwidth, max achievable FPS, framebuffer SRAM footprint, and series-LED backlight boost driver auditor (**115 Python tools / 114 CLI subcommands / 37 JS scripts**).
+
 ## [v6.3.0] - 2026-12-06
 ### Added
 - `scripts/audio_dac_amp_calc.py` (`eda_skill.py audio-calc`): Class-D/AB BTL/SE audio amplifier clean RMS power, speaker overload, supply rail brownout, thermal `T_j`, and 2nd-order Butterworth EMI LC filter solver.

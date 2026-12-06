@@ -59,6 +59,7 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 1** | UART/SPI timing & LED/WS2812B power calc | `python "$S/eda_skill.py" serial-calc spi --sclk-mhz 20 --trace-mm 60 --tco-ns 12` & `led-calc rgb --count 24 --level-shifter` |
 | **Phase 1** | HV creepage/clearance & multi-cell BMS calc | `python "$S/eda_skill.py" creepage --vrms 230 --insulation reinforced` & `bms-calc --chem li-ion --series 3 --parallel 2 --iload-peak-a 8` |
 | **Phase 1** | Audio Class-D amp & stepper driver solver | `python "$S/eda_skill.py" audio-calc --vdd 5 --r-spk 4 --spk-max-w 3.5` & `stepper-calc --driver tmc2209 --vm 24 --irms-a 1.2` |
+| **Phase 1** | Capacitive touch & display interface calc | `python "$S/eda_skill.py" touch-calc --pad-dia-mm 10 --overlay-mm 2` & `disp-calc --width 320 --height 240 --fps 20 --interface spi --bus-mhz 40` |
 | **Phase 5** | Offline Gerber layer viewer & SMT assembly map | `python "$S/eda_skill.py" gerber-view --gerber V1_Gerber.zip --out-html gerber_viewer.html` & `pcb-asm --pnp V1_PnP.csv --bom V1_BOM.csv --gerber V1_Gerber.zip --out-html assembly_map.html` |
 | **Phase 4** | Restore 4L stackup & uncut In1/In2 pours | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_4layer_finalize.js" --config-var __L4_CFG__ --config-json '{"in1Net":"GND","in2Net":"5V"}'` |
 | **Phase 4** | Stitch remaining power/GND islands safely | `python "$S/eda_invoke.py" run --session <SID> --script "$S/eda/pcb_stitch_islands.js" --config-var __STITCH_CFG__ --config-json '{"nets":["GND","5V"]}'` |

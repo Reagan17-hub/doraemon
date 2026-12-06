@@ -62,16 +62,23 @@ if (typeof eda.dmt_EditorControl?.openDocument === 'function') {
 }
 const ctx = { schematicPageUuid: pageUuid };
 
-// Resize sheet if requested
+// Resize sheet & stamp optional Title Block metadata
 const sheetKey = String(plan.sheetSize || 'A3').toUpperCase();
 if (SHEETS[sheetKey] && eda.dmt_Schematic.modifySchematicPageTitleBlock) {
   const sh = SHEETS[sheetKey];
-  await eda.dmt_Schematic.modifySchematicPageTitleBlock(true, {
+  const tb = plan.titleBlock || {};
+  const tbFields = {
     'Page Size': { showTitle: false, showValue: false, value: sheetKey },
     Size: { showTitle: false, showValue: false, value: sheetKey },
     Width: { showTitle: false, showValue: false, value: sh.width },
     Height: { showTitle: false, showValue: false, value: sh.height },
-  });
+  };
+  if (tb.title) tbFields.Title = { showTitle: true, showValue: true, value: String(tb.title) };
+  if (tb.revision) tbFields.Revision = { showTitle: true, showValue: true, value: String(tb.revision) };
+  if (tb.author) tbFields.Author = { showTitle: true, showValue: true, value: String(tb.author) };
+  if (tb.sheet) tbFields.Sheet = { showTitle: true, showValue: true, value: String(tb.sheet) };
+  if (tb.date) tbFields.Date = { showTitle: true, showValue: true, value: String(tb.date) };
+  await eda.dmt_Schematic.modifySchematicPageTitleBlock(true, tbFields);
 }
 
 // 2. Draw framed functional blocks + section titles
@@ -320,6 +327,22 @@ for (const ncRef of (plan.noConnects || [])) {
   }
 }
 
+// 9. Optional engineering design-intent callout notes (e.g. "90R USB Diff", "Keep C1 < 3mm from U1")
+let notesDrawn = 0;
+if (eda.sch_SourcePrimitiveText && typeof eda.sch_SourcePrimitiveText.add === 'function') {
+  for (const n of (plan.notes || [])) {
+    if (!n || !n.text) continue;
+    await eda.sch_SourcePrimitiveText.add({
+      ...ctx,
+      x: snap10(n.x ?? 50),
+      y: snap10(n.y ?? 170),
+      content: String(n.text),
+      fontSize: Number(n.fontSize ?? 11),
+    });
+    notesDrawn++;
+  }
+}
+
 await eda.sch_Document.save();
 if (typeof eda.sch_Document.waitForAllDocsConsistent === 'function') {
   await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 });
@@ -331,6 +354,7 @@ return {
   pageCreated,
   sheetSize: sheetKey,
   blocksDrawn,
+  notesDrawn,
   componentsPlaced: Object.keys(placedMap).length,
   wireGroupsCreated,
   sideStubCount,

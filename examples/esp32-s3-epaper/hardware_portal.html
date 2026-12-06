@@ -42,7 +42,7 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
     <div class="kpi"><b>21</b>BOM SKUs</div>
     <div class="kpi"><b>5</b>SVG Blueprints</div>
     <div class="kpi"><b>6</b>Firmware Files</div>
-    <div class="kpi"><b>11</b>Reports</div>
+    <div class="kpi"><b>12</b>Reports</div>
   </div>
 </header>
 <nav>
@@ -50,7 +50,7 @@ input.search{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #33
   <button onclick="showTab('blueprints',this)">Visual Blueprints (5)</button>
   <button onclick="showTab('bom',this)">BOM (21)</button>
   <button onclick="showTab('firmware',this)">Firmware &amp; 3D CAD (6)</button>
-  <button onclick="showTab('reports',this)">Engineering Reports (11)</button>
+  <button onclick="showTab('reports',this)">Engineering Reports (12)</button>
   <a class="nav-link" href="sch_explorer.html" target="_blank">Open Schematic Explorer &#8599;</a>
   <a class="nav-link" href="ibom.html" target="_blank">Open Interactive iBOM &#8599;</a>
   <button onclick="window.print()">Print / PDF</button>
@@ -703,6 +703,22 @@ flowchart LR
 ## Derating &amp; Thermal Stress Findings
 
 - All checked component voltage and thermal stress margins are within acceptable limits.
+</pre></div><div class="card"><h3>SCH_ERC_MATRIX_REPORT.md</h3><pre class="doc"># Schematic Pin-Direction ERC &amp; Voltage-Domain Matrix Report
+
+- **Overall Status**: **PASS** (Errors: `0`, Warnings: `1`)
+- **Coverage**: `22` nets, `74` pin endpoints, `1` differential pairs
+
+## Audit Summary
+
+| Check | Status | Details |
+| --- | --- | --- |
+| Pin-Direction ERC Matrix | **WARN** | Audited 22 nets: 0 contention/power-fight error(s), 1 undriven warning(s). |
+| Mixed-Voltage Domain Crossing | **PASS** | Verified 12 MCU pins against 3.3V domain: 0 over-voltage crossing error(s). |
+| Differential-Pair Symmetry | **PASS** | Checked 1 differential pair(s): 0 missing-leg error(s). |
+
+## ERC Warnings
+
+- **[WARN]** [ERC-UNDRIVEN] Net &#x27;UART_RX&#x27; has INPUT pin(s) (U1.RXD0) with no driver or pull resistor.
 </pre></div><div class="card"><h3>sch_net_index.md</h3><pre class="doc"># Multi-Page Schematic Net Index
 
 - **Pages**: 2

@@ -948,7 +948,7 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
     for rel in (
-        "design_spec.json", "sch_net_index.md", "sch_review_pack.md", "sch_explorer.html", "pre_eda_bom.csv",
+        "design_spec.json", "sch_net_index.md", "SCH_ERC_MATRIX_REPORT.md", "sch_review_pack.md", "sch_explorer.html", "pre_eda_bom.csv",
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
@@ -1560,6 +1560,53 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
     assert sch_exp_out.exists() and "showNet" in sch_exp_out.read_text(encoding="utf-8")
+
+    # 9u. Schematic v3.7: 20-block library (5 newest blocks) + sch_erc_matrix.py (PASS + contention/voltage/diffpair FAIL)
+    new5_v37 = tmp / "P_new5_v37_plan.json"
+    run_cmd(
+        "sch_subcircuit_gen.py compose PASS (blocks 16-20: OLED, DRV8833, MAX98357A, LMV358, TJA1051T CAN)",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "compose",
+            "--blocks", "oled_i2c_fpc", "motor_hbridge", "audio_i2s_amp", "opamp_buffer", "can_transceiver",
+            "--out", str(new5_v37),
+        ],
+        0,
+    )
+    run_cmd(
+        "sch_plan_lint.py PASS on blocks 16-20 (0 errors, 10-grid clean)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(new5_v37)],
+        0,
+    )
+
+    erc_m_md = tmp / "SCH_ERC_MATRIX_REPORT.md"
+    run_cmd(
+        "sch_erc_matrix.py PASS on examples/esp32-s3-epaper",
+        [
+            sys.executable, str(SCRIPTS_DIR / "sch_erc_matrix.py"),
+            "--plans", *[str(p) for p in ex_sch_plans], "--spec", str(ex_spec), "--out-md", str(erc_m_md),
+        ],
+        0,
+    )
+    assert erc_m_md.exists() and "Pin-Direction ERC Matrix" in erc_m_md.read_text(encoding="utf-8")
+
+    bad_erc_plan = tmp / "bad_erc_matrix.json"
+    bad_erc_plan.write_text(json.dumps({
+        "pageName": "P_ERC_BAD", "sheetSize": "A4",
+        "components": [{"designator": "U1", "lcsc": "C1"}, {"designator": "U2", "lcsc": "C2"}],
+        "connections": [
+            {"net": "BUS_CLASH", "from": "U1.1", "to": "U2.1", "fromDir": "OUTPUT", "toDir": "OUTPUT"},
+            {"net": "USB_DP", "from": "U1.2", "to": "U2.2"},
+        ],
+    }), encoding="utf-8")
+    bad_v_spec = tmp / "bad_v_spec.json"
+    bad_v_spec.write_text(json.dumps({
+        "pin_allocation": {"mcu_vdd_v": 3.3, "pins": [{"mcu_pin": "PA1", "net": "EXT_5V_SIG", "bus_v": 5.0, "ft_5v": False, "level_shifter": False}]}
+    }), encoding="utf-8")
+    run_cmd(
+        "sch_erc_matrix.py FAIL (OUTPUT contention + 5V->3.3V violation + missing USB_DM)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_erc_matrix.py"), "--plans", str(bad_erc_plan), "--spec", str(bad_v_spec)],
+        1,
+    )
 
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"

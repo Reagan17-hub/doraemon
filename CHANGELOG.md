@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v3.7.0] - 2026-12-06
+### Added
+- `scripts/sch_erc_matrix.py` (`eda_skill.py sch-erc`): Pin-direction ERC compatibility matrix (catches `OUTPUT`↔`OUTPUT` driver contention, `POWER_OUT`↔`POWER_OUT` rail fights, undriven `INPUT`s), mixed-voltage domain crossing audit (`bus_v` vs `mcu_vdd_v` without `ft_5v`/`level_shifter`), and differential-pair leg completeness/symmetry audit (`SCH_ERC_MATRIX_REPORT.md`), wired into `concept_pipeline.py` Stage `4c`.
+- Expanded `scripts/sch_subcircuit_gen.py` from 15 to **20 production schematic sub-circuits**, adding `oled_i2c_fpc`, `motor_hbridge` (DRV8833), `audio_i2s_amp` (MAX98357A Class-D), `opamp_buffer` (LMV358 + RC), and `can_transceiver` (TJA1051T/3 + split 120 Ω termination + TVS).
+- Upgraded `scripts/eda/build_sch_sheet.js` to stamp optional `titleBlock` metadata and `notes[]` engineering callout boxes, and added `scripts/eda/sch_title_block.js` to uniformly stamp `Title`/`Revision`/`Author`/`Date`/`Sheet i / N` across all EasyEDA Pro schematic pages.
+
 ## [v3.6.0] - 2026-12-06
 ### Added
 - Expanded `scripts/sch_subcircuit_gen.py` from 10 to **15 production schematic sub-circuits**, adding `uart_usb_bridge` (CH340C + dual S8050 DTR/RTS auto-reset), `spi_flash_sd` (W25Q64 + 33Ω SCK damping + CS/WP/HOLD pull-ups), `adc_battery_sense` (100k/100k VBAT divider + 100nF), `level_shifter` (2-ch bidirectional 3V3↔5V BSS138), and `status_leds_keys` (Power/User LEDs + RC-debounced tactile switch), all auto-wired into `spec-to-plan`.

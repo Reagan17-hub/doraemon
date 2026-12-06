@@ -19,6 +19,11 @@ building blocks (consuming verified JLC SMT Golden Parts from `references/05-cir
  13. `adc_battery_sense` Low-Iq 100k/100k VBAT voltage divider + 100nF ADC anti-alias filter cap
  14. `level_shifter`   2-ch bidirectional 3V3<->5V BSS138 MOSFET I2C/UART level shifter + 4x 10k pull-ups
  15. `status_leds_keys` Power LED + User LED (1k limiters) + hardware-debounced User Tactile Key (10k + 100nF)
+ 16. `oled_i2c_fpc`    0.96" I2C OLED 4-pin header (GND/3V3/SCL/SDA) + 100nF/10uF local decoupling
+ 17. `motor_hbridge`   DRV8833 dual H-bridge DC motor driver + VM 100nF/10uF bulk caps + 4-pin motor terminal
+ 18. `audio_i2s_amp`   MAX98357A Class-D I2S speaker amp + 100k SD pull-up + 100nF/10uF + 2-pin speaker header
+ 19. `opamp_buffer`    LMV358 rail-to-rail op-amp buffer/sensor front-end + input RC anti-alias filter + 100nF
+ 20. `can_transceiver` TJA1051T/3 CAN-FD transceiver + 120R split termination (60R+60R+4.7nF) + TVS + header
 
 Also provides `spec-to-plan` to compile a `design_spec.json` directly into lint-clean,
 conflict-free multi-page `sch_page_plan.json` files (`P1_plan.json`, `P2_matrix_plan.json`, ...).
@@ -51,6 +56,11 @@ ALL_COMPOSABLE_BLOCKS = [
     "adc_battery_sense",
     "level_shifter",
     "status_leds_keys",
+    "oled_i2c_fpc",
+    "motor_hbridge",
+    "audio_i2s_amp",
+    "opamp_buffer",
+    "can_transceiver",
 ]
 
 
@@ -803,6 +813,182 @@ def gen_status_leds_keys(bx: int, by: int, refs: RefCounter, rail: str = "3V3") 
     }
 
 
+def gen_oled_i2c_fpc(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """0.96-inch I2C OLED 4-pin header + 100nF/10uF local decoupling."""
+    j_oled = refs.next("J")
+    c_hf = refs.next("C")
+    c_blk = refs.next("C")
+    comps = [
+        {"designator": j_oled, "lcsc": "C124378", "x": bx + 110, "y": by + 180, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_hf,   "lcsc": "C307331", "x": bx + 190, "y": by + 180, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_blk,  "lcsc": "C96446",  "x": bx + 260, "y": by + 180, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 270, "taps": [f"{j_oled}.2", f"{c_hf}.1", f"{c_blk}.1"], "flag": {"type": "Power", "pos": bx + 190, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 70,  "taps": [f"{j_oled}.1", f"{c_hf}.2", f"{c_blk}.2"], "flag": {"type": "Ground", "pos": bx + 190, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": j_oled, "side": "left", "stubLen": 30, "pins": [{"pin": "3", "net": "I2C1_SCL"}, {"pin": "4", "net": "I2C1_SDA"}]},
+    ]
+    return {
+        "block": {"id": "OLED_I2C", "title": "I2C OLED Display Header (GND/3V3/SCL/SDA)", "x": bx, "y": by, "width": 320, "height": 340},
+        "components": comps,
+        "connections": [],
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_motor_hbridge(bx: int, by: int, refs: RefCounter) -> dict:
+    """DRV8833 dual H-bridge DC motor driver + VM decoupling + 4-pin motor terminal."""
+    u_drv = refs.next("U")
+    c_vm1 = refs.next("C")
+    c_vm2 = refs.next("C")
+    r_slp = refs.next("R")
+    j_mot = refs.next("J")
+    comps = [
+        {"designator": c_vm1, "lcsc": "C307331", "x": bx + 70,  "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_vm2, "lcsc": "C96446",  "x": bx + 140, "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_slp, "lcsc": "C25744",  "x": bx + 140, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_drv, "lcsc": "C50506",  "x": bx + 250, "y": by + 210, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_mot, "lcsc": "C124378", "x": bx + 380, "y": by + 210, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "DRV_NSLEEP", "from": f"{r_slp}.2", "to": f"{u_drv}.1",  "route": "HV"},
+        {"net": "MOT_A1",     "from": f"{u_drv}.2", "to": f"{j_mot}.1",  "route": "HV"},
+        {"net": "MOT_A2",     "from": f"{u_drv}.5", "to": f"{j_mot}.2",  "route": "HV"},
+        {"net": "MOT_B1",     "from": f"{u_drv}.7", "to": f"{j_mot}.3",  "route": "HV"},
+        {"net": "MOT_B2",     "from": f"{u_drv}.10","to": f"{j_mot}.4",  "route": "HV"},
+    ]
+    buses = [
+        {"net": "5V",  "axis": "H", "fixed": by + 330, "taps": [f"{c_vm1}.1", f"{c_vm2}.1", f"{r_slp}.1", f"{u_drv}.12"], "flag": {"type": "Power", "pos": bx + 200, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{c_vm1}.2", f"{c_vm2}.2", f"{u_drv}.13"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": u_drv, "side": "left", "stubLen": 30, "pins": [{"pin": "16", "net": "MOT_AIN1"}, {"pin": "15", "net": "MOT_AIN2"}, {"pin": "9", "net": "MOT_BIN1"}, {"pin": "8", "net": "MOT_BIN2"}]},
+    ]
+    return {
+        "block": {"id": "MOTOR_DRV", "title": "Dual H-Bridge Motor Driver (DRV8833)", "x": bx, "y": by, "width": 440, "height": 390},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_audio_i2s_amp(bx: int, by: int, refs: RefCounter, rail: str = "5V") -> dict:
+    """MAX98357A Class-D I2S Audio Amplifier + 100k SD pull-up + decoupling + speaker terminal."""
+    u_amp = refs.next("U")
+    c_hf = refs.next("C")
+    c_blk = refs.next("C")
+    r_sd = refs.next("R")
+    j_spk = refs.next("J")
+    comps = [
+        {"designator": c_hf,  "lcsc": "C307331", "x": bx + 70,  "y": by + 210, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_blk, "lcsc": "C96446",  "x": bx + 140, "y": by + 210, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_sd,  "lcsc": "C25741",  "x": bx + 140, "y": by + 120, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_amp, "lcsc": "C910544", "x": bx + 250, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_spk, "lcsc": "C131337", "x": bx + 360, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "AMP_SD", "from": f"{r_sd}.2",  "to": f"{u_amp}.4", "route": "HV"},
+        {"net": "SPK_P",  "from": f"{u_amp}.9", "to": f"{j_spk}.1", "route": "HV"},
+        {"net": "SPK_N",  "from": f"{u_amp}.10","to": f"{j_spk}.2", "route": "HV"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 320, "taps": [f"{c_hf}.1", f"{c_blk}.1", f"{r_sd}.1", f"{u_amp}.7"], "flag": {"type": "Power", "pos": bx + 200, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{c_hf}.2", f"{c_blk}.2", f"{u_amp}.3", f"{u_amp}.11"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": u_amp, "side": "left", "stubLen": 30, "pins": [{"pin": "1", "net": "I2S_DIN"}, {"pin": "16", "net": "I2S_BCLK"}, {"pin": "14", "net": "I2S_LRCLK"}]},
+    ]
+    return {
+        "block": {"id": "AUDIO_I2S", "title": "I2S Class-D Audio Amp (MAX98357A)", "x": bx, "y": by, "width": 420, "height": 380},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_opamp_buffer(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
+    """LMV358 rail-to-rail op-amp unity-gain buffer + input RC anti-alias filter + decoupling."""
+    r_in = refs.next("R")
+    c_in = refs.next("C")
+    u_op = refs.next("U")
+    c_dec = refs.next("C")
+    comps = [
+        {"designator": r_in,  "lcsc": "C25744",  "x": bx + 80,  "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_in,  "lcsc": "C307331", "x": bx + 150, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_op,  "lcsc": "C7972",   "x": bx + 240, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_dec, "lcsc": "C307331", "x": bx + 320, "y": by + 140, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "ANA_FILT", "from": f"{r_in}.2", "to": f"{u_op}.3", "route": "HV"},
+        {"net": "ANA_FILT", "from": f"{r_in}.2", "to": f"{c_in}.1", "route": "VH"},
+        {"net": "ANA_BUF",  "from": f"{u_op}.1", "to": f"{u_op}.2", "route": "VH"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 300, "taps": [f"{u_op}.8", f"{c_dec}.1"], "flag": {"type": "Power", "pos": bx + 240, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{c_in}.2", f"{u_op}.4", f"{c_dec}.2"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": r_in, "side": "left",  "stubLen": 30, "pins": [{"pin": "1", "net": "SENSOR_RAW"}]},
+        {"comp": u_op, "side": "right", "stubLen": 30, "pins": [{"pin": "1", "net": "ANA_BUF"}]},
+    ]
+    return {
+        "block": {"id": "OPAMP_BUF", "title": "Rail-to-Rail Op-Amp Buffer (LMV358 + RC)", "x": bx, "y": by, "width": 380, "height": 360},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
+def gen_can_transceiver(bx: int, by: int, refs: RefCounter, rail: str = "5V") -> dict:
+    """TJA1051T/3 CAN-FD transceiver + 120R split termination (60R+60R+4.7nF) + TVS + 2-pin CAN header."""
+    u_can = refs.next("U")
+    c_dec = refs.next("C")
+    r_t1 = refs.next("R")
+    r_t2 = refs.next("R")
+    c_sp = refs.next("C")
+    d_tvs = refs.next("D")
+    j_can = refs.next("J")
+    comps = [
+        {"designator": c_dec, "lcsc": "C307331", "x": bx + 70,  "y": by + 180, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_can, "lcsc": "C38695",  "x": bx + 160, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_t1,  "lcsc": "C25248",  "x": bx + 260, "y": by + 270, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_t2,  "lcsc": "C25248",  "x": bx + 260, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": c_sp,  "lcsc": "C1538",   "x": bx + 330, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": d_tvs, "lcsc": "C108498", "x": bx + 330, "y": by + 250, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_can, "lcsc": "C131337", "x": bx + 410, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+    ]
+    conns = [
+        {"net": "CAN_H",     "from": f"{u_can}.7", "to": f"{r_t1}.1",  "route": "HV"},
+        {"net": "CAN_H",     "from": f"{r_t1}.1",  "to": f"{d_tvs}.1", "route": "HV"},
+        {"net": "CAN_H",     "from": f"{d_tvs}.1", "to": f"{j_can}.1", "route": "HV"},
+        {"net": "CAN_L",     "from": f"{u_can}.6", "to": f"{r_t2}.2",  "route": "HV"},
+        {"net": "CAN_L",     "from": f"{r_t2}.2",  "to": f"{d_tvs}.2", "route": "HV"},
+        {"net": "CAN_L",     "from": f"{d_tvs}.2", "to": f"{j_can}.2", "route": "HV"},
+        {"net": "CAN_SPLIT", "from": f"{r_t1}.2",  "to": f"{r_t2}.1",  "route": "VH"},
+        {"net": "CAN_SPLIT", "from": f"{r_t2}.1",  "to": f"{c_sp}.1",  "route": "HV"},
+    ]
+    buses = [
+        {"net": rail,  "axis": "H", "fixed": by + 330, "taps": [f"{c_dec}.1", f"{u_can}.3"], "flag": {"type": "Power", "pos": bx + 140, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{c_dec}.2", f"{u_can}.2", f"{u_can}.8", f"{c_sp}.2", f"{d_tvs}.3"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
+    ]
+    side_stubs = [
+        {"comp": u_can, "side": "left", "stubLen": 30, "pins": [{"pin": "1", "net": "CAN_TX"}, {"pin": "4", "net": "CAN_RX"}]},
+    ]
+    return {
+        "block": {"id": "CAN_BUS", "title": "CAN-FD Transceiver & Split Term (TJA1051T)", "x": bx, "y": by, "width": 460, "height": 390},
+        "components": comps,
+        "connections": conns,
+        "buses": buses,
+        "sideStubs": side_stubs,
+    }
+
+
 def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
     sizes = {
         "usbc_power": (540, 460),
@@ -819,6 +1005,11 @@ def _block_size_hint(bname: str, dec_count: int) -> tuple[int, int]:
         "adc_battery_sense": (270, 340),
         "level_shifter": (360, 380),
         "status_leds_keys": (400, 360),
+        "oled_i2c_fpc": (320, 340),
+        "motor_hbridge": (440, 390),
+        "audio_i2s_amp": (420, 380),
+        "opamp_buffer": (380, 360),
+        "can_transceiver": (460, 390),
     }
     if bname not in sizes:
         raise ValueError(f"Unknown block '{bname}'")
@@ -854,6 +1045,16 @@ def _build_block(bname: str, bx: int, by: int, refs: RefCounter, rail: str, dec_
         return gen_level_shifter(bx, by, refs)
     if bname == "status_leds_keys":
         return gen_status_leds_keys(bx, by, refs, rail=rail)
+    if bname == "oled_i2c_fpc":
+        return gen_oled_i2c_fpc(bx, by, refs, rail=rail)
+    if bname == "motor_hbridge":
+        return gen_motor_hbridge(bx, by, refs)
+    if bname == "audio_i2s_amp":
+        return gen_audio_i2s_amp(bx, by, refs)
+    if bname == "opamp_buffer":
+        return gen_opamp_buffer(bx, by, refs, rail=rail)
+    if bname == "can_transceiver":
+        return gen_can_transceiver(bx, by, refs)
     raise ValueError(f"Unknown block '{bname}'")
 
 
@@ -986,6 +1187,16 @@ def compile_spec_to_plans(spec: dict, parts_geom: dict | None = None) -> list[di
         blocks.append("level_shifter")
     if any(k in text_blob for k in ("status_led", "user_key", "user_button")):
         blocks.append("status_leds_keys")
+    if any(k in text_blob for k in ("ssd1306", "oled_i2c", "0.96 oled")):
+        blocks.append("oled_i2c_fpc")
+    if any(k in text_blob for k in ("drv8833", "h-bridge", "hbridge", "dc_motor")):
+        blocks.append("motor_hbridge")
+    if any(k in text_blob for k in ("max98357", "i2s_amp", "class-d", "speaker_amp")):
+        blocks.append("audio_i2s_amp")
+    if any(k in text_blob for k in ("lmv358", "opamp", "op-amp", "analog_buffer")):
+        blocks.append("opamp_buffer")
+    if any(k in text_blob for k in ("tja1051", "can_fd", "can-fd", "sn65hvd230")):
+        blocks.append("can_transceiver")
 
     refs = RefCounter()
     sheets = compose_sheets(

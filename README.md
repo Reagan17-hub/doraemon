@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (67 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (68 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -84,13 +84,14 @@ eda-concept-to-fab/
 │   ├── project_audit.py                 # Unified pre-fab project completeness & 5-gate 0–100 maturity sign-off auditor
 │   ├── pinmux_audit.py                  # MCU pin-mux & bus completeness verifier
 │   ├── sch_layout_planner.py            # Non-overlapping A4/A3 multi-page schematic floorplanner
-│   ├── sch_subcircuit_gen.py            # MCU auto-fanout + 15-block sub-circuit, LED matrix & spec-to-plan compiler
+│   ├── sch_subcircuit_gen.py            # MCU auto-fanout + 20-block sub-circuit, LED matrix & spec-to-plan compiler
 │   ├── sch_plan_lint.py                 # Offline schematic linter (pin-short/NC/shorted-passive/readability) & SVG previewer
 │   ├── sch_multipg_audit.py             # Multi-page cross-sheet consistency, rail-split, typo & net-index auditor
 │   ├── sch_bom_extract.py               # Pre-EDA schematic BOM CSV extractor & refdes hygiene/gap auditor
 │   ├── sch_plan_diff.py                 # Declarative schematic diff -> apply_sch_eco.js patch compiler
 │   ├── sch_doc_gen.py                   # Schematic Power Tree, Block Interconnect Mermaid & review pack gen
 │   ├── sch_net_tracer.py                # Multi-page schematic signal tracer, BFS path finder & interactive explorer
+│   ├── sch_erc_matrix.py                # Pin-direction ERC matrix, voltage-domain crossing & diff-pair symmetry auditor
 │   ├── pcb_calc.py                      # IPC-2221 trace/via, crystal, divider & LED calculator
 │   ├── battery_power_calc.py            # LiPo duty-cycle runtime & TP4056 safe R_PROG/thermal solver
 │   ├── analog_calc.py                   # RC filter, ADC divider, current shunt & NXP I2C pull-up solver
@@ -141,6 +142,7 @@ eda-concept-to-fab/
 │       ├── verify_sch_grid.js
 │       ├── audit_sch_aesthetics.js
 │       ├── sch_auto_annotate_and_clean.js
+│       ├── sch_title_block.js
 │       ├── export_sch_audit.js
 │       ├── snapshot_pcb.js
 │       ├── create_pcb_outline.js
@@ -199,7 +201,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 68 Python tools use Python 3.10+ stdlib only (plus 27 ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 69 Python tools use Python 3.10+ stdlib only (plus 28 ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

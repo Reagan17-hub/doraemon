@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.2.0] - 2026-12-07
+### Added (Interactive Hardware Agent Web Workbench)
+- `scripts/eda_workbench_server.py` (`eda_skill.py workbench`): Zero-CDN interactive web workbench & local Python stdlib HTTP server (`--port 8765 --open`) with 4 integrated tabs (`.eprj3` & `lceda-pro` takeover console, Mode A/B workflow & showcase auditor, bilingual smart tool finder across 166+ CLI subcommands, and Normal/ECO/Infeasible live benchmark runner), plus `--export-html` standalone static snapshot mode (**167 Python tools / 166 CLI subcommands / 45 JS scripts / 649 PASS**).
+
 ## [v10.1.0] - 2026-12-07
 ### Added (`.eprj3` Direct Entrypoint & JLCEDA Pro CLI Bootstrap)
 - `scripts/eprj3_inspector.py` (`eda_skill.py eprj3`): Pure-stdlib JLCEDA Pro `.eprj3`/`.epro` ZIP archive inspector (`inspect`), direct workspace bootstrapper (`bootstrap` -> `eprj3_manifest.json`, `eprj3_bom.csv`, `design_spec.json`, `START_CLI_WORKFLOW.md`), and before/after ECO archive comparator (`diff`).

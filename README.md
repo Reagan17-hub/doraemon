@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (165 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (166 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -231,6 +231,7 @@ eda-concept-to-fab/
 │   ├── bom_auto_swap.py                 # Pin-compatible LCSC part swapper for out-of-stock BOM replacements
 │   ├── spice_sim_runner.py              # SPICE .cir verifier & ngspice + analytical RC/analog simulation bridge
 │   ├── eprj3_inspector.py               # JLCEDA Pro .eprj3 archive inspector, workspace bootstrapper & revision diff
+│   ├── eda_workbench_server.py          # Zero-CDN Interactive Hardware Agent Web Workbench & local HTTP server
 │   └── eda/                             # Ready-to-run lceda-pro invoke JS bridge scripts
 │       ├── inspect_parts_geometry.js
 │       ├── sch_geometry_lib.js
@@ -433,7 +434,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All **166 Python tools** (`165` CLI subcommands) use Python 3.10+ stdlib only (plus **45** ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All **167 Python tools** (`166` CLI subcommands) use Python 3.10+ stdlib only (plus **45** ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

@@ -300,7 +300,6 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/bom_auto_swap.py](./scripts/bom_auto_swap.py) | Pin-compatible LCSC part swapper verifying package & pinout compatibility (KB or `--parts-geom`) before rewriting `sch_page_plan.json` |
 | [scripts/spice_sim_runner.py](./scripts/spice_sim_runner.py) | SPICE `.cir` netlist verifier (`check-cir`) & `ngspice` + pure-Python analytical RC/analog step simulation bridge (`rc-sim`) |
 | [scripts/eprj3_inspector.py](./scripts/eprj3_inspector.py) | JLCEDA Pro `.eprj3`/`.epro` archive inspector (`inspect`), direct workspace bootstrapper (`bootstrap`) & ECO revision diff (`diff`) |
-| [scripts/eda_workbench_server.py](./scripts/eda_workbench_server.py) | Zero-CDN Interactive Hardware Agent Web Workbench (`--port 8765` live REST API server or `--export-html` static single-file workbench) |
 | [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |
 | [scripts/eda/sch_geometry_lib.js](./scripts/eda/sch_geometry_lib.js) | Construction-time schematic helpers (`alignAnchor`, `buildSplitBus`, `buildHorizontalStaircase`) |
 | [scripts/eda/build_sch_sheet.js](./scripts/eda/build_sch_sheet.js) | Declarative data-driven schematic page builder consuming a linted `sch_page_plan.json` |

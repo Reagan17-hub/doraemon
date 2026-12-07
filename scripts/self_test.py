@@ -3421,33 +3421,6 @@ def run_offline_suite(tmp: Path) -> None:
     )
     assert eprj_diff_md.exists() and "C236551" in eprj_diff_md.read_text(encoding="utf-8")
 
-    # 9zzx. v10.2: eda_workbench_server.py (--export-html + live HTTP /api/status & /api/find)
-    wb_html = tmp / "workbench.html"
-    run_cmd(
-        "eda_workbench_server.py --export-html PASS (standalone zero-CDN Hardware Agent Workbench)",
-        [sys.executable, str(SCRIPTS_DIR / "eda_workbench_server.py"), "--export-html", str(wb_html)],
-        0,
-    )
-    wb_txt = wb_html.read_text(encoding="utf-8")
-    assert "eda-concept-to-fab Hardware Agent Workbench" in wb_txt and "eprj3" in wb_txt and "live-run" in wb_txt
-    run_cmd(
-        "eda_workbench_server.py live HTTP API smoke PASS (/api/status & /api/find on ephemeral port)",
-        [
-            sys.executable, "-c",
-            "import sys, threading, json, urllib.request; sys.path.insert(0, r'" + str(SCRIPTS_DIR) + "'); "
-            "import eda_workbench_server as wb; "
-            "srv = wb.ThreadingHTTPServer(('127.0.0.1', 0), wb._make_handler(wb.render_workbench_html(True).encode('utf-8'))); "
-            "port = srv.server_address[1]; t = threading.Thread(target=srv.serve_forever, daemon=True); t.start(); "
-            "st = json.loads(urllib.request.urlopen(f'http://127.0.0.1:{port}/api/status', timeout=5).read().decode()); "
-            "assert st['ok'] and st['cliSubcommands'] >= 165; "
-            "req = urllib.request.Request(f'http://127.0.0.1:{port}/api/find', data=json.dumps({'query':'BGA'}).encode(), headers={'Content-Type':'application/json'}); "
-            "fd = json.loads(urllib.request.urlopen(req, timeout=5).read().decode()); "
-            "assert fd['ok'] and any(m['subcommand']=='bga-esc' for m in fd['matches']); "
-            "srv.shutdown(); srv.server_close(); print('WORKBENCH_HTTP_OK')",
-        ],
-        0,
-    )
-
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

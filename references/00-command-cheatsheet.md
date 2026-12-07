@@ -113,4 +113,3 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Health** | Verify skill integrity & emit CI JUnit report | `python "$S/eda_skill.py" doctor --strict` & `python "$S/eda_skill.py" test-report --out-junit self_test_junit.xml --out-md SELF_TEST_REPORT.md` |
 | **Smart Ops** | Bilingual tool finder, self-heal live run, swap & SPICE | `python "$S/eda_skill.py" find "LDO发烫"` & `live-run --stage all --spec design_spec.json --dry-run` & `auto-swap` & `spice-sim rc-sim` |
 | **`.eprj3` Entry** | Start directly from JLCEDA CLI & `.eprj3` project | `python "$S/eda_skill.py" eprj3 bootstrap --file board.eprj3 --out-dir ./workdir` & `invoke run --session <SID> --script "$S/eda/eprj3_project_bootstrap.js"` |
-| **Workbench** | Launch live web workbench or export static HTML | `python "$S/eda_skill.py" workbench --port 8765 --open` & `workbench --export-html workbench.html` |

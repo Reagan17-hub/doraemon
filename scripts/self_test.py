@@ -3374,6 +3374,53 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
 
+    # 9zzw. v10.1: eprj3_inspector.py (inspect PASS/FAIL, bootstrap workspace & diff)
+    eprj_v1 = tmp / "demo_v1.eprj3"
+    with zipfile.ZipFile(eprj_v1, "w") as zf:
+        zf.writestr("project.json", json.dumps({"friendlyName": "Demo_Board_V1", "uuid": "proj-1"}))
+        zf.writestr("SHEET/P1.esch", '["ATTR","Designator","U1"]\n["ATTR","Supplier Part","C82942"]\n["ATTR","Designator","R1"]\n["ATTR","Supplier Part","C25744"]\n')
+        zf.writestr("PCB/PCB1.epcb", '{"board":"PCB1"}')
+        zf.writestr("SYMBOL/U1.esym", "{}")
+        zf.writestr("FOOTPRINT/SOT23.efoo", "{}")
+
+    eprj_v2 = tmp / "demo_v2.eprj3"
+    with zipfile.ZipFile(eprj_v2, "w") as zf:
+        zf.writestr("project.json", json.dumps({"friendlyName": "Demo_Board_V2", "uuid": "proj-1"}))
+        zf.writestr("SHEET/P1.esch", '["ATTR","Designator","U1"]\n["ATTR","Supplier Part","C236551"]\n["ATTR","Designator","R1"]\n["ATTR","Supplier Part","C25744"]\n["ATTR","Designator","C1"]\n["ATTR","Supplier Part","C307331"]\n')
+        zf.writestr("PCB/PCB1.epcb", '{"board":"PCB1"}')
+
+    eprj_md = tmp / "EPRJ3_INSPECT.md"
+    run_cmd(
+        "eprj3_inspector.py inspect PASS (parses .eprj3 sheets, pcbs, symbols, designators & LCSC IDs)",
+        [sys.executable, str(SCRIPTS_DIR / "eprj3_inspector.py"), "inspect", "--file", str(eprj_v1), "--out-md", str(eprj_md)],
+        0,
+    )
+    assert eprj_md.exists() and "Demo_Board_V1" in eprj_md.read_text(encoding="utf-8")
+
+    bad_eprj = tmp / "corrupt.eprj3"
+    bad_eprj.write_text("NOT_A_ZIP_ARCHIVE", encoding="utf-8")
+    run_cmd(
+        "eprj3_inspector.py inspect FAIL (rejects non-ZIP corrupted .eprj3 file)",
+        [sys.executable, str(SCRIPTS_DIR / "eprj3_inspector.py"), "inspect", "--file", str(bad_eprj)],
+        1,
+    )
+
+    boot_dir = tmp / "eprj3_boot"
+    run_cmd(
+        "eprj3_inspector.py bootstrap PASS (initializes design_spec.json, eprj3_bom.csv & START_CLI_WORKFLOW.md)",
+        [sys.executable, str(SCRIPTS_DIR / "eprj3_inspector.py"), "bootstrap", "--file", str(eprj_v1), "--out-dir", str(boot_dir)],
+        0,
+    )
+    assert (boot_dir / "design_spec.json").exists() and (boot_dir / "eprj3_bom.csv").exists() and (boot_dir / "START_CLI_WORKFLOW.md").exists()
+
+    eprj_diff_md = tmp / "EPRJ3_DIFF.md"
+    run_cmd(
+        "eprj3_inspector.py diff PASS (detects LCSC swap C82942->C236551 & added C1/C307331)",
+        [sys.executable, str(SCRIPTS_DIR / "eprj3_inspector.py"), "diff", "--before", str(eprj_v1), "--after", str(eprj_v2), "--out-md", str(eprj_diff_md)],
+        0,
+    )
+    assert eprj_diff_md.exists() and "C236551" in eprj_diff_md.read_text(encoding="utf-8")
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

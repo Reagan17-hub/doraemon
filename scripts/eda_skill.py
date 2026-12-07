@@ -183,6 +183,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "live-run":    ("live_eda_orchestrator.py","Self-healing end-to-end EasyEDA Pro (lceda-pro) live orchestrator & dry-run planner"),
     "auto-swap":   ("bom_auto_swap.py",       "Pin-compatible LCSC part swapper for out-of-stock/obsolete BOM replacements"),
     "spice-sim":   ("spice_sim_runner.py",    "SPICE .cir verifier & ngspice + analytical RC/analog simulation bridge"),
+    "eprj3":       ("eprj3_inspector.py",     "JLCEDA Pro .eprj3 archive inspector, workspace bootstrapper & revision diff"),
     "test":        ("self_test.py",           "Run skill regression self-test suite"),
     "test-report": ("self_test_report.py",    "Generate CI JUnit XML & categorized Markdown QA report from self_test.py"),
 }

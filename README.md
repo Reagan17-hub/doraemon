@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (164 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (165 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -230,6 +230,7 @@ eda-concept-to-fab/
 │   ├── live_eda_orchestrator.py         # Self-healing end-to-end EasyEDA Pro live orchestrator & dry-run planner
 │   ├── bom_auto_swap.py                 # Pin-compatible LCSC part swapper for out-of-stock BOM replacements
 │   ├── spice_sim_runner.py              # SPICE .cir verifier & ngspice + analytical RC/analog simulation bridge
+│   ├── eprj3_inspector.py               # JLCEDA Pro .eprj3 archive inspector, workspace bootstrapper & revision diff
 │   └── eda/                             # Ready-to-run lceda-pro invoke JS bridge scripts
 │       ├── inspect_parts_geometry.js
 │       ├── sch_geometry_lib.js
@@ -274,6 +275,7 @@ eda-concept-to-fab/
 │       ├── pcb_bom_pnp_sync.js
 │       ├── pcb_net_length_report.js
 │       ├── pcb_drc_summary.js
+│       ├── eprj3_project_bootstrap.js
 │       └── export_fab_bundle.js
 ├── resources/
 │   ├── design_spec.template.json
@@ -293,6 +295,19 @@ eda-concept-to-fab/
 ## End-to-End Runnable Agent Workflow（真实工程任务可运行流程）
 
 以仓库内置真实工程 **[examples/esp32-s3-epaper](./examples/esp32-s3-epaper/)**（`ESP32-S3-WROOM-1-N16R8` 温湿度墨水屏桌搭：`70×50 mm` 4 层板、USB-C + 锂电池充电 + SHT40 + 蜂鸣器、BOM ≤ \$15）为例，完整闭环包含以下 4 个阶段：
+
+### 0. 以嘉立创 EDA CLI 与 `.eprj3` 工程文件为起点（直接接管已有工程）
+```bash
+# 1. 离线解析现有 .eprj3 工程归档并自动初始化工作区（BOM、design_spec.json 骨架与实机接管手册）
+python scripts/eda_skill.py eprj3 inspect --file board.eprj3 --out-md EPRJ3_INSPECT.md
+python scripts/eda_skill.py eprj3 bootstrap --file board.eprj3 --out-dir ./workdir
+
+# 2. 在嘉立创 EDA 专业版打开 board.eprj3，通过 lceda-pro CLI 读取实机工程状态并锁定 V1 基线
+python scripts/eda_skill.py invoke preflight
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/eprj3_project_bootstrap.js --save-value ./workdir/eprj3_live_status.json
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/snapshot_pcb.js --save-value ./workdir/pcb_snapshot.json
+python scripts/eda_skill.py lock init --snapshot ./workdir/pcb_snapshot.json --spec ./workdir/design_spec.json --out ./workdir/design_lock.json
+```
 
 ### 1. 需求解析（Concept → `design_spec.json` + 预检蓝图）
 ```bash
@@ -418,7 +433,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All **165 Python tools** (`164` CLI subcommands) use Python 3.10+ stdlib only (plus **44** ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All **166 Python tools** (`165` CLI subcommands) use Python 3.10+ stdlib only (plus **45** ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

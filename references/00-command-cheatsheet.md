@@ -112,3 +112,4 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **ECO E5** | BOM revision diff & multi-board order merge | `python "$S/eda_skill.py" bom-diff diff --before V1_BOM.csv --after V2_BOM.csv --out-md BOM_DIFF.md` & `bom-diff merge --boms A.csv B.csv --boards 10 --out merged.csv` |
 | **Health** | Verify skill integrity & emit CI JUnit report | `python "$S/eda_skill.py" doctor --strict` & `python "$S/eda_skill.py" test-report --out-junit self_test_junit.xml --out-md SELF_TEST_REPORT.md` |
 | **Smart Ops** | Bilingual tool finder, self-heal live run, swap & SPICE | `python "$S/eda_skill.py" find "LDO发烫"` & `live-run --stage all --spec design_spec.json --dry-run` & `auto-swap` & `spice-sim rc-sim` |
+| **`.eprj3` Entry** | Start directly from JLCEDA CLI & `.eprj3` project | `python "$S/eda_skill.py" eprj3 bootstrap --file board.eprj3 --out-dir ./workdir` & `invoke run --session <SID> --script "$S/eda/eprj3_project_bootstrap.js"` |

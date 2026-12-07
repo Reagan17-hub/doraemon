@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.1.0] - 2026-12-07
+### Added (`.eprj3` Direct Entrypoint & JLCEDA Pro CLI Bootstrap)
+- `scripts/eprj3_inspector.py` (`eda_skill.py eprj3`): Pure-stdlib JLCEDA Pro `.eprj3`/`.epro` ZIP archive inspector (`inspect`), direct workspace bootstrapper (`bootstrap` -> `eprj3_manifest.json`, `eprj3_bom.csv`, `design_spec.json`, `START_CLI_WORKFLOW.md`), and before/after ECO archive comparator (`diff`).
+- `scripts/eda/eprj3_project_bootstrap.js` (**45th EasyEDA Pro JS script**): Live `lceda-pro invoke` opened-project status reader enumerating project metadata, schematic sheets, PCB docs, and live component/track/via/pour counts (**166 Python tools / 165 CLI subcommands / 45 JS scripts / 646 PASS**).
+
 ## [v10.0.0] - 2026-12-07
 ### Major Milestone — Autonomous Self-Healing Agent, Smart Routing, SPICE Bridge & Golden Showcases
 - **Self-Healing Live Orchestrator**: `scripts/live_eda_orchestrator.py` (`eda_skill.py live-run`) chains schematic build/auto-wire/ERC-fix and PCB outline/place/crit-route/autoroute/pour/stitch/clean-DRC with bounded retry loops and `--dry-run` DAG planning.

@@ -299,6 +299,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/live_eda_orchestrator.py](./scripts/live_eda_orchestrator.py) | Self-healing end-to-end EasyEDA Pro (`lceda-pro`) live orchestrator chaining sch/PCB build, auto-wire, pour, stitch & DRC retry loops (`--dry-run` supported) |
 | [scripts/bom_auto_swap.py](./scripts/bom_auto_swap.py) | Pin-compatible LCSC part swapper verifying package & pinout compatibility (KB or `--parts-geom`) before rewriting `sch_page_plan.json` |
 | [scripts/spice_sim_runner.py](./scripts/spice_sim_runner.py) | SPICE `.cir` netlist verifier (`check-cir`) & `ngspice` + pure-Python analytical RC/analog step simulation bridge (`rc-sim`) |
+| [scripts/eprj3_inspector.py](./scripts/eprj3_inspector.py) | JLCEDA Pro `.eprj3`/`.epro` archive inspector (`inspect`), direct workspace bootstrapper (`bootstrap`) & ECO revision diff (`diff`) |
 | [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |
 | [scripts/eda/sch_geometry_lib.js](./scripts/eda/sch_geometry_lib.js) | Construction-time schematic helpers (`alignAnchor`, `buildSplitBus`, `buildHorizontalStaircase`) |
 | [scripts/eda/build_sch_sheet.js](./scripts/eda/build_sch_sheet.js) | Declarative data-driven schematic page builder consuming a linted `sch_page_plan.json` |
@@ -343,6 +344,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/pcb_net_length_report.js](./scripts/eda/pcb_net_length_report.js) | Read-only live EasyEDA Pro PCB per-net copper track length (`mm`) & via-count profiler |
 | [scripts/eda/pcb_drc_summary.js](./scripts/eda/pcb_drc_summary.js) | Read-only live EasyEDA Pro PCB DRC rule-category aggregator & top-offender summary exporter |
 | [scripts/eda/export_fab_bundle.js](./scripts/eda/export_fab_bundle.js) | Ready-to-run `lceda-pro invoke` Gerber/BOM/PnP/PNG/DRC/OrderURL exporter (`ONLINE` & `half_offline`) |
+| [scripts/eda/eprj3_project_bootstrap.js](./scripts/eda/eprj3_project_bootstrap.js) | Live `lceda-pro invoke` opened `.eprj3` project metadata, schematic sheet list & PCB track/pour inventory reader |
 | [references/00-command-cheatsheet.md](./references/00-command-cheatsheet.md) | One-page phase-indexed CLI cheat sheet for Mode A, Mode B ECO, and skill self-test |
 | [references/05-circuit-patterns.md](./references/05-circuit-patterns.md) | Proven sub-circuit checklists (USB-C, LDO/Buck, LiPo, MCU/XTAL, I2C/SPI) & live-verified JLC golden parts |
 | [references/06-troubleshooting-and-recovery.md](./references/06-troubleshooting-and-recovery.md) | Symptom → Root Cause → Deterministic Fix runbook for `lceda-pro` v4.1.x & JLCPCB SMT pitfalls |

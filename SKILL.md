@@ -295,6 +295,10 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/self_test.py](./scripts/self_test.py) | Zero-dependency skill regression harness (offline by default; `--online` adds live JLC SMT tests) |
 | [scripts/self_test_report.py](./scripts/self_test_report.py) | Generates standard CI JUnit XML (`self_test_junit.xml`) & domain-categorized Markdown QA report (`SELF_TEST_REPORT.md`) from `self_test.py` |
 | [scripts/skill_doctor.py](./scripts/skill_doctor.py) | Meta-integrity health auditor checking Python stdlib-only AST, CLI/doc sync, relative markdown links, UTF-8 subprocesses & privacy leaks |
+| [scripts/skill_router.py](./scripts/skill_router.py) | Bilingual Chinese/English smart subcommand finder (`find`) & scenario-level multi-tool audit suite (`suite --profile power|sch|board`) |
+| [scripts/live_eda_orchestrator.py](./scripts/live_eda_orchestrator.py) | Self-healing end-to-end EasyEDA Pro (`lceda-pro`) live orchestrator chaining sch/PCB build, auto-wire, pour, stitch & DRC retry loops (`--dry-run` supported) |
+| [scripts/bom_auto_swap.py](./scripts/bom_auto_swap.py) | Pin-compatible LCSC part swapper verifying package & pinout compatibility (KB or `--parts-geom`) before rewriting `sch_page_plan.json` |
+| [scripts/spice_sim_runner.py](./scripts/spice_sim_runner.py) | SPICE `.cir` netlist verifier (`check-cir`) & `ngspice` + pure-Python analytical RC/analog step simulation bridge (`rc-sim`) |
 | [scripts/eda/inspect_parts_geometry.js](./scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |
 | [scripts/eda/sch_geometry_lib.js](./scripts/eda/sch_geometry_lib.js) | Construction-time schematic helpers (`alignAnchor`, `buildSplitBus`, `buildHorizontalStaircase`) |
 | [scripts/eda/build_sch_sheet.js](./scripts/eda/build_sch_sheet.js) | Declarative data-driven schematic page builder consuming a linted `sch_page_plan.json` |
@@ -322,7 +326,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/pcb_silk_and_orient.js](./scripts/eda/pcb_silk_and_orient.js) | Edge-connector inward-pad orientation verifier (anti-reversed USB-C/JST) & JLCPCB silkscreen DFM checker/auto-fixer |
 | [scripts/eda/pcb_autoroute_clean.js](./scripts/eda/pcb_autoroute_clean.js) | Turnkey 2L/4L `ULTRA_FAST` autorouter with automatic 4L layer-swap workaround, polling & inset inner-plane restore |
 | [scripts/eda/pcb_preroute_matrix.js](./scripts/eda/pcb_preroute_matrix.js) | Deterministic R×C LED/keypad matrix pre-router (locked L1 rows + 12/24mil vias + locked L4 columns before `KEEP` autoroute) |
-| [scripts/eda/pcb_route_critical_nets.js](./scripts/eda/pcb_route_critical_nets.js) | Deterministic pre-router for critical PCB copper traces (45°/orthogonal locked tracks + 12/24mil vias for XTAL/decoupling/power) |
+| [scripts/eda/pcb_route_critical_nets.js](./scripts/eda/pcb_route_critical_nets.js) | Deterministic pre-router for critical PCB copper traces (45°/orthogonal locked tracks + 12/24mil vias + differential-pair trombone length-tuning) |
 | [scripts/eda/pcb_pour_planes.js](./scripts/eda/pcb_pour_planes.js) | Universal 2L/4L real solid copper pour builder (`Top`/`Bottom`/`In1`/`In2`) with RF antenna keepout pullback & `rebuildAllCopperRegions()` |
 | [scripts/eda/pcb_add_fiducials.js](./scripts/eda/pcb_add_fiducials.js) | Collision-checked 3-point asymmetric SMT optical fiducial placer (`1.0mm` copper / `2.0mm` mask) per JLCPCB SMT guidelines |
 | [scripts/eda/pcb_thermal_and_keepout.js](./scripts/eda/pcb_thermal_and_keepout.js) | Hot power-IC thermal via-array stitcher (`2×2`/`3×3` `GND` vias) & RF antenna keepout zone copper intrusion auditor |

@@ -1,0 +1,118 @@
+{
+  "ok": true,
+  "totalNets": 20,
+  "classCount": 7,
+  "classes": [
+    {
+      "name": "DIFF_90R_USB",
+      "priority": 1,
+      "minWidthMm": 0.2,
+      "minWidthMil": 7.9,
+      "clearanceMm": 0.15,
+      "impedanceOhm": "90D",
+      "maxSkewMm": 1.0,
+      "notes": "Matched 90 Ohm differential pair over unbroken GND; <=2 vias",
+      "netCount": 2,
+      "nets": [
+        "USB_DM",
+        "USB_DP"
+      ]
+    },
+    {
+      "name": "GND",
+      "priority": 1,
+      "minWidthMm": 0.4,
+      "minWidthMil": 15.7,
+      "clearanceMm": 0.18,
+      "impedanceOhm": null,
+      "maxSkewMm": null,
+      "notes": "Use unbroken In1/Bottom GND plane + >=2 stitching vias per island",
+      "netCount": 1,
+      "nets": [
+        "GND"
+      ]
+    },
+    {
+      "name": "POWER_HIGH",
+      "priority": 1,
+      "minWidthMm": 0.5,
+      "minWidthMil": 19.7,
+      "clearanceMm": 0.2,
+      "impedanceOhm": null,
+      "maxSkewMm": null,
+      "notes": "Size per IPC-2221 (>=20 mil) + multi-via transitions",
+      "netCount": 2,
+      "nets": [
+        "5V",
+        "VBUS"
+      ]
+    },
+    {
+      "name": "CLK_XTAL",
+      "priority": 2,
+      "minWidthMm": 0.18,
+      "minWidthMil": 7.1,
+      "clearanceMm": 0.2,
+      "impedanceOhm": "50S",
+      "maxSkewMm": null,
+      "notes": "Keep crystal <= 12mm, zero vias; add 33R damping on fast SPI_SCK",
+      "netCount": 3,
+      "nets": [
+        "OSC_IN",
+        "OSC_OUT",
+        "SWCLK"
+      ]
+    },
+    {
+      "name": "DIFF_120R_FIELD",
+      "priority": 2,
+      "minWidthMm": 0.2,
+      "minWidthMil": 7.9,
+      "clearanceMm": 0.2,
+      "impedanceOhm": "120D",
+      "maxSkewMm": 2.5,
+      "notes": "Coupled 120 Ohm CAN/RS485 pair; place TVS & termination at connector",
+      "netCount": 2,
+      "nets": [
+        "RS485_A",
+        "RS485_B"
+      ]
+    },
+    {
+      "name": "POWER_LOGIC",
+      "priority": 2,
+      "minWidthMm": 0.3,
+      "minWidthMil": 11.8,
+      "clearanceMm": 0.15,
+      "impedanceOhm": null,
+      "maxSkewMm": null,
+      "notes": "Star/plane feed with 100nF bypass <= 3mm from IC VDD pins",
+      "netCount": 1,
+      "nets": [
+        "3V3"
+      ]
+    },
+    {
+      "name": "SIGNAL_STD",
+      "priority": 4,
+      "minWidthMm": 0.15,
+      "minWidthMil": 5.9,
+      "clearanceMm": 0.15,
+      "impedanceOhm": null,
+      "maxSkewMm": null,
+      "notes": "Standard JLCPCB 6/6 mil signal routing",
+      "netCount": 9,
+      "nets": [
+        "BOOT0",
+        "BUZZER_PWM",
+        "BUZZER_PWM_DRN",
+        "BUZZER_PWM_G",
+        "GPIO_BUZZER_DRIVE",
+        "NRST",
+        "SWDIO",
+        "USB_CC1",
+        "USB_CC2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 232" width="760" height="232" style="background:#0f172a;font-family:Segoe UI,sans-serif">
+<text x="16" y="28" fill="#f8fafc" font-size="15" font-weight="700">Power-On Sequencing &amp; Reset Timing — STM32F103 Hardware Board</text>
+<line x1="130.0" y1="44" x2="130.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="130.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">0.0 ms</text>
+<line x1="250.0" y1="44" x2="250.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="250.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">3.6 ms</text>
+<line x1="370.0" y1="44" x2="370.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="370.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">7.1 ms</text>
+<line x1="490.0" y1="44" x2="490.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="490.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">10.7 ms</text>
+<line x1="610.0" y1="44" x2="610.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="610.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">14.3 ms</text>
+<line x1="730.0" y1="44" x2="730.0" y2="206" stroke="#1e293b" stroke-dasharray="3,3"/>
+<text x="730.0" y="222" fill="#94a3b8" font-size="11" text-anchor="middle">17.8 ms</text>
+<text x="120" y="80" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="end">5V (5.0V)</text>
+<polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="130.0,86 130.0,86 180.5,64 730.0,64"/>
+<text x="186.5" y="77" fill="#94a3b8" font-size="10">ready @ 1.5ms</text>
+<text x="120" y="128" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="end">3V3 (3.3V)</text>
+<polyline fill="none" stroke="#34d399" stroke-width="2.5" points="130.0,134 214.2,134 264.6,112 730.0,112"/>
+<text x="270.6" y="125" fill="#94a3b8" font-size="10">ready @ 4.0ms</text>
+<text x="120" y="176" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="end">NRST_RELEASE (3.3V)</text>
+<polyline fill="none" stroke="#22c55e" stroke-width="2.5" points="130.0,182 634.9,182 651.7,160 730.0,160"/>
+<text x="657.7" y="173" fill="#94a3b8" font-size="10">ready @ 15.5ms</text>
+</svg>

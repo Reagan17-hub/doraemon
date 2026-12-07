@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 216" width="720" height="216" style="background:#0f172a;font-family:Segoe UI,sans-serif">
+<text x="20" y="30" fill="#f8fafc" font-size="15" font-weight="700">PCB Stackup Cross-Section — STM32F103 Hardware Board (JLC02161H, 1.6mm)</text>
+<rect x="30" y="56" width="380" height="12" rx="3" fill="#15803d" stroke="#020617" stroke-width="1"/>
+<text x="424" y="66.0" fill="#e2e8f0" font-size="11">Top Soldermask (0.015 mm)</text>
+<rect x="30" y="72" width="380" height="18" rx="3" fill="#f59e0b" stroke="#020617" stroke-width="1"/>
+<text x="424" y="85.0" fill="#e2e8f0" font-size="11">L1 Top Signal (1oz) (0.035 mm)</text>
+<rect x="30" y="94" width="380" height="44" rx="3" fill="#334155" stroke="#020617" stroke-width="1"/>
+<text x="424" y="120.0" fill="#e2e8f0" font-size="11">FR-4 Core (1.50mm) (1.5 mm)</text>
+<rect x="30" y="142" width="380" height="18" rx="3" fill="#f59e0b" stroke="#020617" stroke-width="1"/>
+<text x="424" y="155.0" fill="#e2e8f0" font-size="11">L2 Bottom GND/Signal (1oz) (0.035 mm)</text>
+<rect x="30" y="164" width="380" height="12" rx="3" fill="#15803d" stroke="#020617" stroke-width="1"/>
+<text x="424" y="174.0" fill="#e2e8f0" font-size="11">Bottom Soldermask (0.015 mm)</text>
+<text x="30" y="204" fill="#38bdf8" font-size="11">50R RF: 2.95mm | 90R USB Diff: N/A (use 4L)</text>
+</svg>

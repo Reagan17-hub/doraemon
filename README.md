@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (160 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (164 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -226,6 +226,10 @@ eda-concept-to-fab/
 │   ├── self_test.py                     # Standalone zero-dependency regression test suite
 │   ├── self_test_report.py              # CI JUnit XML & categorized Markdown QA report generator from self_test.py
 │   ├── skill_doctor.py                  # Meta-integrity AST stdlib-only, CLI/doc sync, link & privacy auditor
+│   ├── skill_router.py                  # Bilingual smart tool finder (find) & scenario audit suite (suite)
+│   ├── live_eda_orchestrator.py         # Self-healing end-to-end EasyEDA Pro live orchestrator & dry-run planner
+│   ├── bom_auto_swap.py                 # Pin-compatible LCSC part swapper for out-of-stock BOM replacements
+│   ├── spice_sim_runner.py              # SPICE .cir verifier & ngspice + analytical RC/analog simulation bridge
 │   └── eda/                             # Ready-to-run lceda-pro invoke JS bridge scripts
 │       ├── inspect_parts_geometry.js
 │       ├── sch_geometry_lib.js
@@ -279,7 +283,9 @@ eda-concept-to-fab/
 └── examples/
     ├── prompt-badge-walkthrough.md      # Real 4L 296-part Mode A + V2->V2.1 ECO walkthrough
     ├── esp32-s3-epaper/                 # IoT wireless showcase: 100/100 A+ Portal, iBOM, 3D SCAD & 16 reports
-    └── stm32-can-motor-ctrl/            # Industrial 2-page 46-part STM32 + CAN-FD + DRV8833 showcase (33/33 stages, A+)
+    ├── stm32-can-motor-ctrl/            # Industrial 2-page 46-part STM32 + CAN-FD + DRV8833 showcase (33/33 stages, A+)
+    ├── industrial-2l-rs485-opto/        # 2-Layer Industrial STM32 RS-485 & Relay IO board (40/40 stages, 100/100 A+)
+    └── eco-v1-to-v1_1/                  # Complete Mode B ECO diff showcase (design_lock, sch_eco, BOM_DIFF, eco_diff.html)
 ```
 
 ---
@@ -412,7 +418,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All **161 Python tools** (`160` CLI subcommands) use Python 3.10+ stdlib only (plus **44** ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All **165 Python tools** (`164` CLI subcommands) use Python 3.10+ stdlib only (plus **44** ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "project_name": "ESP32-S3 E-Paper ECO V1->V1.1",
+  "locked_outline_mm": {
+    "width": 70.0,
+    "height": 50.0
+  },
+  "locked_stackup": {
+    "layers": 4,
+    "in1": "GND",
+    "in2": "5V"
+  },
+  "locked_components": {
+    "J1": {
+      "x_mm": 35.0,
+      "y_mm": 4.0,
+      "layer": "Top",
+      "rotation": 0
+    }
+  },
+  "locked_nets": [
+    "GND",
+    "3V3",
+    "5V",
+    "USB_DP",
+    "USB_DM"
+  ]
+}

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Interactive BOM — STM32F103 Hardware Board</title>
+<style>
+  :root { --bg:#0b1120; --panel:#111827; --card:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --hi:#f59e0b; --ok:#10b981; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,sans-serif; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+  header { background:var(--panel); border-bottom:1px solid var(--border); padding:10px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:16px; display:flex; align-items:center; gap:8px; }
+  .badge { background:#0369a1; color:#e0f2fe; font-size:11px; padding:2px 8px; border-radius:999px; }
+  .controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  input[type=text] { background:#0f172a; border:1px solid var(--border); color:var(--text); padding:6px 10px; border-radius:6px; width:210px; font-size:13px; }
+  button { background:var(--card); border:1px solid var(--border); color:var(--text); padding:6px 11px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:600; }
+  button.active { background:#0284c7; border-color:#38bdf8; color:#fff; }
+  button:hover { border-color:var(--accent); }
+  .progress-wrap { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+  .pbar { width:120px; height:8px; background:#1e293b; border-radius:999px; overflow:hidden; border:1px solid var(--border); }
+  .pbar-fill { height:100%; background:var(--ok); width:0%; transition:width .2s; }
+  main { flex:1; display:grid; grid-template-columns:minmax(360px, 44%) 1fr; min-height:0; }
+  .left { border-right:1px solid var(--border); overflow-y:auto; background:var(--panel); }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  thead th { position:sticky; top:0; background:#0f172a; padding:8px 6px; text-align:left; border-bottom:1px solid var(--border); color:var(--muted); z-index:2; }
+  tbody tr { border-bottom:1px solid #1e293b; cursor:pointer; }
+  tbody tr:hover { background:#1e293b; }
+  tbody tr.selected { background:#172554; outline:1px solid var(--hi); }
+  tbody tr.done { opacity:0.52; text-decoration:line-through; }
+  td { padding:7px 6px; vertical-align:middle; }
+  .refs { font-family:Consolas,monospace; color:#cbd5e1; word-break:break-word; }
+  .lcsc { font-family:Consolas,monospace; color:var(--accent); white-space:nowrap; }
+  .right { display:flex; flex-direction:column; background:#020617; min-height:0; position:relative; }
+  .canvas-bar { padding:8px 14px; background:#0f172a; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); }
+  .svg-stage { flex:1; overflow:auto; display:flex; align-items:center; justify-content:center; padding:18px; }
+  svg { max-width:100%; max-height:100%; transition:transform .15s; }
+  .comp { cursor:pointer; }
+  .comp rect { fill:#1e293b; stroke:#64748b; stroke-width:0.25; }
+  .comp.bot rect { fill:#172554; stroke:#60a5fa; stroke-dasharray:0.5 0.3; }
+  .comp.placed rect { fill:#064e3b; stroke:#10b981; }
+  .comp.hi rect { fill:#78350f !important; stroke:#fbbf24 !important; stroke-width:0.55 !important; }
+  .comp text { fill:#e2e8f0; font-family:Consolas,monospace; pointer-events:none; }
+  .comp.hi text { fill:#fef08a; font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Interactive BOM <span class="badge">STM32F103 Hardware Board</span></h1>
+  <div class="controls">
+    <input type="text" id="searchBox" placeholder="Search Ref, LCSC, Value..." oninput="renderTable()" />
+    <button id="btnAll" class="active" onclick="setLayer('ALL')">All</button>
+    <button id="btnTop" onclick="setLayer('Top')">Top</button>
+    <button id="btnBot" onclick="setLayer('Bottom')">Bottom (Flip)</button>
+    <div class="progress-wrap">
+      <div class="pbar"><div class="pbar-fill" id="pbarFill"></div></div>
+      <span id="pbarText">0/0 Placed</span>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="left">
+    <table>
+      <thead><tr><th>Done</th><th>Qty</th><th>References</th><th>LCSC</th><th>Value / Zone</th><th>Pkg</th></tr></thead>
+      <tbody id="bomBody"></tbody>
+    </table>
+  </section>
+  <section class="right">
+    <div class="canvas-bar">
+      <span id="selInfo">Click any BOM row or PCB footprint to highlight</span>
+      <div>
+        <button onclick="zoom(1.2)">+</button>
+        <button onclick="zoom(0.83)">-</button>
+        <button onclick="resetZoom()">100%</button>
+      </div>
+    </div>
+    <div class="svg-stage" id="svgStage"></div>
+  </section>
+</main>
+<script>
+const DATA = {"project": "STM32F103 Hardware Board", "board": {"w": 80.0, "h": 55.0}, "holes": [], "components": [{"des": "C1", "x": 41.5, "y": 29.6, "w": 2.3, "h": 1.5, "rot": 0.0, "layer": "Top", "lcsc": "C96446", "val": "C96446", "fp": "2.3x1.5mm", "pol": false}, {"des": "C10", "x": 45.0, "y": 29.6, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C307331", "val": "C307331", "fp": "1.8x1.2mm", "pol": false}, {"des": "C11", "x": 38.5, "y": 29.6, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C307331", "val": "C307331", "fp": "1.8x1.2mm", "pol": false}, {"des": "C2", "x": 38.5, "y": 20.0, "w": 2.3, "h": 1.5, "rot": 0.0, "layer": "Top", "lcsc": "C96446", "val": "C96446", "fp": "2.3x1.5mm", "pol": false}, {"des": "C3", "x": 34.5, "y": 28.5, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C1562", "val": "C1562", "fp": "1.8x1.2mm", "pol": false}, {"des": "C4", "x": 34.5, "y": 21.1, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C1562", "val": "C1562", "fp": "1.8x1.2mm", "pol": false}, {"des": "C5", "x": 41.5, "y": 20.0, "w": 2.3, "h": 1.5, "rot": 0.0, "layer": "Top", "lcsc": "C96446", "val": "C96446", "fp": "2.3x1.5mm", "pol": false}, {"des": "C6", "x": 40.4, "y": 31.8, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C307331", "val": "C307331", "fp": "1.8x1.2mm", "pol": false}, {"des": "C7", "x": 36.1, "y": 30.6, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C307331", "val": "C307331", "fp": "1.8x1.2mm", "pol": false}, {"des": "C8", "x": 38.9, "y": 17.9, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C307331", "val": "C307331", "fp": "1.8x1.2mm", "pol": false}, {"des": "C9", "x": 44.5, "y": 19.5, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C307331", "val": "C307331", "fp": "1.8x1.2mm", "pol": false}, {"des": "D1", "x": 17.9, "y": 37.7, "w": 2.2, "h": 1.5, "rot": 0.0, "layer": "Top", "lcsc": "C2128", "val": "C2128", "fp": "2.2x1.5mm", "pol": true}, {"des": "D2", "x": 22.4, "y": 17.7, "w": 2.2, "h": 1.5, "rot": 0.0, "layer": "Top", "lcsc": "C113367", "val": "C113367", "fp": "2.2x1.5mm", "pol": true}, {"des": "F1", "x": 40.0, "y": 42.7, "w": 2.8, "h": 1.9, "rot": 0.0, "layer": "Top", "lcsc": "C883111", "val": "C883111", "fp": "2.8x1.9mm", "pol": false}, {"des": "J1", "x": 40.0, "y": 50.7, "w": 9.5, "h": 7.6, "rot": 180.0, "layer": "Top", "lcsc": "C165948", "val": "C165948", "fp": "9.5x7.6mm", "pol": true}, {"des": "J2", "x": 20.0, "y": 27.5, "w": 10.8, "h": 3.2, "rot": 0.0, "layer": "Top", "lcsc": "C2691448", "val": "C2691448", "fp": "10.8x3.2mm", "pol": true}, {"des": "J3", "x": 20.0, "y": 32.5, "w": 6.8, "h": 5.2, "rot": 0.0, "layer": "Top", "lcsc": "C131337", "val": "C131337", "fp": "6.8x5.2mm", "pol": true}, {"des": "J4", "x": 20.0, "y": 22.5, "w": 8.8, "h": 5.2, "rot": 0.0, "layer": "Top", "lcsc": "C131338", "val": "C131338", "fp": "8.8x5.2mm", "pol": true}, {"des": "Q1", "x": 21.5, "y": 37.3, "w": 3.2, "h": 3.0, "rot": 0.0, "layer": "Top", "lcsc": "C20917", "val": "C20917", "fp": "3.2x3.0mm", "pol": true}, {"des": "R1", "x": 43.0, "y": 42.7, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C25905", "val": "C25905", "fp": "1.8x1.2mm", "pol": false}, {"des": "R2", "x": 41.5, "y": 45.3, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C25905", "val": "C25905", "fp": "1.8x1.2mm", "pol": false}, {"des": "R3", "x": 48.0, "y": 29.3, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C25744", "val": "C25744", "fp": "1.8x1.2mm", "pol": false}, {"des": "R4", "x": 32.0, "y": 33.2, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C25744", "val": "C25744", "fp": "1.8x1.2mm", "pol": false}, {"des": "R5", "x": 21.5, "y": 40.3, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C25077", "val": "C25077", "fp": "1.8x1.2mm", "pol": false}, {"des": "R6", "x": 21.5, "y": 42.3, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C25744", "val": "C25744", "fp": "1.8x1.2mm", "pol": false}, {"des": "R7", "x": 22.9, "y": 14.7, "w": 1.8, "h": 1.2, "rot": 0.0, "layer": "Top", "lcsc": "C25079", "val": "C25079", "fp": "1.8x1.2mm", "pol": false}, {"des": "SW1", "x": 47.0, "y": 24.8, "w": 5.8, "h": 5.8, "rot": 0.0, "layer": "Top", "lcsc": "C692461", "val": "C692461", "fp": "5.8x5.8mm", "pol": false}, {"des": "SW2", "x": 27.0, "y": 33.2, "w": 5.8, "h": 5.8, "rot": 0.0, "layer": "Top", "lcsc": "C692461", "val": "C692461", "fp": "5.8x5.8mm", "pol": false}, {"des": "U1", "x": 40.0, "y": 24.8, "w": 6.0, "h": 6.0, "rot": 0.0, "layer": "Top", "lcsc": "C8734", "val": "C8734", "fp": "6.0x6.0mm", "pol": true}, {"des": "U2", "x": 13.7, "y": 32.4, "w": 3.4, "h": 3.4, "rot": 0.0, "layer": "Top", "lcsc": "C2827654", "val": "C2827654", "fp": "3.4x3.4mm", "pol": true}, {"des": "U3", "x": 12.0, "y": 28.3, "w": 3.4, "h": 3.4, "rot": 0.0, "layer": "Top", "lcsc": "C82942", "val": "C82942", "fp": "3.4x3.4mm", "pol": true}, {"des": "U4", "x": 17.4, "y": 16.0, "w": 5.5, "h": 6.5, "rot": 0.0, "layer": "Top", "lcsc": "C8963", "val": "C8963", "fp": "5.5x6.5mm", "pol": true}, {"des": "Y1", "x": 32.0, "y": 24.8, "w": 4.0, "h": 3.3, "rot": 0.0, "layer": "Top", "lcsc": "C9002", "val": "C9002", "fp": "4.0x3.3mm", "pol": true}], "groups": [{"id": "G001", "lcsc": "C307331", "val": "C307331", "fp": "1.8x1.2mm", "qty": 6, "layers": ["Top"], "refs": ["C6", "C7", "C8", "C9", "C10", "C11"]}, {"id": "G002", "lcsc": "C25744", "val": "C25744", "fp": "1.8x1.2mm", "qty": 3, "layers": ["Top"], "refs": ["R3", "R4", "R6"]}, {"id": "G003", "lcsc": "C96446", "val": "C96446", "fp": "2.3x1.5mm", "qty": 3, "layers": ["Top"], "refs": ["C1", "C2", "C5"]}, {"id": "G004", "lcsc": "C1562", "val": "C1562", "fp": "1.8x1.2mm", "qty": 2, "layers": ["Top"], "refs": ["C3", "C4"]}, {"id": "G005", "lcsc": "C25905", "val": "C25905", "fp": "1.8x1.2mm", "qty": 2, "layers": ["Top"], "refs": ["R1", "R2"]}, {"id": "G006", "lcsc": "C692461", "val": "C692461", "fp": "5.8x5.8mm", "qty": 2, "layers": ["Top"], "refs": ["SW1", "SW2"]}, {"id": "G007", "lcsc": "C113367", "val": "C113367", "fp": "2.2x1.5mm", "qty": 1, "layers": ["Top"], "refs": ["D2"]}, {"id": "G008", "lcsc": "C131337", "val": "C131337", "fp": "6.8x5.2mm", "qty": 1, "layers": ["Top"], "refs": ["J3"]}, {"id": "G009", "lcsc": "C131338", "val": "C131338", "fp": "8.8x5.2mm", "qty": 1, "layers": ["Top"], "refs": ["J4"]}, {"id": "G010", "lcsc": "C165948", "val": "C165948", "fp": "9.5x7.6mm", "qty": 1, "layers": ["Top"], "refs": ["J1"]}, {"id": "G011", "lcsc": "C20917", "val": "C20917", "fp": "3.2x3.0mm", "qty": 1, "layers": ["Top"], "refs": ["Q1"]}, {"id": "G012", "lcsc": "C2128", "val": "C2128", "fp": "2.2x1.5mm", "qty": 1, "layers": ["Top"], "refs": ["D1"]}, {"id": "G013", "lcsc": "C25077", "val": "C25077", "fp": "1.8x1.2mm", "qty": 1, "layers": ["Top"], "refs": ["R5"]}, {"id": "G014", "lcsc": "C25079", "val": "C25079", "fp": "1.8x1.2mm", "qty": 1, "layers": ["Top"], "refs": ["R7"]}, {"id": "G015", "lcsc": "C2691448", "val": "C2691448", "fp": "10.8x3.2mm", "qty": 1, "layers": ["Top"], "refs": ["J2"]}, {"id": "G016", "lcsc": "C2827654", "val": "C2827654", "fp": "3.4x3.4mm", "qty": 1, "layers": ["Top"], "refs": ["U2"]}, {"id": "G017", "lcsc": "C82942", "val": "C82942", "fp": "3.4x3.4mm", "qty": 1, "layers": ["Top"], "refs": ["U3"]}, {"id": "G018", "lcsc": "C8734", "val": "C8734", "fp": "6.0x6.0mm", "qty": 1, "layers": ["Top"], "refs": ["U1"]}, {"id": "G019", "lcsc": "C883111", "val": "C883111", "fp": "2.8x1.9mm", "qty": 1, "layers": ["Top"], "refs": ["F1"]}, {"id": "G020", "lcsc": "C8963", "val": "C8963", "fp": "5.5x6.5mm", "qty": 1, "layers": ["Top"], "refs": ["U4"]}, {"id": "G021", "lcsc": "C9002", "val": "C9002", "fp": "4.0x3.3mm", "qty": 1, "layers": ["Top"], "refs": ["Y1"]}]};
+const STORE_KEY = 'ibom_placed_' + DATA.project.replace(/\W+/g, '_');
+let placedSet = new Set(JSON.parse(localStorage.getItem(STORE_KEY) || '[]'));
+let layerFilter = 'ALL';
+let selectedGroupId = null;
+let scale = 1.0;
+
+function saveState() { localStorage.setItem(STORE_KEY, JSON.stringify([...placedSet])); }
+
+function setLayer(l) {
+  layerFilter = l;
+  ['All','Top','Bot'].forEach(k => document.getElementById('btn'+k).classList.remove('active'));
+  document.getElementById(l === 'ALL' ? 'btnAll' : (l === 'Top' ? 'btnTop' : 'btnBot')).classList.add('active');
+  renderTable(); renderPcb();
+}
+
+function zoom(f) { scale = Math.max(0.5, Math.min(4.0, scale * f)); const s = document.getElementById('pcbSvg'); if (s) s.style.transform = 'scale(' + scale + ')'; }
+function resetZoom() { scale = 1.0; zoom(1.0); }
+
+function toggleGroupPlaced(gid, checked) {
+  const g = DATA.groups.find(x => x.id === gid);
+  if (!g) return;
+  g.refs.forEach(r => checked ? placedSet.add(r) : placedSet.delete(r));
+  saveState(); renderTable(); renderPcb();
+}
+
+function selectGroup(gid) {
+  selectedGroupId = (selectedGroupId === gid) ? null : gid;
+  const g = DATA.groups.find(x => x.id === selectedGroupId);
+  document.getElementById('selInfo').textContent = g
+    ? ('Selected ' + g.lcsc + ' | ' + g.val + ' (' + g.qty + ' pcs): ' + g.refs.join(', '))
+    : 'Click any BOM row or PCB footprint to highlight';
+  renderTable(); renderPcb();
+}
+
+function renderTable() {
+  const q = document.getElementById('searchBox').value.trim().toUpperCase();
+  const tbody = document.getElementById('bomBody');
+  tbody.innerHTML = '';
+  let totalPlaced = 0;
+  DATA.components.forEach(c => { if (placedSet.has(c.des)) totalPlaced++; });
+  const pct = DATA.components.length ? Math.round(totalPlaced / DATA.components.length * 100) : 0;
+  document.getElementById('pbarFill').style.width = pct + '%';
+  document.getElementById('pbarText').textContent = totalPlaced + '/' + DATA.components.length + ' Placed (' + pct + '%)';
+
+  DATA.groups.forEach(g => {
+    if (layerFilter !== 'ALL' && !g.layers.includes(layerFilter)) return;
+    const hay = (g.refs.join(' ') + ' ' + g.lcsc + ' ' + g.val + ' ' + g.fp).toUpperCase();
+    if (q && !hay.includes(q)) return;
+    const allDone = g.refs.every(r => placedSet.has(r));
+    const tr = document.createElement('tr');
+    if (g.id === selectedGroupId) tr.classList.add('selected');
+    if (allDone) tr.classList.add('done');
+    tr.onclick = (e) => { if (e.target.tagName !== 'INPUT') selectGroup(g.id); };
+    tr.innerHTML =
+      '<td><input type="checkbox" ' + (allDone ? 'checked' : '') + ' onchange="toggleGroupPlaced(\'' + g.id + '\', this.checked)" /></td>' +
+      '<td><b>' + g.qty + '</b></td>' +
+      '<td class="refs">' + g.refs.join(', ') + '</td>' +
+      '<td class="lcsc">' + g.lcsc + '</td>' +
+      '<td>' + g.val + '</td>' +
+      '<td>' + g.fp + '</td>';
+    tbody.appendChild(tr);
+  });
+}
+
+function renderPcb() {
+  const bw = DATA.board.w, bh = DATA.board.h, pad = 4;
+  const flip = (layerFilter === 'Bottom');
+  const selG = DATA.groups.find(x => x.id === selectedGroupId);
+  const hiRefs = new Set(selG ? selG.refs : []);
+  let svg = '<svg id="pcbSvg" xmlns="http://www.w3.org/2000/svg" viewBox="' + (-pad) + ' ' + (-pad) + ' ' + (bw + pad*2) + ' ' + (bh + pad*2) + '" style="transform:scale(' + scale + ')">';
+  svg += '<rect x="0" y="0" width="' + bw + '" height="' + bh + '" rx="1.2" fill="#064e3b" fill-opacity="0.35" stroke="#10b981" stroke-width="0.45" />';
+  (DATA.holes || []).forEach(h => {
+    const hx = flip ? (bw - (h.x_mm || 0)) : (h.x_mm || 0);
+    const hy = bh - (h.y_mm || 0);
+    svg += '<circle cx="' + hx + '" cy="' + hy + '" r="' + ((h.drill_mm || 3.2)/2) + '" fill="#020617" stroke="#eab308" stroke-width="0.35" />';
+  });
+  DATA.components.forEach(c => {
+    if (layerFilter !== 'ALL' && c.layer !== layerFilter) return;
+    const cx = flip ? (bw - c.x) : c.x;
+    const cy = bh - c.y;
+    const cls = ['comp', c.layer === 'Bottom' ? 'bot' : 'top', placedSet.has(c.des) ? 'placed' : '', hiRefs.has(c.des) ? 'hi' : ''].join(' ');
+    const gMatch = DATA.groups.find(g => g.refs.includes(c.des));
+    const gid = gMatch ? gMatch.id : '';
+    const fs = Math.max(0.85, Math.min(2.1, Math.min(c.w, c.h) * 0.55));
+    svg += '<g class="' + cls + '" transform="translate(' + cx + ',' + cy + ') rotate(' + (-c.rot) + ')" onclick="selectGroup(\'' + gid + '\')">';
+    svg += '<rect x="' + (-c.w/2) + '" y="' + (-c.h/2) + '" width="' + c.w + '" height="' + c.h + '" rx="0.25" />';
+    if (c.pol) svg += '<circle cx="' + (-c.w/2 + 0.45) + '" cy="' + (-c.h/2 + 0.45) + '" r="0.32" fill="#f43f5e" />';
+    svg += '<text x="0" y="' + (fs*0.35) + '" text-anchor="middle" font-size="' + fs.toFixed(2) + '">' + c.des + '</text>';
+    svg += '<title>' + c.des + ' | ' + c.lcsc + ' | ' + c.val + ' (' + c.layer + ' @ ' + c.x + ',' + c.y + 'mm)</title>';
+    svg += '</g>';
+  });
+  svg += '</svg>';
+  document.getElementById('svgStage').innerHTML = svg;
+}
+
+renderTable();
+renderPcb();
+</script>
+</body>
+</html>

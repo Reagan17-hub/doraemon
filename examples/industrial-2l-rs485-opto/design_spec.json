@@ -1,0 +1,189 @@
+{
+  "schema_version": "1.1",
+  "project": {
+    "friendly_name": "STM32F103 Hardware Board",
+    "project_name": "stm32f103-hardware-board",
+    "concept_summary": "做一块24V工业STM32 RS-485通信采集板，带蜂鸣器和继电器控制，尺寸80x55mm，2层板，BOM控制在12美元内",
+    "eda_project_uuid": ""
+  },
+  "functional_blocks": [
+    {
+      "name": "MCU / Control (STM32F103)",
+      "part_model": "STM32F103C8T6",
+      "lcsc_id": "C8734",
+      "interfaces": [
+        "USB",
+        "SYS"
+      ],
+      "notes": "Per-VDD 100nF (C307331) + 10uF (C96446) decoupling; deterministic BOOT/NRST."
+    },
+    {
+      "name": "Buzzer & Driver",
+      "part_model": "Passive Buzzer + NMOS + 1N4148WS",
+      "lcsc_id": "C2128",
+      "interfaces": [
+        "GPIO"
+      ],
+      "notes": "Include antiparallel flyback diode (1N4148WS C2128) and 10k gate pulldown."
+    }
+  ],
+  "power_budget": {
+    "input_source": "USB-C 5V (TYPE-C-31-M-12 C165948 + dual 5.1k CC C25905 + USBLC6 ESD C2827654)",
+    "protection": {
+      "type": "PPTC",
+      "hold_ma": 500,
+      "trip_ma": 1000
+    },
+    "rails": [
+      {
+        "net": "5V",
+        "voltage_v": 5.0,
+        "typical_ma": 35.0,
+        "peak_ma": 80.0,
+        "max_current_ma": 500,
+        "source_rail": "INPUT",
+        "regulator_type": "DIRECT",
+        "regulator": "Direct via 500mA PPTC"
+      },
+      {
+        "net": "3V3",
+        "voltage_v": 3.3,
+        "vin_v": 5.0,
+        "typical_ma": 45.0,
+        "peak_ma": 90.0,
+        "max_current_ma": 500,
+        "source_rail": "5V",
+        "included_in_source_rail": false,
+        "regulator_type": "LDO",
+        "regulator": "ME6211C33M5G-N (C82942, SOT-23-5, 500mA)",
+        "r_th_ja_c_per_w": 200,
+        "t_amb_c": 25,
+        "t_j_max_c": 125
+      }
+    ]
+  },
+  "bus_checks": [],
+  "crystals": [
+    {
+      "name": "Y1",
+      "freq_mhz": 8.0,
+      "rated_cl_pf": 20.0,
+      "c1_pf": 33.0,
+      "c2_pf": 33.0,
+      "c_stray_pf": 4.0,
+      "tolerance_pf": 2.5
+    }
+  ],
+  "pin_allocation": {
+    "mcu": "STM32F103C8T6",
+    "mcu_vdd_v": 3.3,
+    "require_system_pins": true,
+    "pins": [
+      {
+        "mcu_pin": "PD0",
+        "net": "OSC_IN",
+        "bus": "XTAL",
+        "role": "OSC_IN",
+        "bus_v": 3.3,
+        "ft_5v": false,
+        "pull": "none"
+      },
+      {
+        "mcu_pin": "PD1",
+        "net": "OSC_OUT",
+        "bus": "XTAL",
+        "role": "OSC_OUT",
+        "bus_v": 3.3,
+        "ft_5v": false,
+        "pull": "none"
+      },
+      {
+        "mcu_pin": "NRST",
+        "net": "NRST",
+        "bus": "SYS",
+        "role": "NRST",
+        "bus_v": 3.3,
+        "ft_5v": false,
+        "pull": "10k pull-up + 100nF"
+      },
+      {
+        "mcu_pin": "PA11",
+        "net": "USB_DM",
+        "bus": "USB",
+        "role": "DM",
+        "bus_v": 3.3,
+        "ft_5v": true,
+        "pull": "none"
+      },
+      {
+        "mcu_pin": "PA12",
+        "net": "USB_DP",
+        "bus": "USB",
+        "role": "DP",
+        "bus_v": 3.3,
+        "ft_5v": true,
+        "pull": "none"
+      },
+      {
+        "mcu_pin": "PA13",
+        "net": "SWDIO",
+        "bus": "SWD",
+        "role": "SWDIO",
+        "bus_v": 3.3,
+        "ft_5v": true,
+        "pull": "internal"
+      },
+      {
+        "mcu_pin": "PA14",
+        "net": "SWCLK",
+        "bus": "SWD",
+        "role": "SWCLK",
+        "bus_v": 3.3,
+        "ft_5v": true,
+        "pull": "internal"
+      },
+      {
+        "mcu_pin": "PA0",
+        "net": "GPIO_BUZZER_DRIVE",
+        "bus": "GPIO",
+        "role": "IO",
+        "bus_v": 3.3,
+        "ft_5v": true,
+        "pull": "10k pull-down/up per circuit"
+      }
+    ]
+  },
+  "cost_and_sourcing": {
+    "target_single_board_bom_usd": 12.0,
+    "actual_single_board_bom_usd": null,
+    "prefer_jlc_basic_passives": true,
+    "require_lcsc_id_every_part": true,
+    "min_stock_multiplier": 5
+  },
+  "mechanical_and_stackup": {
+    "width_mm": 80.0,
+    "height_mm": 55.0,
+    "copper_layers": 2,
+    "stackup_description": "2-Layer Standard Stackup",
+    "top_face_allocation": [
+      "User-facing Display / LEDs / Sensors"
+    ],
+    "bottom_face_allocation": [
+      "MCU",
+      "Power",
+      "USB-C",
+      "Debug Header",
+      "Passives"
+    ],
+    "edge_connectors": [
+      {
+        "designator": "J1",
+        "type": "USB-C",
+        "edge": "top",
+        "x_mm": 40.0,
+        "y_mm": 51.5
+      }
+    ],
+    "mounting_holes": []
+  }
+}

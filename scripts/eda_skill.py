@@ -179,6 +179,10 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "compliance":  ("compliance_audit.py",    "RoHS 3, FCC/CE RED modular RF, UN38.3 LiPo & SELV/LVD compliance pre-check"),
     "release":     ("release_pack.py",        "Pack & SHA-256 verify factory release ZIPs"),
     "doctor":      ("skill_doctor.py",        "Verify skill AST stdlib-only, CLI/doc sync, links, UTF-8 & privacy"),
+    "find":        ("skill_router.py",        "Bilingual Chinese/English smart tool finder & scenario-level audit suite"),
+    "live-run":    ("live_eda_orchestrator.py","Self-healing end-to-end EasyEDA Pro (lceda-pro) live orchestrator & dry-run planner"),
+    "auto-swap":   ("bom_auto_swap.py",       "Pin-compatible LCSC part swapper for out-of-stock/obsolete BOM replacements"),
+    "spice-sim":   ("spice_sim_runner.py",    "SPICE .cir verifier & ngspice + analytical RC/analog simulation bridge"),
     "test":        ("self_test.py",           "Run skill regression self-test suite"),
     "test-report": ("self_test_report.py",    "Generate CI JUnit XML & categorized Markdown QA report from self_test.py"),
 }

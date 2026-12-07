@@ -1,0 +1,24 @@
+{
+  "pageName": "P1",
+  "replace": [
+    {
+      "designator": "U3",
+      "lcsc": "C236551",
+      "fromLcsc": "C82942"
+    }
+  ],
+  "addComponents": [
+    {
+      "designator": "R99",
+      "lcsc": "C25744",
+      "x": 140,
+      "y": 90,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    }
+  ],
+  "addConnections": [],
+  "addBuses": [],
+  "removeDesignators": []
+}

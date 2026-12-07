@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""
+skill_router.py - Bilingual Smart Tool Discovery (`find`) & Scenario Audit Macro Suite (`suite`) (`eda_skill.py find`).
+
+Solves Agent tool-selection overhead across 160+ subcommands:
+  - `find <query>`: Maps Chinese/English hardware symptoms & keywords (e.g. "LDO发烫", "BGA", "铺铜", "光耦", "ECO", "串扰")
+                    to the top-N most relevant `eda_skill.py` subcommands with ready-to-run command hints.
+  - `suite --profile <power|sch|dfm> --spec <design_spec.json>`: Runs a curated scenario-level multi-tool audit pack
+                    in one command and prints a unified PASS/FAIL scorecard.
+
+Usage:
+  python scripts/skill_router.py find "LDO发烫"
+  python scripts/skill_router.py suite --profile power --spec examples/esp32-s3-epaper/design_spec.json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+
+CN_SYNONYMS: dict[str, list[str]] = {
+    "发烫": ["thermal", "ldo", "tj", "heatsink", "cool", "reg-calc"],
+    "发热": ["thermal", "ldo", "tj", "heatsink", "cool", "reg-calc"],
+    "散热": ["thermal", "cool", "heatsink", "copper", "fan"],
+    "铺铜": ["pour", "pcb-pour", "plane", "copper", "gnd"],
+    "飞线": ["ratline", "pcb-pour", "route", "stitch"],
+    "真线": ["sch-wire", "intra-module", "wire", "router"],
+    "导线": ["sch-wire", "wire", "route", "trace"],
+    "光耦": ["opto", "opto-calc", "ctr", "isolator"],
+    "继电器": ["relay", "relay-calc", "flyback", "coil"],
+    "蜂鸣器": ["buzzer", "buzz-calc", "piezo", "spl"],
+    "晶振": ["xtal", "crystal", "rtc", "ppm", "xtal-calc", "xtal-tune"],
+    "串扰": ["xtalk", "crosstalk", "3w", "next"],
+    "回流": ["ret-path", "return-path", "emi", "split-plane"],
+    "钢网": ["stencil", "stencil-calc", "paste", "aperture"],
+    "阻焊": ["sm-bridge", "soldermask", "dam", "bridge"],
+    "丝印": ["silk", "silk-dfm", "silkscreen"],
+    "邮票孔": ["stamp-hole", "castellated", "half-hole"],
+    "金手指": ["gold-finger", "bevel", "enig"],
+    "安装孔": ["mount-hole", "screw", "m3", "keepout"],
+    "槽孔": ["slot-dfm", "slot", "milling"],
+    "孔环": ["annular", "annular-calc", "via", "aspect"],
+    "测试点": ["tp-dfm", "testpoint", "ict", "pogo", "jig"],
+    "霍尔": ["hall", "hall-calc", "magnet", "ndfeb"],
+    "超级电容": ["scap-calc", "supercap", "backup", "rtc"],
+    "掉电": ["wdt-calc", "holdup", "brownout", "flash"],
+    "复位": ["rst-calc", "reset", "supervisor", "por"],
+    "电平转换": ["lvl-shift", "bss138", "shifter", "divider"],
+    "电感": ["ind-sat", "inductor", "saturation", "buck", "dcdc"],
+    "采样": ["csa-calc", "shunt", "ina", "adc", "adc-noise"],
+    "噪声": ["adc-noise", "enob", "vref", "emi", "snubber"],
+    "改版": ["eco", "eco-run", "eco-plan", "lock", "diff"],
+    "缺料": ["stock", "auto-swap", "swap", "bom", "jlc"],
+    "换料": ["auto-swap", "swap", "bom", "pinout"],
+    "仿真": ["spice", "spice-sim", "ngspice", "netlist"],
+    "自愈": ["live-run", "orchestrator", "remediate"],
+}
+
+
+def _load_commands() -> dict[str, tuple[str, str]]:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+    import eda_skill  # type: ignore
+    return dict(eda_skill.COMMANDS)
+
+
+def find_tools(query: str, limit: int = 6) -> list[dict]:
+    cmds = _load_commands()
+    q_low = query.strip().lower()
+    expanded_tokens = [tok for tok in q_low.replace("/", " ").replace("-", " ").split() if tok]
+    for cn, syns in CN_SYNONYMS.items():
+        if cn in query:
+            expanded_tokens.extend(syns)
+
+    scored: list[tuple[int, str, str, str]] = []
+    for name, (script, desc) in cmds.items():
+        hay = f"{name} {script} {desc}".lower()
+        score = 0
+        if q_low in name.lower():
+            score += 20
+        if q_low in hay:
+            score += 10
+        for tok in expanded_tokens:
+            if tok == name.lower():
+                score += 15
+            elif tok in name.lower():
+                score += 8
+            elif tok in hay:
+                score += 4
+        if score > 0:
+            scored.append((score, name, script, desc))
+
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return [
+        {
+            "subcommand": name,
+            "script": script,
+            "score": sc,
+            "description": desc,
+            "usage": f"python scripts/eda_skill.py {name} --help",
+        }
+        for sc, name, script, desc in scored[:limit]
+    ]
+
+
+def run_suite(profile: str, spec_path: Path | None, plans: list[Path]) -> dict:
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
+    checks: list[tuple[str, list[str]]] = []
+
+    if profile == "power":
+        if not spec_path or not spec_path.exists():
+            return {"passed": False, "error": "--spec is required for --profile power", "results": []}
+        checks = [
+            ("spec_budget_audit", ["spec_budget_audit.py", "--spec", str(spec_path)]),
+            ("power_tree_audit", ["power_tree_audit.py", "--spec", str(spec_path)]),
+            ("power_seq_audit", ["power_seq_audit.py", "--spec", str(spec_path)]),
+        ]
+    elif profile == "sch":
+        if not plans:
+            return {"passed": False, "error": "--plans is required for --profile sch", "results": []}
+        p_strs = [str(p) for p in plans]
+        checks = [
+            ("sch_module_wire_router", ["sch_module_wire_router.py", "audit", "--plans", *p_strs]),
+            ("sch_multipg_audit", ["sch_multipg_audit.py", "--plans", *p_strs]),
+            ("sch_net_naming_audit", ["sch_net_naming_audit.py", "--plans", *p_strs]),
+        ]
+    else:  # compliance / board readiness
+        if not spec_path or not spec_path.exists():
+            return {"passed": False, "error": "--spec is required for --profile board", "results": []}
+        checks = [
+            ("pinmux_audit", ["pinmux_audit.py", "--spec", str(spec_path)]),
+            ("emc_esd_audit", ["emc_esd_audit.py", "--spec", str(spec_path)]),
+            ("compliance_audit", ["compliance_audit.py", "--spec", str(spec_path)]),
+        ]
+
+    results = []
+    for name, argv in checks:
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPTS_DIR / argv[0]), *argv[1:]],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
+        )
+        lines = [ln.strip() for ln in (proc.stdout + "\n" + proc.stderr).splitlines() if ln.strip()]
+        results.append({"check": name, "passed": proc.returncode == 0, "summary": lines[-1] if lines else f"rc={proc.returncode}"})
+
+    all_ok = all(r["passed"] for r in results)
+    return {"passed": all_ok, "profile": profile, "results": results}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Bilingual smart tool router & scenario-level audit suite runner")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p_f = sub.add_parser("find", help="Find the best eda_skill.py subcommand(s) by Chinese/English symptom or keyword")
+    p_f.add_argument("query", help="Symptom or keyword (e.g. 'LDO发烫', 'BGA', '铺铜', 'ECO')")
+    p_f.add_argument("--limit", type=int, default=6)
+    p_f.add_argument("--json", action="store_true")
+
+    p_s = sub.add_parser("suite", help="Run a curated scenario-level multi-tool audit pack")
+    p_s.add_argument("--profile", choices=("power", "sch", "board"), required=True)
+    p_s.add_argument("--spec", type=Path, default=None)
+    p_s.add_argument("--plans", nargs="*", type=Path, default=[])
+    p_s.add_argument("--json", action="store_true")
+
+    args = ap.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(errors="replace")
+        except Exception:
+            pass
+    if args.cmd == "find":
+        hits = find_tools(args.query, limit=args.limit)
+        if args.json:
+            print(json.dumps({"query": args.query, "matches": hits}, indent=2, ensure_ascii=False))
+        else:
+            if not hits:
+                print(f"[find] No matching subcommands for '{args.query}'. Run `python scripts/eda_skill.py list`.")
+                return 1
+            print(f"[find] Top {len(hits)} matches for '{args.query}':")
+            for h in hits:
+                print(f"  - {h['subcommand']:<14} ({h['script']}) : {h['description']}")
+        return 0 if hits else 1
+
+    res = run_suite(args.profile, args.spec, args.plans)
+    if args.json:
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+    else:
+        print(f"[suite:{args.profile}] {'PASS' if res['passed'] else 'FAIL'} ({sum(1 for r in res['results'] if r['passed'])}/{len(res['results'])})")
+        for r in res["results"]:
+            print(f"  [{'PASS' if r['passed'] else 'FAIL'}] {r['check']}: {r['summary']}")
+    return 0 if res["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

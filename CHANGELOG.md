@@ -2,6 +2,14 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.0.0] - 2026-12-07
+### Major Milestone — Autonomous Self-Healing Agent, Smart Routing, SPICE Bridge & Golden Showcases
+- **Self-Healing Live Orchestrator**: `scripts/live_eda_orchestrator.py` (`eda_skill.py live-run`) chains schematic build/auto-wire/ERC-fix and PCB outline/place/crit-route/autoroute/pour/stitch/clean-DRC with bounded retry loops and `--dry-run` DAG planning.
+- **Bilingual Smart Router & Audit Macros**: `scripts/skill_router.py` (`eda_skill.py find` & `suite`) maps Chinese/English hardware symptoms to exact subcommands and runs scenario-level `power`/`sch`/`board` audit packs.
+- **Pin-Compatible BOM Auto-Swap**: `scripts/bom_auto_swap.py` (`eda_skill.py auto-swap`) verifies package & pinout compatibility (KB or `--parts-geom`) before replacing out-of-stock LCSC parts in `sch_page_plan.json`.
+- **SPICE Bridge & High-Speed Diff-Pair Trombone Tuning**: `scripts/spice_sim_runner.py` (`eda_skill.py spice-sim`) bridges `.cir` netlists & RC testbenches to `ngspice` (with pure-Python analytical fallback), and `scripts/eda/pcb_route_critical_nets.js` now supports differential pairs with automatic serpentine length-tuning meanders.
+- **Solidified Golden Showcases**: Added `examples/industrial-2l-rs485-opto/` (2L STM32 RS-485 IO board, 40/40 stages, 100/100 A+) and `examples/eco-v1-to-v1_1/` (complete Mode B ECO diff pack: `design_lock.json`, `sch_eco.json`, `BOM_DIFF.md`, `eco_diff.html`) (**165 Python tools / 164 CLI subcommands / 44 JS scripts / 640 PASS**).
+
 ## [v9.0.0] - 2026-12-07
 ### Documentation & Showcase Milestone
 - Upgraded `README.md` with a complete, runnable end-to-end Agent engineering workflow (Concept decomposition → EasyEDA Pro CLI/API live execution for real schematic wiring & PCB routing/pours → Netlist/Gerber/SMT/SHA-256 outputs → Mode B ECO lock constraints).

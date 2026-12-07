@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0",
+  "pageName": "P2",
+  "sheetSize": "A3",
+  "blocks": [
+    {
+      "id": "BLK_RS485",
+      "title": "RS485 Transceiver, 120R & TVS ESD",
+      "x": 40,
+      "y": 750,
+      "width": 420,
+      "height": 380
+    }
+  ],
+  "components": [
+    {
+      "designator": "C11",
+      "lcsc": "C307331",
+      "x": 110,
+      "y": 970,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "U4",
+      "lcsc": "C8963",
+      "x": 200,
+      "y": 970,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R7",
+      "lcsc": "C25079",
+      "x": 300,
+      "y": 970,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "D2",
+      "lcsc": "C113367",
+      "x": 300,
+      "y": 880,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J4",
+      "lcsc": "C131338",
+      "x": 400,
+      "y": 970,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    }
+  ],
+  "connections": [],
+  "buses": [
+    {
+      "net": "3V3",
+      "axis": "H",
+      "fixed": 1070,
+      "taps": [
+        "C11.1",
+        "U4.8"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 160,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "RS485_A",
+      "axis": "H",
+      "fixed": 1010,
+      "taps": [
+        "U4.6",
+        "R7.1",
+        "D2.1",
+        "J4.1"
+      ]
+    },
+    {
+      "net": "RS485_B",
+      "axis": "H",
+      "fixed": 930,
+      "taps": [
+        "U4.7",
+        "R7.2",
+        "D2.2",
+        "J4.2"
+      ]
+    },
+    {
+      "net": "GND",
+      "axis": "H",
+      "fixed": 820,
+      "taps": [
+        "C11.2",
+        "U4.5",
+        "D2.3",
+        "J4.3"
+      ],
+      "flag": {
+        "type": "Ground",
+        "pos": 250,
+        "dir": -1,
+        "stubLen": 30
+      }
+    }
+  ],
+  "sideStubs": [],
+  "staircases": [],
+  "noConnects": []
+}

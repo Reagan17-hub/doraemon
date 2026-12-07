@@ -1,0 +1,611 @@
+{
+  "schema_version": "1.0",
+  "pageName": "P1",
+  "sheetSize": "A3",
+  "blocks": [
+    {
+      "id": "BLK_MCU",
+      "title": "MCU Core & Auto-Fanout (ESP32-S3-WROOM-1-N16R8)",
+      "x": 40,
+      "y": 670,
+      "width": 520,
+      "height": 460
+    },
+    {
+      "id": "BLK_PWR",
+      "title": "USB-C, Protection & 3V3 LDO Power Tree",
+      "x": 590,
+      "y": 670,
+      "width": 540,
+      "height": 460
+    },
+    {
+      "id": "BLK_LIPO",
+      "title": "TP4056 LiPo Charger & USB Power-Path",
+      "x": 40,
+      "y": 200,
+      "width": 520,
+      "height": 440
+    },
+    {
+      "id": "BLK_DEC_3V3",
+      "title": "3V3 Decoupling Bank (10uF + 4x100nF)",
+      "x": 590,
+      "y": 280,
+      "width": 400,
+      "height": 360
+    },
+    {
+      "id": "BLK_DBG",
+      "title": "SWD Debug, NRST RC & BOOT0",
+      "x": 1020,
+      "y": 220,
+      "width": 460,
+      "height": 420
+    }
+  ],
+  "components": [
+    {
+      "designator": "U1",
+      "lcsc": "C2913202",
+      "x": 300,
+      "y": 900,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J1",
+      "lcsc": "C165948",
+      "x": 670,
+      "y": 930,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R1",
+      "lcsc": "C25905",
+      "x": 670,
+      "y": 800,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R2",
+      "lcsc": "C25905",
+      "x": 740,
+      "y": 800,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "U2",
+      "lcsc": "C2827654",
+      "x": 810,
+      "y": 930,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "F1",
+      "lcsc": "C883111",
+      "x": 830,
+      "y": 1020,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C1",
+      "lcsc": "C96446",
+      "x": 920,
+      "y": 890,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "U3",
+      "lcsc": "C82942",
+      "x": 1000,
+      "y": 980,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C2",
+      "lcsc": "C96446",
+      "x": 1080,
+      "y": 890,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C3",
+      "lcsc": "C96446",
+      "x": 110,
+      "y": 450,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "U4",
+      "lcsc": "C16581",
+      "x": 200,
+      "y": 450,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R3",
+      "lcsc": "C25879",
+      "x": 200,
+      "y": 340,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C4",
+      "lcsc": "C96446",
+      "x": 300,
+      "y": 450,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J2",
+      "lcsc": "C131337",
+      "x": 300,
+      "y": 340,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "Q1",
+      "lcsc": "C15127",
+      "x": 410,
+      "y": 460,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "D1",
+      "lcsc": "C8678",
+      "x": 410,
+      "y": 550,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R4",
+      "lcsc": "C25741",
+      "x": 500,
+      "y": 390,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C5",
+      "lcsc": "C96446",
+      "x": 650,
+      "y": 460,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C6",
+      "lcsc": "C307331",
+      "x": 720,
+      "y": 460,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C7",
+      "lcsc": "C307331",
+      "x": 790,
+      "y": 460,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C8",
+      "lcsc": "C307331",
+      "x": 860,
+      "y": 460,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C9",
+      "lcsc": "C307331",
+      "x": 930,
+      "y": 460,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J3",
+      "lcsc": "C2691448",
+      "x": 1100,
+      "y": 440,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R5",
+      "lcsc": "C25744",
+      "x": 1220,
+      "y": 500,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "SW1",
+      "lcsc": "C692461",
+      "x": 1220,
+      "y": 380,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C10",
+      "lcsc": "C307331",
+      "x": 1300,
+      "y": 380,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "SW2",
+      "lcsc": "C692461",
+      "x": 1400,
+      "y": 480,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R6",
+      "lcsc": "C25744",
+      "x": 1400,
+      "y": 370,
+      "rotation": 90,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    }
+  ],
+  "connections": [
+    {
+      "net": "VBUS",
+      "from": "J1.A4B9",
+      "to": "F1.1",
+      "route": "HV"
+    },
+    {
+      "net": "USB_CC1",
+      "from": "J1.A5",
+      "to": "R1.1",
+      "route": "VH"
+    },
+    {
+      "net": "USB_CC2",
+      "from": "J1.B5",
+      "to": "R2.1",
+      "route": "VH"
+    },
+    {
+      "net": "5V",
+      "from": "F1.2",
+      "to": "U3.1",
+      "route": "HV"
+    },
+    {
+      "net": "CHG_PROG",
+      "from": "U4.2",
+      "to": "R3.1",
+      "route": "VH"
+    },
+    {
+      "net": "NRST",
+      "from": "R5.2",
+      "to": "SW1.1",
+      "route": "VH"
+    },
+    {
+      "net": "NRST",
+      "from": "SW1.1",
+      "to": "C10.1",
+      "route": "HV"
+    },
+    {
+      "net": "BOOT0",
+      "from": "SW2.4",
+      "to": "R6.1",
+      "route": "VH"
+    }
+  ],
+  "buses": [
+    {
+      "net": "5V",
+      "axis": "H",
+      "fixed": 1060,
+      "taps": [
+        "F1.2",
+        "C1.1",
+        "U3.1",
+        "U3.3"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 920,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "3V3",
+      "axis": "H",
+      "fixed": 1060,
+      "taps": [
+        "U3.5",
+        "C2.1"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 1080,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "GND",
+      "axis": "H",
+      "fixed": 740,
+      "taps": [
+        "J1.A1B12",
+        "R1.2",
+        "R2.2",
+        "U2.2",
+        "C1.2",
+        "U3.2",
+        "C2.2"
+      ],
+      "flag": {
+        "type": "Ground",
+        "pos": 870,
+        "dir": -1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "VBUS",
+      "axis": "H",
+      "fixed": 580,
+      "taps": [
+        "C3.1",
+        "U4.4",
+        "U4.8",
+        "D1.1",
+        "Q1.1",
+        "R4.1"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 160,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "VBAT",
+      "axis": "H",
+      "fixed": 510,
+      "taps": [
+        "U4.5",
+        "C4.1",
+        "J2.1",
+        "Q1.2"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 300,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "VSYS",
+      "axis": "H",
+      "fixed": 580,
+      "taps": [
+        "D1.2",
+        "Q1.3"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 480,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "GND",
+      "axis": "H",
+      "fixed": 270,
+      "taps": [
+        "C3.2",
+        "U4.1",
+        "U4.3",
+        "R3.2",
+        "C4.2",
+        "J2.2",
+        "R4.2"
+      ],
+      "flag": {
+        "type": "Ground",
+        "pos": 300,
+        "dir": -1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "3V3",
+      "axis": "H",
+      "fixed": 550,
+      "taps": [
+        "C5.1",
+        "C6.1",
+        "C7.1",
+        "C8.1",
+        "C9.1"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 790,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "GND",
+      "axis": "H",
+      "fixed": 370,
+      "taps": [
+        "C5.2",
+        "C6.2",
+        "C7.2",
+        "C8.2",
+        "C9.2"
+      ],
+      "flag": {
+        "type": "Ground",
+        "pos": 790,
+        "dir": -1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "3V3",
+      "axis": "H",
+      "fixed": 570,
+      "taps": [
+        "J3.1",
+        "R5.1",
+        "SW2.1"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 1260,
+        "dir": 1,
+        "stubLen": 30
+      }
+    },
+    {
+      "net": "GND",
+      "axis": "H",
+      "fixed": 300,
+      "taps": [
+        "J3.4",
+        "SW1.4",
+        "C10.2",
+        "R6.2"
+      ],
+      "flag": {
+        "type": "Ground",
+        "pos": 1260,
+        "dir": -1,
+        "stubLen": 30
+      }
+    }
+  ],
+  "sideStubs": [
+    {
+      "comp": "U1",
+      "dirX": -1,
+      "stubLen": 70,
+      "pins": [
+        {
+          "pin": "EN",
+          "net": "NRST"
+        },
+        {
+          "pin": "GPIO19",
+          "net": "USB_DM"
+        },
+        {
+          "pin": "GPIO20",
+          "net": "USB_DP"
+        }
+      ]
+    },
+    {
+      "comp": "U1",
+      "dirX": 1,
+      "stubLen": 70,
+      "pins": [
+        {
+          "pin": "TXD0",
+          "net": "UART_TX"
+        },
+        {
+          "pin": "RXD0",
+          "net": "UART_RX"
+        },
+        {
+          "pin": "GPIO8",
+          "net": "I2C1_SDA"
+        },
+        {
+          "pin": "GPIO9",
+          "net": "I2C1_SCL"
+        },
+        {
+          "pin": "GPIO10",
+          "net": "SPI1_CS"
+        },
+        {
+          "pin": "GPIO12",
+          "net": "SPI1_SCK"
+        },
+        {
+          "pin": "GPIO11",
+          "net": "SPI1_MOSI"
+        },
+        {
+          "pin": "GPIO13",
+          "net": "SPI1_MISO"
+        },
+        {
+          "pin": "GPIO4",
+          "net": "GPIO_BUZZER_DRIVE"
+        }
+      ]
+    }
+  ],
+  "staircases": [],
+  "noConnects": []
+}

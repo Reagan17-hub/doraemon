@@ -1,0 +1,79 @@
+{
+  "mcu": "STM32F103C8T6",
+  "mcu_vdd_v": 3.3,
+  "require_system_pins": true,
+  "pins": [
+    {
+      "mcu_pin": "PD0",
+      "net": "OSC_IN",
+      "bus": "XTAL",
+      "role": "OSC_IN",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "none"
+    },
+    {
+      "mcu_pin": "PD1",
+      "net": "OSC_OUT",
+      "bus": "XTAL",
+      "role": "OSC_OUT",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "none"
+    },
+    {
+      "mcu_pin": "NRST",
+      "net": "NRST",
+      "bus": "SYS",
+      "role": "NRST",
+      "bus_v": 3.3,
+      "ft_5v": false,
+      "pull": "10k pull-up + 100nF"
+    },
+    {
+      "mcu_pin": "PA11",
+      "net": "USB_DM",
+      "bus": "USB",
+      "role": "DM",
+      "bus_v": 3.3,
+      "ft_5v": true,
+      "pull": "none"
+    },
+    {
+      "mcu_pin": "PA12",
+      "net": "USB_DP",
+      "bus": "USB",
+      "role": "DP",
+      "bus_v": 3.3,
+      "ft_5v": true,
+      "pull": "none"
+    },
+    {
+      "mcu_pin": "PA13",
+      "net": "SWDIO",
+      "bus": "SWD",
+      "role": "SWDIO",
+      "bus_v": 3.3,
+      "ft_5v": true,
+      "pull": "internal"
+    },
+    {
+      "mcu_pin": "PA14",
+      "net": "SWCLK",
+      "bus": "SWD",
+      "role": "SWCLK",
+      "bus_v": 3.3,
+      "ft_5v": true,
+      "pull": "internal"
+    },
+    {
+      "mcu_pin": "PA0",
+      "net": "GPIO_BUZZER_DRIVE",
+      "bus": "GPIO",
+      "role": "IO",
+      "bus_v": 3.3,
+      "ft_5v": true,
+      "pull": "10k pull-down/up per circuit"
+    }
+  ]
+}

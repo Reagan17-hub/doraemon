@@ -3314,6 +3314,66 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzv. v10.0: live_eda_orchestrator, skill_router (find/suite), bom_auto_swap, spice_sim_runner & 3rd showcase
+    live_md = tmp / "LIVE_RUN_PLAN.md"
+    run_cmd(
+        "live_eda_orchestrator.py --dry-run PASS (full sch+pcb self-healing DAG plan)",
+        [sys.executable, str(SCRIPTS_DIR / "live_eda_orchestrator.py"), "--stage", "all", "--spec", str(ex_spec), "--sch-plan", str(ex_p1_plan), "--dry-run", "--out-report", str(live_md)],
+        0,
+    )
+    assert live_md.exists() and "pcb_pour_planes.js" in live_md.read_text(encoding="utf-8")
+
+    run_cmd(
+        "skill_router.py find PASS (Chinese LDO thermal symptom routes to reg-calc/thermal)",
+        [sys.executable, str(SCRIPTS_DIR / "skill_router.py"), "find", "LDO发烫"],
+        0,
+    )
+    run_cmd(
+        "skill_router.py suite PASS (--profile power on examples/esp32-s3-epaper)",
+        [sys.executable, str(SCRIPTS_DIR / "skill_router.py"), "suite", "--profile", "power", "--spec", str(ex_spec)],
+        0,
+    )
+    run_cmd(
+        "skill_router.py suite PASS (--profile sch on examples/esp32-s3-epaper P1)",
+        [sys.executable, str(SCRIPTS_DIR / "skill_router.py"), "suite", "--profile", "sch", "--plans", str(ex_p1_plan)],
+        0,
+    )
+
+    swapped_p = tmp / "P1_swapped.json"
+    run_cmd(
+        "bom_auto_swap.py PASS (pin-compatible SOT-23-5 LDO swap C82942 -> C236551)",
+        [sys.executable, str(SCRIPTS_DIR / "bom_auto_swap.py"), "--plan", str(ex_p1_plan), "--from-lcsc", "C82942", "--to-lcsc", "C236551", "--out-plan", str(swapped_p)],
+        0,
+    )
+    assert swapped_p.exists() and "C236551" in swapped_p.read_text(encoding="utf-8")
+    run_cmd(
+        "bom_auto_swap.py FAIL (rejects incompatible swap from SOT-23-5 LDO C82942 to 0402 resistor C25744)",
+        [sys.executable, str(SCRIPTS_DIR / "bom_auto_swap.py"), "--plan", str(ex_p1_plan), "--from-lcsc", "C82942", "--to-lcsc", "C25744"],
+        1,
+    )
+
+    rc_cir = tmp / "rc_tb.cir"
+    run_cmd(
+        "spice_sim_runner.py rc-sim PASS (1k + 0.1uF settles in 0.46ms < 1.0ms & emits .cir)",
+        [sys.executable, str(SCRIPTS_DIR / "spice_sim_runner.py"), "rc-sim", "--r-ohm", "1000", "--c-uf", "0.1", "--max-settle-ms", "1.0", "--out-cir", str(rc_cir)],
+        0,
+    )
+    run_cmd(
+        "spice_sim_runner.py check-cir PASS (validates generated SPICE .cir netlist)",
+        [sys.executable, str(SCRIPTS_DIR / "spice_sim_runner.py"), "check-cir", "--cir", str(rc_cir)],
+        0,
+    )
+    run_cmd(
+        "spice_sim_runner.py rc-sim FAIL (100k + 1uF settles in 460ms > 10ms limit)",
+        [sys.executable, str(SCRIPTS_DIR / "spice_sim_runner.py"), "rc-sim", "--r-ohm", "100000", "--c-uf", "1.0", "--max-settle-ms", "10.0"],
+        1,
+    )
+    run_cmd(
+        "project_audit.py PASS on 3rd showcase examples/industrial-2l-rs485-opto (Grade A+)",
+        [sys.executable, str(SCRIPTS_DIR / "project_audit.py"), "--project-dir", str(SKILL_DIR / "examples" / "industrial-2l-rs485-opto"), "--min-score", "95"],
+        0,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

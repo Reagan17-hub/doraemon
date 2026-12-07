@@ -257,6 +257,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcb_layout_audit.py](./scripts/pcb_layout_audit.py) | Physical PCB layout & DFA audit (decoupling/XTAL proximity, MLCC edge clearance, courtyard, dual-side IC) |
 | [scripts/pcb_place_planner.py](./scripts/pcb_place_planner.py) | Collision-free PCB placement solver (edge connectors, mounting keepouts, MCU/XTAL/decoupling clustering) & SVG previewer |
 | [scripts/pcb_route_audit.py](./scripts/pcb_route_audit.py) | Routed copper SI/PI auditor (IPC-2221 power-rail width/vias, USB/RS485/CAN diff skew, crystal length/via cap, 4L plane purity) |
+| [scripts/pcb_pour_and_conn_audit.py](./scripts/pcb_pour_and_conn_audit.py) | PCB real copper connectivity (`0` ratlines), 2L/4L inset copper pour completeness, GND stitching vias & RF keepout purity auditor |
 | [scripts/pcb_pdn_thermal.py](./scripts/pcb_pdn_thermal.py) | PDN DC IR-drop (`<=2%`), copper resistance, and thermal via-array `T_j` reduction calculator & snapshot auditor |
 | [scripts/pcb_panel_calc.py](./scripts/pcb_panel_calc.py) | JLCPCB V-Cut / Tab-Route panelization solver, area utilization, depaneling edge-hazard check & 2D SVG panel drawing |
 | [scripts/pcb_fab_rules.py](./scripts/pcb_fab_rules.py) | IPC-2221B voltage clearance, via annular-ring/aspect-ratio DFM checker & factory `FAB_SPEC_NOTES.md` generator |
@@ -321,6 +322,8 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/pcb_silk_and_orient.js](./scripts/eda/pcb_silk_and_orient.js) | Edge-connector inward-pad orientation verifier (anti-reversed USB-C/JST) & JLCPCB silkscreen DFM checker/auto-fixer |
 | [scripts/eda/pcb_autoroute_clean.js](./scripts/eda/pcb_autoroute_clean.js) | Turnkey 2L/4L `ULTRA_FAST` autorouter with automatic 4L layer-swap workaround, polling & inset inner-plane restore |
 | [scripts/eda/pcb_preroute_matrix.js](./scripts/eda/pcb_preroute_matrix.js) | Deterministic R×C LED/keypad matrix pre-router (locked L1 rows + 12/24mil vias + locked L4 columns before `KEEP` autoroute) |
+| [scripts/eda/pcb_route_critical_nets.js](./scripts/eda/pcb_route_critical_nets.js) | Deterministic pre-router for critical PCB copper traces (45°/orthogonal locked tracks + 12/24mil vias for XTAL/decoupling/power) |
+| [scripts/eda/pcb_pour_planes.js](./scripts/eda/pcb_pour_planes.js) | Universal 2L/4L real solid copper pour builder (`Top`/`Bottom`/`In1`/`In2`) with RF antenna keepout pullback & `rebuildAllCopperRegions()` |
 | [scripts/eda/pcb_add_fiducials.js](./scripts/eda/pcb_add_fiducials.js) | Collision-checked 3-point asymmetric SMT optical fiducial placer (`1.0mm` copper / `2.0mm` mask) per JLCPCB SMT guidelines |
 | [scripts/eda/pcb_thermal_and_keepout.js](./scripts/eda/pcb_thermal_and_keepout.js) | Hot power-IC thermal via-array stitcher (`2×2`/`3×3` `GND` vias) & RF antenna keepout zone copper intrusion auditor |
 | [scripts/eda/pcb_add_testpoints.js](./scripts/eda/pcb_add_testpoints.js) | Collision-free bottom-side DFT SMD test-point (`TP*`) auto-placer for power, `NRST`, `SWD`, and `I2C` probing |

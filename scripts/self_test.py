@@ -3247,6 +3247,73 @@ def run_offline_suite(tmp: Path) -> None:
     )
     assert obs_html.exists() and "VHV" in obs_html.read_text(encoding="utf-8")
 
+    # 9zzu. v8.9: pcb_pour_and_conn_audit.py (4L PASS/FAIL, 2L PASS/FAIL + RF keepout intrusion — 160 CLI subcommands!)
+    snap_4l_ok = tmp / "snap_4l_ok.json"
+    snap_4l_ok.write_text(json.dumps({
+        "board": {"layers": 4, "width_mm": 60, "height_mm": 40},
+        "ratlines": 0,
+        "expected_nets": ["GND", "5V", "3V3", "I2C_SDA"],
+        "tracks": [
+            {"layer": 1, "net": "3V3"}, {"layer": 1, "net": "I2C_SDA"}, {"layer": 2, "net": "3V3"},
+        ],
+        "vias": [{"net": "GND"}, {"net": "GND"}, {"net": "GND"}, {"net": "5V"}],
+        "pours": [
+            {"layer": 15, "net": "GND", "name": "In1_GND", "inset_mm": 0.5, "rebuilt": True},
+            {"layer": 16, "net": "5V",  "name": "In2_5V",  "inset_mm": 0.5, "rebuilt": True},
+        ],
+    }), encoding="utf-8")
+    pour_md = tmp / "PCB_POUR_CONN_AUDIT.md"
+    run_cmd(
+        "pcb_pour_and_conn_audit.py PASS (4L board: 0 ratlines, In1 GND + In2 5V pours, 0 inner tracks, 3 GND vias)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_pour_and_conn_audit.py"), "--snapshot", str(snap_4l_ok), "--out-md", str(pour_md)],
+        0,
+    )
+    assert pour_md.exists() and "PASS" in pour_md.read_text(encoding="utf-8")
+
+    snap_4l_bad = tmp / "snap_4l_bad.json"
+    snap_4l_bad.write_text(json.dumps({
+        "board": {"layers": 4, "width_mm": 60, "height_mm": 40},
+        "ratlines": 3,
+        "tracks": [{"layer": 15, "net": "SPI_CLK"}],
+        "vias": [],
+        "pours": [],
+    }), encoding="utf-8")
+    run_cmd(
+        "pcb_pour_and_conn_audit.py FAIL (4L board: 3 ratlines + missing In1/In2 pours + illegal inner signal track)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_pour_and_conn_audit.py"), "--snapshot", str(snap_4l_bad)],
+        1,
+    )
+
+    snap_2l_ok = tmp / "snap_2l_ok.json"
+    snap_2l_ok.write_text(json.dumps({
+        "board": {"layers": 2, "width_mm": 50, "height_mm": 40},
+        "ratlines": 0,
+        "tracks": [{"layer": 1, "net": "3V3"}, {"layer": 2, "net": "TXD"}],
+        "vias": [{"net": "GND"}, {"net": "GND"}, {"net": "GND"}],
+        "pours": [{"layer": 2, "net": "GND", "name": "Bottom_GND", "inset_mm": 0.35, "rebuilt": True, "bbox_mm": {"x1": 0.35, "y1": 0.35, "x2": 49.65, "y2": 28.0}}],
+        "rf_keepout": {"x1": 0, "y1": 30, "x2": 50, "y2": 40},
+    }), encoding="utf-8")
+    run_cmd(
+        "pcb_pour_and_conn_audit.py PASS (2L board: Bottom GND pour clear of RF keepout + GND stitching vias)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_pour_and_conn_audit.py"), "--snapshot", str(snap_2l_ok)],
+        0,
+    )
+
+    snap_2l_rf_bad = tmp / "snap_2l_rf_bad.json"
+    snap_2l_rf_bad.write_text(json.dumps({
+        "board": {"layers": 2, "width_mm": 50, "height_mm": 40},
+        "ratlines": 0,
+        "tracks": [{"layer": 1, "net": "3V3"}],
+        "vias": [{"net": "GND"}],
+        "pours": [{"layer": 2, "net": "GND", "name": "Bottom_GND", "inset_mm": 0.35, "rebuilt": True, "bbox_mm": {"x1": 0.35, "y1": 0.35, "x2": 49.65, "y2": 39.65}}],
+        "rf_keepout": {"x1": 0, "y1": 30, "x2": 50, "y2": 40},
+    }), encoding="utf-8")
+    run_cmd(
+        "pcb_pour_and_conn_audit.py FAIL (2L Bottom GND pour intrudes into RF antenna keepout zone)",
+        [sys.executable, str(SCRIPTS_DIR / "pcb_pour_and_conn_audit.py"), "--snapshot", str(snap_2l_rf_bad)],
+        1,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

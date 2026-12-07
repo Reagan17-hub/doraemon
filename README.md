@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (159 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (160 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -197,6 +197,7 @@ eda-concept-to-fab/
 │   ├── pcb_layout_audit.py              # Physical decoupling/XTAL proximity & DFA auditor
 │   ├── pcb_place_planner.py             # Collision-free PCB placement solver & SVG floorplan previewer
 │   ├── pcb_route_audit.py               # Routed copper SI/PI auditor (IPC-2221 rails, diff skew, XTAL)
+│   ├── pcb_pour_and_conn_audit.py       # PCB real copper connectivity, 2L/4L pour completeness & stitching-via auditor
 │   ├── pcb_pdn_thermal.py               # PDN DC IR-drop & thermal via-array Tj reduction solver/auditor
 │   ├── pcb_panel_calc.py                # JLCPCB V-Cut/Tab-Route panelizer & depaneling edge-risk analyzer
 │   ├── pcb_fab_rules.py                 # IPC-2221B voltage spacing, via AR/aspect & FAB_SPEC_NOTES.md generator

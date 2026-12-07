@@ -89,16 +89,10 @@ while (jobId && typeof router.getAutoJobStatus === 'function' && Date.now() - t0
   }
 }
 
-// Step 4: Restore 4-layer stackup + solid inset In1/In2 pours if targetLayers >= 4
+// Step 4: Restore 4L inner planes OR pour real 2L Top/Bottom GND copper planes
 let innerPoursCreated = 0;
-if (TARGET_LAYERS >= 4 && eda.pcb_Layer) {
-  await eda.pcb_Layer.setTheNumberOfCopperLayers(4);
-  if (typeof eda.pcb_Layer.modifyLayer === 'function') {
-    await eda.pcb_Layer.modifyLayer(15, { name: IN1_NET, type: 'SIGNAL' });
-    await eda.pcb_Layer.modifyLayer(16, { name: IN2_NET, type: 'SIGNAL' });
-  }
-
-  // Derive board bounding box from Layer 11 outline
+let outerPoursCreated = 0;
+const getOutlineBbox = async () => {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   const pls = (await eda.pcb_PrimitivePolyline.getAll(11)) || [];
   for (const pl of pls) {
@@ -114,13 +108,23 @@ if (TARGET_LAYERS >= 4 && eda.pcb_Layer) {
       }
     }
   }
-  if (Number.isFinite(minX) && eda.pcb_MathPolygon && eda.pcb_PrimitivePour) {
+  return Number.isFinite(minX) ? { minX, maxX, minY, maxY } : null;
+};
+
+const bbox = await getOutlineBbox();
+if (TARGET_LAYERS >= 4 && eda.pcb_Layer) {
+  await eda.pcb_Layer.setTheNumberOfCopperLayers(4);
+  if (typeof eda.pcb_Layer.modifyLayer === 'function') {
+    await eda.pcb_Layer.modifyLayer(15, { name: IN1_NET, type: 'SIGNAL' });
+    await eda.pcb_Layer.modifyLayer(16, { name: IN2_NET, type: 'SIGNAL' });
+  }
+  if (bbox && eda.pcb_MathPolygon && eda.pcb_PrimitivePour) {
     const ins = INSET_MM * MIL_PER_MM;
     const rectPts = [
-      minX + ins, minY + ins,
-      maxX - ins, minY + ins,
-      maxX - ins, maxY - ins,
-      minX + ins, maxY - ins,
+      bbox.minX + ins, bbox.minY + ins, 'L',
+      bbox.maxX - ins, bbox.minY + ins,
+      bbox.maxX - ins, bbox.maxY - ins,
+      bbox.minX + ins, bbox.maxY - ins,
     ];
     for (const [lid, netName, pourName] of [[15, IN1_NET, `In1_${IN1_NET}`], [16, IN2_NET, `In2_${IN2_NET}`]]) {
       const poly = eda.pcb_MathPolygon.createPolygon(rectPts);
@@ -130,6 +134,22 @@ if (TARGET_LAYERS >= 4 && eda.pcb_Layer) {
     if (typeof eda.pcb_PrimitivePour.rebuildAllCopperRegions === 'function') {
       await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
     }
+  }
+} else if (TARGET_LAYERS === 2 && cfg.pour2LGnd !== false && bbox && eda.pcb_MathPolygon && eda.pcb_PrimitivePour) {
+  const ins = Math.min(INSET_MM, 0.35) * MIL_PER_MM;
+  const rectPts = [
+    bbox.minX + ins, bbox.minY + ins, 'L',
+    bbox.maxX - ins, bbox.minY + ins,
+    bbox.maxX - ins, bbox.maxY - ins,
+    bbox.minX + ins, bbox.maxY - ins,
+  ];
+  for (const [lid, pourName] of [[2, 'Bottom_GND'], [1, 'Top_GND']]) {
+    const poly = eda.pcb_MathPolygon.createPolygon(rectPts);
+    await eda.pcb_PrimitivePour.create('GND', lid, poly, pourName);
+    outerPoursCreated++;
+  }
+  if (typeof eda.pcb_PrimitivePour.rebuildAllCopperRegions === 'function') {
+    await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
   }
 }
 
@@ -158,6 +178,7 @@ return {
   clearedInnerPours,
   clearedInnerTracks,
   innerPoursCreated,
+  outerPoursCreated,
   ratlinesRemaining: ratlines,
   drcTotalCount: drcDet?.totalCount ?? null,
 };

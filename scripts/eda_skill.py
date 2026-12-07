@@ -70,6 +70,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "layout":      ("pcb_layout_audit.py",    "Physical decoupling/XTAL proximity & DFA auditor"),
     "pcb-place":   ("pcb_place_planner.py",   "Collision-free PCB placement planner & SVG floorplan preview"),
     "pcb-route":   ("pcb_route_audit.py",     "Routed copper SI/PI auditor (IPC-2221 rails, diff skew, XTAL)"),
+    "pcb-pour":    ("pcb_pour_and_conn_audit.py","PCB real copper connectivity, 2L/4L pour completeness & stitching-via auditor"),
     "pcb-pdn":     ("pcb_pdn_thermal.py",     "PDN IR-drop, copper resistance & thermal via-array Tj solver"),
     "pcb-panel":   ("pcb_panel_calc.py",      "JLCPCB V-Cut/Tab-Route panelizer & depaneling edge-risk calc"),
     "pcb-fab":     ("pcb_fab_rules.py",       "IPC-2221B voltage spacing, via AR/aspect & FAB_SPEC_NOTES gen"),

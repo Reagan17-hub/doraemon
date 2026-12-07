@@ -67,18 +67,24 @@ Avoid hand-writing fragile PCB API boilerplate; chain the bundled scripts in ord
    ```powershell
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_silk_and_orient.js --config-var __SILK_CFG__ --config-json '{"autoFix":true}' --save-value pcb_silk_orient.json
    ```
-4. **Clean 4-Layer `ULTRA_FAST` Autorouting + Inner Plane Restore** (automatically handles 2L drop → route → 4L restore + inset pours):
+4. **Critical-Net Pre-Route + Clean 2L/4L `ULTRA_FAST` Autorouting + Real Copper Pours**:
    ```powershell
+   # Optional: pre-route critical crystal/decoupling/power traces with locked 45-deg copper before KEEP autoroute
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_route_critical_nets.js --config-var __CRIT_ROUTES__ --config-file crit_routes.json
+   # Auto-route (handles 2L drop -> route -> 4L restore + inset pours, or 2L Top/Bottom GND pours)
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_autoroute_clean.js --config-var __ROUTE_CFG__ --config-json '{"targetLayers":4,"in1Net":"GND","in2Net":"5V"}'
+   # Universal 2L/4L real solid copper pour builder with optional RF antenna keepout exclusion
+   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_pour_planes.js --config-var __POUR_CFG__ --config-json '{"layers":4,"in1Net":"GND","in2Net":"5V","outerGndPour":true}'
    ```
    If disconnected power/GND islands remain, run `scripts/eda/pcb_stitch_islands.js`; for residual degenerate stubs or `Slot Region` redundant outer bridges, run `scripts/eda/pcb_clean_drc.js`.
-5. **Pre-Export Copper SI/PI, PDN Thermal, Rules & DRC Gate**:
+5. **Pre-Export Copper SI/PI, Real Pour & Connectivity, PDN Thermal, Rules & DRC Gate**:
    ```powershell
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_thermal_and_keepout.js --config-var __THERMAL_RF_CFG__ --config-file thermal_rf.json
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_add_testpoints.js --config-var __TP_CFG__ --config-json '{"nets":["3V3","5V","GND","NRST","SWDIO","SWCLK"]}'
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/audit_pcb_rules.js --save-value pcb_rules_audit.json
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/snapshot_pcb.js --save-value pcb_snapshot.json
    python scripts/eda_skill.py pcb-route --snapshot pcb_snapshot.json --spec design_spec.json
+   python scripts/eda_skill.py pcb-pour --snapshot pcb_snapshot.json --spec design_spec.json --out-md PCB_POUR_CONN_AUDIT.md
    python scripts/eda_skill.py pcb-pdn audit --spec design_spec.json --snapshot pcb_snapshot.json
    ```
 6. **One-Shot Manufacturing Sign-Off & Handover Bundle** (after `export_fab_bundle.js`):

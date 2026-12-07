@@ -68,7 +68,19 @@ if (Array.isArray(items)) {
   }
 }
 
+const pours = (eda.pcb_PrimitivePour && typeof eda.pcb_PrimitivePour.getAll === 'function')
+  ? ((await eda.pcb_PrimitivePour.getAll()) || [])
+  : [];
+const poursByLayer = {};
+for (const p of pours) {
+  const lid = Number(typeof p.getState_Layer === 'function' ? p.getState_Layer() : p.layer);
+  poursByLayer[lid] = (poursByLayer[lid] || 0) + 1;
+}
+
 const failures = [];
+if (cfg.requirePours !== false && pours.length === 0) {
+  failures.push('PCB has 0 real copper pours (run scripts/eda/pcb_pour_planes.js)');
+}
 if (FORBID_INNER_TRACKS && innerSignalTrackCount > 0) {
   failures.push(`Inner plane layers contain ${innerSignalTrackCount} signal track(s)`);
 }
@@ -94,6 +106,8 @@ return {
   innerSignalTrackCount,
   minTrackWidthMil: Number.isFinite(minTrackWidthMil) ? Math.round(minTrackWidthMil * 100) / 100 : null,
   viaCount: vias.length,
+  pourCount: pours.length,
+  poursByLayer,
   minViaHoleMil: Number.isFinite(minViaHoleMil) ? Math.round(minViaHoleMil * 100) / 100 : null,
   minViaDiaMil: Number.isFinite(minViaDiaMil) ? Math.round(minViaDiaMil * 100) / 100 : null,
   ratlinesCount,

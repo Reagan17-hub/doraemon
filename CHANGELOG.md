@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v8.9.0] - 2026-12-07
+### Added & Upgraded (PCB Real Copper Trace Routing & Real Copper Pour Milestone)
+- `scripts/pcb_pour_and_conn_audit.py` (`eda_skill.py pcb-pour`): Audits `pcb_snapshot.json` for `0` unrouted ratlines, 2L/4L solid copper pour presence & edge inset (`>= 0.25`/`0.30 mm`), `0` illegal signal tracks on 4L inner planes, GND stitching via presence, and RF antenna keepout purity.
+- `scripts/eda/pcb_pour_planes.js` (**43rd EasyEDA Pro JS script**): Universal idempotent 2L (`Top`/`Bottom` GND) & 4L (`In1` GND / `In2` Power + optional outer GND) real copper pour builder with automatic RF antenna keepout pullback and `rebuildAllCopperRegions()`.
+- `scripts/eda/pcb_route_critical_nets.js` (**44th EasyEDA Pro JS script**): Deterministic pre-router for critical PCB nets (crystal, decoupling, power trunks) drawing locked 45°/orthogonal copper tracks + 12/24mil transition vias before `ULTRA_FAST KEEP` autorouting.
+- `scripts/eda/pcb_autoroute_clean.js` & `scripts/eda/audit_pcb_rules.js`: Fixed `'L'` polygon opcode, added automatic 2L `Top`/`Bottom` GND pours when `targetLayers === 2`, and added live `poursByLayer` verification to pre-export PCB rule audit (**161 Python tools / 160 CLI subcommands / 44 JS scripts / 626 PASS**).
+
 ## [v8.8.0] - 2026-12-07
 ### Added & Upgraded (Obstacle-Aware Real-Wire Routing, Viewers & Live EasyEDA Auto-Repair)
 - `scripts/sch_module_wire_router.py` & `scripts/sch_subcircuit_gen.py`: Added component-obstacle-aware `HV`/`VH`/`HVH`/`VHV` detour selection (avoids routing straight through intermediate component bodies), automatic upright `Power`/`Ground` flag attachment on promoted 3+ pin rail buses, and automatic post-pass wiring inside `sch_subcircuit_gen.py` `compose`/`spec-to-plan`.

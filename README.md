@@ -65,7 +65,7 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (158 subcommands)
+│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (159 subcommands)
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder
@@ -154,6 +154,7 @@ eda-concept-to-fab/
 │   ├── sch_power_integrity.py           # Pre-EDA schematic IC decoupling, pull-up voltage & shorted-passive auditor
 │   ├── sch_pin_compat_audit.py          # Schematic interface pinout, USB-C dual-CC & open-drain I2C pull-up auditor
 │   ├── sch_pin_fanout_audit.py          # Schematic net fanout, single-pin dangling & floating control-pin auditor
+│   ├── sch_module_wire_router.py        # Intra-module real-wire connectivity auditor & floating-stub-to-wire auto-router
 │   ├── sch_net_naming_audit.py          # Schematic net-naming ASCII, case-collision & power-alias auditor
 │   ├── sch_interactive_viewer.py        # Zero-CDN interactive multi-page schematic pan/zoom & net cross-prober HTML
 │   ├── sch_notes_gen.py                 # Automated schematic engineering notes, SI callouts & title-block injector

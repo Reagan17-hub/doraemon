@@ -158,6 +158,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/sch_power_integrity.py](./scripts/sch_power_integrity.py) | Pre-EDA schematic active-IC decoupling, over-voltage pull-up trap & same-net passive-short auditor (`SCH_POWER_INTEGRITY.md`) |
 | [scripts/sch_pin_compat_audit.py](./scripts/sch_pin_compat_audit.py) | Pre-EDA schematic USB-C dual-CC independence, open-drain I2C pull-up presence & header GND return auditor (`SCH_COMPAT_AUDIT.md`) |
 | [scripts/sch_pin_fanout_audit.py](./scripts/sch_pin_fanout_audit.py) | Pre-EDA schematic single-pin dangling signal net, floating `NRST`/`BOOT0`/`SPI_CS` control-pin & high-fanout clock auditor (`SCH_FANOUT_AUDIT.md`) |
+| [scripts/sch_module_wire_router.py](./scripts/sch_module_wire_router.py) | Intra-module real-wire connectivity auditor (`audit`, 100% physical wiring gate) & floating-stub-to-orthogonal-wire/bus auto-router (`route`) |
 | [scripts/sch_net_naming_audit.py](./scripts/sch_net_naming_audit.py) | Pre-EDA schematic net-name ASCII validity, case-only collision (`I2C1_SDA` vs `i2c1_sda`) & ambiguous power-rail alias auditor (`SCH_NAMING_AUDIT.md`) |
 | [scripts/sch_interactive_viewer.py](./scripts/sch_interactive_viewer.py) | Zero-CDN interactive multi-page HTML5 schematic viewer (`sch_viewer.html`) with pan/zoom, live net/LCSC search highlight & pin inspector |
 | [scripts/sch_notes_gen.py](./scripts/sch_notes_gen.py) | Automated schematic engineering callout notes (stackup, power rails, SI/impedance, DNP) & `titleBlock`/`notes` JSON injector |
@@ -171,7 +172,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/sch_refdes_renumber.py](./scripts/sch_refdes_renumber.py) | Geographically renumbers multi-page schematic RefDes (Top-to-Bottom, Left-to-Right) preserving `--lock` ECO refs + `refdes_remap.json` |
 | [scripts/sch_variant_gen.py](./scripts/sch_variant_gen.py) | Manages schematic DNP & part-swap assembly variants emitting `BOM_<variant>.csv`, `dnp_config_*.json` & `SCH_VARIANTS_MATRIX.md` |
 | [scripts/sch_part_check.py](./scripts/sch_part_check.py) | Verifies schematic IC pin ranges & VIN/GND polarity against an 18-part Golden JLCPCB active-IC pinout KB (`SCH_PINOUT_AUDIT.md`) |
-| [scripts/sch_signoff_pack.py](./scripts/sch_signoff_pack.py) | One-shot 17-stage Schematic Sign-Off auditor & handover packager (`SCH_SIGNOFF_REPORT.md`, SVGs, interactive viewer, hierarchy, naming, diff-pair, power-integrity, compat, fanout, notes, netlists, net classes, BOM, explorer) |
+| [scripts/sch_signoff_pack.py](./scripts/sch_signoff_pack.py) | One-shot 18-stage Schematic Sign-Off auditor & handover packager (`SCH_SIGNOFF_REPORT.md`, SVGs, interactive viewer, intra-module real-wire gate, hierarchy, naming, diff-pair, power-integrity, compat, fanout, notes, netlists, net classes, BOM, explorer) |
 | [scripts/jlc_stock_check.py](./scripts/jlc_stock_check.py) | Concurrent real-time JLC SMT stock, `--search` alternative finder, Basic/Extended cost, and ECO BOM delta |
 | [scripts/bom_optimizer.py](./scripts/bom_optimizer.py) | Multi-batch landed cost curve (1–100 pcs), extended feeder-fee savings & supply-chain substitute advisor |
 | [scripts/bom_risk_audit.py](./scripts/bom_risk_audit.py) | Supply-chain stock-buffer, single-SKU cost dominance, BGA/LGA/0201 package-DFA & mixed THT surcharge auditor |
@@ -304,6 +305,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/sch_netlabel_hygiene.js](./scripts/eda/sch_netlabel_hygiene.js) | Read-only live multi-page NetFlag 10-grid, Power/GND flag orientation & cross-sheet signal port auditor |
 | [scripts/eda/sch_dnp_and_bom_attrs.js](./scripts/eda/sch_dnp_and_bom_attrs.js) | Safe EasyEDA Pro schematic DNP (`Add into BOM=No`) & variant `Value` attribute syncer via `updateAttribute` |
 | [scripts/eda/sch_wire_audit.js](./scripts/eda/sch_wire_audit.js) | Read-only live multi-page schematic wire orthogonality, 10-grid endpoint & zero-length stub auditor |
+| [scripts/eda/sch_intra_module_wire_audit.js](./scripts/eda/sch_intra_module_wire_audit.js) | Read-only live EasyEDA Pro BFS auditor verifying all same-block same-net pins are joined by continuous physical wires (not floating stubs) |
 | [scripts/eda/sch_bom_sync.js](./scripts/eda/sch_bom_sync.js) | Live multi-page EasyEDA Pro schematic LCSC/Footprint/RefDes completeness auditor & safe `updateAttribute` BOM syncer |
 | [scripts/eda/sch_erc_fix_hints.js](./scripts/eda/sch_erc_fix_hints.js) | Live multi-page EasyEDA Pro schematic DRC/ERC categorizer returning deterministic fix hints for duplicates & off-grid parts |
 | [scripts/eda/sch_net_highlight_map.js](./scripts/eda/sch_net_highlight_map.js) | Live multi-page EasyEDA Pro schematic `(sheet, net, x, y)` coordinate index & degenerate zero-length wire auditor |

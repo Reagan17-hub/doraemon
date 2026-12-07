@@ -40,7 +40,8 @@ Passing `SCH_Drc.check()` alone is **NOT** sufficient — a schematic that passe
 - **T-Junction Split Rule**: Never end a branch in the middle of a continuous segment. Always split the main segment at the T-point into `[xA, y, xT, y]` and `[xT, y, xB, y]`, plus the branch `[xT, y, xT, yBranch]`, so EasyEDA Pro renders a clean junction dot and never raises `SHOWFLOATING`.
 
 ### 3.2 Real Inter-Component Wiring & Merged Power/GND Rails
-- Connect components belonging to the same functional block with **real orthogonal wires** (e.g. `USB-C VBUS → PPTC Fuse → 5V rail → C_in → LDO → 3V3 rail → C_out`, crystal to load caps, buttons to pull-up/pull-down resistors and RC caps).
+- Connect **EVERY** pair/group of components belonging to the same functional block with **real orthogonal wires** (`connections` with `HV`/`VH`/`HVH`/`VHV` detour routing, or unified T-junction-split `buses` for 3+ pins — e.g. `USB-C VBUS → PPTC Fuse → 5V rail → C_in → LDO → 3V3 rail → C_out`, crystal to load caps, buttons to pull-up/pull-down resistors and RC caps).
+- **Mandatory Intra-Module Real-Wire Gate**: Run `python scripts/eda_skill.py sch-wire audit --plans sch_plans/*_plan.json` (and `sch-wire route --plan raw.json --out wired.json` to auto-promote any floating intra-module `sideStubs`/`staircases` into real orthogonal wires/buses while keeping cross-block labels intact). `build_sch_sheet.js` also auto-merges same-net `connections` with T-junction splitting and auto-wires any remaining intra-block stubs (`autoWireIntraBlock !== false`).
 - **Never stack power/GND flags on adjacent 10-unit IC pins**:
   - Merge multiple `GND` pins (e.g. USB-C `EH1–4`, IMU `SDx/SCx/GND/GND`, decoupling cap bank `C1–C4`) onto ONE shared orthogonal bus ending in ONE upright `GND` flag (`rotation: 0`).
   - Keep every `Power` flag upright (`rotation: 0`, pointing up) and every `Ground` flag upright (`rotation: 0`, pointing down), separated by at least `40` units from neighboring flags and symbol outlines.
@@ -94,7 +95,7 @@ To avoid hand-coding fragile raw `SCH_Source*` scripts from scratch, follow the 
    ```
 4. **Run the Multi-Gate Live Schematic Self-Check**:
    - `verify_sch_grid.js` (`0` off-10-grid pins, `0` missing LCSC/footprint bindings)
-   - `sch_wire_audit.js` & `sch_netlabel_hygiene.js` (`0` off-grid wires/flags, strictly orthogonal wires, upright Power/GND flags)
+   - `sch_wire_audit.js`, `sch_intra_module_wire_audit.js` & `sch_netlabel_hygiene.js` (`0` off-grid wires/flags, strictly orthogonal wires, 100% real-wired intra-module BFS continuity, upright Power/GND flags)
    - `sch_auto_annotate_and_clean.js`, `sch_dnp_and_bom_attrs.js` & `sch_title_block.js` (0 unannotated/duplicate designators, DNP sync, uniform multi-page Title Block)
    - `audit_sch_aesthetics.js` (`0` stacked flags, `0` title-block intrusions, low stub ratio, horizontal labels)
    - `export_sch_audit.js` + `visual_png_audit.py` + `read_file` visual inspection of every 2400px `renderRegion` PNG

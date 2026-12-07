@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v8.7.0] - 2026-12-07
+### Added & Upgraded (Intra-Module Real-Wire Schematic Routing)
+- `scripts/sch_module_wire_router.py` (`eda_skill.py sch-wire`): Intra-module real-wire connectivity auditor (`audit`, enforces 100% physical wiring inside every functional block, wired into `sch_signoff_pack.py` Stage `4f`) and automatic router (`route`, promotes 2-pin/3+ pin floating intra-module `sideStubs`/`staircases` into real orthogonal `connections[]` and T-junction-split `buses[]` while preserving cross-block labels).
+- `scripts/eda/sch_geometry_lib.js` & `scripts/eda/build_sch_sheet.js`: Added 3-segment `HVH`/`VHV` detour routing (`buildOrthogonalWire`), automatic same-net T-junction segment splitting (`splitTjunctionSegments` -> zero `SHOWFLOATING`), and `autoWireIntraBlock` live promotion of any remaining same-block stubs into real wires.
+- `scripts/eda/sch_intra_module_wire_audit.js` (**41st EasyEDA Pro JS script**): Live read-only EasyEDA Pro schematic BFS continuity auditor verifying all same-block same-net pins are joined by continuous physical `WIRE` geometry (**160 Python tools / 159 CLI subcommands / 41 JS scripts / 615 PASS**).
+
 ## [v8.6.0] - 2026-12-06
 ### Added
 - `scripts/pcb_testpoint_density_audit.py` (`eda_skill.py tp-dfm`): ICT bed-of-nails & flying-probe test-point pad diameter, center pitch, tall-component probe-barrel shadow keepout, and board-edge clamp DFM auditor.

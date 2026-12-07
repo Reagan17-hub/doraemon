@@ -180,8 +180,76 @@ const resolvePin = (ref) => {
 };
 
 let wireGroupsCreated = 0;
+let autoWiredIntraBlockNets = 0;
 
-// 4. Orthogonal pin-to-pin connections
+// Helper: build HV / VH / HVH / VHV orthogonal segments & split T-junctions on merged same-net wire groups
+const buildOrthoSegs = (p1, p2, route = 'HV', midCoord = null) => {
+  const x1 = snap10(p1.x);
+  const y1 = snap10(p1.y);
+  const x2 = snap10(p2.x);
+  const y2 = snap10(p2.y);
+  if (x1 === x2 && y1 === y2) return [];
+  const mode = String(route || 'HV').toUpperCase();
+  if (mode === 'HVH') {
+    const mx = midCoord !== null && midCoord !== undefined ? snap10(midCoord) : snap10((x1 + x2) / 2);
+    const s = [];
+    if (x1 !== mx) s.push([x1, y1, mx, y1]);
+    if (y1 !== y2) s.push([mx, y1, mx, y2]);
+    if (mx !== x2) s.push([mx, y2, x2, y2]);
+    return s;
+  }
+  if (mode === 'VHV') {
+    const my = midCoord !== null && midCoord !== undefined ? snap10(midCoord) : snap10((y1 + y2) / 2);
+    const s = [];
+    if (y1 !== my) s.push([x1, y1, x1, my]);
+    if (x1 !== x2) s.push([x1, my, x2, my]);
+    if (my !== y2) s.push([x2, my, x2, y2]);
+    return s;
+  }
+  if (x1 === x2 || y1 === y2) return [[x1, y1, x2, y2]];
+  if (mode === 'VH') return [[x1, y1, x1, y2], [x1, y2, x2, y2]];
+  return [[x1, y1, x2, y1], [x2, y1, x2, y2]];
+};
+
+const splitTjunctionSegs = (rawSegs) => {
+  const pts = [];
+  for (const s of rawSegs) {
+    pts.push([snap10(s[0]), snap10(s[1])], [snap10(s[2]), snap10(s[3])]);
+  }
+  const out = [];
+  const seen = new Set();
+  for (const s of rawSegs) {
+    const x1 = snap10(s[0]);
+    const y1 = snap10(s[1]);
+    const x2 = snap10(s[2]);
+    const y2 = snap10(s[3]);
+    if (x1 === x2 && y1 === y2) continue;
+    if (y1 === y2) {
+      const lo = Math.min(x1, x2);
+      const hi = Math.max(x1, x2);
+      const sp = Array.from(new Set([lo, hi, ...pts.filter((p) => p[1] === y1 && p[0] > lo && p[0] < hi).map((p) => p[0])])).sort((a, b) => a - b);
+      for (let i = 0; i + 1 < sp.length; i++) {
+        const k = `H:${sp[i]},${y1},${sp[i + 1]},${y1}`;
+        if (!seen.has(k)) { seen.add(k); out.push([sp[i], y1, sp[i + 1], y1]); }
+      }
+    } else if (x1 === x2) {
+      const lo = Math.min(y1, y2);
+      const hi = Math.max(y1, y2);
+      const sp = Array.from(new Set([lo, hi, ...pts.filter((p) => p[0] === x1 && p[1] > lo && p[1] < hi).map((p) => p[1])])).sort((a, b) => a - b);
+      for (let i = 0; i + 1 < sp.length; i++) {
+        const k = `V:${x1},${sp[i]},${x1},${sp[i + 1]}`;
+        if (!seen.has(k)) { seen.add(k); out.push([x1, sp[i], x1, sp[i + 1]]); }
+      }
+    } else {
+      out.push([x1, y1, x2, y2]);
+    }
+  }
+  return out;
+};
+
+// 4. Orthogonal pin-to-pin connections (auto-merged per named net with T-junction splitting -> 0 SHOWFLOATING)
+const groupedNetSegs = {};
+const anonConns = [];
 for (const conn of (plan.connections || [])) {
   const p1 = resolvePin(conn.from);
   const p2 = resolvePin(conn.to);
@@ -189,16 +257,80 @@ for (const conn of (plan.connections || [])) {
     errors.push(`Unresolved connection endpoint: ${conn.from} -> ${conn.to}`);
     continue;
   }
-  const segs = [];
-  if (p1.x === p2.x || p1.y === p2.y) {
-    segs.push([p1.x, p1.y, p2.x, p2.y]);
-  } else if (String(conn.route || 'HV').toUpperCase() === 'VH') {
-    segs.push([p1.x, p1.y, p1.x, p2.y], [p1.x, p2.y, p2.x, p2.y]);
+  const mid = conn.midX !== undefined ? conn.midX : (conn.midY !== undefined ? conn.midY : null);
+  const segs = buildOrthoSegs(p1, p2, conn.route || 'HV', mid);
+  if (segs.length === 0) continue;
+  if (conn.net) {
+    if (!groupedNetSegs[conn.net]) groupedNetSegs[conn.net] = [];
+    groupedNetSegs[conn.net].push(...segs);
   } else {
-    segs.push([p1.x, p1.y, p2.x, p1.y], [p2.x, p1.y, p2.x, p2.y]);
+    anonConns.push(segs);
   }
-  await eda.sch_SourcePrimitiveWire.add({ ...ctx, line: segs, ...(conn.net ? { net: conn.net } : {}) });
+}
+for (const [netName, rawSegs] of Object.entries(groupedNetSegs)) {
+  const merged = splitTjunctionSegs(rawSegs);
+  if (merged.length > 0) {
+    await eda.sch_SourcePrimitiveWire.add({ ...ctx, line: merged, net: netName });
+    wireGroupsCreated++;
+  }
+}
+for (const segs of anonConns) {
+  await eda.sch_SourcePrimitiveWire.add({ ...ctx, line: segs });
   wireGroupsCreated++;
+}
+
+// 4b. Auto-wire any intra-block same-net sideStubs/staircases into REAL orthogonal wires
+const suppressedStubKeys = new Set();
+if (plan.autoWireIntraBlock !== false && Array.isArray(plan.blocks) && plan.blocks.length > 0) {
+  const blockOfComp = (des) => {
+    const c = placedMap[des];
+    if (!c) return '__SHEET__';
+    for (let i = 0; i < plan.blocks.length; i++) {
+      const b = plan.blocks[i];
+      if (c.x >= b.x && c.x <= b.x + b.width && c.y >= b.y && c.y <= b.y + b.height) {
+        return String(b.id || b.title || `BLK_${i + 1}`);
+      }
+    }
+    return '__SHEET__';
+  };
+  const blkNetPins = {};
+  const netBlocks = {};
+  const collectStub = (des, pinKey, netName) => {
+    const pt = placedMap[des]?.pins[String(pinKey).toUpperCase()];
+    if (!pt || !netName) return;
+    const blk = blockOfComp(des);
+    const key = `${blk}:::${netName}`;
+    if (!blkNetPins[key]) blkNetPins[key] = [];
+    blkNetPins[key].push({ des, pinKey: String(pinKey).toUpperCase(), net: netName, x: pt.x, y: pt.y });
+    if (!netBlocks[netName]) netBlocks[netName] = new Set();
+    netBlocks[netName].add(blk);
+  };
+  for (const ss of (plan.sideStubs || [])) {
+    for (const item of (ss.pins || [])) collectStub(ss.comp, item.pin, item.net);
+  }
+  for (const sc of (plan.staircases || [])) {
+    for (const item of (sc.pins || [])) collectStub(sc.comp, item.pin, item.net);
+  }
+  for (const [k, items] of Object.entries(blkNetPins)) {
+    if (items.length < 2) continue;
+    const netName = items[0].net;
+    const sorted = items.slice().sort((a, b) => (a.x - b.x) || (a.y - b.y));
+    const rawSegs = [];
+    for (let i = 0; i + 1 < sorted.length; i++) {
+      rawSegs.push(...buildOrthoSegs(sorted[i], sorted[i + 1], 'HV'));
+    }
+    const merged = splitTjunctionSegs(rawSegs);
+    if (merged.length > 0) {
+      await eda.sch_SourcePrimitiveWire.add({ ...ctx, line: merged, net: netName });
+      wireGroupsCreated++;
+      autoWiredIntraBlockNets++;
+      const crossesOut = (netBlocks[netName]?.size || 0) > 1;
+      const keepIdx = crossesOut ? sorted.length - 1 : -1;
+      sorted.forEach((it, idx) => {
+        if (idx !== keepIdx) suppressedStubKeys.add(`${it.des}.${it.pinKey}::${netName}`);
+      });
+    }
+  }
 }
 
 // 5. Merged T-junction-split buses + single upright Power/GND flag
@@ -261,6 +393,7 @@ for (const ss of (plan.sideStubs || [])) {
   const dirX = Number(ss.dirX ?? 1);
   const stubLen = snap10(ss.stubLen ?? 70);
   for (const item of (ss.pins || [])) {
+    if (suppressedStubKeys.has(`${ss.comp}.${String(item.pin).toUpperCase()}::${item.net}`)) continue;
     const pt = comp.pins[String(item.pin).toUpperCase()];
     if (!pt) {
       errors.push(`Unresolved sideStub pin: ${ss.comp}.${item.pin}`);
@@ -293,6 +426,7 @@ for (const sc of (plan.staircases || [])) {
   const pinItems = sc.pins || [];
   for (let idx = 0; idx < pinItems.length; idx++) {
     const item = pinItems[idx];
+    if (suppressedStubKeys.has(`${sc.comp}.${String(item.pin).toUpperCase()}::${item.net}`)) continue;
     const pt = comp.pins[String(item.pin).toUpperCase()];
     if (!pt) {
       errors.push(`Unresolved staircase pin: ${sc.comp}.${item.pin}`);
@@ -357,6 +491,7 @@ return {
   notesDrawn,
   componentsPlaced: Object.keys(placedMap).length,
   wireGroupsCreated,
+  autoWiredIntraBlockNets,
   sideStubCount,
   staircaseCount,
   noConnectCount,

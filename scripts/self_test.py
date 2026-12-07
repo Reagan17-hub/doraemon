@@ -3151,6 +3151,59 @@ def run_offline_suite(tmp: Path) -> None:
         1,
     )
 
+    # 9zzs. v8.7: sch_module_wire_router.py (audit PASS/FAIL + route 0%->100% real-wire promotion) & sch_geometry_lib.js HVH/T-split
+    ex_p1_plan = SKILL_DIR / "examples" / "esp32-s3-epaper" / "sch_plans" / "P1_plan.json"
+    wire_audit_md = tmp / "SCH_MODULE_WIRING_AUDIT.md"
+    run_cmd(
+        "sch_module_wire_router.py audit PASS on examples/esp32-s3-epaper (100% intra-module real-wired)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_module_wire_router.py"), "audit", "--plans", str(ex_p1_plan), "--out-md", str(wire_audit_md)],
+        0,
+    )
+    assert wire_audit_md.exists() and "100.0%" in wire_audit_md.read_text(encoding="utf-8")
+
+    stub_island_plan = tmp / "stub_island_plan.json"
+    stub_island_plan.write_text(json.dumps({
+        "pageName": "P1_STUB_TEST",
+        "sheetSize": "A4",
+        "blocks": [
+            {"id": "BLK_A", "title": "Block A", "x": 100, "y": 100, "width": 400, "height": 300},
+            {"id": "BLK_B", "title": "Block B", "x": 560, "y": 100, "width": 300, "height": 300},
+        ],
+        "components": [
+            {"designator": "R1", "lcsc": "C25744", "x": 160, "y": 240, "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10"},
+            {"designator": "C1", "lcsc": "C307331", "x": 280, "y": 240, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+            {"designator": "R2", "lcsc": "C25744", "x": 400, "y": 240, "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10"},
+            {"designator": "U1", "lcsc": "C82942", "x": 660, "y": 240, "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10"},
+        ],
+        "connections": [],
+        "buses": [],
+        "sideStubs": [
+            {"comp": "R1", "dirX": 1, "pins": [{"pin": "2", "net": "FILT_NODE"}, {"pin": "1", "net": "SHARED_BUS"}]},
+            {"comp": "C1", "dirX": 1, "pins": [{"pin": "1", "net": "FILT_NODE"}, {"pin": "2", "net": "SHARED_BUS"}]},
+            {"comp": "R2", "dirX": -1, "pins": [{"pin": "1", "net": "SHARED_BUS"}]},
+            {"comp": "U1", "dirX": -1, "pins": [{"pin": "1", "net": "SHARED_BUS"}]},
+        ],
+    }, indent=2), encoding="utf-8")
+    run_cmd(
+        "sch_module_wire_router.py audit FAIL (detects 2 disconnected intra-module floating-stub islands in BLK_A)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_module_wire_router.py"), "audit", "--plans", str(stub_island_plan)],
+        1,
+    )
+    routed_plan = tmp / "routed_plan.json"
+    run_cmd(
+        "sch_module_wire_router.py route PASS (promotes 2-pin->connection & 3-pin->T-split bus, 0%->100% real-wired)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_module_wire_router.py"), "route", "--plan", str(stub_island_plan), "--out", str(routed_plan)],
+        0,
+    )
+    run_cmd(
+        "sch_module_wire_router.py audit PASS on routed_plan.json (verifies 100% real-wired & cross-block stub kept)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_module_wire_router.py"), "audit", "--plans", str(routed_plan)],
+        0,
+    )
+    rp_data = json.loads(routed_plan.read_text(encoding="utf-8"))
+    assert len(rp_data["connections"]) == 1 and len(rp_data["buses"]) == 1
+    assert any(ss["comp"] == "U1" for ss in rp_data.get("sideStubs", []))
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

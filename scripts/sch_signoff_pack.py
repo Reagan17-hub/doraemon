@@ -94,6 +94,8 @@ def run_sch_signoff(
     rec("4d. Interface Pinout, USB-C Dual-CC & I2C Pull-Up Audit", "sch_pin_compat_audit.py", ["--plans", *plan_strs, "--out-md", str(compat_md)])
     fanout_md = out_dir / "SCH_FANOUT_AUDIT.md"
     rec("4e. Pin-Fanout, Dangling-Net & Control-Pull Audit", "sch_pin_fanout_audit.py", ["--plans", *plan_strs, "--allow-single-pin", "--out-md", str(fanout_md)])
+    wire_md = out_dir / "SCH_MODULE_WIRING_AUDIT.md"
+    rec("4f. Intra-Module Real-Wire Connectivity Audit (100% Real-Wired)", "sch_module_wire_router.py", ["audit", "--plans", *plan_strs, "--out-md", str(wire_md)])
 
     # 5. Offline Protel 2.0 + SPICE Netlist Compile
     pre_net = out_dir / "pre_eda.net"

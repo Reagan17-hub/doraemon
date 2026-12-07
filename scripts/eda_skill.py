@@ -47,6 +47,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "sch-pwr":     ("sch_power_integrity.py", "Pre-EDA schematic IC decoupling, pull-up voltage & shorted-passive auditor"),
     "sch-compat":  ("sch_pin_compat_audit.py","Schematic interface pinout, USB-C dual-CC & I2C pull-up auditor"),
     "sch-fanout":  ("sch_pin_fanout_audit.py","Schematic net fanout, single-pin dangling & floating control-pin auditor"),
+    "sch-wire":    ("sch_module_wire_router.py","Intra-module real-wire connectivity auditor & floating-stub-to-wire auto-router"),
     "sch-naming":  ("sch_net_naming_audit.py","Schematic net-naming ASCII, case-collision & power-alias auditor"),
     "sch-viewer":  ("sch_interactive_viewer.py","Zero-CDN interactive multi-page schematic pan/zoom & net cross-prober HTML"),
     "sch-notes":   ("sch_notes_gen.py",       "Automated schematic engineering notes, SI callouts & title-block injector"),

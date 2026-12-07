@@ -238,6 +238,8 @@ eda-concept-to-fab/
 │       ├── sch_netlabel_hygiene.js
 │       ├── sch_dnp_and_bom_attrs.js
 │       ├── sch_wire_audit.js
+│       ├── sch_intra_module_wire_audit.js
+│       ├── sch_auto_wire_intra_module.js
 │       ├── sch_bom_sync.js
 │       ├── sch_erc_fix_hints.js
 │       ├── sch_net_highlight_map.js
@@ -252,6 +254,8 @@ eda-concept-to-fab/
 │       ├── pcb_silk_and_orient.js
 │       ├── pcb_autoroute_clean.js
 │       ├── pcb_preroute_matrix.js
+│       ├── pcb_route_critical_nets.js
+│       ├── pcb_pour_planes.js
 │       ├── pcb_add_fiducials.js
 │       ├── pcb_thermal_and_keepout.js
 │       ├── pcb_add_testpoints.js
@@ -264,6 +268,8 @@ eda-concept-to-fab/
 │       ├── audit_pcb_rules.js
 │       ├── pcb_pre_fab_checklist.js
 │       ├── pcb_bom_pnp_sync.js
+│       ├── pcb_net_length_report.js
+│       ├── pcb_drc_summary.js
 │       └── export_fab_bundle.js
 ├── resources/
 │   ├── design_spec.template.json
@@ -278,16 +284,118 @@ eda-concept-to-fab/
 
 ---
 
-## Quick Demo: One-Sentence Concept → Full Verified Hardware Blueprint
+## End-to-End Runnable Agent Workflow（真实工程任务可运行流程）
 
+以仓库内置真实工程 **[examples/esp32-s3-epaper](./examples/esp32-s3-epaper/)**（`ESP32-S3-WROOM-1-N16R8` 温湿度墨水屏桌搭：`70×50 mm` 4 层板、USB-C + 锂电池充电 + SHT40 + 蜂鸣器、BOM ≤ \$15）为例，完整闭环包含以下 4 个阶段：
+
+### 1. 需求解析（Concept → `design_spec.json` + 预检蓝图）
 ```bash
-# Single command compiles Concept -> design_spec.json, audited multi-page sch_plans/*.json + SVGs,
-# sch_review_pack.md, pre_eda_bom.csv, pcb_placement_plan.json + SVG, board_mech.dxf, enclosure.scad,
-# ibom.html, hardware_portal.html, POWER_TREE/EMC/RELIABILITY/HARNESS/QUOTE/TESTPLAN & 100/100 A+ certificate:
+# 从一句自然语言需求自动拆解电源树、MCU 引脚复用、LCSC 选型、原理图/PCB 规划与工程自评
 python scripts/eda_skill.py pipeline \
   --concept "做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内" \
   --out-dir ./epaper-desk-widget
+
+# 校验同模块 100% 真实正交导线连通率 & 运行 18 阶段原理图签核
+python scripts/eda_skill.py sch-wire audit --plans ./epaper-desk-widget/sch_plans/P1_plan.json
+python scripts/eda_skill.py sch-signoff --spec ./epaper-desk-widget/design_spec.json \
+  --plans ./epaper-desk-widget/sch_plans/*_plan.json --out-dir ./epaper-desk-widget/sch_signoff
 ```
+
+### 2. EasyEDA Pro CLI / API 实机操作（原理图真实导线 + PCB 真实走线与铺铜）
+```bash
+# (a) CLI 连通性预检与器件符号 10-grid 奇偶性探查 (LIB_Device.getByLcscIds + LIB_Symbol.getGeometry)
+python scripts/eda_skill.py invoke preflight
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/inspect_parts_geometry.js \
+  --config-var __LCSC_IDS__ --config-json '["C2913202","C165948","C82942"]' --save-value parts_geom.json
+
+# (b) 声明式实机构建原理图（同模块真实正交导线 / HVH-VHV 绕行 / T 型拆段合并 WIRE 组）+ 实机 BFS 连通审计
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/build_sch_sheet.js \
+  --config-var __SCH_PLAN__ --config-file ./epaper-desk-widget/sch_plans/P1_plan.json
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/sch_intra_module_wire_audit.js
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/export_sch_audit.js --unpack-to outputs/sch/
+
+# (c) PCB 板框、布局、关键网络锁定预布线、ULTRA_FAST KEEP 4L 规避布线与真实内电层/外层铺铜
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/create_pcb_outline.js --config-var __BOARD_SPEC__ --config-file ./epaper-desk-widget/design_spec.json
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/apply_pcb_placement.js --config-var __PCB_PLACE__ --config-file ./epaper-desk-widget/pcb_placement_plan.json
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_autoroute_clean.js --config-var __ROUTE_CFG__ --config-json '{"targetLayers":4,"in1Net":"GND","in2Net":"5V"}'
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_pour_planes.js --config-var __POUR_CFG__ --config-json '{"layers":4,"in1Net":"GND","in2Net":"5V","outerGndPour":true,"rfKeepout":{"edge":"top","depthMm":12}}'
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/audit_pcb_rules.js --save-value pcb_rules_audit.json
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/snapshot_pcb.js --save-value pcb_snapshot.json
+```
+
+### 3. 网表与制造资料输出（Netlist / Gerber / SMT BOM+CPL / SHA-256 发布包）
+```bash
+# 导出 Protel 2.0 网表、Gerber ZIP、BOM/PnP、高清 PNG 与下单链接
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/export_fab_bundle.js \
+  --config-var __FAB_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/
+
+# 14 维闭环制造签核（网表/ERC/DFT/Gerber/铺铜/BOM/视觉PNG）+ 生成嘉立创 SMT 文件与 HTML 看板
+python scripts/eda_skill.py pcb-pour --snapshot pcb_snapshot.json --spec ./epaper-desk-widget/design_spec.json
+python scripts/run_gate.py --mode fab --spec ./epaper-desk-widget/design_spec.json \
+  --lock design_lock.json --snapshot pcb_snapshot.json --net outputs/V1_NET.net \
+  --gerber outputs/V1_Gerber.zip --bom outputs/V1_BOM.csv --pnp outputs/V1_PickAndPlace.csv \
+  --emit-jlc-dir outputs/jlc_smt --write-report outputs/fab_report.md --write-html outputs/dashboard.html
+
+# 打包并校验 SHA-256 签名出厂包
+python scripts/eda_skill.py release pack --name esp32-epaper --rev 1.0.0 --out release_v1.0.0.zip \
+  --files outputs/V1_Gerber.zip outputs/V1_BOM.csv design_lock.json outputs/fab_report.md --dirs outputs/jlc_smt
+python scripts/eda_skill.py release verify --archive release_v1.0.0.zip
+```
+
+### 4. 改版约束与锁定机制（Mode B Surgical ECO Constraints）
+- **基线锁定（`design_lock.json`）**：V1 签核后运行 `lock_manager.py init` 持久化锁定板框尺寸、层叠结构（4L `In1=GND/In2=5V`）、接口器件物理坐标（如 USB-C `J1`、安装孔 `H1..H4`）、关键网络与 BOM 预算。
+- **爆炸半径与 `Unique ID` 守卫**：改版前运行 `eco_planner.py plan` 精确界定受影响网络与器件，仅对改动部分下发 `__ECO_UNLOCK__`；导入 PCB 前运行 `eco_planner.py check-uids` 确保未改动器件 `Unique ID` 0 漂移（防止 `importChanges` 误删已有封装）。
+- **锁铜增量布线与回归**：通过 `apply_pcb_locks.js` 锁定所有未受影响走线/过孔，再以 `existingPrimitiveMode: KEEP` 增量布线，最后运行 `run_gate.py --mode eco` 闭环复验所有锁定不变量与指标增量。
+
+---
+
+## Verification Cases & Quantitative Pass/Fail Criteria（正常 / 增量变更 / 不可行案例及量化判据）
+
+### Case 1 — 正常工程案例（Mode A: Concept-to-Fab PASS）
+```bash
+python scripts/eda_skill.py audit-project --project-dir examples/esp32-s3-epaper
+python scripts/eda_skill.py sch-wire audit --plans examples/esp32-s3-epaper/sch_plans/P1_plan.json
+```
+- **实测输出**：`[PROJECT-AUDIT] PASS | Score=100/100 (A+) | Artifacts=13/13 | Gates=5/5`；`[sch-wire:audit] PASS | IntraModuleNets=17/17 (100.0% real-wired)`；峰值输入电流 `415.0 mA` vs PPTC `750 mA`（裕量 `44.7%`）、最大 LDO 结温 `76.3°C < 115°C`、EMC/ESD `6/6 PASS`。
+
+### Case 2 — 增量变更案例（Mode B: Surgical ECO，V1 → V1.1 追加模块）
+```bash
+# 一键生成原理图补丁 sch_eco.json、PCB 解锁清单 pcb_unlock.json 与无碰撞空位推荐
+python scripts/eda_skill.py eco-run plan --before-plan P1_v1.json --after-plan P1_v1_1.json \
+  --before-net outputs/V1_NET.net --lock design_lock.json --snapshot pcb_snapshot.json --out-dir eco_plan/
+
+# 实机执行局部替换（保留 Unique ID）+ 锁定未改铜皮 + 14 维 ECO 回归验证
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/apply_sch_eco.js --config-var __SCH_ECO__ --config-file eco_plan/sch_eco.json
+python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/apply_pcb_locks.js --config-var __ECO_UNLOCK__ --config-file eco_plan/pcb_unlock.json
+python scripts/run_gate.py --mode eco --spec spec_v1_1.json --before-spec spec_v1.json \
+  --lock design_lock.json --snapshot after_snap.json --net V1_1.net --before-net V1.net \
+  --before-manifest before_uid.json --after-manifest after_uid.json --gerber V1_1_Gerber.zip --bom V1_1_BOM.csv --before-bom V1_BOM.csv --pnp V1_1_PnP.csv
+```
+- **判定结果（PASS）**：锁定连接器 `J1` 位移 `0.00 mm / 0°`、板框与 4L 层叠 `0` 变更、未改器件 `Unique ID` 变更 `= 0`、锁定网络引脚缺失 `= 0`、新增 BOM 成本增量在预算阈值内、全板 DRC `= 0`。
+
+### Case 3 — 不可行 / 失败拦截案例（Infeasible / Failure Hard-Reject，Exit Code = 1）
+```bash
+# 3a. 电气热力学不可行：12V->3.3V @ 500mA 强制使用 LDO（结温 416.5°C 烧毁，自动给出切换同步 Buck 方案）
+python scripts/eda_skill.py reg-calc --vin 12 --vout 3.3 --iout-a 0.5 --force-ldo
+# -> [reg-calc] FAIL | Rec=BUCK_REQUIRED | LDO: 27.5% (4.35W, Tj=416.5C) vs Buck: 90.0% (0.183W, Tj=36.9C, saves 4.167W)  (Exit=1)
+
+# 3b. 物理工艺不可行：0.50mm 细间距 BGA 强行使用 0.45mm 机械狗骨过孔（间距 -0.011mm 碰撞，强制要求 POFV 盘中孔）
+python scripts/eda_skill.py bga-esc --pitch-mm 0.50 --ball-pad-mm 0.28 --via-pad-mm 0.45 --rows 10
+# -> [bga-esc] FAIL | dogbone_clr=-0.011mm | traces/ch=0 | est_sig_layers>=5  (Exit=1)
+
+# 3c. 锁约束/制造违例：ECO 擅自移动锁定器件 (>0.05mm)、4L 缺失内电层铺铜或篡改出厂 ZIP -> lock_diff_guard / pcb-pour / release verify 均返回 Exit=1
+```
+
+### 量化判据总表（Quantitative Gate Criteria）
+
+| 评估维度 | 量化指标 | PASS 阈值 | 硬失败条件（Exit 1） | 执行工具 |
+| --- | --- | --- | --- | --- |
+| **原理图连通与可读性** | 同模块真实导线率 / SCH DRC | `100.0%` 真实导线、`DRC = 0`、0 悬空单引脚网 | 存在同框悬空标号孤岛或 `DRC > 0` | `sch-wire`, `sch-signoff`, `netlist_audit.py` |
+| **电热与器件安全** | LDO 结温 `T_j` / PPTC 裕量 / 电感热饱和 | `T_j < 115°C`、PPTC 裕量 `>= 20%`、`I_peak <= 0.85 * I_sat_hot` | `T_j > 115°C`、过流或磁芯饱和 | `spec_budget_audit.py`, `reg-calc`, `ind-sat` |
+| **PCB 走线与真实铺铜** | 未连飞线 / 铺铜内缩 / 内层纯度 / RF 净空 | `ratlines = 0`、内缩 `>= 0.30 mm` (4L) / `0.25 mm` (2L)、内层 `0` 信号线 | `ratlines > 0`、缺铺铜、内层走线或侵入 RF 净空 | `pcb-pour`, `pcb_pour_planes.js`, `audit_pcb_rules.js` |
+| **制造 DFM 与工艺** | 最小线宽 / 钻孔 / 孔环 / 阻焊桥 / 丝印 | 线宽 `>= 0.127 mm`、孔 `>= 0.15 mm`、绿油桥 `>= 0.10 mm`、丝印 `>= 0.15/1.0 mm` | 任一项低于 JLCPCB 工艺下限或 Gerber 缺层 | `gerber_dfm_audit.py`, `annular-calc`, `sm-bridge`, `silk-dfm` |
+| **ECO 改版约束守卫** | 锁定器件位移 / `Unique ID` / 网表保真 | 位移 `<= 0.05 mm`、旋转 `0°`、`Unique ID` 变更 `= 0`、锁定网络引脚损失 `= 0` | 越权移动锁定器件/板框/层叠或破坏 `Unique ID` | `lock_diff_guard.py`, `eco_planner.py`, `run_gate.py --mode eco` |
+| **交付完整性与自检** | 工程评分 / 发布包哈希 / 回归测试 | 综合分 `>= 95/100 (A+)`、SHA-256 `100%` 匹配、`doctor --strict` 0 错 0 警 | 哈希篡改、缺件、存在隐私泄露或任一自测失败 | `project_audit.py`, `release_pack.py`, `skill_doctor.py` |
 
 ---
 
@@ -304,7 +412,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All 87 Python tools use Python 3.10+ stdlib only (plus 31 ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All **161 Python tools** (`160` CLI subcommands) use Python 3.10+ stdlib only (plus **44** ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

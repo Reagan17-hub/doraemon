@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v9.0.0] - 2026-12-07
+### Documentation & Showcase Milestone
+- Upgraded `README.md` with a complete, runnable end-to-end Agent engineering workflow (Concept decomposition → EasyEDA Pro CLI/API live execution for real schematic wiring & PCB routing/pours → Netlist/Gerber/SMT/SHA-256 outputs → Mode B ECO lock constraints).
+- Added concrete, verified **Normal (Mode A PASS)**, **Incremental ECO (Mode B)**, and **Infeasible/Failure (Hard-Reject Exit 1)** cases with exact runnable commands, real outputs, and a unified **Quantitative Pass/Fail Criteria Matrix** (**161 Python tools / 160 CLI subcommands / 44 JS scripts / 626 PASS**).
+
 ## [v8.9.0] - 2026-12-07
 ### Added & Upgraded (PCB Real Copper Trace Routing & Real Copper Pour Milestone)
 - `scripts/pcb_pour_and_conn_audit.py` (`eda_skill.py pcb-pour`): Audits `pcb_snapshot.json` for `0` unrouted ratlines, 2L/4L solid copper pour presence & edge inset (`>= 0.25`/`0.30 mm`), `0` illegal signal tracks on 4L inner planes, GND stitching via presence, and RF antenna keepout purity.

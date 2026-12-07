@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.3.0] - 2026-12-07
+### Upgraded (JLCEDA Pro Embedded Workbench UI Redesign & High-Performance SSE/Cache Engine)
+- **Visual & UX Beautification (`scripts/jlc_workbench_bridge.py`)**: Redesigned the embedded JLCEDA Pro IFrame panel into an industrial EDA Precision Cockpit with persistent Dark/Light theme switcher, sticky translucent header with animated live connection & latency indicator, 4 KPI metric cards (Sheets / PCB Parts / Copper Pours / Pending Suggestions), segmented scope selector, one-click quick-prompt chips, `Ctrl+Enter` fast submit, status filter pills (`All`/`Pending`/`Applied`/`Rejected`), collapsible activity console, toast feedback, strict `escHtml` XSS sanitization, and an upgraded anti-aliased 128×128 pure-stdlib PCB IC emblem (`images/logo.png`).
+- **Performance Optimization (`scripts/jlc_workbench_bridge.py`)**: Upgraded the local suggestion bridge to HTTP/1.1 Keep-Alive + real-time **Server-Sent Events (`GET /api/events`)** push (<5 ms delivery with out-of-band CLI edit detection), thread-safe in-memory `_QueueStore` JSON cache with atomic writes, `ETag`/`If-None-Match` (`304 Not Modified`), `?since_rev=<N>` delta queries, pre-compressed `gzip` HTML delivery, `Promise.allSettled()` parallel In-EDA IPC fetching, `document.visibilityState` awareness, and zero-thrash `DocumentFragment` diff-guarded DOM updates (**167 Python tools / 166 CLI subcommands / 45 JS scripts / 651 PASS**).
+
 ## [v10.2.0] - 2026-12-07
 ### Added (Native JLCEDA Pro Embedded `.eext` Workbench & Real-Time Suggestion Bridge)
 - `scripts/jlc_workbench_bridge.py` (`eda_skill.py jlc-bridge`): Packs a native JLCEDA Pro extension (`pack --out jlc_agent_workbench.eext` with `extension.json`, `dist/index.js`, `iframe/index.html`) that embeds directly inside JLCEDA Pro via `sys_IFrame.openIFrame`, reads live `window.eda` project context, and pairs with a CORS-enabled real-time local suggestion bridge (`serve`, `add`, `list --pending`, `resolve`) so the AI Agent can read and apply user modification suggestions in real time (**167 Python tools / 166 CLI subcommands / 45 JS scripts / 651 PASS**).

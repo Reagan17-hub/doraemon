@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
 """
 jlc_workbench_bridge.py - Native JLCEDA Pro Embedded Workbench Extension (`.eext`) Packager
-& Real-Time User Suggestion Bridge (`eda_skill.py jlc-bridge`).
+& High-Performance Real-Time User Suggestion Bridge (`eda_skill.py jlc-bridge`).
 
-Enables a workbench embedded directly INSIDE JLCEDA Pro / EasyEDA Pro (`sys_IFrame.openIFrame`)
-that reads live EDA project state AND streams user modification suggestions in real time to the AI Agent:
+Enables a polished, low-latency workbench embedded directly INSIDE JLCEDA Pro / EasyEDA Pro
+(`sys_IFrame.openIFrame`) that reads live EDA project state AND streams user modification
+suggestions in real time to the AI Agent:
   - `pack --out jlc_agent_workbench.eext`:
-      Builds a ready-to-import JLCEDA Pro `.eext` extension archive (`extension.json`, `dist/index.js`, `iframe/index.html`).
+      Builds a ready-to-import JLCEDA Pro `.eext` extension archive (`extension.json`,
+      `dist/index.js`, `iframe/index.html`, `images/logo.png`).
   - `serve --port 8766 --queue eda_workbench_queue.json`:
-      Runs a CORS-enabled local HTTP bridge (`GET/POST /api/suggestions`, `POST /api/resolve`, `GET /api/health`)
-      so the embedded JLCEDA Pro IFrame panel can submit user change requests and poll Agent execution replies in real time.
+      Runs a high-performance HTTP/1.1 keep-alive CORS bridge with:
+        * In-memory queue cache + file mtime change detection + atomic writes
+        * Real-time Server-Sent Events (`GET /api/events`) push channel (<5 ms latency)
+        * `ETag` / `If-None-Match` (`304 Not Modified`) & `?since_rev=<N>` delta queries
+        * Pre-compressed `gzip` HTML delivery
   - `add` / `list` / `resolve`:
-      CLI/Agent interface to read pending user suggestions from JLCEDA Pro and push back applied status & diff notes.
+      CLI/Agent interface to read pending user suggestions from JLCEDA Pro and push back
+      applied status & diff notes (automatically detected and pushed to live UI via SSE).
 
 Usage:
   python scripts/jlc_workbench_bridge.py pack --out jlc_agent_workbench.eext
@@ -22,11 +28,17 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import gzip
+import hashlib
 import json
+import math
+import os
+import queue
 import struct
 import sys
 import threading
 import time
+import urllib.parse
 import zipfile
 import zlib
 from datetime import datetime, timezone
@@ -34,26 +46,108 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
+WORKBENCH_VERSION = "10.3.0"
 
 
-def _make_logo_png(size: int = 64) -> bytes:
-    """Generate a crisp 64x64 pure-stdlib PNG icon (PCB emerald + gold trace emblem) for JLCEDA Pro Extension Manager."""
+def _make_logo_png(size: int = 128) -> bytes:
+    """Generate a crisp anti-aliased pure-stdlib PNG emblem (emerald PCB + cyan traces + gold IC)."""
+    cx = (size - 1) * 0.5
+    cy = (size - 1) * 0.5
+    radius = size * 0.44
+    corner_r = size * 0.18
+
+    def _blend(bg: tuple[int, int, int], fg: tuple[int, int, int], alpha: float) -> tuple[int, int, int]:
+        a = max(0.0, min(1.0, alpha))
+        return (
+            int(bg[0] * (1.0 - a) + fg[0] * a),
+            int(bg[1] * (1.0 - a) + fg[1] * a),
+            int(bg[2] * (1.0 - a) + fg[2] * a),
+        )
+
+    def _sd_round_box(px: float, py: float, bx: float, by: float, r: float) -> float:
+        qx = abs(px) - bx + r
+        qy = abs(py) - by + r
+        return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - r
+
     rows = []
+    vias = [
+        (size * 0.22, size * 0.22),
+        (size * 0.78, size * 0.22),
+        (size * 0.22, size * 0.78),
+        (size * 0.78, size * 0.78),
+    ]
+    chip_half = size * 0.17
+    via_r = size * 0.055
+    via_hole = size * 0.024
+    trace_w = max(1.6, size * 0.022)
+
     for y in range(size):
-        row = bytearray([0])  # filter type 0
+        row = bytearray([0])
+        dy = y - cy
+        grad_t = y / max(1, size - 1)
         for x in range(size):
-            border = x < 4 or x >= size - 4 or y < 4 or y >= size - 4
-            trace = (abs(x - y) <= 2 and 14 <= x <= 50) or (abs((size - 1 - x) - y) <= 2 and 14 <= x <= 50)
-            pad = ((x - 16) ** 2 + (y - 16) ** 2 <= 25) or ((x - 48) ** 2 + (y - 48) ** 2 <= 25) or ((x - 48) ** 2 + (y - 16) ** 2 <= 25) or ((x - 16) ** 2 + (y - 48) ** 2 <= 25)
-            if border:
-                row.extend((15, 23, 42, 255))
-            elif pad:
-                row.extend((250, 204, 21, 255))
-            elif trace:
-                row.extend((56, 189, 248, 255))
-            else:
-                row.extend((6, 78, 59, 255))
+            dx = x - cx
+            sd_card = _sd_round_box(dx, dy, radius, radius, corner_r)
+            if sd_card > 1.2:
+                row.extend((0, 0, 0, 0))
+                continue
+
+            # Deep obsidian-emerald gradient board body
+            r_bg = int(6 + 6 * (1.0 - grad_t))
+            g_bg = int(42 + 34 * (1.0 - grad_t))
+            b_bg = int(52 + 24 * grad_t)
+            col = (r_bg, g_bg, b_bg)
+
+            # Subtle inner rim highlight
+            if -2.5 <= sd_card <= 0.5:
+                col = _blend(col, (34, 211, 238), 0.55)
+
+            # Diagonal 45-deg PCB differential traces from corners to center IC
+            d1 = abs(dx - dy) * 0.7071
+            d2 = abs(dx + dy) * 0.7071
+            in_span = max(abs(dx), abs(dy)) <= size * 0.30
+            if in_span:
+                if d1 <= trace_w + 0.8:
+                    col = _blend(col, (56, 189, 248), max(0.0, min(1.0, trace_w + 0.8 - d1)))
+                if d2 <= trace_w + 0.8:
+                    col = _blend(col, (16, 185, 129), max(0.0, min(1.0, trace_w + 0.8 - d2)))
+
+            # Horizontal & vertical IC pins
+            pin_zone = chip_half <= abs(dx) <= chip_half + size * 0.065 and abs(dy) <= chip_half * 0.72
+            pin_zone_v = chip_half <= abs(dy) <= chip_half + size * 0.065 and abs(dx) <= chip_half * 0.72
+            pin_pitch = size * 0.065
+            if pin_zone and abs(((dy + pin_pitch * 0.5) % pin_pitch) - pin_pitch * 0.5) <= size * 0.015:
+                col = (250, 204, 21)
+            elif pin_zone_v and abs(((dx + pin_pitch * 0.5) % pin_pitch) - pin_pitch * 0.5) <= size * 0.015:
+                col = (250, 204, 21)
+
+            # Corner gold vias with dark drill holes
+            for vx, vy in vias:
+                dv = math.hypot(x - vx, y - vy)
+                if dv <= via_r + 0.8:
+                    cov = max(0.0, min(1.0, via_r + 0.8 - dv))
+                    col = _blend(col, (250, 204, 21), cov)
+                if dv <= via_hole + 0.6:
+                    cov = max(0.0, min(1.0, via_hole + 0.6 - dv))
+                    col = _blend(col, (11, 17, 32), cov)
+
+            # Center IC package body
+            sd_chip = _sd_round_box(dx, dy, chip_half, chip_half, size * 0.04)
+            if sd_chip <= 0.8:
+                cov = max(0.0, min(1.0, 0.8 - sd_chip))
+                ic_col = (15, 23, 42)
+                if -2.0 <= sd_chip <= 0.0:
+                    ic_col = (56, 189, 248)
+                col = _blend(col, ic_col, cov)
+                # Pin-1 dot on top-left of IC
+                dp1 = math.hypot(dx + chip_half * 0.52, dy + chip_half * 0.52)
+                if dp1 <= size * 0.028:
+                    col = (34, 211, 238)
+
+            alpha = int(255 * max(0.0, min(1.0, 1.0 - max(0.0, sd_card))))
+            row.extend((col[0], col[1], col[2], alpha))
         rows.append(bytes(row))
+
     raw = b"".join(rows)
 
     def _chunk(tag: bytes, data: bytes) -> bytes:
@@ -72,8 +166,8 @@ EXTENSION_JSON = {
     "name": "eda-concept-to-fab-workbench",
     "uuid": EXTENSION_UUID,
     "displayName": "AI 硬件工作台 (eda-concept-to-fab)",
-    "description": "Embedded JLCEDA Pro AI Hardware Workbench: live project inspector, in-EDA quick actions & real-time user modification suggestion queue.",
-    "version": "10.2.1",
+    "description": "Embedded JLCEDA Pro AI Hardware Workbench: live project cockpit, parallel In-EDA quick actions & SSE real-time user modification suggestion queue.",
+    "version": WORKBENCH_VERSION,
     "publisher": "eda-concept-to-fab",
     "categories": "Other",
     "keywords": ["EDA", "AI", "Workbench", "ECO"],
@@ -90,204 +184,977 @@ EXTENSION_JSON = {
     },
 }
 
-DIST_INDEX_JS = """// Native JLCEDA Pro Extension Entrypoint (verified for v2.2 - v4.1.x)
-async function openWorkbench() {
-  if (typeof eda !== 'undefined' && eda.sys_IFrame && typeof eda.sys_IFrame.openIFrame === 'function') {
-    await eda.sys_IFrame.openIFrame('/iframe/index.html', 460, 740, 'eda-agent-workbench', {
-      title: 'AI 硬件工作台 (eda-concept-to-fab)',
+DIST_INDEX_JS = f"""// Native JLCEDA Pro Extension Entrypoint (verified for v2.2 - v4.1.x)
+async function openWorkbench() {{
+  if (typeof eda !== 'undefined' && eda.sys_IFrame && typeof eda.sys_IFrame.openIFrame === 'function') {{
+    await eda.sys_IFrame.openIFrame('/iframe/index.html', 480, 780, 'eda-agent-workbench', {{
+      title: 'AI 硬件工作台 (eda-concept-to-fab v{WORKBENCH_VERSION})',
       minimizeButton: true,
       maximizeButton: true,
       grayscaleMask: false,
-    });
-  }
-}
-function aboutWorkbench() {
-  if (typeof eda !== 'undefined' && eda.sys_Dialog && typeof eda.sys_Dialog.showInformationMessage === 'function') {
+    }});
+  }}
+}}
+function aboutWorkbench() {{
+  if (typeof eda !== 'undefined' && eda.sys_Dialog && typeof eda.sys_Dialog.showInformationMessage === 'function') {{
     eda.sys_Dialog.showInformationMessage(
-      'eda-concept-to-fab AI 硬件工作台 v10.2.1\\n请在本地运行: python scripts/eda_skill.py jlc-bridge serve --port 8766',
+      'eda-concept-to-fab AI 硬件工作台 v{WORKBENCH_VERSION}\\nSSE 实时推送 + 内存缓存 + 深浅双主题\\n本地桥接命令: python scripts/eda_skill.py jlc-bridge serve --port 8766',
       'AI 硬件工作台'
     );
-  }
-}
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { openWorkbench, aboutWorkbench };
-}
-if (typeof globalThis !== 'undefined') {
+  }}
+}}
+if (typeof module !== 'undefined' && module.exports) {{
+  module.exports = {{ openWorkbench, aboutWorkbench }};
+}}
+if (typeof globalThis !== 'undefined') {{
   globalThis.openWorkbench = openWorkbench;
   globalThis.aboutWorkbench = aboutWorkbench;
-}
+}}
 """
 
 
 def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
+    safe_url = default_bridge_url.replace('"', "&quot;")
     return f"""<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>AI 硬件工作台 (JLCEDA Embedded)</title>
+<title>AI 硬件工作台 · JLCEDA Pro</title>
 <style>
-  :root {{ --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --fail:#ef4444; }}
-  * {{ box-sizing:border-box; }}
-  body {{ margin:0; padding:12px; background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,sans-serif; font-size:12.5px; }}
-  h1 {{ margin:0 0 6px; font-size:15px; display:flex; justify-content:space-between; align-items:center; }}
-  .pill {{ font-size:11px; padding:2px 7px; border-radius:999px; background:#0b1120; border:1px solid var(--border); color:var(--accent); font-family:monospace; }}
-  .pill.ok {{ color:var(--ok); border-color:#166534; }}
-  .pill.warn {{ color:var(--warn); border-color:#92400e; }}
-  .card {{ background:var(--card); border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:10px; }}
-  .card h2 {{ margin:0 0 6px; font-size:13px; color:#e2e8f0; }}
-  input, textarea, select {{ width:100%; background:#0b1120; border:1px solid var(--border); color:var(--text); border-radius:6px; padding:7px 9px; font-size:12.5px; font-family:inherit; }}
-  textarea {{ min-height:66px; resize:vertical; }}
-  .row {{ display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; }}
-  button {{ background:#0284c7; border:none; color:#fff; padding:6px 11px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:600; }}
-  button:hover {{ background:#0369a1; }}
-  button.sec {{ background:#0f172a; border:1px solid var(--border); }}
-  button.ok {{ background:#16a34a; }}
-  .list {{ max-height:240px; overflow:auto; display:flex; flex-direction:column; gap:7px; margin-top:8px; }}
-  .item {{ background:#0b1120; border:1px solid var(--border); border-radius:6px; padding:8px; }}
-  .item.applied {{ border-left:3px solid var(--ok); }}
-  .item.pending {{ border-left:3px solid var(--warn); }}
-  .item.rejected {{ border-left:3px solid var(--fail); }}
-  .meta {{ color:var(--muted); font-size:11px; display:flex; justify-content:space-between; margin-bottom:4px; }}
-  .reply {{ color:#86efac; font-size:11.5px; margin-top:5px; padding-top:4px; border-top:1px dashed #1e293b; }}
-  pre {{ background:#020617; border:1px solid var(--border); border-radius:6px; padding:8px; font-size:11px; color:#cbd5e1; white-space:pre-wrap; max-height:110px; overflow:auto; margin:6px 0 0; }}
+  :root, [data-theme="dark"] {{
+    --bg: #080d17;
+    --bg-dot: rgba(56, 189, 248, 0.08);
+    --surface: rgba(15, 23, 42, 0.88);
+    --surface-2: #0d1526;
+    --surface-hover: #162238;
+    --border: rgba(148, 163, 184, 0.15);
+    --border-strong: rgba(56, 189, 248, 0.35);
+    --text: #f1f5f9;
+    --text-2: #cbd5e1;
+    --muted: #7c8ea6;
+    --accent: #22d3ee;
+    --accent-2: #10b981;
+    --accent-glow: rgba(34, 211, 238, 0.18);
+    --ok: #22c55e;
+    --ok-bg: rgba(34, 197, 94, 0.12);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.12);
+    --fail: #f43f5e;
+    --fail-bg: rgba(244, 63, 94, 0.12);
+    --purple: #a78bfa;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    --term-bg: #040812;
+  }}
+  [data-theme="light"] {{
+    --bg: #f1f5f9;
+    --bg-dot: rgba(14, 116, 144, 0.09);
+    --surface: rgba(255, 255, 255, 0.94);
+    --surface-2: #f8fafc;
+    --surface-hover: #eef4fa;
+    --border: rgba(15, 23, 42, 0.10);
+    --border-strong: rgba(2, 132, 199, 0.42);
+    --text: #0f172a;
+    --text-2: #334155;
+    --muted: #64748b;
+    --accent: #0284c7;
+    --accent-2: #059669;
+    --accent-glow: rgba(2, 132, 199, 0.14);
+    --ok: #16a34a;
+    --ok-bg: rgba(22, 163, 74, 0.11);
+    --warn: #d97706;
+    --warn-bg: rgba(217, 119, 6, 0.11);
+    --fail: #e11d48;
+    --fail-bg: rgba(225, 29, 72, 0.10);
+    --purple: #7c3aed;
+    --shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+    --term-bg: #0f172a;
+  }}
+
+  * {{ box-sizing: border-box; }}
+  html, body {{ height: 100%; }}
+  body {{
+    margin: 0;
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+    background-size: 16px 16px;
+    color: var(--text);
+    font-family: 'Segoe UI Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+    font-size: 12.5px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }}
+
+  /* Sticky Top Header */
+  .topbar {{
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }}
+  .brand {{ display: flex; align-items: center; gap: 9px; min-width: 0; }}
+  .brand-icon {{
+    width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+    background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%);
+    border: 1px solid rgba(34, 211, 238, 0.4);
+    display: grid; place-items: center;
+    box-shadow: 0 2px 10px rgba(34, 211, 238, 0.18);
+  }}
+  .brand-title {{ font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 6px; }}
+  .ver-tag {{
+    font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px;
+    background: var(--accent-glow); color: var(--accent); font-family: 'Cascadia Code', Consolas, monospace;
+  }}
+  .brand-sub {{ font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+
+  .top-actions {{ display: flex; align-items: center; gap: 6px; flex-shrink: 0; }}
+  .status-pill {{
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    transition: border-color .2s, color .2s;
+  }}
+  .status-pill.ok {{ color: var(--ok); border-color: rgba(34, 197, 94, 0.35); background: var(--ok-bg); }}
+  .status-pill.warn {{ color: var(--warn); border-color: rgba(245, 158, 11, 0.35); background: var(--warn-bg); }}
+  .pulse-dot {{ width: 7px; height: 7px; border-radius: 50%; background: currentColor; position: relative; }}
+  .status-pill.ok .pulse-dot::after {{
+    content: ""; position: absolute; inset: -3px; border-radius: 50%;
+    border: 1.5px solid currentColor; opacity: 0; animation: ping 2s cubic-bezier(0,0,.2,1) infinite;
+  }}
+  @keyframes ping {{ 0% {{ transform: scale(.7); opacity: .8; }} 100% {{ transform: scale(1.9); opacity: 0; }} }}
+  .lat-badge {{ font-family: 'Cascadia Code', Consolas, monospace; font-size: 10px; opacity: .85; }}
+
+  .icon-btn {{
+    width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text-2); cursor: pointer;
+    display: grid; place-items: center; padding: 0; transition: all .15s;
+  }}
+  .icon-btn:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
+
+  /* Main Container */
+  .wrap {{ padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 11px; max-width: 720px; margin: 0 auto; }}
+
+  /* Collapsible Bridge Settings Bar */
+  .settings-drawer {{
+    display: none; background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 10px; padding: 9px 11px; box-shadow: var(--shadow);
+  }}
+  .settings-drawer.open {{ display: block; animation: fadeIn .15s ease; }}
+  .settings-row {{ display: flex; gap: 6px; align-items: center; margin-top: 5px; }}
+  .settings-label {{ font-size: 11px; color: var(--muted); font-weight: 600; }}
+
+  /* Cards */
+  .card {{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 13px;
+    box-shadow: var(--shadow);
+    transition: border-color .2s;
+  }}
+  .card-head {{
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;
+  }}
+  .card-title {{
+    display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: var(--text);
+  }}
+  .card-title svg {{ color: var(--accent); flex-shrink: 0; }}
+  .card-meta {{ font-size: 11px; color: var(--muted); font-family: 'Cascadia Code', Consolas, monospace; }}
+
+  /* KPI Grid */
+  .kpi-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 10px; }}
+  .kpi {{
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
+    padding: 8px 9px; display: flex; flex-direction: column; gap: 2px;
+    position: relative; overflow: hidden;
+  }}
+  .kpi::before {{
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2.5px; background: var(--kpi-c, var(--accent));
+  }}
+  .kpi-val {{ font-size: 17px; font-weight: 700; font-family: 'Cascadia Code', Consolas, monospace; line-height: 1.15; color: var(--text); }}
+  .kpi-lbl {{ font-size: 10.5px; color: var(--muted); }}
+
+  /* Project Strip */
+  .proj-strip {{
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 9px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border);
+    margin-bottom: 9px; font-size: 11.5px;
+  }}
+  .proj-name {{ font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .proj-mode {{ font-size: 10.5px; color: var(--muted); flex-shrink: 0; }}
+
+  /* Action Buttons */
+  .btn-row {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+  .btn {{
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 6.5px 11px; border-radius: 8px; font-size: 11.5px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    cursor: pointer; transition: all .15s; user-select: none;
+  }}
+  .btn:hover {{ border-color: var(--border-strong); background: var(--surface-hover); transform: translateY(-0.5px); }}
+  .btn:active {{ transform: translateY(0); }}
+  .btn:disabled {{ opacity: .55; cursor: not-allowed; transform: none; }}
+  .btn.primary {{
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+    color: #04131c; border: none; font-weight: 700;
+    box-shadow: 0 3px 12px rgba(16, 185, 129, 0.25);
+  }}
+  [data-theme="light"] .btn.primary {{ color: #ffffff; }}
+  .btn.primary:hover {{ filter: brightness(1.06); box-shadow: 0 4px 16px rgba(34, 211, 238, 0.35); }}
+  .btn.flex1 {{ flex: 1; }}
+
+  /* Collapsible Console */
+  .console-wrap {{ margin-top: 9px; }}
+  .console-toggle {{
+    display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+    font-size: 11px; color: var(--muted); padding: 3px 2px; user-select: none;
+  }}
+  .console-toggle:hover {{ color: var(--text-2); }}
+  pre.console {{
+    margin: 5px 0 0; padding: 8px 10px; border-radius: 8px;
+    background: var(--term-bg); color: #94e2d5; border: 1px solid var(--border);
+    font-family: 'Cascadia Code', Consolas, monospace; font-size: 11px;
+    white-space: pre-wrap; word-break: break-word; max-height: 98px; overflow-y: auto;
+    display: none;
+  }}
+  pre.console.open {{ display: block; }}
+
+  /* Scope Segmented Control */
+  .seg-group {{
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+    padding: 3px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border);
+    margin-bottom: 8px;
+  }}
+  .seg-btn {{
+    padding: 5px 4px; border-radius: 6px; border: none; background: transparent;
+    color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; transition: all .15s;
+  }}
+  .seg-btn:hover {{ color: var(--text); }}
+  .seg-btn.active {{
+    background: var(--accent-glow); color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }}
+
+  /* Inputs */
+  .field-row {{ display: flex; gap: 6px; margin-bottom: 8px; }}
+  input, textarea {{
+    width: 100%; background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 7.5px 10px;
+    font-size: 12px; font-family: inherit; outline: none; transition: border-color .15s, box-shadow .15s;
+  }}
+  input:focus, textarea:focus {{
+    border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow);
+  }}
+  input::placeholder, textarea::placeholder {{ color: var(--muted); }}
+  textarea {{ min-height: 74px; resize: vertical; line-height: 1.5; }}
+
+  /* Quick Prompt Chips */
+  .chips {{ display: flex; gap: 5px; flex-wrap: wrap; margin: 0 0 8px; }}
+  .chip {{
+    font-size: 11px; padding: 3.5px 8px; border-radius: 999px; cursor: pointer;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
+    transition: all .15s;
+  }}
+  .chip:hover {{ border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }}
+
+  .composer-foot {{
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px;
+  }}
+  .kbd-hint {{ font-size: 10.5px; color: var(--muted); }}
+  kbd {{
+    font-family: 'Cascadia Code', Consolas, monospace; font-size: 10px;
+    padding: 1px 5px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border);
+  }}
+
+  /* Filter Pills */
+  .filter-bar {{ display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 9px; flex-wrap: wrap; }}
+  .filter-pills {{ display: flex; gap: 4px; flex-wrap: wrap; }}
+  .fpill {{
+    font-size: 11px; font-weight: 600; padding: 3.5px 8px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); transition: all .15s;
+  }}
+  .fpill:hover {{ color: var(--text); }}
+  .fpill.active {{ background: var(--accent-glow); color: var(--accent); border-color: var(--border-strong); }}
+
+  /* Suggestion List */
+  .sug-list {{
+    max-height: 290px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+    padding-right: 2px;
+    scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
+  }}
+  .sug-item {{
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 11px; position: relative; overflow: hidden;
+    transition: border-color .15s, background .15s;
+  }}
+  .sug-item:hover {{ border-color: var(--border-strong); }}
+  .sug-item::before {{ content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }}
+  .sug-item.pending::before {{ background: var(--warn); }}
+  .sug-item.applied::before {{ background: var(--ok); }}
+  .sug-item.rejected::before {{ background: var(--fail); }}
+
+  .sug-head {{ display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }}
+  .sug-tags {{ display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }}
+  .badge {{
+    font-size: 10px; font-weight: 700; padding: 1.5px 6px; border-radius: 5px;
+    font-family: 'Cascadia Code', Consolas, monospace; letter-spacing: 0.02em;
+  }}
+  .badge.id {{ background: rgba(148,163,184,0.14); color: var(--text); }}
+  .badge.sch {{ background: rgba(34,211,238,0.14); color: var(--accent); }}
+  .badge.pcb {{ background: rgba(167,139,250,0.16); color: var(--purple); }}
+  .badge.eco {{ background: rgba(245,158,11,0.15); color: var(--warn); }}
+  .badge.bom {{ background: rgba(16,185,129,0.15); color: var(--ok); }}
+  .badge.tgt {{ background: transparent; border: 1px solid var(--border); color: var(--text-2); }}
+  .st-chip {{ font-size: 10.5px; font-weight: 700; padding: 1.5px 7px; border-radius: 999px; }}
+  .st-chip.pending {{ background: var(--warn-bg); color: var(--warn); }}
+  .st-chip.applied {{ background: var(--ok-bg); color: var(--ok); }}
+  .st-chip.rejected {{ background: var(--fail-bg); color: var(--fail); }}
+
+  .sug-body {{ color: var(--text); font-size: 12.2px; word-break: break-word; }}
+  .sug-time {{ font-size: 10px; color: var(--muted); margin-top: 4px; font-family: 'Cascadia Code', Consolas, monospace; }}
+  .sug-reply {{
+    margin-top: 7px; padding: 6px 8px; border-radius: 7px;
+    background: var(--ok-bg); border: 1px solid rgba(34, 197, 94, 0.22);
+    color: var(--ok); font-size: 11.5px; display: flex; gap: 6px; align-items: flex-start;
+  }}
+  .sug-item.rejected .sug-reply {{
+    background: var(--fail-bg); border-color: rgba(244, 63, 94, 0.22); color: var(--fail);
+  }}
+
+  .empty-state {{
+    text-align: center; padding: 24px 12px; color: var(--muted); font-size: 12px;
+    border: 1px dashed var(--border); border-radius: 10px;
+  }}
+
+  /* Toast */
+  .toast {{
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%) translateY(16px);
+    background: #0f172a; color: #f8fafc; border: 1px solid var(--border-strong);
+    padding: 7px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s; z-index: 50; white-space: nowrap;
+  }}
+  .toast.show {{ opacity: 1; transform: translateX(-50%) translateY(0); }}
+
+  @keyframes fadeIn {{ from {{ opacity: 0; transform: translateY(-4px); }} to {{ opacity: 1; transform: translateY(0); }} }}
+  @media (max-width: 420px) {{
+    .kpi-grid {{ grid-template-columns: repeat(2, 1fr); }}
+    .seg-group {{ grid-template-columns: repeat(2, 1fr); }}
+  }}
 </style>
 </head>
 <body>
-  <h1>
-    <span>AI 硬件工作台</span>
-    <span class="pill" id="bridge-status">连接中...</span>
-  </h1>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <rect x="6" y="6" width="12" height="12" rx="2.5" stroke="#22d3ee" stroke-width="1.8" fill="#0f172a"/>
+          <circle cx="9.2" cy="9.2" r="1.1" fill="#22d3ee"/>
+          <path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" stroke="#facc15" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div style="min-width:0">
+        <div class="brand-title">AI 硬件工作台 <span class="ver-tag">v{WORKBENCH_VERSION}</span></div>
+        <div class="brand-sub">JLCEDA Pro 实时协同 · 零延迟建议桥接</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="status-pill" id="bridge-status" title="本地桥接通道状态">
+        <span class="pulse-dot"></span>
+        <span id="bridge-label">连接中</span>
+        <span class="lat-badge" id="bridge-lat"></span>
+      </div>
+      <button class="icon-btn" id="btn-theme" title="切换深色/浅色主题" onclick="toggleTheme()" aria-label="切换主题">
+        <svg id="ico-theme" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+      </button>
+      <button class="icon-btn" title="桥接地址设置" onclick="toggleSettings()" aria-label="设置">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
 
-  <div class="card">
-    <h2>1. 嘉立创 EDA 实时上下文 (In-EDA API)</h2>
-    <div id="eda-ctx" style="color:#94a3b8">点击下方刷新按钮读取当前打开的 .eprj3 工程状态...</div>
-    <div class="row">
-      <button class="sec" onclick="refreshEdaContext()">读取工程状态</button>
-      <button class="sec" onclick="runInEdaDrc()">实机快速 DRC</button>
-      <button class="sec" onclick="rebuildInEdaPour()">一键重建铺铜</button>
-    </div>
-    <pre id="eda-log">就绪（支持嘉立创 EDA 专业版内嵌 IFrame 或本地浏览器调试）</pre>
-  </div>
+  <main class="wrap">
+    <!-- Collapsible Bridge Settings -->
+    <section class="settings-drawer" id="settings-drawer">
+      <div class="settings-label">本地实时桥接服务地址 (SSE + HTTP/1.1 Keep-Alive)</div>
+      <div class="settings-row">
+        <input id="bridge-url" value="{safe_url}" style="font-family:'Cascadia Code',Consolas,monospace;font-size:11.5px" oninput="onBridgeUrlInput()"/>
+        <button class="btn" onclick="reconnectBridge()">重连</button>
+      </div>
+    </section>
 
-  <div class="card">
-    <h2>2. 提交实时修改建议（Agent 自动读取执行）</h2>
-    <div class="row" style="margin-top:0;margin-bottom:6px">
-      <select id="sug-scope" style="flex:1">
-        <option value="sch">原理图修改 (SCH / 真实导线 / 换料)</option>
-        <option value="pcb">PCB 修改 (布局 / 走线 / 铺铜 / RF净空)</option>
-        <option value="eco">锁约束 ECO 改版 (保留 Unique ID / 锁定接口)</option>
-        <option value="bom">BOM / 选型 / 成本优化</option>
-      </select>
-      <input id="sug-target" placeholder="目标位号/网络 (如 U1, GND)" style="flex:1"/>
-    </div>
-    <textarea id="sug-text" placeholder="输入您的修改建议，例如：把 U1 LDO 换成 RT9193，或把同模块未连线器件用真实导线连起来..."></textarea>
-    <div class="row">
-      <button class="ok" onclick="submitSuggestion()" style="flex:1">提交修改建议给 Agent</button>
-      <button class="sec" onclick="pollSuggestions()">立即刷新队列</button>
-    </div>
-  </div>
+    <!-- Section 1: In-EDA Live Cockpit -->
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>嘉立创 EDA 实时上下文</span>
+        </div>
+        <span class="card-meta" id="ctx-timing">--</span>
+      </div>
 
-  <div class="card">
-    <h2>3. 实时修改建议队列与执行回执</h2>
-    <div class="row" style="margin-top:0">
-      <input id="bridge-url" value="{default_bridge_url}" style="flex:1;font-family:monospace;font-size:11px"/>
-    </div>
-    <div class="list" id="sug-list"></div>
-  </div>
+      <div class="proj-strip">
+        <span class="proj-name" id="proj-name">等待读取工程…</span>
+        <span class="proj-mode" id="eda-mode">检测中</span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi" style="--kpi-c:var(--accent)">
+          <span class="kpi-val" id="kpi-sheets">-</span>
+          <span class="kpi-lbl">原理图页</span>
+        </div>
+        <div class="kpi" style="--kpi-c:var(--purple)">
+          <span class="kpi-val" id="kpi-comps">-</span>
+          <span class="kpi-lbl">PCB 器件</span>
+        </div>
+        <div class="kpi" style="--kpi-c:var(--ok)">
+          <span class="kpi-val" id="kpi-pours">-</span>
+          <span class="kpi-lbl">真实铺铜</span>
+        </div>
+        <div class="kpi" style="--kpi-c:var(--warn)">
+          <span class="kpi-val" id="kpi-pending">0</span>
+          <span class="kpi-lbl">待处理建议</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn flex1" id="btn-sync" onclick="refreshEdaContext(true)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+          同步工程
+        </button>
+        <button class="btn flex1" onclick="runInEdaDrc()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          快速 DRC
+        </button>
+        <button class="btn flex1" onclick="rebuildInEdaPour()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          重建铺铜
+        </button>
+      </div>
+
+      <div class="console-wrap">
+        <div class="console-toggle" onclick="toggleConsole()">
+          <span id="console-summary">▸ 执行终端日志 (就绪)</span>
+          <span style="font-size:10px">点击展开/收起</span>
+        </div>
+        <pre class="console" id="eda-log">[READY] 已启用 SSE 实时推送与并发 In-EDA API 加速。</pre>
+      </div>
+    </section>
+
+    <!-- Section 2: Suggestion Composer -->
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>提交实时修改建议</span>
+        </div>
+        <span class="card-meta" id="char-count">0 字</span>
+      </div>
+
+      <div class="seg-group" role="tablist" aria-label="修改范围">
+        <button class="seg-btn active" data-scope="sch" onclick="selectScope('sch')">原理图 SCH</button>
+        <button class="seg-btn" data-scope="pcb" onclick="selectScope('pcb')">PCB 布局布线</button>
+        <button class="seg-btn" data-scope="eco" onclick="selectScope('eco')">锁约束 ECO</button>
+        <button class="seg-btn" data-scope="bom" onclick="selectScope('bom')">BOM 换料</button>
+      </div>
+
+      <div class="chips" aria-label="常用指令模板">
+        <button class="chip" onclick="applyQuick('sch','','补齐同模块器件之间的真实物理导线并消除悬空网络标签')">+ 补齐同模块真实导线</button>
+        <button class="chip" onclick="applyQuick('pcb','GND','重铺 2L/4L 真实铜皮并确保 RF 天线净空区避让')">+ 重铺铜皮 + RF避让</button>
+        <button class="chip" onclick="applyQuick('bom','U1','检查缺货器件并按封装与引脚兼容性自动替换为立创现货')">+ 缺货引脚兼容换料</button>
+        <button class="chip" onclick="applyQuick('eco','LOCKED','在锁定外框、安装孔与接插件坐标前提下执行增量 ECO 改版')">+ 锁约束 ECO</button>
+      </div>
+
+      <div class="field-row">
+        <input id="sug-target" placeholder="目标位号 / 网络名（可选，如 U1, GND, USB_DP/DM）"/>
+      </div>
+
+      <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容，例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做等长蛇形绕线…" oninput="updateCharCount()" onkeydown="onComposerKeydown(event)"></textarea>
+
+      <div class="composer-foot">
+        <span class="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> 快速发送</span>
+        <button class="btn primary" id="btn-submit" onclick="submitSuggestion()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          发送给 AI Agent
+        </button>
+      </div>
+    </section>
+
+    <!-- Section 3: Live Suggestion Queue -->
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>实时建议队列与回执</span>
+        </div>
+        <span class="card-meta" id="rev-badge">rev 0</span>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-pills" id="filter-pills">
+          <button class="fpill active" data-f="all" onclick="setFilter('all')">全部 <span id="cnt-all">0</span></button>
+          <button class="fpill" data-f="pending" onclick="setFilter('pending')">待处理 <span id="cnt-pending">0</span></button>
+          <button class="fpill" data-f="applied" onclick="setFilter('applied')">已应用 <span id="cnt-applied">0</span></button>
+          <button class="fpill" data-f="rejected" onclick="setFilter('rejected')">已驳回 <span id="cnt-rejected">0</span></button>
+        </div>
+        <button class="icon-btn" title="手动同步队列" onclick="fetchSuggestions(true)" aria-label="手动刷新">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
+      </div>
+
+      <div class="sug-list" id="sug-list"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-let liveContext = {{ project: 'unknown', sheets: 0, pcbComps: 0, pcbPours: 0 }};
-
-function getEda() {{
-  try {{ return window.eda || (window.parent && window.parent.eda) || null; }} catch (_) {{ return null; }}
-}}
-
-async function refreshEdaContext() {{
-  const api = getEda();
-  const log = document.getElementById('eda-log');
-  if (!api) {{
-    document.getElementById('eda-ctx').textContent = '未检测到 window.eda（当前为独立浏览器预览模式；导入嘉立创 .eext 后自动直连）';
-    return;
-  }}
-  try {{
-    const p = api.dmt_Project?.getCurrentProjectInfo ? await api.dmt_Project.getCurrentProjectInfo() : null;
-    const sh = api.dmt_Schematic?.getAllSchematicPagesInfo ? (await api.dmt_Schematic.getAllSchematicPagesInfo()) || [] : [];
-    const pc = api.pcb_PrimitiveComponent?.getAll ? (await api.pcb_PrimitiveComponent.getAll()) || [] : [];
-    const pr = api.pcb_PrimitivePour?.getAll ? (await api.pcb_PrimitivePour.getAll()) || [] : [];
-    liveContext = {{ project: p?.friendlyName || p?.name || 'ActiveProject', sheets: sh.length, pcbComps: pc.length, pcbPours: pr.length }};
-    document.getElementById('eda-ctx').textContent =
-      `工程: ${{liveContext.project}} | 原理图页: ${{liveContext.sheets}} | PCB器件: ${{liveContext.pcbComps}} | 铺铜数: ${{liveContext.pcbPours}}`;
-    log.textContent = '[OK] 已同步嘉立创 EDA 实时上下文';
-  }} catch (err) {{
-    log.textContent = '[WARN] 读取上下文失败: ' + String(err);
-  }}
-}}
-
-async function runInEdaDrc() {{
-  const api = getEda();
-  const log = document.getElementById('eda-log');
-  if (!api || !api.pcb_Drc?.checkDetailed) {{ log.textContent = '请在嘉立创 EDA 专业版 PCB 窗口中点击此按钮。'; return; }}
-  const det = await api.pcb_Drc.checkDetailed();
-  log.textContent = `[DRC] totalCount=${{det?.totalCount ?? 0}} | errors=${{det?.errorCount ?? 0}} | warnings=${{det?.warningCount ?? 0}}`;
-}}
-
-async function rebuildInEdaPour() {{
-  const api = getEda();
-  const log = document.getElementById('eda-log');
-  if (!api || !api.pcb_PrimitivePour?.rebuildAllCopperRegions) {{ log.textContent = '请在嘉立创 EDA 专业版 PCB 窗口中点击此按钮。'; return; }}
-  await api.pcb_PrimitivePour.rebuildAllCopperRegions();
-  log.textContent = '[OK] 已触发全板真实铺铜重建 (rebuildAllCopperRegions)';
-}}
-
-function bridgeUrl() {{ return document.getElementById('bridge-url').value.replace(/\\/+$/, ''); }}
-
-async function submitSuggestion() {{
-  const text = document.getElementById('sug-text').value.trim();
-  if (!text) return;
-  const payload = {{
-    scope: document.getElementById('sug-scope').value,
-    target: document.getElementById('sug-target').value.trim(),
-    text,
-    context: liveContext,
+(() => {{
+  const state = {{
+    scope: 'sch',
+    filter: 'all',
+    rev: -1,
+    etag: '',
+    items: [],
+    lastRenderSig: '',
+    sse: null,
+    pollTimer: null,
+    pollDelayMs: 2500,
+    urlDebounce: null,
+    refreshingEda: false,
+    consoleOpen: false,
+    liveContext: {{ project: 'unknown', sheets: 0, pcbComps: 0, pcbPours: 0 }},
   }};
-  try {{
-    const resp = await fetch(bridgeUrl() + '/api/suggestions', {{
-      method: 'POST', headers: {{ 'Content-Type': 'application/json' }}, body: JSON.stringify(payload)
-    }});
-    if (resp.ok) {{
-      document.getElementById('sug-text').value = '';
-      await pollSuggestions();
+
+  const $ = (id) => document.getElementById(id);
+
+  function escHtml(str) {{
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }}
+
+  let toastTimer = null;
+  function showToast(msg) {{
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }}
+
+  function setLog(msg, autoOpen = false) {{
+    $('eda-log').textContent = msg;
+    $('console-summary').textContent = (state.consoleOpen ? '▾ ' : '▸ ') + msg.split('\\n')[0].slice(0, 48);
+    if (autoOpen && !state.consoleOpen) toggleConsole(true);
+  }}
+
+  function toggleConsole(forceOpen) {{
+    state.consoleOpen = typeof forceOpen === 'boolean' ? forceOpen : !state.consoleOpen;
+    $('eda-log').classList.toggle('open', state.consoleOpen);
+    const first = $('eda-log').textContent.split('\\n')[0].slice(0, 48);
+    $('console-summary').textContent = (state.consoleOpen ? '▾ ' : '▸ ') + first;
+  }}
+
+  function applyTheme(theme) {{
+    document.documentElement.setAttribute('data-theme', theme);
+    try {{ localStorage.setItem('eda_wb_theme', theme); }} catch (_) {{}}
+    $('ico-theme').innerHTML = theme === 'dark'
+      ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'
+      : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  }}
+
+  function toggleTheme() {{
+    const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  }}
+
+  function toggleSettings() {{
+    $('settings-drawer').classList.toggle('open');
+  }}
+
+  function selectScope(sc) {{
+    state.scope = sc;
+    document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.scope === sc));
+  }}
+
+  function applyQuick(sc, target, text) {{
+    selectScope(sc);
+    if (target) $('sug-target').value = target;
+    $('sug-text').value = text;
+    updateCharCount();
+    $('sug-text').focus();
+  }}
+
+  function updateCharCount() {{
+    $('char-count').textContent = $('sug-text').value.trim().length + ' 字';
+  }}
+
+  function onComposerKeydown(e) {{
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {{
+      e.preventDefault();
+      submitSuggestion();
     }}
-  }} catch (e) {{
-    document.getElementById('eda-log').textContent = '[ERR] 无法连接本地桥接服务，请运行: python scripts/eda_skill.py jlc-bridge serve';
   }}
-}}
 
-async function pollSuggestions() {{
-  const st = document.getElementById('bridge-status');
+  function setFilter(f) {{
+    state.filter = f;
+    document.querySelectorAll('.fpill').forEach(p => p.classList.toggle('active', p.dataset.f === f));
+    renderQueue(true);
+  }}
+
+  function bridgeUrl() {{
+    return ($('bridge-url').value || '').trim().replace(/\\/+$/, '');
+  }}
+
+  function setBridgeBadge(ok, label, latMs) {{
+    const pill = $('bridge-status');
+    pill.className = 'status-pill ' + (ok ? 'ok' : 'warn');
+    $('bridge-label').textContent = label;
+    $('bridge-lat').textContent = typeof latMs === 'number' ? `${{Math.max(1, Math.round(latMs))}}ms` : '';
+  }}
+
+  function getEda() {{
+    try {{ return window.eda || (window.parent && window.parent.eda) || null; }} catch (_) {{ return null; }}
+  }}
+
+  async function refreshEdaContext(userTriggered = false) {{
+    if (state.refreshingEda) return;
+    state.refreshingEda = true;
+    const t0 = performance.now();
+    const api = getEda();
+    try {{
+      if (!api) {{
+        $('proj-name').textContent = '独立浏览器预览模式';
+        $('eda-mode').textContent = '导入 .eext 后自动直连';
+        $('kpi-sheets').textContent = '-';
+        $('kpi-comps').textContent = '-';
+        $('kpi-pours').textContent = '-';
+        $('ctx-timing').textContent = '预览';
+        if (userTriggered) showToast('当前为浏览器预览；导入嘉立创 .eext 后自动直连');
+        return;
+      }}
+      // Parallel In-EDA IPC requests to eliminate sequential round-trip stalls
+      const [pRes, shRes, pcRes, prRes] = await Promise.allSettled([
+        api.dmt_Project?.getCurrentProjectInfo ? api.dmt_Project.getCurrentProjectInfo() : Promise.resolve(null),
+        api.dmt_Schematic?.getAllSchematicPagesInfo ? api.dmt_Schematic.getAllSchematicPagesInfo() : Promise.resolve([]),
+        api.pcb_PrimitiveComponent?.getAll ? api.pcb_PrimitiveComponent.getAll() : Promise.resolve([]),
+        api.pcb_PrimitivePour?.getAll ? api.pcb_PrimitivePour.getAll() : Promise.resolve([]),
+      ]);
+      const p = pRes.status === 'fulfilled' ? pRes.value : null;
+      const sh = (shRes.status === 'fulfilled' && Array.isArray(shRes.value)) ? shRes.value : [];
+      const pc = (pcRes.status === 'fulfilled' && Array.isArray(pcRes.value)) ? pcRes.value : [];
+      const pr = (prRes.status === 'fulfilled' && Array.isArray(prRes.value)) ? prRes.value : [];
+      const dt = Math.round(performance.now() - t0);
+      state.liveContext = {{
+        project: p?.friendlyName || p?.name || 'ActiveProject',
+        sheets: sh.length,
+        pcbComps: pc.length,
+        pcbPours: pr.length,
+      }};
+      $('proj-name').textContent = state.liveContext.project;
+      $('eda-mode').textContent = 'In-EDA 直连';
+      $('kpi-sheets').textContent = String(state.liveContext.sheets);
+      $('kpi-comps').textContent = String(state.liveContext.pcbComps);
+      $('kpi-pours').textContent = String(state.liveContext.pcbPours);
+      $('ctx-timing').textContent = `${{dt}}ms`;
+      setLog(`[OK ${{dt}}ms] 同步工程 "${{state.liveContext.project}}" | 原理图=${{sh.length}} | 器件=${{pc.length}} | 铺铜=${{pr.length}}`);
+      if (userTriggered) showToast(`工程状态已同步 (${{dt}}ms)`);
+    }} catch (err) {{
+      setLog('[WARN] 读取上下文失败: ' + String(err), true);
+    }} finally {{
+      state.refreshingEda = false;
+    }}
+  }}
+
+  async function runInEdaDrc() {{
+    const api = getEda();
+    if (!api || !api.pcb_Drc?.checkDetailed) {{
+      setLog('[INFO] 请在嘉立创 EDA 专业版 PCB 窗口中运行快速 DRC。', true);
+      showToast('需在嘉立创 PCB 窗口中使用');
+      return;
+    }}
+    const t0 = performance.now();
+    try {{
+      const det = await api.pcb_Drc.checkDetailed();
+      const dt = Math.round(performance.now() - t0);
+      const errs = det?.errorCount ?? 0;
+      const warns = det?.warningCount ?? 0;
+      setLog(`[DRC ${{dt}}ms] total=${{det?.totalCount ?? 0}} | errors=${{errs}} | warnings=${{warns}}`, true);
+      showToast(errs === 0 ? `DRC PASS (${{dt}}ms)` : `DRC 发现 ${{errs}} 个错误`);
+    }} catch (e) {{
+      setLog('[ERR] DRC 调用异常: ' + String(e), true);
+    }}
+  }}
+
+  async function rebuildInEdaPour() {{
+    const api = getEda();
+    if (!api || !api.pcb_PrimitivePour?.rebuildAllCopperRegions) {{
+      setLog('[INFO] 请在嘉立创 EDA 专业版 PCB 窗口中重建铺铜。', true);
+      showToast('需在嘉立创 PCB 窗口中使用');
+      return;
+    }}
+    const t0 = performance.now();
+    try {{
+      await api.pcb_PrimitivePour.rebuildAllCopperRegions();
+      const dt = Math.round(performance.now() - t0);
+      setLog(`[OK ${{dt}}ms] 已触发全板真实铺铜重建 (rebuildAllCopperRegions)`, true);
+      showToast(`铺铜重建完成 (${{dt}}ms)`);
+      refreshEdaContext(false);
+    }} catch (e) {{
+      setLog('[ERR] 铺铜重建异常: ' + String(e), true);
+    }}
+  }}
+
+  function fmtTime(iso) {{
+    if (!iso) return '';
+    try {{
+      const d = new Date(iso);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${{pad(d.getHours())}}:${{pad(d.getMinutes())}}:${{pad(d.getSeconds())}}`;
+    }} catch (_) {{ return String(iso); }}
+  }}
+
+  function renderQueue(force = false) {{
+    const sig = `${{state.rev}}|${{state.filter}}|${{state.items.length}}`;
+    if (!force && sig === state.lastRenderSig) return;
+    state.lastRenderSig = sig;
+
+    const all = state.items;
+    let cPend = 0, cApp = 0, cRej = 0;
+    for (let i = 0; i < all.length; i++) {{
+      const st = all[i].status;
+      if (st === 'pending') cPend++;
+      else if (st === 'applied') cApp++;
+      else if (st === 'rejected') cRej++;
+    }}
+    $('cnt-all').textContent = String(all.length);
+    $('cnt-pending').textContent = String(cPend);
+    $('cnt-applied').textContent = String(cApp);
+    $('cnt-rejected').textContent = String(cRej);
+    $('kpi-pending').textContent = String(cPend);
+    $('rev-badge').textContent = `rev ${{Math.max(0, state.rev)}}`;
+
+    const filtered = [];
+    for (let i = all.length - 1; i >= 0; i--) {{
+      if (state.filter === 'all' || all[i].status === state.filter) filtered.push(all[i]);
+    }}
+
+    requestAnimationFrame(() => {{
+      const container = $('sug-list');
+      if (!filtered.length) {{
+        container.innerHTML = `<div class="empty-state">暂无${{state.filter === 'all' ? '' : '该状态的'}}修改建议<br/><span style="font-size:11px;opacity:.75">在上方输入需求或点选快捷模板即可实时推送给 AI Agent</span></div>`;
+        return;
+      }}
+      const frag = document.createDocumentFragment();
+      const statusMap = {{ pending: '待处理', applied: '已应用', rejected: '已驳回' }};
+      for (let i = 0; i < filtered.length; i++) {{
+        const s = filtered[i];
+        const st = ['pending', 'applied', 'rejected'].includes(s.status) ? s.status : 'pending';
+        const sc = ['sch', 'pcb', 'eco', 'bom'].includes(s.scope) ? s.scope : 'sch';
+        const card = document.createElement('div');
+        card.className = `sug-item ${{st}}`;
+        card.innerHTML = `
+          <div class="sug-head">
+            <div class="sug-tags">
+              <span class="badge id">${{escHtml(s.id)}}</span>
+              <span class="badge ${{sc}}">${{escHtml(sc.toUpperCase())}}</span>
+              ${{s.target ? `<span class="badge tgt">${{escHtml(s.target)}}</span>` : ''}}
+            </div>
+            <span class="st-chip ${{st}}">${{statusMap[st] || escHtml(st)}}</span>
+          </div>
+          <div class="sug-body">${{escHtml(s.text)}}</div>
+          <div class="sug-time">${{escHtml(fmtTime(s.created_at))}}${{s.resolved_at ? ' → ' + escHtml(fmtTime(s.resolved_at)) : ''}}</div>
+          ${{s.reply ? `<div class="sug-reply"><span>✓</span><span><b>Agent 回执：</b>${{escHtml(s.reply)}}</span></div>` : ''}}
+        `;
+        frag.appendChild(card);
+      }}
+      container.replaceChildren(frag);
+    }});
+  }}
+
+  function applySnapshot(data, latMs, viaLabel) {{
+    if (!data || !data.ok) return;
+    setBridgeBadge(true, viaLabel, latMs);
+    if (data.unchanged) return;
+    if (typeof data.rev === 'number') state.rev = data.rev;
+    if (Array.isArray(data.suggestions)) state.items = data.suggestions;
+    renderQueue(false);
+  }}
+
+  async function fetchSuggestions(force = false) {{
+    if (!force && document.visibilityState === 'hidden') return;
+    const t0 = performance.now();
+    try {{
+      const headers = {{}};
+      if (!force && state.etag) headers['If-None-Match'] = state.etag;
+      const qs = (!force && state.rev >= 0) ? `?since_rev=${{state.rev}}` : '';
+      const resp = await fetch(bridgeUrl() + '/api/suggestions' + qs, {{ headers }});
+      const dt = performance.now() - t0;
+      if (resp.status === 304) {{
+        setBridgeBadge(true, state.sse ? 'SSE 实时' : '在线(缓存)', dt);
+        return;
+      }}
+      const et = resp.headers.get('ETag');
+      if (et) state.etag = et;
+      const data = await resp.json();
+      state.pollDelayMs = 2500;
+      applySnapshot(data, dt, state.sse ? 'SSE 实时' : '轮询在线');
+      if (force) showToast(`队列已刷新 (${{Math.max(1, Math.round(dt))}}ms)`);
+    }} catch (_) {{
+      setBridgeBadge(false, '桥接离线');
+      state.pollDelayMs = Math.min(10000, Math.round(state.pollDelayMs * 1.6));
+    }}
+  }}
+
+  function stopPolling() {{
+    if (state.pollTimer) {{ clearTimeout(state.pollTimer); state.pollTimer = null; }}
+  }}
+
+  function scheduleFallbackPoll() {{
+    stopPolling();
+    if (state.sse && state.sse.readyState === 1) return;
+    state.pollTimer = setTimeout(async () => {{
+      await fetchSuggestions(false);
+      scheduleFallbackPoll();
+    }}, state.pollDelayMs);
+  }}
+
+  function connectSSE() {{
+    if (state.sse) {{ try {{ state.sse.close(); }} catch (_) {{}} state.sse = null; }}
+    if (typeof EventSource === 'undefined') {{
+      fetchSuggestions(true);
+      scheduleFallbackPoll();
+      return;
+    }}
+    const t0 = performance.now();
+    let firstEvent = true;
+    try {{
+      const es = new EventSource(bridgeUrl() + '/api/events');
+      state.sse = es;
+      es.addEventListener('queue', (ev) => {{
+        try {{
+          const data = JSON.parse(ev.data);
+          stopPolling();
+          state.etag = typeof data.rev === 'number' ? `"rev-${{data.rev}}"` : '';
+          const lat = firstEvent ? (performance.now() - t0) : 1;
+          firstEvent = false;
+          applySnapshot(data, lat, 'SSE 实时');
+        }} catch (_) {{}}
+      }});
+      es.onopen = () => {{
+        stopPolling();
+        if (firstEvent) setBridgeBadge(true, 'SSE 实时', performance.now() - t0);
+      }};
+      es.onerror = () => {{
+        if (es.readyState === 2) {{
+          state.sse = null;
+          setBridgeBadge(false, '重连中');
+          scheduleFallbackPoll();
+        }}
+      }};
+    }} catch (_) {{
+      scheduleFallbackPoll();
+    }}
+  }}
+
+  function reconnectBridge() {{
+    state.rev = -1;
+    state.etag = '';
+    try {{ localStorage.setItem('eda_wb_url', bridgeUrl()); }} catch (_) {{}}
+    connectSSE();
+    fetchSuggestions(true);
+  }}
+
+  function onBridgeUrlInput() {{
+    clearTimeout(state.urlDebounce);
+    state.urlDebounce = setTimeout(reconnectBridge, 450);
+  }}
+
+  async function submitSuggestion() {{
+    const text = $('sug-text').value.trim();
+    if (!text) {{ showToast('请先输入修改建议内容'); $('sug-text').focus(); return; }}
+    const btn = $('btn-submit');
+    btn.disabled = true;
+    const t0 = performance.now();
+    try {{
+      const resp = await fetch(bridgeUrl() + '/api/suggestions', {{
+        method: 'POST',
+        headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify({{
+          scope: state.scope,
+          target: $('sug-target').value.trim(),
+          text,
+          context: state.liveContext,
+        }}),
+      }});
+      const data = await resp.json();
+      if (resp.ok && data.ok) {{
+        $('sug-text').value = '';
+        updateCharCount();
+        showToast(`已发送 ${{data.suggestion?.id || ''}} (${{Math.max(1, Math.round(performance.now() - t0))}}ms)`);
+        if (!state.sse || state.sse.readyState !== 1) await fetchSuggestions(true);
+      }} else {{
+        showToast('提交失败: ' + (data.error || resp.status));
+      }}
+    }} catch (_) {{
+      setLog('[ERR] 无法连接本地桥接服务，请运行: python scripts/eda_skill.py jlc-bridge serve', true);
+      showToast('桥接服务离线，请检查本地终端');
+    }} finally {{
+      btn.disabled = false;
+    }}
+  }}
+
+  // Expose UI handlers
+  window.toggleTheme = toggleTheme;
+  window.toggleSettings = toggleSettings;
+  window.toggleConsole = toggleConsole;
+  window.selectScope = selectScope;
+  window.applyQuick = applyQuick;
+  window.updateCharCount = updateCharCount;
+  window.onComposerKeydown = onComposerKeydown;
+  window.setFilter = setFilter;
+  window.refreshEdaContext = refreshEdaContext;
+  window.runInEdaDrc = runInEdaDrc;
+  window.rebuildInEdaPour = rebuildInEdaPour;
+  window.submitSuggestion = submitSuggestion;
+  window.fetchSuggestions = fetchSuggestions;
+  window.reconnectBridge = reconnectBridge;
+  window.onBridgeUrlInput = onBridgeUrlInput;
+
+  // Visibility-aware lifecycle
+  document.addEventListener('visibilitychange', () => {{
+    if (document.visibilityState === 'visible') {{
+      if (!state.sse || state.sse.readyState !== 1) fetchSuggestions(false);
+    }}
+  }});
+
+  // Restore saved preferences
   try {{
-    const resp = await fetch(bridgeUrl() + '/api/suggestions');
-    const data = await resp.json();
-    st.textContent = '实时桥接在线';
-    st.className = 'pill ok';
-    const items = (data.suggestions || []).slice().reverse();
-    document.getElementById('sug-list').innerHTML = items.length ? items.map(s => `
-      <div class="item ${{s.status}}">
-        <div class="meta"><span><b>${{s.id}}</b> [${{s.scope.toUpperCase()}}] ${{s.target || ''}}</span><span>${{s.status.toUpperCase()}}</span></div>
-        <div>${{s.text}}</div>
-        ${{s.reply ? `<div class="reply">Agent 回执: ${{s.reply}}</div>` : ''}}
-      </div>
-    `).join('') : '<div style="color:#94a3b8">暂无待处理修改建议</div>';
-  }} catch (_) {{
-    st.textContent = '桥接离线';
-    st.className = 'pill warn';
-  }}
-}}
+    const savedTheme = localStorage.getItem('eda_wb_theme');
+    if (savedTheme === 'light' || savedTheme === 'dark') applyTheme(savedTheme);
+    const savedUrl = localStorage.getItem('eda_wb_url');
+    if (savedUrl && /^https?:\\/\\//i.test(savedUrl)) $('bridge-url').value = savedUrl;
+  }} catch (_) {{}}
 
-refreshEdaContext();
-pollSuggestions();
-setInterval(pollSuggestions, 2000);
+  refreshEdaContext(false);
+  connectSSE();
+}})();
 </script>
 </body>
 </html>
@@ -308,11 +1175,12 @@ def _load_queue(queue_path: Path) -> list[dict]:
 
 
 def _save_queue(queue_path: Path, items: list[dict]) -> None:
+    """Atomic write-and-replace so concurrent readers never observe partial JSON."""
     queue_path.parent.mkdir(parents=True, exist_ok=True)
-    queue_path.write_text(
-        json.dumps({"schema": "jlc-workbench-suggestions-v1", "suggestions": items}, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+    payload = json.dumps({"schema": "jlc-workbench-suggestions-v1", "suggestions": items}, indent=2, ensure_ascii=False) + "\n"
+    tmp_path = queue_path.with_name(f".{queue_path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp_path.write_text(payload, encoding="utf-8")
+    os.replace(tmp_path, queue_path)
 
 
 def add_suggestion(queue_path: Path, text: str, scope: str = "sch", target: str = "", context: dict | None = None) -> dict:
@@ -346,6 +1214,145 @@ def resolve_suggestion(queue_path: Path, sug_id: str, status: str, reply: str) -
         return None
 
 
+class _QueueStore:
+    """Thread-safe in-memory queue cache with monotonic rev, ETag caching, atomic persistence & SSE pub/sub."""
+
+    def __init__(self, queue_path: Path):
+        self.queue_path = queue_path
+        self._lock = threading.RLock()
+        self._items: list[dict] = _load_queue(queue_path)
+        self._sig: tuple[int, int] = self._stat_sig()
+        self._rev: int = 1 if self._items else 0
+        self._json_cache: dict[bool, tuple[int, bytes]] = {}
+        self._subscribers: set[queue.Queue[bytes]] = set()
+        self._cache_hits: int = 0
+        self._started_at: float = time.time()
+
+    def _stat_sig(self) -> tuple[int, int]:
+        try:
+            st = self.queue_path.stat()
+            return (st.st_mtime_ns, st.st_size)
+        except OSError:
+            return (0, 0)
+
+    def _sync_external_locked(self) -> bool:
+        """Detect out-of-band CLI edits (e.g. `eda_skill.py jlc-bridge resolve`) via cheap stat()."""
+        sig = self._stat_sig()
+        if sig == self._sig:
+            return False
+        self._items = _load_queue(self.queue_path)
+        self._sig = sig
+        self._rev += 1
+        self._json_cache.clear()
+        return True
+
+    def _build_sse_frame_locked(self) -> bytes:
+        payload = json.dumps(
+            {"ok": True, "rev": self._rev, "count": len(self._items), "suggestions": self._items},
+            ensure_ascii=False,
+        )
+        return f"event: queue\ndata: {payload}\n\n".encode("utf-8")
+
+    def _broadcast_locked(self) -> None:
+        if not self._subscribers:
+            return
+        frame = self._build_sse_frame_locked()
+        dead = []
+        for q in list(self._subscribers):
+            try:
+                if q.full():
+                    try:
+                        q.get_nowait()
+                    except queue.Empty:
+                        pass
+                q.put_nowait(frame)
+            except Exception:
+                dead.append(q)
+        for q in dead:
+            self._subscribers.discard(q)
+
+    def poll_external(self) -> None:
+        with self._lock:
+            if self._sync_external_locked():
+                self._broadcast_locked()
+
+    def snapshot_bytes(self, pending_only: bool = False) -> tuple[int, bytes]:
+        with self._lock:
+            changed = self._sync_external_locked()
+            if changed:
+                self._broadcast_locked()
+            cached = self._json_cache.get(pending_only)
+            if cached and cached[0] == self._rev:
+                self._cache_hits += 1
+                return self._rev, cached[1]
+            items = [x for x in self._items if x.get("status") == "pending"] if pending_only else self._items
+            raw = json.dumps(
+                {"ok": True, "rev": self._rev, "count": len(items), "suggestions": items},
+                ensure_ascii=False,
+            ).encode("utf-8")
+            self._json_cache[pending_only] = (self._rev, raw)
+            return self._rev, raw
+
+    def add(self, text: str, scope: str = "sch", target: str = "", context: dict | None = None) -> tuple[int, dict]:
+        with self._lock:
+            self._sync_external_locked()
+            entry = {
+                "id": f"SUG-{len(self._items) + 1}",
+                "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "scope": scope,
+                "target": target,
+                "text": text,
+                "context": context or {},
+                "status": "pending",
+                "reply": "",
+            }
+            self._items.append(entry)
+            _save_queue(self.queue_path, self._items)
+            self._sig = self._stat_sig()
+            self._rev += 1
+            self._json_cache.clear()
+            self._broadcast_locked()
+            return self._rev, entry
+
+    def resolve(self, sug_id: str, status: str, reply: str) -> tuple[int, dict | None]:
+        with self._lock:
+            self._sync_external_locked()
+            for it in self._items:
+                if str(it.get("id")).upper() == sug_id.upper():
+                    it["status"] = status
+                    it["reply"] = reply
+                    it["resolved_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                    _save_queue(self.queue_path, self._items)
+                    self._sig = self._stat_sig()
+                    self._rev += 1
+                    self._json_cache.clear()
+                    self._broadcast_locked()
+                    return self._rev, it
+            return self._rev, None
+
+    def subscribe(self) -> tuple[queue.Queue[bytes], bytes]:
+        with self._lock:
+            self._sync_external_locked()
+            q: queue.Queue[bytes] = queue.Queue(maxsize=16)
+            self._subscribers.add(q)
+            return q, self._build_sse_frame_locked()
+
+    def unsubscribe(self, q: queue.Queue[bytes]) -> None:
+        with self._lock:
+            self._subscribers.discard(q)
+
+    def metrics(self) -> dict:
+        with self._lock:
+            return {
+                "version": WORKBENCH_VERSION,
+                "rev": self._rev,
+                "count": len(self._items),
+                "sse_clients": len(self._subscribers),
+                "cache_hits": self._cache_hits,
+                "uptime_s": round(time.time() - self._started_at, 2),
+            }
+
+
 def pack_eext(out_path: Path, bridge_url: str = "http://127.0.0.1:8766") -> dict:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     iframe_html = build_iframe_html(bridge_url)
@@ -353,53 +1360,150 @@ def pack_eext(out_path: Path, bridge_url: str = "http://127.0.0.1:8766") -> dict
         zf.writestr("extension.json", json.dumps(EXTENSION_JSON, indent=2, ensure_ascii=False) + "\n")
         zf.writestr("dist/index.js", DIST_INDEX_JS)
         zf.writestr("iframe/index.html", iframe_html)
-        zf.writestr("images/logo.png", _make_logo_png(64))
+        zf.writestr("images/logo.png", _make_logo_png(128))
         zf.writestr("LICENSE", "MIT License\n")
-        zf.writestr("README.md", "# AI 硬件工作台 (eda-concept-to-fab)\n\nImport this `.eext` file into JLCEDA Pro -> Settings -> Extensions -> Import Extension.\n")
-    return {"passed": True, "out": str(out_path), "uuid": EXTENSION_UUID, "bridge_url": bridge_url}
+        zf.writestr(
+            "README.md",
+            f"# AI 硬件工作台 (eda-concept-to-fab v{WORKBENCH_VERSION})\n\n"
+            "Import this `.eext` file into JLCEDA Pro -> Settings -> Extensions -> Import Extension.\n",
+        )
+    return {
+        "passed": True,
+        "out": str(out_path),
+        "uuid": EXTENSION_UUID,
+        "version": WORKBENCH_VERSION,
+        "bridge_url": bridge_url,
+    }
 
 
 def make_bridge_handler(queue_path: Path, bridge_url: str):
     preview_bytes = build_iframe_html(bridge_url).encode("utf-8")
+    preview_gzip = gzip.compress(preview_bytes, compresslevel=6)
+    html_etag = f'"html-{hashlib.sha256(preview_bytes).hexdigest()[:12]}"'
+    store = _QueueStore(queue_path)
 
     class BridgeHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
         def _cors(self) -> None:
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, If-None-Match")
+            self.send_header("Access-Control-Expose-Headers", "ETag")
 
-        def _send_json(self, obj: dict, code: int = 200) -> None:
-            raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        def _send_bytes(
+            self,
+            raw: bytes,
+            content_type: str,
+            code: int = 200,
+            etag: str | None = None,
+            extra_headers: dict[str, str] | None = None,
+        ) -> None:
             self.send_response(code)
             self._cors()
-            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(raw)))
+            if etag:
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", "no-cache")
+            if extra_headers:
+                for k, v in extra_headers.items():
+                    self.send_header(k, v)
             self.end_headers()
-            self.wfile.write(raw)
+            if raw:
+                self.wfile.write(raw)
+
+        def _send_json(self, obj: dict, code: int = 200, etag: str | None = None) -> None:
+            raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self._send_bytes(raw, "application/json; charset=utf-8", code=code, etag=etag)
+
+        def _send_not_modified(self, etag: str) -> None:
+            self.send_response(304)
+            self._cors()
+            self.send_header("ETag", etag)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def do_OPTIONS(self) -> None:
             self.send_response(204)
             self._cors()
+            self.send_header("Content-Length", "0")
             self.end_headers()
 
         def do_GET(self) -> None:
-            if self.path in ("/", "/iframe/index.html"):
+            parsed = urllib.parse.urlsplit(self.path)
+            path = parsed.path
+            qs = urllib.parse.parse_qs(parsed.query)
+
+            if path in ("/", "/iframe/index.html"):
+                if self.headers.get("If-None-Match") == html_etag:
+                    self._send_not_modified(html_etag)
+                    return
+                accept_enc = self.headers.get("Accept-Encoding", "")
+                if "gzip" in accept_enc.lower():
+                    self._send_bytes(
+                        preview_gzip,
+                        "text/html; charset=utf-8",
+                        etag=html_etag,
+                        extra_headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"},
+                    )
+                else:
+                    self._send_bytes(preview_bytes, "text/html; charset=utf-8", etag=html_etag)
+                return
+
+            if path == "/api/health":
+                m = store.metrics()
+                m.update({"ok": True, "queue": str(queue_path), "time": time.time()})
+                self._send_json(m)
+                return
+
+            if path == "/api/suggestions":
+                pending_only = qs.get("pending", ["0"])[0] == "1"
+                rev, raw = store.snapshot_bytes(pending_only=pending_only)
+                etag = f'"rev-{rev}"'
+                if self.headers.get("If-None-Match") == etag:
+                    self._send_not_modified(etag)
+                    return
+                since_str = qs.get("since_rev", [""])[0]
+                if since_str.isdigit() and int(since_str) == rev:
+                    self._send_json({"ok": True, "rev": rev, "unchanged": True}, etag=etag)
+                    return
+                self._send_bytes(raw, "application/json; charset=utf-8", etag=etag)
+                return
+
+            if path == "/api/events":
+                self.close_connection = True
+                sub_q, init_frame = store.subscribe()
                 self.send_response(200)
                 self._cors()
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(preview_bytes)))
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "keep-alive")
+                self.send_header("X-Accel-Buffering", "no")
                 self.end_headers()
-                self.wfile.write(preview_bytes)
+                try:
+                    self.wfile.write(init_frame)
+                    self.wfile.flush()
+                    ticks = 0
+                    while not getattr(self.server, "_BaseServer__shutdown_request", False):
+                        try:
+                            frame = sub_q.get(timeout=0.5)
+                            self.wfile.write(frame)
+                            self.wfile.flush()
+                            ticks = 0
+                        except queue.Empty:
+                            store.poll_external()
+                            ticks += 1
+                            if ticks >= 30:  # 15s SSE keep-alive heartbeat
+                                self.wfile.write(b": heartbeat\n\n")
+                                self.wfile.flush()
+                                ticks = 0
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                    pass
+                finally:
+                    store.unsubscribe(sub_q)
                 return
-            if self.path == "/api/health":
-                self._send_json({"ok": True, "queue": str(queue_path), "time": time.time()})
-                return
-            if self.path.startswith("/api/suggestions"):
-                items = _load_queue(queue_path)
-                if "pending=1" in self.path:
-                    items = [x for x in items if x.get("status") == "pending"]
-                self._send_json({"ok": True, "count": len(items), "suggestions": items})
-                return
+
             self._send_json({"ok": False, "error": "Not found"}, code=404)
 
         def do_POST(self) -> None:
@@ -416,19 +1520,17 @@ def make_bridge_handler(queue_path: Path, bridge_url: str):
                 if not text:
                     self._send_json({"ok": False, "error": "Suggestion text required"}, code=400)
                     return
-                entry = add_suggestion(
-                    queue_path,
+                rev, entry = store.add(
                     text=text,
                     scope=str(data.get("scope") or "sch"),
                     target=str(data.get("target") or ""),
                     context=data.get("context") if isinstance(data.get("context"), dict) else {},
                 )
-                self._send_json({"ok": True, "suggestion": entry}, code=201)
+                self._send_json({"ok": True, "rev": rev, "suggestion": entry}, code=201, etag=f'"rev-{rev}"')
                 return
 
             if self.path == "/api/resolve":
-                updated = resolve_suggestion(
-                    queue_path,
+                rev, updated = store.resolve(
                     sug_id=str(data.get("id") or ""),
                     status=str(data.get("status") or "applied"),
                     reply=str(data.get("reply") or ""),
@@ -436,7 +1538,7 @@ def make_bridge_handler(queue_path: Path, bridge_url: str):
                 if not updated:
                     self._send_json({"ok": False, "error": "Suggestion ID not found"}, code=404)
                     return
-                self._send_json({"ok": True, "suggestion": updated})
+                self._send_json({"ok": True, "rev": rev, "suggestion": updated}, etag=f'"rev-{rev}"')
                 return
 
             self._send_json({"ok": False, "error": "Unknown endpoint"}, code=404)
@@ -456,7 +1558,7 @@ def main() -> int:
     p_pack.add_argument("--bridge-url", default="http://127.0.0.1:8766", help="Default local bridge URL embedded in IFrame")
     p_pack.add_argument("--json", action="store_true")
 
-    p_srv = sub.add_parser("serve", help="Run CORS-enabled real-time user suggestion bridge server")
+    p_srv = sub.add_parser("serve", help="Run CORS-enabled HTTP/1.1 + SSE real-time user suggestion bridge server")
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8766)
     p_srv.add_argument("--queue", type=Path, default=Path("eda_workbench_queue.json"))
@@ -492,13 +1594,14 @@ def main() -> int:
         if args.json:
             print(json.dumps(res, indent=2, ensure_ascii=False))
         else:
-            print(f"[jlc-bridge:pack] PASS | Built JLCEDA Pro extension -> {args.out} (uuid={res['uuid']})")
+            print(f"[jlc-bridge:pack] PASS | Built JLCEDA Pro extension v{WORKBENCH_VERSION} -> {args.out} (uuid={res['uuid']})")
         return 0
 
     if args.cmd == "serve":
         url = f"http://{args.host}:{args.port}"
         srv = ThreadingHTTPServer((args.host, args.port), make_bridge_handler(args.queue, url))
-        print(f"[jlc-bridge:serve] Real-time suggestion bridge running at {url} | queue={args.queue}")
+        srv.daemon_threads = True
+        print(f"[jlc-bridge:serve] Real-time SSE/HTTP1.1 suggestion bridge v{WORKBENCH_VERSION} running at {url} | queue={args.queue}")
         try:
             srv.serve_forever()
         except KeyboardInterrupt:

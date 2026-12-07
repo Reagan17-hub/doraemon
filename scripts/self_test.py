@@ -3445,7 +3445,7 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
     run_cmd(
-        "jlc_workbench_bridge.py live HTTP/1.1+SSE+ETag+gzip bridge smoke PASS",
+        "jlc_workbench_bridge.py live HTTP/1.1+TCP_NODELAY+SSE-delta+ETag+gzip bridge smoke PASS",
         [
             sys.executable, "-c",
             "import sys, threading, json, gzip, urllib.request, urllib.error\n"
@@ -3453,28 +3453,37 @@ def run_offline_suite(tmp: Path) -> None:
             "sys.path.insert(0, r'" + str(SCRIPTS_DIR) + "')\n"
             "import jlc_workbench_bridge as jb\n"
             "q = Path(r'" + str(tmp / 'http_q.json') + "')\n"
-            "srv = jb.ThreadingHTTPServer(('127.0.0.1', 0), jb.make_bridge_handler(q, 'http://127.0.0.1'))\n"
-            "srv.daemon_threads = True; port = srv.server_address[1]\n"
+            "srv = jb.FastBridgeServer(('127.0.0.1', 0), jb.make_bridge_handler(q, 'http://127.0.0.1'))\n"
+            "port = srv.server_address[1]\n"
             "threading.Thread(target=srv.serve_forever, daemon=True).start()\n"
             "h_req = urllib.request.Request(f'http://127.0.0.1:{port}/', headers={'Accept-Encoding':'gzip'})\n"
             "h_resp = urllib.request.urlopen(h_req, timeout=5); assert h_resp.headers.get('Content-Encoding')=='gzip'\n"
             "assert 'AI' in gzip.decompress(h_resp.read()).decode('utf-8')\n"
-            "req = urllib.request.Request(f'http://127.0.0.1:{port}/api/suggestions', data=json.dumps({'scope':'pcb','target':'GND','text':'Repour 4L GND'}).encode(), headers={'Content-Type':'application/json'})\n"
-            "r1 = json.loads(urllib.request.urlopen(req, timeout=5).read().decode()); assert r1['ok'] and r1['suggestion']['id']=='SUG-1' and r1['rev']==1\n"
-            "g_resp = urllib.request.urlopen(f'http://127.0.0.1:{port}/api/suggestions?pending=1', timeout=5)\n"
-            "etag = g_resp.headers.get('ETag'); r2 = json.loads(g_resp.read().decode()); assert r2['count']==1 and etag=='\"rev-1\"'\n"
+            "for i in range(6):\n"
+            "    req = urllib.request.Request(f'http://127.0.0.1:{port}/api/suggestions', data=json.dumps({'scope':'pcb','target':f'R{i}','text':f'Repour 4L GND segment {i} with RF antenna keepout clearance'}).encode(), headers={'Content-Type':'application/json'})\n"
+            "    r1 = json.loads(urllib.request.urlopen(req, timeout=5).read().decode()); assert r1['ok'] and r1['rev']==i+1\n"
+            "g_req = urllib.request.Request(f'http://127.0.0.1:{port}/api/suggestions?pending=1', headers={'Accept-Encoding':'gzip'})\n"
+            "g_resp = urllib.request.urlopen(g_req, timeout=5)\n"
+            "assert g_resp.headers.get('Content-Encoding')=='gzip'\n"
+            "etag = g_resp.headers.get('ETag'); r2 = json.loads(gzip.decompress(g_resp.read()).decode()); assert r2['count']==6 and etag=='\"rev-6\"'\n"
+            "g_hit = urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/suggestions?pending=1', headers={'Accept-Encoding':'gzip'}), timeout=5)\n"
+            "assert g_hit.headers.get('X-Cache')=='HIT'; g_hit.read()\n"
+            "lim_r = json.loads(urllib.request.urlopen(f'http://127.0.0.1:{port}/api/suggestions?limit=2', timeout=5).read().decode())\n"
+            "assert lim_r['count']==2 and lim_r['total']==6\n"
             "try:\n"
             "    urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/suggestions', headers={'If-None-Match':etag}), timeout=5)\n"
             "    raise AssertionError('expected 304')\n"
             "except urllib.error.HTTPError as e:\n"
             "    assert e.code==304\n"
-            "r2b = json.loads(urllib.request.urlopen(f'http://127.0.0.1:{port}/api/suggestions?since_rev=1', timeout=5).read().decode()); assert r2b.get('unchanged') is True\n"
-            "req3 = urllib.request.Request(f'http://127.0.0.1:{port}/api/resolve', data=json.dumps({'id':'SUG-1','status':'applied','reply':'Repoured'}).encode(), headers={'Content-Type':'application/json'})\n"
-            "r3 = json.loads(urllib.request.urlopen(req3, timeout=5).read().decode()); assert r3['ok'] and r3['suggestion']['status']=='applied' and r3['rev']==2\n"
+            "r2b = json.loads(urllib.request.urlopen(f'http://127.0.0.1:{port}/api/suggestions?since_rev=6', timeout=5).read().decode()); assert r2b.get('unchanged') is True\n"
             "sse_resp = urllib.request.urlopen(f'http://127.0.0.1:{port}/api/events', timeout=5)\n"
-            "line1 = sse_resp.readline().decode(); line2 = sse_resp.readline().decode(); sse_resp.close()\n"
-            "assert 'event: queue' in line1 and 'SUG-1' in line2\n"
-            "srv.shutdown(); srv.server_close(); print('JLC_BRIDGE_HTTP_SSE_OK')\n",
+            "l1 = sse_resp.readline().decode(); l2 = sse_resp.readline().decode(); sse_resp.readline()\n"
+            "assert 'event: queue' in l1 and 'SUG-1' in l2\n"
+            "req3 = urllib.request.Request(f'http://127.0.0.1:{port}/api/resolve', data=json.dumps({'id':'SUG-1','status':'applied','reply':'Repoured'}).encode(), headers={'Content-Type':'application/json'})\n"
+            "r3 = json.loads(urllib.request.urlopen(req3, timeout=5).read().decode()); assert r3['ok'] and r3['suggestion']['status']=='applied' and r3['rev']==7\n"
+            "d1 = sse_resp.readline().decode(); d2 = sse_resp.readline().decode(); sse_resp.close()\n"
+            "assert 'event: delta' in d1 and '\"op\":\"resolve\"' in d2 and 'Repoured' in d2\n"
+            "srv.shutdown(); srv.server_close(); print('JLC_BRIDGE_HTTP_SSE_DELTA_OK')\n",
         ],
         0,
     )

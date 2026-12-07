@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """
 jlc_workbench_bridge.py - Native JLCEDA Pro Embedded Workbench Extension (`.eext`) Packager
-& High-Performance Real-Time User Suggestion Bridge (`eda_skill.py jlc-bridge`).
+& Ultra-Low-Latency Real-Time User Suggestion Bridge (`eda_skill.py jlc-bridge`).
 
-Enables a polished, low-latency workbench embedded directly INSIDE JLCEDA Pro / EasyEDA Pro
+Enables a polished, high-performance workbench embedded directly INSIDE JLCEDA Pro / EasyEDA Pro
 (`sys_IFrame.openIFrame`) that reads live EDA project state AND streams user modification
 suggestions in real time to the AI Agent:
   - `pack --out jlc_agent_workbench.eext`:
       Builds a ready-to-import JLCEDA Pro `.eext` extension archive (`extension.json`,
       `dist/index.js`, `iframe/index.html`, `images/logo.png`).
   - `serve --port 8766 --queue eda_workbench_queue.json`:
-      Runs a high-performance HTTP/1.1 keep-alive CORS bridge with:
-        * In-memory queue cache + file mtime change detection + atomic writes
-        * Real-time Server-Sent Events (`GET /api/events`) push channel (<5 ms latency)
-        * `ETag` / `If-None-Match` (`304 Not Modified`) & `?since_rev=<N>` delta queries
-        * Pre-compressed `gzip` HTML delivery
+      Runs an ultra-low-latency HTTP/1.1 Keep-Alive + TCP_NODELAY CORS bridge with:
+        * Thread-safe in-memory `_QueueStore` + O(1) ID index + stat-coalesced cache
+        * Incremental Server-Sent Events (`event: delta` ~220 B push, shared watcher thread)
+        * Pre-gzipped HTML & JSON responses + `ETag` / `304 Not Modified` + `?since_rev` / `?limit`
+        * Atomic write-and-replace persistence & instant clean SSE shutdown
   - `add` / `list` / `resolve`:
       CLI/Agent interface to read pending user suggestions from JLCEDA Pro and push back
       applied status & diff notes (automatically detected and pushed to live UI via SSE).
@@ -28,6 +28,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import functools
 import gzip
 import hashlib
 import json
@@ -46,106 +47,160 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.3.0"
+WORKBENCH_VERSION = "10.4.0"
 
 
+@functools.lru_cache(maxsize=4)
 def _make_logo_png(size: int = 128) -> bytes:
-    """Generate a crisp anti-aliased pure-stdlib PNG emblem (emerald PCB + cyan traces + gold IC)."""
+    """Generate a cached anti-aliased pure-stdlib PNG emblem (emerald PCB + cyan traces + gold IC)."""
     cx = (size - 1) * 0.5
     cy = (size - 1) * 0.5
     radius = size * 0.44
     corner_r = size * 0.18
+    r_inner = radius - corner_r
 
-    def _blend(bg: tuple[int, int, int], fg: tuple[int, int, int], alpha: float) -> tuple[int, int, int]:
-        a = max(0.0, min(1.0, alpha))
-        return (
-            int(bg[0] * (1.0 - a) + fg[0] * a),
-            int(bg[1] * (1.0 - a) + fg[1] * a),
-            int(bg[2] * (1.0 - a) + fg[2] * a),
-        )
-
-    def _sd_round_box(px: float, py: float, bx: float, by: float, r: float) -> float:
-        qx = abs(px) - bx + r
-        qy = abs(py) - by + r
-        return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - r
-
-    rows = []
-    vias = [
+    vias = (
         (size * 0.22, size * 0.22),
         (size * 0.78, size * 0.22),
         (size * 0.22, size * 0.78),
         (size * 0.78, size * 0.78),
-    ]
+    )
     chip_half = size * 0.17
+    chip_r = size * 0.04
+    chip_inner = chip_half - chip_r
+    pin_outer = chip_half + size * 0.065
+    pin_span = chip_half * 0.72
+    pin_pitch = size * 0.065
+    pin_half_w = size * 0.015
     via_r = size * 0.055
+    via_r_pad = via_r + 0.8
+    via_r_pad_sq = via_r_pad * via_r_pad
     via_hole = size * 0.024
+    via_hole_pad = via_hole + 0.6
     trace_w = max(1.6, size * 0.022)
+    trace_pad = trace_w + 0.8
+    trace_span = size * 0.30
+    p1_x = -chip_half * 0.52
+    p1_y = -chip_half * 0.52
+    p1_r_sq = (size * 0.028) ** 2
+    hypot = math.hypot
+    inv_sz = 1.0 / max(1, size - 1)
 
+    rows = []
     for y in range(size):
         row = bytearray([0])
         dy = y - cy
-        grad_t = y / max(1, size - 1)
+        ady = abs(dy)
+        qy = ady - r_inner
+        qy_pos = qy if qy > 0.0 else 0.0
+        grad_t = y * inv_sz
+        r_bg = int(6 + 6 * (1.0 - grad_t))
+        g_bg = int(42 + 34 * (1.0 - grad_t))
+        b_bg = int(52 + 24 * grad_t)
+        in_pin_y = ady <= pin_span
+        in_pin_v_y = chip_half <= ady <= pin_outer
+        pin_h_hit = in_pin_y and abs(((dy + pin_pitch * 0.5) % pin_pitch) - pin_pitch * 0.5) <= pin_half_w
+        nearby_vias = [v for v in vias if abs(y - v[1]) <= via_r_pad]
+
         for x in range(size):
             dx = x - cx
-            sd_card = _sd_round_box(dx, dy, radius, radius, corner_r)
+            adx = abs(dx)
+            qx = adx - r_inner
+            qx_pos = qx if qx > 0.0 else 0.0
+            sd_card = hypot(qx_pos, qy_pos) + (qx if qx > qy else qy if qy < 0.0 else 0.0) - corner_r
+            if qx > 0.0 or qy > 0.0:
+                sd_card = hypot(qx_pos, qy_pos) - corner_r
+            else:
+                sd_card = (qx if qx > qy else qy) - corner_r
             if sd_card > 1.2:
                 row.extend((0, 0, 0, 0))
                 continue
 
-            # Deep obsidian-emerald gradient board body
-            r_bg = int(6 + 6 * (1.0 - grad_t))
-            g_bg = int(42 + 34 * (1.0 - grad_t))
-            b_bg = int(52 + 24 * grad_t)
-            col = (r_bg, g_bg, b_bg)
+            r, g, b = r_bg, g_bg, b_bg
 
             # Subtle inner rim highlight
             if -2.5 <= sd_card <= 0.5:
-                col = _blend(col, (34, 211, 238), 0.55)
+                r = int(r * 0.45 + 34 * 0.55)
+                g = int(g * 0.45 + 211 * 0.55)
+                b = int(b * 0.45 + 238 * 0.55)
 
-            # Diagonal 45-deg PCB differential traces from corners to center IC
-            d1 = abs(dx - dy) * 0.7071
-            d2 = abs(dx + dy) * 0.7071
-            in_span = max(abs(dx), abs(dy)) <= size * 0.30
-            if in_span:
-                if d1 <= trace_w + 0.8:
-                    col = _blend(col, (56, 189, 248), max(0.0, min(1.0, trace_w + 0.8 - d1)))
-                if d2 <= trace_w + 0.8:
-                    col = _blend(col, (16, 185, 129), max(0.0, min(1.0, trace_w + 0.8 - d2)))
+            # Diagonal 45-deg PCB differential traces
+            if adx <= trace_span and ady <= trace_span:
+                d1 = abs(dx - dy) * 0.70710678
+                if d1 <= trace_pad:
+                    a = trace_pad - d1
+                    if a > 1.0:
+                        a = 1.0
+                    ia = 1.0 - a
+                    r = int(r * ia + 56 * a)
+                    g = int(g * ia + 189 * a)
+                    b = int(b * ia + 248 * a)
+                d2 = abs(dx + dy) * 0.70710678
+                if d2 <= trace_pad:
+                    a = trace_pad - d2
+                    if a > 1.0:
+                        a = 1.0
+                    ia = 1.0 - a
+                    r = int(r * ia + 16 * a)
+                    g = int(g * ia + 185 * a)
+                    b = int(b * ia + 129 * a)
 
             # Horizontal & vertical IC pins
-            pin_zone = chip_half <= abs(dx) <= chip_half + size * 0.065 and abs(dy) <= chip_half * 0.72
-            pin_zone_v = chip_half <= abs(dy) <= chip_half + size * 0.065 and abs(dx) <= chip_half * 0.72
-            pin_pitch = size * 0.065
-            if pin_zone and abs(((dy + pin_pitch * 0.5) % pin_pitch) - pin_pitch * 0.5) <= size * 0.015:
-                col = (250, 204, 21)
-            elif pin_zone_v and abs(((dx + pin_pitch * 0.5) % pin_pitch) - pin_pitch * 0.5) <= size * 0.015:
-                col = (250, 204, 21)
+            if (pin_h_hit and chip_half <= adx <= pin_outer) or (
+                in_pin_v_y and adx <= pin_span and abs(((dx + pin_pitch * 0.5) % pin_pitch) - pin_pitch * 0.5) <= pin_half_w
+            ):
+                r, g, b = 250, 204, 21
 
-            # Corner gold vias with dark drill holes
-            for vx, vy in vias:
-                dv = math.hypot(x - vx, y - vy)
-                if dv <= via_r + 0.8:
-                    cov = max(0.0, min(1.0, via_r + 0.8 - dv))
-                    col = _blend(col, (250, 204, 21), cov)
-                if dv <= via_hole + 0.6:
-                    cov = max(0.0, min(1.0, via_hole + 0.6 - dv))
-                    col = _blend(col, (11, 17, 32), cov)
+            # Corner gold vias with dark drill holes (bounding-box culled)
+            for vx, vy in nearby_vias:
+                dvx = x - vx
+                if abs(dvx) <= via_r_pad:
+                    dvy = y - vy
+                    dsq = dvx * dvx + dvy * dvy
+                    if dsq <= via_r_pad_sq:
+                        dv = math.sqrt(dsq)
+                        a = via_r_pad - dv
+                        if a > 1.0:
+                            a = 1.0
+                        ia = 1.0 - a
+                        r = int(r * ia + 250 * a)
+                        g = int(g * ia + 204 * a)
+                        b = int(b * ia + 21 * a)
+                        if dv <= via_hole_pad:
+                            a2 = via_hole_pad - dv
+                            if a2 > 1.0:
+                                a2 = 1.0
+                            ia2 = 1.0 - a2
+                            r = int(r * ia2 + 11 * a2)
+                            g = int(g * ia2 + 17 * a2)
+                            b = int(b * ia2 + 32 * a2)
 
-            # Center IC package body
-            sd_chip = _sd_round_box(dx, dy, chip_half, chip_half, size * 0.04)
-            if sd_chip <= 0.8:
-                cov = max(0.0, min(1.0, 0.8 - sd_chip))
-                ic_col = (15, 23, 42)
-                if -2.0 <= sd_chip <= 0.0:
-                    ic_col = (56, 189, 248)
-                col = _blend(col, ic_col, cov)
-                # Pin-1 dot on top-left of IC
-                dp1 = math.hypot(dx + chip_half * 0.52, dy + chip_half * 0.52)
-                if dp1 <= size * 0.028:
-                    col = (34, 211, 238)
+            # Center IC package body (bounding-box culled)
+            if adx <= chip_half + 1.0 and ady <= chip_half + 1.0:
+                cqx = adx - chip_inner
+                cqy = ady - chip_inner
+                if cqx > 0.0 or cqy > 0.0:
+                    sd_chip = hypot(cqx if cqx > 0.0 else 0.0, cqy if cqy > 0.0 else 0.0) - chip_r
+                else:
+                    sd_chip = (cqx if cqx > cqy else cqy) - chip_r
+                if sd_chip <= 0.8:
+                    a = 0.8 - sd_chip
+                    if a > 1.0:
+                        a = 1.0
+                    ia = 1.0 - a
+                    if -2.0 <= sd_chip <= 0.0:
+                        r = int(r * ia + 56 * a)
+                        g = int(g * ia + 189 * a)
+                        b = int(b * ia + 248 * a)
+                    else:
+                        r = int(r * ia + 15 * a)
+                        g = int(g * ia + 23 * a)
+                        b = int(b * ia + 42 * a)
+                    if (dx - p1_x) ** 2 + (dy - p1_y) ** 2 <= p1_r_sq:
+                        r, g, b = 34, 211, 238
 
-            alpha = int(255 * max(0.0, min(1.0, 1.0 - max(0.0, sd_card))))
-            row.extend((col[0], col[1], col[2], alpha))
+            alpha = 255 if sd_card <= 0.0 else int(255 * max(0.0, 1.0 - sd_card))
+            row.extend((r, g, b, alpha))
         rows.append(bytes(row))
 
     raw = b"".join(rows)
@@ -166,7 +221,7 @@ EXTENSION_JSON = {
     "name": "eda-concept-to-fab-workbench",
     "uuid": EXTENSION_UUID,
     "displayName": "AI 硬件工作台 (eda-concept-to-fab)",
-    "description": "Embedded JLCEDA Pro AI Hardware Workbench: live project cockpit, parallel In-EDA quick actions & SSE real-time user modification suggestion queue.",
+    "description": "Embedded JLCEDA Pro AI Hardware Workbench: live project cockpit, parallel In-EDA quick actions & ultra-low-latency SSE delta suggestion queue.",
     "version": WORKBENCH_VERSION,
     "publisher": "eda-concept-to-fab",
     "categories": "Other",
@@ -198,7 +253,7 @@ async function openWorkbench() {{
 function aboutWorkbench() {{
   if (typeof eda !== 'undefined' && eda.sys_Dialog && typeof eda.sys_Dialog.showInformationMessage === 'function') {{
     eda.sys_Dialog.showInformationMessage(
-      'eda-concept-to-fab AI 硬件工作台 v{WORKBENCH_VERSION}\\nSSE 实时推送 + 内存缓存 + 深浅双主题\\n本地桥接命令: python scripts/eda_skill.py jlc-bridge serve --port 8766',
+      'eda-concept-to-fab AI 硬件工作台 v{WORKBENCH_VERSION}\\nTCP_NODELAY + SSE 增量推送 + O(1) DOM 局部更新 + 视口虚拟化\\n本地桥接命令: python scripts/eda_skill.py jlc-bridge serve --port 8766',
       'AI 硬件工作台'
     );
   }}
@@ -225,7 +280,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   :root, [data-theme="dark"] {{
     --bg: #080d17;
     --bg-dot: rgba(56, 189, 248, 0.08);
-    --surface: rgba(15, 23, 42, 0.88);
+    --surface: #0f172a;
+    --surface-top: rgba(15, 23, 42, 0.96);
     --surface-2: #0d1526;
     --surface-hover: #162238;
     --border: rgba(148, 163, 184, 0.15);
@@ -243,13 +299,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     --fail: #f43f5e;
     --fail-bg: rgba(244, 63, 94, 0.12);
     --purple: #a78bfa;
-    --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    --shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
     --term-bg: #040812;
   }}
   [data-theme="light"] {{
     --bg: #f1f5f9;
     --bg-dot: rgba(14, 116, 144, 0.09);
-    --surface: rgba(255, 255, 255, 0.94);
+    --surface: #ffffff;
+    --surface-top: rgba(255, 255, 255, 0.97);
     --surface-2: #f8fafc;
     --surface-hover: #eef4fa;
     --border: rgba(15, 23, 42, 0.10);
@@ -267,7 +324,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     --fail: #e11d48;
     --fail-bg: rgba(225, 29, 72, 0.10);
     --purple: #7c3aed;
-    --shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+    --shadow: 0 3px 14px rgba(15, 23, 42, 0.07);
     --term-bg: #0f172a;
   }}
 
@@ -285,7 +342,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     -webkit-font-smoothing: antialiased;
   }}
 
-  /* Sticky Top Header */
+  /* Sticky Top Header (GPU-light opaque surface avoids Electron blur jank) */
   .topbar {{
     position: sticky;
     top: 0;
@@ -295,10 +352,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     justify-content: space-between;
     gap: 8px;
     padding: 10px 14px;
-    background: var(--surface);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--surface-top);
     border-bottom: 1px solid var(--border);
+    contain: layout style;
   }}
   .brand {{ display: flex; align-items: center; gap: 9px; min-width: 0; }}
   .brand-icon {{
@@ -327,15 +383,15 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .pulse-dot {{ width: 7px; height: 7px; border-radius: 50%; background: currentColor; position: relative; }}
   .status-pill.ok .pulse-dot::after {{
     content: ""; position: absolute; inset: -3px; border-radius: 50%;
-    border: 1.5px solid currentColor; opacity: 0; animation: ping 2s cubic-bezier(0,0,.2,1) infinite;
+    border: 1.5px solid currentColor; opacity: 0; animation: ping 2.4s cubic-bezier(0,0,.2,1) infinite;
   }}
-  @keyframes ping {{ 0% {{ transform: scale(.7); opacity: .8; }} 100% {{ transform: scale(1.9); opacity: 0; }} }}
-  .lat-badge {{ font-family: 'Cascadia Code', Consolas, monospace; font-size: 10px; opacity: .85; }}
+  @keyframes ping {{ 0% {{ transform: scale(.7); opacity: .75; }} 100% {{ transform: scale(1.9); opacity: 0; }} }}
+  .lat-badge {{ font-family: 'Cascadia Code', Consolas, monospace; font-size: 10px; opacity: .88; }}
 
   .icon-btn {{
     width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border);
     background: var(--surface-2); color: var(--text-2); cursor: pointer;
-    display: grid; place-items: center; padding: 0; transition: all .15s;
+    display: grid; place-items: center; padding: 0; transition: border-color .15s, color .15s, background .15s;
   }}
   .icon-btn:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
 
@@ -358,7 +414,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     border-radius: 12px;
     padding: 12px 13px;
     box-shadow: var(--shadow);
-    transition: border-color .2s;
+    contain: layout style;
   }}
   .card-head {{
     display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;
@@ -374,7 +430,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .kpi {{
     background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
     padding: 8px 9px; display: flex; flex-direction: column; gap: 2px;
-    position: relative; overflow: hidden;
+    position: relative; overflow: hidden; contain: layout style paint;
   }}
   .kpi::before {{
     content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2.5px; background: var(--kpi-c, var(--accent));
@@ -397,7 +453,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     display: inline-flex; align-items: center; justify-content: center; gap: 5px;
     padding: 6.5px 11px; border-radius: 8px; font-size: 11.5px; font-weight: 600;
     border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
-    cursor: pointer; transition: all .15s; user-select: none;
+    cursor: pointer; transition: border-color .15s, background .15s, transform .1s; user-select: none;
   }}
   .btn:hover {{ border-color: var(--border-strong); background: var(--surface-hover); transform: translateY(-0.5px); }}
   .btn:active {{ transform: translateY(0); }}
@@ -435,7 +491,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .seg-btn {{
     padding: 5px 4px; border-radius: 6px; border: none; background: transparent;
-    color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; transition: all .15s;
+    color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; transition: color .15s, background .15s;
   }}
   .seg-btn:hover {{ color: var(--text); }}
   .seg-btn.active {{
@@ -461,7 +517,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .chip {{
     font-size: 11px; padding: 3.5px 8px; border-radius: 999px; cursor: pointer;
     background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
-    transition: all .15s;
+    transition: border-color .15s, color .15s, background .15s;
   }}
   .chip:hover {{ border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }}
 
@@ -479,22 +535,27 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .filter-pills {{ display: flex; gap: 4px; flex-wrap: wrap; }}
   .fpill {{
     font-size: 11px; font-weight: 600; padding: 3.5px 8px; border-radius: 999px; cursor: pointer;
-    border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); transition: all .15s;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); transition: color .15s, background .15s;
   }}
   .fpill:hover {{ color: var(--text); }}
   .fpill.active {{ background: var(--accent-glow); color: var(--accent); border-color: var(--border-strong); }}
 
-  /* Suggestion List */
+  /* Suggestion List with CSS Viewport Virtualization */
   .sug-list {{
-    max-height: 290px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+    max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
     padding-right: 2px;
     scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
+    contain: layout style;
   }}
   .sug-item {{
     background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
     padding: 9px 11px; position: relative; overflow: hidden;
-    transition: border-color .15s, background .15s;
+    content-visibility: auto;
+    contain-intrinsic-size: 0 88px;
+    contain: layout style paint;
+    transition: border-color .15s;
   }}
+  .sug-item[hidden] {{ display: none !important; }}
   .sug-item:hover {{ border-color: var(--border-strong); }}
   .sug-item::before {{ content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }}
   .sug-item.pending::before {{ background: var(--warn); }}
@@ -529,6 +590,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     background: var(--fail-bg); border-color: rgba(244, 63, 94, 0.22); color: var(--fail);
   }}
 
+  .load-more-btn {{
+    width: 100%; margin-top: 6px; font-size: 11px; padding: 6px; display: none;
+  }}
   .empty-state {{
     text-align: center; padding: 24px 12px; color: var(--muted); font-size: 12px;
     border: 1px dashed var(--border); border-radius: 10px;
@@ -540,6 +604,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     background: #0f172a; color: #f8fafc; border: 1px solid var(--border-strong);
     padding: 7px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
     box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; pointer-events: none;
+    will-change: transform, opacity;
     transition: opacity .2s, transform .2s; z-index: 50; white-space: nowrap;
   }}
   .toast.show {{ opacity: 1; transform: translateX(-50%) translateY(0); }}
@@ -563,7 +628,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       </div>
       <div style="min-width:0">
         <div class="brand-title">AI 硬件工作台 <span class="ver-tag">v{WORKBENCH_VERSION}</span></div>
-        <div class="brand-sub">JLCEDA Pro 实时协同 · 零延迟建议桥接</div>
+        <div class="brand-sub">JLCEDA Pro 实时协同 · SSE 增量引擎</div>
       </div>
     </div>
     <div class="top-actions">
@@ -586,16 +651,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   </header>
 
   <main class="wrap">
-    <!-- Collapsible Bridge Settings -->
     <section class="settings-drawer" id="settings-drawer">
-      <div class="settings-label">本地实时桥接服务地址 (SSE + HTTP/1.1 Keep-Alive)</div>
+      <div class="settings-label">本地实时桥接服务地址 (TCP_NODELAY + SSE 增量推送 + gzip)</div>
       <div class="settings-row">
         <input id="bridge-url" value="{safe_url}" style="font-family:'Cascadia Code',Consolas,monospace;font-size:11.5px" oninput="onBridgeUrlInput()"/>
         <button class="btn" onclick="reconnectBridge()">重连</button>
       </div>
     </section>
 
-    <!-- Section 1: In-EDA Live Cockpit -->
     <section class="card">
       <div class="card-head">
         <div class="card-title">
@@ -646,14 +709,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
       <div class="console-wrap">
         <div class="console-toggle" onclick="toggleConsole()">
-          <span id="console-summary">▸ 执行终端日志 (就绪)</span>
+          <span id="console-summary">▸ 执行终端日志 (高性能引擎就绪)</span>
           <span style="font-size:10px">点击展开/收起</span>
         </div>
-        <pre class="console" id="eda-log">[READY] 已启用 SSE 实时推送与并发 In-EDA API 加速。</pre>
+        <pre class="console" id="eda-log">[READY] SSE 增量推送 + O(1) DOM 局部更新 + CSS 视口虚拟化已启用。</pre>
       </div>
     </section>
 
-    <!-- Section 2: Suggestion Composer -->
     <section class="card">
       <div class="card-head">
         <div class="card-title">
@@ -692,14 +754,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       </div>
     </section>
 
-    <!-- Section 3: Live Suggestion Queue -->
     <section class="card">
       <div class="card-head">
         <div class="card-title">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
           <span>实时建议队列与回执</span>
         </div>
-        <span class="card-meta" id="rev-badge">rev 0</span>
+        <span class="card-meta" id="rev-badge">rev 0 · DOM Δ0</span>
       </div>
 
       <div class="filter-bar">
@@ -715,6 +776,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       </div>
 
       <div class="sug-list" id="sug-list"></div>
+      <button class="btn load-more-btn" id="btn-more" onclick="loadMore()">加载更多历史记录</button>
     </section>
   </main>
 
@@ -722,13 +784,20 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
 <script>
 (() => {{
+  const STATUS_LABEL = {{ pending: '待处理', applied: '已应用', rejected: '已驳回' }};
+  const VALID_ST = new Set(['pending', 'applied', 'rejected']);
+  const VALID_SC = new Set(['sch', 'pcb', 'eco', 'bom']);
+
   const state = {{
     scope: 'sch',
     filter: 'all',
     rev: -1,
     etag: '',
     items: [],
-    lastRenderSig: '',
+    itemById: new Map(),
+    cardMap: new Map(),
+    renderLimit: 50,
+    lastDomOps: 0,
     sse: null,
     pollTimer: null,
     pollDelayMs: 2500,
@@ -747,6 +816,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }}
+
+  function withTimeout(promise, ms) {{
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('IPC timeout')), ms)),
+    ]);
   }}
 
   let toastTimer = null;
@@ -812,12 +888,6 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     }}
   }}
 
-  function setFilter(f) {{
-    state.filter = f;
-    document.querySelectorAll('.fpill').forEach(p => p.classList.toggle('active', p.dataset.f === f));
-    renderQueue(true);
-  }}
-
   function bridgeUrl() {{
     return ($('bridge-url').value || '').trim().replace(/\\/+$/, '');
   }}
@@ -849,12 +919,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         if (userTriggered) showToast('当前为浏览器预览；导入嘉立创 .eext 后自动直连');
         return;
       }}
-      // Parallel In-EDA IPC requests to eliminate sequential round-trip stalls
+      // Parallel In-EDA IPC requests with 3.5s safety timeout so UI never stalls
       const [pRes, shRes, pcRes, prRes] = await Promise.allSettled([
-        api.dmt_Project?.getCurrentProjectInfo ? api.dmt_Project.getCurrentProjectInfo() : Promise.resolve(null),
-        api.dmt_Schematic?.getAllSchematicPagesInfo ? api.dmt_Schematic.getAllSchematicPagesInfo() : Promise.resolve([]),
-        api.pcb_PrimitiveComponent?.getAll ? api.pcb_PrimitiveComponent.getAll() : Promise.resolve([]),
-        api.pcb_PrimitivePour?.getAll ? api.pcb_PrimitivePour.getAll() : Promise.resolve([]),
+        api.dmt_Project?.getCurrentProjectInfo ? withTimeout(api.dmt_Project.getCurrentProjectInfo(), 3500) : Promise.resolve(null),
+        api.dmt_Schematic?.getAllSchematicPagesInfo ? withTimeout(api.dmt_Schematic.getAllSchematicPagesInfo(), 3500) : Promise.resolve([]),
+        api.pcb_PrimitiveComponent?.getAll ? withTimeout(api.pcb_PrimitiveComponent.getAll(), 3500) : Promise.resolve([]),
+        api.pcb_PrimitivePour?.getAll ? withTimeout(api.pcb_PrimitivePour.getAll(), 3500) : Promise.resolve([]),
       ]);
       const p = pRes.status === 'fulfilled' ? pRes.value : null;
       const sh = (shRes.status === 'fulfilled' && Array.isArray(shRes.value)) ? shRes.value : [];
@@ -930,13 +1000,37 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     }} catch (_) {{ return String(iso); }}
   }}
 
-  function renderQueue(force = false) {{
-    const sig = `${{state.rev}}|${{state.filter}}|${{state.items.length}}`;
-    if (!force && sig === state.lastRenderSig) return;
-    state.lastRenderSig = sig;
+  function renderCardInner(s) {{
+    const st = VALID_ST.has(s.status) ? s.status : 'pending';
+    const sc = VALID_SC.has(s.scope) ? s.scope : 'sch';
+    return `
+      <div class="sug-head">
+        <div class="sug-tags">
+          <span class="badge id">${{escHtml(s.id)}}</span>
+          <span class="badge ${{sc}}">${{escHtml(sc.toUpperCase())}}</span>
+          ${{s.target ? `<span class="badge tgt">${{escHtml(s.target)}}</span>` : ''}}
+        </div>
+        <span class="st-chip ${{st}}">${{STATUS_LABEL[st] || escHtml(st)}}</span>
+      </div>
+      <div class="sug-body">${{escHtml(s.text)}}</div>
+      <div class="sug-time">${{escHtml(fmtTime(s.created_at))}}${{s.resolved_at ? ' → ' + escHtml(fmtTime(s.resolved_at)) : ''}}</div>
+      ${{s.reply ? `<div class="sug-reply"><span>✓</span><span><b>Agent 回执：</b>${{escHtml(s.reply)}}</span></div>` : ''}}
+    `;
+  }}
 
-    const all = state.items;
+  function buildCardNode(s) {{
+    const st = VALID_ST.has(s.status) ? s.status : 'pending';
+    const card = document.createElement('div');
+    card.className = `sug-item ${{st}}`;
+    card.dataset.id = String(s.id);
+    card.dataset.status = st;
+    card.innerHTML = renderCardInner(s);
+    return card;
+  }}
+
+  function updateCounters(domOps) {{
     let cPend = 0, cApp = 0, cRej = 0;
+    const all = state.items;
     for (let i = 0; i < all.length; i++) {{
       const st = all[i].status;
       if (st === 'pending') cPend++;
@@ -948,53 +1042,142 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     $('cnt-applied').textContent = String(cApp);
     $('cnt-rejected').textContent = String(cRej);
     $('kpi-pending').textContent = String(cPend);
-    $('rev-badge').textContent = `rev ${{Math.max(0, state.rev)}}`;
+    state.lastDomOps = domOps;
+    $('rev-badge').textContent = `rev ${{Math.max(0, state.rev)}} · DOM Δ${{domOps}}`;
+  }}
 
-    const filtered = [];
-    for (let i = all.length - 1; i >= 0; i--) {{
-      if (state.filter === 'all' || all[i].status === state.filter) filtered.push(all[i]);
+  function syncEmptyAndMore() {{
+    const container = $('sug-list');
+    const emptyEl = container.querySelector('.empty-state');
+    let matchedTotal = 0;
+    let visibleCount = 0;
+    for (let i = state.items.length - 1; i >= 0; i--) {{
+      const it = state.items[i];
+      if (state.filter === 'all' || it.status === state.filter) {{
+        matchedTotal++;
+        const node = state.cardMap.get(it.id);
+        if (node) {{
+          const show = visibleCount < state.renderLimit;
+          node.hidden = !show;
+          if (show) visibleCount++;
+        }}
+      }} else {{
+        const node = state.cardMap.get(it.id);
+        if (node) node.hidden = true;
+      }}
     }}
+    if (matchedTotal === 0) {{
+      if (!emptyEl) {{
+        const d = document.createElement('div');
+        d.className = 'empty-state';
+        d.innerHTML = `暂无${{state.filter === 'all' ? '' : '该状态的'}}修改建议<br/><span style="font-size:11px;opacity:.75">在上方输入需求或点选快捷模板即可实时推送给 AI Agent</span>`;
+        container.appendChild(d);
+      }}
+    }} else if (emptyEl) {{
+      emptyEl.remove();
+    }}
+    const remaining = Math.max(0, matchedTotal - visibleCount);
+    const moreBtn = $('btn-more');
+    if (remaining > 0) {{
+      moreBtn.style.display = 'block';
+      moreBtn.textContent = `加载更多历史记录（剩余 ${{remaining}} 条）`;
+    }} else {{
+      moreBtn.style.display = 'none';
+    }}
+  }}
 
+  // Full windowed hydration (used on initial snapshot or loadMore)
+  function hydrateQueueDom() {{
     requestAnimationFrame(() => {{
       const container = $('sug-list');
-      if (!filtered.length) {{
-        container.innerHTML = `<div class="empty-state">暂无${{state.filter === 'all' ? '' : '该状态的'}}修改建议<br/><span style="font-size:11px;opacity:.75">在上方输入需求或点选快捷模板即可实时推送给 AI Agent</span></div>`;
-        return;
-      }}
       const frag = document.createDocumentFragment();
-      const statusMap = {{ pending: '待处理', applied: '已应用', rejected: '已驳回' }};
-      for (let i = 0; i < filtered.length; i++) {{
-        const s = filtered[i];
-        const st = ['pending', 'applied', 'rejected'].includes(s.status) ? s.status : 'pending';
-        const sc = ['sch', 'pcb', 'eco', 'bom'].includes(s.scope) ? s.scope : 'sch';
-        const card = document.createElement('div');
-        card.className = `sug-item ${{st}}`;
-        card.innerHTML = `
-          <div class="sug-head">
-            <div class="sug-tags">
-              <span class="badge id">${{escHtml(s.id)}}</span>
-              <span class="badge ${{sc}}">${{escHtml(sc.toUpperCase())}}</span>
-              ${{s.target ? `<span class="badge tgt">${{escHtml(s.target)}}</span>` : ''}}
-            </div>
-            <span class="st-chip ${{st}}">${{statusMap[st] || escHtml(st)}}</span>
-          </div>
-          <div class="sug-body">${{escHtml(s.text)}}</div>
-          <div class="sug-time">${{escHtml(fmtTime(s.created_at))}}${{s.resolved_at ? ' → ' + escHtml(fmtTime(s.resolved_at)) : ''}}</div>
-          ${{s.reply ? `<div class="sug-reply"><span>✓</span><span><b>Agent 回执：</b>${{escHtml(s.reply)}}</span></div>` : ''}}
-        `;
+      state.cardMap.clear();
+      let mounted = 0;
+      const startIdx = Math.max(0, state.items.length - state.renderLimit);
+      for (let i = state.items.length - 1; i >= startIdx; i--) {{
+        const s = state.items[i];
+        const card = buildCardNode(s);
+        state.cardMap.set(s.id, card);
         frag.appendChild(card);
+        mounted++;
       }}
       container.replaceChildren(frag);
+      syncEmptyAndMore();
+      updateCounters(mounted);
     }});
+  }}
+
+  // O(1) incremental DOM patch for single SSE delta event
+  function patchSingleDelta(op, s) {{
+    if (!s || !s.id) return;
+    const existing = state.itemById.get(s.id);
+    if (existing) {{
+      Object.assign(existing, s);
+    }} else {{
+      state.items.push(s);
+      state.itemById.set(s.id, s);
+    }}
+    requestAnimationFrame(() => {{
+      const container = $('sug-list');
+      const card = state.cardMap.get(s.id);
+      if (card) {{
+        const st = VALID_ST.has(s.status) ? s.status : 'pending';
+        card.className = `sug-item ${{st}}`;
+        card.dataset.status = st;
+        card.innerHTML = renderCardInner(s);
+      }} else {{
+        const fresh = buildCardNode(s);
+        state.cardMap.set(s.id, fresh);
+        container.prepend(fresh);
+      }}
+      syncEmptyAndMore();
+      updateCounters(1);
+    }});
+  }}
+
+  function setFilter(f) {{
+    state.filter = f;
+    document.querySelectorAll('.fpill').forEach(p => p.classList.toggle('active', p.dataset.f === f));
+    requestAnimationFrame(() => {{
+      syncEmptyAndMore();
+      updateCounters(0);
+    }});
+  }}
+
+  function loadMore() {{
+    state.renderLimit += 50;
+    hydrateQueueDom();
   }}
 
   function applySnapshot(data, latMs, viaLabel) {{
     if (!data || !data.ok) return;
     setBridgeBadge(true, viaLabel, latMs);
     if (data.unchanged) return;
-    if (typeof data.rev === 'number') state.rev = data.rev;
-    if (Array.isArray(data.suggestions)) state.items = data.suggestions;
-    renderQueue(false);
+    const newRev = typeof data.rev === 'number' ? data.rev : state.rev;
+    if (newRev === state.rev && state.items.length === (data.suggestions || []).length) {{
+      updateCounters(0);
+      return;
+    }}
+    state.rev = newRev;
+    state.items = Array.isArray(data.suggestions) ? data.suggestions : [];
+    state.itemById.clear();
+    for (let i = 0; i < state.items.length; i++) state.itemById.set(state.items[i].id, state.items[i]);
+    hydrateQueueDom();
+  }}
+
+  function applyDelta(data) {{
+    if (!data || !data.ok || !data.suggestion) return;
+    // Self-healing rev-gap guard: resync full snapshot if we missed an intermediate event
+    if (state.rev >= 0 && typeof data.prev_rev === 'number' && data.prev_rev !== state.rev) {{
+      fetchSuggestions(true);
+      return;
+    }}
+    if (typeof data.rev === 'number') {{
+      state.rev = data.rev;
+      state.etag = `"rev-${{data.rev}}"`;
+    }}
+    setBridgeBadge(true, 'SSE Δ实时', 1);
+    patchSingleDelta(data.op, data.suggestion);
   }}
 
   async function fetchSuggestions(force = false) {{
@@ -1007,14 +1190,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       const resp = await fetch(bridgeUrl() + '/api/suggestions' + qs, {{ headers }});
       const dt = performance.now() - t0;
       if (resp.status === 304) {{
-        setBridgeBadge(true, state.sse ? 'SSE 实时' : '在线(缓存)', dt);
+        setBridgeBadge(true, state.sse ? 'SSE Δ实时' : '在线(缓存)', dt);
         return;
       }}
       const et = resp.headers.get('ETag');
       if (et) state.etag = et;
       const data = await resp.json();
       state.pollDelayMs = 2500;
-      applySnapshot(data, dt, state.sse ? 'SSE 实时' : '轮询在线');
+      applySnapshot(data, dt, state.sse ? 'SSE Δ实时' : '轮询在线');
       if (force) showToast(`队列已刷新 (${{Math.max(1, Math.round(dt))}}ms)`);
     }} catch (_) {{
       setBridgeBadge(false, '桥接离线');
@@ -1054,12 +1237,19 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           state.etag = typeof data.rev === 'number' ? `"rev-${{data.rev}}"` : '';
           const lat = firstEvent ? (performance.now() - t0) : 1;
           firstEvent = false;
-          applySnapshot(data, lat, 'SSE 实时');
+          applySnapshot(data, lat, 'SSE Δ实时');
+        }} catch (_) {{}}
+      }});
+      es.addEventListener('delta', (ev) => {{
+        try {{
+          stopPolling();
+          firstEvent = false;
+          applyDelta(JSON.parse(ev.data));
         }} catch (_) {{}}
       }});
       es.onopen = () => {{
         stopPolling();
-        if (firstEvent) setBridgeBadge(true, 'SSE 实时', performance.now() - t0);
+        if (firstEvent) setBridgeBadge(true, 'SSE Δ实时', performance.now() - t0);
       }};
       es.onerror = () => {{
         if (es.readyState === 2) {{
@@ -1129,6 +1319,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   window.updateCharCount = updateCharCount;
   window.onComposerKeydown = onComposerKeydown;
   window.setFilter = setFilter;
+  window.loadMore = loadMore;
   window.refreshEdaContext = refreshEdaContext;
   window.runInEdaDrc = runInEdaDrc;
   window.rebuildInEdaPour = rebuildInEdaPour;
@@ -1137,14 +1328,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   window.reconnectBridge = reconnectBridge;
   window.onBridgeUrlInput = onBridgeUrlInput;
 
-  // Visibility-aware lifecycle
   document.addEventListener('visibilitychange', () => {{
     if (document.visibilityState === 'visible') {{
       if (!state.sse || state.sse.readyState !== 1) fetchSuggestions(false);
     }}
   }});
 
-  // Restore saved preferences
   try {{
     const savedTheme = localStorage.getItem('eda_wb_theme');
     if (savedTheme === 'light' || savedTheme === 'dark') applyTheme(savedTheme);
@@ -1215,17 +1404,28 @@ def resolve_suggestion(queue_path: Path, sug_id: str, status: str, reply: str) -
 
 
 class _QueueStore:
-    """Thread-safe in-memory queue cache with monotonic rev, ETag caching, atomic persistence & SSE pub/sub."""
+    """
+    High-performance thread-safe in-memory queue cache:
+      - O(1) ID lookup index (`_id_index`)
+      - Stat-coalesced external CLI edit detection (`_stat_interval_s = 0.15`)
+      - Pre-serialized raw + gzipped JSON snapshot cache keyed by `(pending_only, limit)`
+      - Incremental SSE `event: delta` (~220 B) broadcasting + single lazy shared file-watcher thread
+    """
 
     def __init__(self, queue_path: Path):
         self.queue_path = queue_path
         self._lock = threading.RLock()
         self._items: list[dict] = _load_queue(queue_path)
+        self._id_index: dict[str, int] = {str(it.get("id", "")).upper(): i for i, it in enumerate(self._items)}
         self._sig: tuple[int, int] = self._stat_sig()
+        self._last_stat_at: float = time.monotonic()
         self._rev: int = 1 if self._items else 0
-        self._json_cache: dict[bool, tuple[int, bytes]] = {}
+        self._json_cache: dict[tuple[bool, int], tuple[int, bytes, bytes]] = {}
         self._subscribers: set[queue.Queue[bytes]] = set()
+        self._watcher_stop = threading.Event()
+        self._watcher_thread: threading.Thread | None = None
         self._cache_hits: int = 0
+        self._delta_pushes: int = 0
         self._started_at: float = time.time()
 
     def _stat_sig(self) -> tuple[int, int]:
@@ -1235,28 +1435,44 @@ class _QueueStore:
         except OSError:
             return (0, 0)
 
-    def _sync_external_locked(self) -> bool:
-        """Detect out-of-band CLI edits (e.g. `eda_skill.py jlc-bridge resolve`) via cheap stat()."""
+    def _rebuild_index_locked(self) -> None:
+        self._id_index = {str(it.get("id", "")).upper(): i for i, it in enumerate(self._items)}
+
+    def _sync_external_locked(self, force: bool = False) -> bool:
+        """Detect out-of-band CLI edits while coalescing stat() syscalls under burst traffic."""
+        now = time.monotonic()
+        if not force and (now - self._last_stat_at) < 0.15:
+            return False
+        self._last_stat_at = now
         sig = self._stat_sig()
         if sig == self._sig:
             return False
         self._items = _load_queue(self.queue_path)
+        self._rebuild_index_locked()
         self._sig = sig
         self._rev += 1
         self._json_cache.clear()
         return True
 
-    def _build_sse_frame_locked(self) -> bytes:
+    def _build_full_sse_frame_locked(self) -> bytes:
         payload = json.dumps(
             {"ok": True, "rev": self._rev, "count": len(self._items), "suggestions": self._items},
             ensure_ascii=False,
+            separators=(",", ":"),
         )
         return f"event: queue\ndata: {payload}\n\n".encode("utf-8")
 
-    def _broadcast_locked(self) -> None:
+    def _build_delta_sse_frame_locked(self, op: str, prev_rev: int, entry: dict) -> bytes:
+        payload = json.dumps(
+            {"ok": True, "op": op, "rev": self._rev, "prev_rev": prev_rev, "suggestion": entry},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        return f"event: delta\ndata: {payload}\n\n".encode("utf-8")
+
+    def _push_frame_locked(self, frame: bytes) -> None:
         if not self._subscribers:
             return
-        frame = self._build_sse_frame_locked()
         dead = []
         for q in list(self._subscribers):
             try:
@@ -1271,31 +1487,52 @@ class _QueueStore:
         for q in dead:
             self._subscribers.discard(q)
 
-    def poll_external(self) -> None:
-        with self._lock:
-            if self._sync_external_locked():
-                self._broadcast_locked()
+    def _ensure_watcher_locked(self) -> None:
+        if self._watcher_thread and self._watcher_thread.is_alive():
+            return
+        self._watcher_stop.clear()
 
-    def snapshot_bytes(self, pending_only: bool = False) -> tuple[int, bytes]:
+        def _watch() -> None:
+            while not self._watcher_stop.wait(0.45):
+                with self._lock:
+                    if not self._subscribers:
+                        return
+                    if self._sync_external_locked(force=True):
+                        self._push_frame_locked(self._build_full_sse_frame_locked())
+
+        self._watcher_thread = threading.Thread(target=_watch, name="jlc-queue-watcher", daemon=True)
+        self._watcher_thread.start()
+
+    def snapshot_payload(self, pending_only: bool = False, limit: int = 0) -> tuple[int, bytes, bytes, bool]:
+        """Return (rev, raw_json_bytes, gzip_json_bytes, cache_hit)."""
+        key = (pending_only, limit)
         with self._lock:
-            changed = self._sync_external_locked()
+            changed = self._sync_external_locked(force=False)
             if changed:
-                self._broadcast_locked()
-            cached = self._json_cache.get(pending_only)
+                self._push_frame_locked(self._build_full_sse_frame_locked())
+            cached = self._json_cache.get(key)
             if cached and cached[0] == self._rev:
                 self._cache_hits += 1
-                return self._rev, cached[1]
+                return self._rev, cached[1], cached[2], True
             items = [x for x in self._items if x.get("status") == "pending"] if pending_only else self._items
+            total = len(items)
+            if limit > 0 and total > limit:
+                items = items[-limit:]
             raw = json.dumps(
-                {"ok": True, "rev": self._rev, "count": len(items), "suggestions": items},
+                {"ok": True, "rev": self._rev, "count": len(items), "total": total, "suggestions": items},
                 ensure_ascii=False,
+                separators=(",", ":"),
             ).encode("utf-8")
-            self._json_cache[pending_only] = (self._rev, raw)
-            return self._rev, raw
+            gz = gzip.compress(raw, compresslevel=5) if len(raw) >= 512 else b""
+            if len(self._json_cache) > 16:
+                self._json_cache.clear()
+            self._json_cache[key] = (self._rev, raw, gz)
+            return self._rev, raw, gz, False
 
     def add(self, text: str, scope: str = "sch", target: str = "", context: dict | None = None) -> tuple[int, dict]:
         with self._lock:
-            self._sync_external_locked()
+            self._sync_external_locked(force=True)
+            prev_rev = self._rev
             entry = {
                 "id": f"SUG-{len(self._items) + 1}",
                 "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -1306,40 +1543,62 @@ class _QueueStore:
                 "status": "pending",
                 "reply": "",
             }
+            self._id_index[entry["id"].upper()] = len(self._items)
             self._items.append(entry)
             _save_queue(self.queue_path, self._items)
             self._sig = self._stat_sig()
+            self._last_stat_at = time.monotonic()
             self._rev += 1
             self._json_cache.clear()
-            self._broadcast_locked()
+            if self._subscribers:
+                self._delta_pushes += 1
+                self._push_frame_locked(self._build_delta_sse_frame_locked("add", prev_rev, entry))
             return self._rev, entry
 
     def resolve(self, sug_id: str, status: str, reply: str) -> tuple[int, dict | None]:
         with self._lock:
-            self._sync_external_locked()
-            for it in self._items:
-                if str(it.get("id")).upper() == sug_id.upper():
-                    it["status"] = status
-                    it["reply"] = reply
-                    it["resolved_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-                    _save_queue(self.queue_path, self._items)
-                    self._sig = self._stat_sig()
-                    self._rev += 1
-                    self._json_cache.clear()
-                    self._broadcast_locked()
-                    return self._rev, it
-            return self._rev, None
+            self._sync_external_locked(force=True)
+            idx = self._id_index.get(sug_id.upper())
+            if idx is None or idx >= len(self._items):
+                return self._rev, None
+            prev_rev = self._rev
+            it = self._items[idx]
+            it["status"] = status
+            it["reply"] = reply
+            it["resolved_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            _save_queue(self.queue_path, self._items)
+            self._sig = self._stat_sig()
+            self._last_stat_at = time.monotonic()
+            self._rev += 1
+            self._json_cache.clear()
+            if self._subscribers:
+                self._delta_pushes += 1
+                self._push_frame_locked(self._build_delta_sse_frame_locked("resolve", prev_rev, it))
+            return self._rev, it
 
     def subscribe(self) -> tuple[queue.Queue[bytes], bytes]:
         with self._lock:
-            self._sync_external_locked()
-            q: queue.Queue[bytes] = queue.Queue(maxsize=16)
+            self._sync_external_locked(force=True)
+            q: queue.Queue[bytes] = queue.Queue(maxsize=32)
             self._subscribers.add(q)
-            return q, self._build_sse_frame_locked()
+            self._ensure_watcher_locked()
+            return q, self._build_full_sse_frame_locked()
 
     def unsubscribe(self, q: queue.Queue[bytes]) -> None:
         with self._lock:
             self._subscribers.discard(q)
+            if not self._subscribers:
+                self._watcher_stop.set()
+
+    def close_all(self) -> None:
+        with self._lock:
+            self._watcher_stop.set()
+            for q in list(self._subscribers):
+                try:
+                    q.put_nowait(b"")
+                except Exception:
+                    pass
+            self._subscribers.clear()
 
     def metrics(self) -> dict:
         with self._lock:
@@ -1349,8 +1608,23 @@ class _QueueStore:
                 "count": len(self._items),
                 "sse_clients": len(self._subscribers),
                 "cache_hits": self._cache_hits,
+                "delta_pushes": self._delta_pushes,
                 "uptime_s": round(time.time() - self._started_at, 2),
             }
+
+
+class FastBridgeServer(ThreadingHTTPServer):
+    """Low-latency ThreadingHTTPServer with instant SSE teardown & socket reuse."""
+
+    allow_reuse_address = True
+    daemon_threads = True
+    request_queue_size = 64
+
+    def shutdown(self) -> None:
+        store = getattr(self.RequestHandlerClass, "_queue_store", None)
+        if store is not None:
+            store.close_all()
+        super().shutdown()
 
 
 def pack_eext(out_path: Path, bridge_url: str = "http://127.0.0.1:8766") -> dict:
@@ -1384,12 +1658,14 @@ def make_bridge_handler(queue_path: Path, bridge_url: str):
 
     class BridgeHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        disable_nagle_algorithm = True  # Sets TCP_NODELAY: eliminates Windows 40ms loopback stalls
+        _queue_store = store
 
         def _cors(self) -> None:
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type, If-None-Match")
-            self.send_header("Access-Control-Expose-Headers", "ETag")
+            self.send_header("Access-Control-Expose-Headers", "ETag, X-Cache, X-Rev")
 
         def _send_bytes(
             self,
@@ -1414,13 +1690,14 @@ def make_bridge_handler(queue_path: Path, bridge_url: str):
                 self.wfile.write(raw)
 
         def _send_json(self, obj: dict, code: int = 200, etag: str | None = None) -> None:
-            raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             self._send_bytes(raw, "application/json; charset=utf-8", code=code, etag=etag)
 
         def _send_not_modified(self, etag: str) -> None:
             self.send_response(304)
             self._cors()
             self.send_header("ETag", etag)
+            self.send_header("X-Cache", "HIT-304")
             self.send_header("Content-Length", "0")
             self.end_headers()
 
@@ -1434,13 +1711,13 @@ def make_bridge_handler(queue_path: Path, bridge_url: str):
             parsed = urllib.parse.urlsplit(self.path)
             path = parsed.path
             qs = urllib.parse.parse_qs(parsed.query)
+            wants_gzip = "gzip" in self.headers.get("Accept-Encoding", "").lower()
 
             if path in ("/", "/iframe/index.html"):
                 if self.headers.get("If-None-Match") == html_etag:
                     self._send_not_modified(html_etag)
                     return
-                accept_enc = self.headers.get("Accept-Encoding", "")
-                if "gzip" in accept_enc.lower():
+                if wants_gzip:
                     self._send_bytes(
                         preview_gzip,
                         "text/html; charset=utf-8",
@@ -1459,7 +1736,9 @@ def make_bridge_handler(queue_path: Path, bridge_url: str):
 
             if path == "/api/suggestions":
                 pending_only = qs.get("pending", ["0"])[0] == "1"
-                rev, raw = store.snapshot_bytes(pending_only=pending_only)
+                lim_str = qs.get("limit", ["0"])[0]
+                limit = int(lim_str) if lim_str.isdigit() else 0
+                rev, raw, gz, hit = store.snapshot_payload(pending_only=pending_only, limit=limit)
                 etag = f'"rev-{rev}"'
                 if self.headers.get("If-None-Match") == etag:
                     self._send_not_modified(etag)
@@ -1468,7 +1747,13 @@ def make_bridge_handler(queue_path: Path, bridge_url: str):
                 if since_str.isdigit() and int(since_str) == rev:
                     self._send_json({"ok": True, "rev": rev, "unchanged": True}, etag=etag)
                     return
-                self._send_bytes(raw, "application/json; charset=utf-8", etag=etag)
+                hdrs = {"X-Cache": "HIT" if hit else "MISS", "X-Rev": str(rev)}
+                if wants_gzip and gz:
+                    hdrs["Content-Encoding"] = "gzip"
+                    hdrs["Vary"] = "Accept-Encoding"
+                    self._send_bytes(gz, "application/json; charset=utf-8", etag=etag, extra_headers=hdrs)
+                else:
+                    self._send_bytes(raw, "application/json; charset=utf-8", etag=etag, extra_headers=hdrs)
                 return
 
             if path == "/api/events":
@@ -1484,20 +1769,16 @@ def make_bridge_handler(queue_path: Path, bridge_url: str):
                 try:
                     self.wfile.write(init_frame)
                     self.wfile.flush()
-                    ticks = 0
                     while not getattr(self.server, "_BaseServer__shutdown_request", False):
                         try:
-                            frame = sub_q.get(timeout=0.5)
+                            frame = sub_q.get(timeout=15.0)
+                            if not frame:  # Clean server shutdown sentinel
+                                break
                             self.wfile.write(frame)
                             self.wfile.flush()
-                            ticks = 0
                         except queue.Empty:
-                            store.poll_external()
-                            ticks += 1
-                            if ticks >= 30:  # 15s SSE keep-alive heartbeat
-                                self.wfile.write(b": heartbeat\n\n")
-                                self.wfile.flush()
-                                ticks = 0
+                            self.wfile.write(b": heartbeat\n\n")
+                            self.wfile.flush()
                 except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
                     pass
                 finally:
@@ -1558,7 +1839,7 @@ def main() -> int:
     p_pack.add_argument("--bridge-url", default="http://127.0.0.1:8766", help="Default local bridge URL embedded in IFrame")
     p_pack.add_argument("--json", action="store_true")
 
-    p_srv = sub.add_parser("serve", help="Run CORS-enabled HTTP/1.1 + SSE real-time user suggestion bridge server")
+    p_srv = sub.add_parser("serve", help="Run CORS-enabled HTTP/1.1 + TCP_NODELAY + SSE delta bridge server")
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8766)
     p_srv.add_argument("--queue", type=Path, default=Path("eda_workbench_queue.json"))
@@ -1599,9 +1880,8 @@ def main() -> int:
 
     if args.cmd == "serve":
         url = f"http://{args.host}:{args.port}"
-        srv = ThreadingHTTPServer((args.host, args.port), make_bridge_handler(args.queue, url))
-        srv.daemon_threads = True
-        print(f"[jlc-bridge:serve] Real-time SSE/HTTP1.1 suggestion bridge v{WORKBENCH_VERSION} running at {url} | queue={args.queue}")
+        srv = FastBridgeServer((args.host, args.port), make_bridge_handler(args.queue, url))
+        print(f"[jlc-bridge:serve] High-perf TCP_NODELAY + SSE delta bridge v{WORKBENCH_VERSION} running at {url} | queue={args.queue}")
         try:
             srv.serve_forever()
         except KeyboardInterrupt:

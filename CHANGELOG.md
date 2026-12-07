@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.7.0] - 2026-12-07
+### Upgraded (Widescreen Landscape Split Cockpit Layout & Keyboard Shortcuts)
+- **Landscape Widescreen Cockpit (`scripts/jlc_workbench_bridge.py`)**: Converted the embedded JLCEDA Pro workbench into a zero-page-scroll landscape layout (`openIFrame` default upgraded from `480×780` to `1120×660`): compact top studio bar with centered live project badge, single-row horizontal KPI + progress + In-EDA action telemetry strip, and a side-by-side 2-column split workspace (Left: discipline-colored Suggestion Composer + pinned terminal drawer; Right: full-height scrollable Live Suggestion Queue with `/` quick-search & `Esc` clear) with responsive vertical fallback below `860px` (**167 Python tools / 166 CLI subcommands / 45 JS scripts / 651 PASS**).
+
 ## [v10.6.0] - 2026-12-07
 ### Refined (Razor-Sharp Windows ClearType Typography, High-Contrast AAA Legibility & Font-Size Toggle)
 - **Crystal-Clear Typography (`scripts/jlc_workbench_bridge.py`)**: Replaced soft `-webkit-font-smoothing: antialiased` with Windows DirectWrite ClearType-optimized rendering (`-webkit-font-smoothing: auto; text-rendering: optimizeLegibility`) and a `'Microsoft YaHei UI'` CJK-first font stack, lifted all micro-text floors from `10px–11px` up to crisp `12px–14px` (base `14px`, titles `15–16px`, KPI `22px`), elevated WCAG contrast (`#ffffff` / `#e2e8f0` / `#a8bbd3` / crisp `#8ca3bf` placeholders), added a top luminous accent rail, and introduced a persistent **Standard / Large (`A 标准` / `A+ 大字`)** one-click font-size toggle (**167 Python tools / 166 CLI subcommands / 45 JS scripts / 651 PASS**).

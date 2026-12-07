@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.6.0"
+WORKBENCH_VERSION = "10.7.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -242,8 +242,8 @@ EXTENSION_JSON = {
 DIST_INDEX_JS = f"""// Native JLCEDA Pro Extension Entrypoint (verified for v2.2 - v4.1.x)
 async function openWorkbench() {{
   if (typeof eda !== 'undefined' && eda.sys_IFrame && typeof eda.sys_IFrame.openIFrame === 'function') {{
-    await eda.sys_IFrame.openIFrame('/iframe/index.html', 480, 780, 'eda-agent-workbench', {{
-      title: 'AI 硬件工作台 (eda-concept-to-fab v{WORKBENCH_VERSION})',
+    await eda.sys_IFrame.openIFrame('/iframe/index.html', 1120, 660, 'eda-agent-workbench', {{
+      title: 'AI 硬件工作台 · 横版驾驶舱 (eda-concept-to-fab v{WORKBENCH_VERSION})',
       minimizeButton: true,
       maximizeButton: true,
       grayscaleMask: false,
@@ -253,7 +253,7 @@ async function openWorkbench() {{
 function aboutWorkbench() {{
   if (typeof eda !== 'undefined' && eda.sys_Dialog && typeof eda.sys_Dialog.showInformationMessage === 'function') {{
     eda.sys_Dialog.showInformationMessage(
-      'eda-concept-to-fab AI 硬件工作台 v{WORKBENCH_VERSION}\\nTCP_NODELAY + SSE 增量推送 + O(1) DOM 局部更新 + 视口虚拟化\\n本地桥接命令: python scripts/eda_skill.py jlc-bridge serve --port 8766',
+      'eda-concept-to-fab AI 硬件工作台 v{WORKBENCH_VERSION}（横版宽屏驾驶舱）\\n高清字效 + 三套精工主题 + TCP_NODELAY + SSE 增量推送 + O(1) DOM 局部更新\\n本地桥接命令: python scripts/eda_skill.py jlc-bridge serve --port 8766',
       'AI 硬件工作台'
     );
   }}
@@ -391,6 +391,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   html, body {{ height: 100%; }}
   body {{
     margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
     background-color: var(--bg);
     background-image:
       radial-gradient(660px 260px at 14% 0%, var(--aurora-1), transparent 72%),
@@ -401,24 +404,25 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px, 20px 20px;
     background-attachment: fixed;
     color: var(--text);
-    /* Windows DirectWrite ClearType-optimized CJK font stack (never antialiased-blur) */
+    /* Windows DirectWrite ClearType-optimized CJK font stack */
     font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Segoe UI', system-ui, sans-serif;
     font-size: var(--fs-base);
-    line-height: 1.55;
+    line-height: 1.5;
     -webkit-font-smoothing: auto;
     text-rendering: optimizeLegibility;
   }}
 
-  /* Precision Top Studio Bar with Crisp Luminous Accent Rail */
+  /* Precision Top Studio Bar (Landscape Full-Width) */
   .topbar {{
     position: sticky;
     top: 0;
     z-index: 20;
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 11px 16px;
+    gap: 12px;
+    padding: 9px 18px;
     background: var(--surface-top);
     border-top: 2px solid var(--accent);
     border-bottom: 1px solid var(--border);
@@ -427,24 +431,39 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .brand {{ display: flex; align-items: center; gap: 11px; min-width: 0; }}
   .brand-icon {{
-    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+    width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
     background: linear-gradient(145deg, #065f46 0%, #0f172a 100%);
     border: 1.5px solid var(--border-strong);
     display: grid; place-items: center;
     box-shadow: 0 3px 12px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.2);
   }}
-  .brand-title {{ font-size: 16px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 7px; line-height: 1.25; }}
+  .brand-title {{ font-size: 15.5px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 7px; line-height: 1.2; }}
   .ver-tag {{
-    font-size: 11.5px; font-weight: 700; padding: 1.5px 7px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; padding: 1.5px 7px; border-radius: 999px;
     background: var(--accent-glow); color: var(--accent); border: 1px solid var(--border-strong);
     font-family: 'Cascadia Mono', Consolas, monospace;
   }}
-  .brand-sub {{ font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+  .brand-sub {{ font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+
+  .top-center {{
+    display: flex; align-items: center; gap: 8px; min-width: 0;
+    padding: 5px 12px; border-radius: 999px;
+    background: var(--surface-2); border: 1px solid var(--border);
+  }}
+  .proj-dot {{
+    width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg);
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); flex-shrink: 0;
+  }}
+  .proj-name {{ font-weight: 700; font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }}
+  .proj-mode {{
+    font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-glow);
+    border: 1px solid var(--border-strong); padding: 1px 8px; border-radius: 999px; flex-shrink: 0;
+  }}
 
   .top-actions {{ display: flex; align-items: center; gap: 7px; flex-shrink: 0; }}
   .status-pill {{
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
     background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
     transition: border-color .2s, color .2s;
   }}
@@ -476,26 +495,99 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .ctrl-pill:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
   .swatch {{ width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }}
 
-  /* Main Studio Layout */
-  .wrap {{ padding: 15px 16px 28px; display: flex; flex-direction: column; gap: 14px; max-width: 780px; margin: 0 auto; }}
+  /* Landscape Widescreen Studio Container */
+  .wrap {{
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 12px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }}
 
   /* Collapsible Settings Drawer */
   .settings-drawer {{
-    display: none; background: var(--surface); border: 1.5px solid var(--border-strong);
-    border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow);
+    display: none; flex-shrink: 0; background: var(--surface); border: 1.5px solid var(--border-strong);
+    border-radius: 12px; padding: 10px 14px; box-shadow: var(--shadow);
   }}
   .settings-drawer.open {{ display: block; animation: fadeIn .16s ease; }}
-  .settings-row {{ display: flex; gap: 8px; align-items: center; margin-top: 7px; }}
+  .settings-row {{ display: flex; gap: 8px; align-items: center; margin-top: 6px; }}
   .settings-label {{ font-size: 12.5px; color: var(--text-2); font-weight: 600; }}
+
+  /* Horizontal Telemetry Strip (Single-Row KPI + Progress + In-EDA Actions) */
+  .telemetry-bar {{
+    flex-shrink: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 10px 14px;
+    box-shadow: var(--shadow), inset 0 1px 0 var(--border-hi);
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(170px, 0.55fr) auto;
+    align-items: center;
+    gap: 14px;
+    contain: layout style;
+  }}
+  .kpi-grid {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }}
+  .kpi {{
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 7px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    position: relative; overflow: hidden;
+    box-shadow: inset 0 1px 0 var(--border-hi);
+    contain: layout style paint;
+    transition: border-color .16s, transform .14s;
+  }}
+  .kpi:hover {{ border-color: var(--kpi-c, var(--accent)); transform: translateY(-1px); }}
+  .kpi::before {{
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--kpi-c, var(--accent));
+  }}
+  .kpi-meta {{ display: flex; flex-direction: column; gap: 1px; min-width: 0; }}
+  .kpi-lbl {{ font-size: 12px; color: var(--text-2); font-weight: 600; white-space: nowrap; }}
+  .kpi-val {{
+    font-size: 20px; font-weight: 700; font-family: 'Cascadia Mono', Consolas, monospace;
+    font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--text);
+  }}
+  .kpi-ico {{ color: var(--kpi-c, var(--accent)); flex-shrink: 0; opacity: .92; }}
+
+  .progress-wrap {{ display: flex; flex-direction: column; gap: 6px; padding: 0 4px; }}
+  .progress-head {{ display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--text-2); font-weight: 600; white-space: nowrap; }}
+  .progress-track {{
+    height: 7px; border-radius: 999px; background: var(--surface-2);
+    border: 1px solid var(--border); overflow: hidden;
+  }}
+  .progress-fill {{
+    height: 100%; width: 0%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%);
+    transition: width .35s cubic-bezier(.22, 1, .36, 1);
+  }}
+
+  .btn-row {{ display: flex; gap: 7px; align-items: center; flex-wrap: nowrap; }}
+
+  /* Widescreen 2-Column Split Workspace */
+  .split-grid {{
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(420px, 1.02fr) minmax(420px, 1.18fr);
+    gap: 12px;
+    align-items: stretch;
+  }}
 
   /* Beveled Instrument Cards */
   .card {{
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 15px 17px;
+    padding: 14px 16px;
     box-shadow: var(--shadow), inset 0 1px 0 var(--border-hi);
     position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     contain: layout style;
   }}
   .card.composer-card {{
@@ -503,7 +595,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     transition: border-color .22s;
   }}
   .card-head {{
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px;
   }}
   .card-title {{
     display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--text);
@@ -517,67 +610,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     padding: 3px 9px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border);
   }}
 
-  /* Project Hero Banner */
-  .proj-strip {{
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 9px 13px; border-radius: 10px;
-    background: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2) 100%);
-    border: 1px solid var(--border);
-    margin-bottom: 12px;
-  }}
-  .proj-left {{ display: flex; align-items: center; gap: 9px; min-width: 0; }}
-  .proj-dot {{
-    width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg);
-    background: linear-gradient(135deg, var(--accent), var(--accent-2)); flex-shrink: 0;
-  }}
-  .proj-name {{ font-weight: 700; font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
-  .proj-mode {{
-    font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-glow);
-    border: 1px solid var(--border-strong); padding: 2.5px 10px; border-radius: 999px; flex-shrink: 0;
-  }}
-
-  /* 4-Tile Precision KPI Grid */
-  .kpi-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-bottom: 12px; }}
-  .kpi {{
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px;
-    padding: 11px 12px; display: flex; flex-direction: column; gap: 5px;
-    position: relative; overflow: hidden;
-    box-shadow: inset 0 1px 0 var(--border-hi);
-    contain: layout style paint;
-    transition: border-color .16s, transform .14s;
-  }}
-  .kpi:hover {{ border-color: var(--kpi-c, var(--accent)); transform: translateY(-1px); }}
-  .kpi::after {{
-    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2.5px;
-    background: var(--kpi-c, var(--accent));
-  }}
-  .kpi-top {{ display: flex; align-items: center; justify-content: space-between; color: var(--kpi-c, var(--accent)); }}
-  .kpi-val {{
-    font-size: 22px; font-weight: 700; font-family: 'Cascadia Mono', Consolas, monospace;
-    font-variant-numeric: tabular-nums; line-height: 1.15; color: var(--text);
-  }}
-  .kpi-lbl {{ font-size: 12.5px; color: var(--text-2); font-weight: 600; }}
-
-  /* Queue Progress Strip */
-  .progress-wrap {{ margin-bottom: 12px; }}
-  .progress-head {{ display: flex; justify-content: space-between; font-size: 12.5px; color: var(--text-2); font-weight: 600; margin-bottom: 6px; }}
-  .progress-track {{
-    height: 7px; border-radius: 999px; background: var(--surface-2);
-    border: 1px solid var(--border); overflow: hidden;
-  }}
-  .progress-fill {{
-    height: 100%; width: 0%; border-radius: 999px;
-    background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%);
-    transition: width .35s cubic-bezier(.22, 1, .36, 1);
-  }}
-
   /* Tactile Action Buttons */
-  .btn-row {{ display: flex; gap: 8px; flex-wrap: wrap; }}
   .btn {{
-    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-    padding: 9px 14px; border-radius: 9px; font-size: 13.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 12px; border-radius: 9px; font-size: 13px; font-weight: 600;
     border: 1px solid var(--border); background: var(--surface-3); color: var(--text);
-    box-shadow: inset 0 1px 0 var(--border-hi);
+    box-shadow: inset 0 1px 0 var(--border-hi); white-space: nowrap;
     cursor: pointer; transition: border-color .15s, background .15s, transform .12s, box-shadow .15s; user-select: none;
   }}
   .btn:hover {{ border-color: var(--border-strong); background: var(--surface-hover); transform: translateY(-1px); }}
@@ -585,38 +623,38 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .btn:disabled {{ opacity: .55; cursor: not-allowed; transform: none; }}
   .btn.primary {{
     background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
-    color: var(--accent-ink); border: none; font-weight: 700; padding: 9px 18px;
+    color: var(--accent-ink); border: none; font-weight: 700; padding: 8.5px 18px;
     box-shadow: 0 4px 16px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.35);
   }}
   .btn.primary:hover {{ filter: brightness(1.06); box-shadow: 0 6px 20px var(--accent-glow); }}
-  .btn.flex1 {{ flex: 1; }}
 
-  /* Collapsible Terminal Drawer */
-  .console-wrap {{ margin-top: 12px; padding-top: 9px; border-top: 1px dashed var(--border); }}
+  /* Collapsible Terminal Drawer (Pinned to Left Card Footer) */
+  .console-wrap {{ flex-shrink: 0; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }}
   .console-toggle {{
     display: flex; align-items: center; justify-content: space-between; cursor: pointer;
-    font-size: 12.5px; color: var(--muted); font-weight: 600; padding: 2px; user-select: none;
+    font-size: 12px; color: var(--muted); font-weight: 600; padding: 2px; user-select: none;
   }}
   .console-toggle:hover {{ color: var(--text); }}
   pre.console {{
-    margin: 7px 0 0; padding: 10px 12px; border-radius: 9px;
+    margin: 7px 0 0; padding: 9px 11px; border-radius: 9px;
     background: var(--term-bg); color: #86efac; border: 1px solid var(--border);
-    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12.5px; line-height: 1.5;
-    white-space: pre-wrap; word-break: break-word; max-height: 120px; overflow-y: auto;
+    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12px; line-height: 1.5;
+    white-space: pre-wrap; word-break: break-word; max-height: 92px; overflow-y: auto;
     display: none;
   }}
   pre.console.open {{ display: block; animation: fadeIn .15s ease; }}
 
   /* Color-Coded Discipline Scope Selector */
   .seg-group {{
+    flex-shrink: 0;
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
     padding: 4px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
     margin-bottom: 10px;
   }}
   .seg-btn {{
     display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-    padding: 7.5px 6px; border-radius: 7px; border: 1px solid transparent; background: transparent;
-    color: var(--text-2); font-size: 13px; font-weight: 600; cursor: pointer; transition: all .15s;
+    padding: 7px 5px; border-radius: 7px; border: 1px solid transparent; background: transparent;
+    color: var(--text-2); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .15s; white-space: nowrap;
   }}
   .seg-btn:hover {{ color: var(--text); background: var(--surface-hover); }}
   .seg-btn.active[data-scope="sch"] {{ background: rgba(56,189,248,0.18); color: var(--accent); border-color: rgba(56,189,248,0.48); }}
@@ -625,27 +663,31 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .seg-btn.active[data-scope="bom"] {{ background: rgba(74,222,128,0.18); color: var(--ok); border-color: rgba(74,222,128,0.48); }}
 
   /* Quick Prompt Chips */
-  .chips {{ display: flex; gap: 7px; flex-wrap: wrap; margin: 0 0 11px; }}
+  .chips {{ flex-shrink: 0; display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }}
   .chip {{
     display: inline-flex; align-items: center; gap: 6px;
-    font-size: 12.5px; font-weight: 500; padding: 5px 11px; border-radius: 999px; cursor: pointer;
+    font-size: 12px; font-weight: 500; padding: 4.5px 10px; border-radius: 999px; cursor: pointer;
     background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
     transition: border-color .15s, color .15s, background .15s, transform .12s;
   }}
   .chip-dot {{ width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }}
   .chip:hover {{ border-color: var(--accent); color: var(--text); background: var(--accent-glow); transform: translateY(-1px); }}
 
-  /* Unified Studio Composer Box */
-  .field-row {{ display: flex; gap: 7px; margin-bottom: 10px; }}
+  /* Unified Studio Composer Box (Fills Left Pane Flexibly) */
+  .field-row {{ flex-shrink: 0; display: flex; gap: 7px; margin-bottom: 9px; }}
   input {{
     width: 100%; background: var(--surface-2); color: var(--text);
-    border: 1px solid var(--border); border-radius: 9px; padding: 9.5px 12px;
+    border: 1px solid var(--border); border-radius: 9px; padding: 8.5px 12px;
     font-size: 13.5px; font-family: inherit; outline: none; transition: border-color .15s, box-shadow .15s;
   }}
   input:focus {{ border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }}
   input::placeholder, textarea::placeholder {{ color: var(--placeholder); opacity: 1; }}
 
   .editor-shell {{
+    flex: 1;
+    min-height: 140px;
+    display: flex;
+    flex-direction: column;
     background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px;
     overflow: hidden; transition: border-color .15s, box-shadow .15s;
   }}
@@ -653,11 +695,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow);
   }}
   textarea {{
+    flex: 1;
     width: 100%; background: transparent; color: var(--text); border: none; outline: none;
     padding: 11px 13px 8px; font-size: 14px; font-family: inherit;
-    min-height: 84px; resize: vertical; line-height: 1.6; display: block;
+    min-height: 96px; resize: none; line-height: 1.6; display: block;
   }}
   .editor-foot {{
+    flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     padding: 8px 12px; background: var(--surface-3); border-top: 1px solid var(--border);
   }}
@@ -667,33 +711,44 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     padding: 2px 6px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
   }}
 
-  /* Filter & Search Bar */
-  .filter-bar {{ display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }}
-  .filter-pills {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+  /* Right Pane Toolbar: Filter Pills + Search on Compact Landscape Row */
+  .queue-controls {{
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px; flex-wrap: wrap;
+  }}
+  .filter-pills {{ display: flex; gap: 5px; flex-wrap: wrap; }}
   .fpill {{
-    font-size: 12.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; cursor: pointer;
+    font-size: 12px; font-weight: 600; padding: 4.5px 10px; border-radius: 999px; cursor: pointer;
     border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); transition: all .15s;
   }}
   .fpill:hover {{ color: var(--text); border-color: var(--border-strong); }}
   .fpill.active {{ background: var(--accent-glow); color: var(--accent); border-color: var(--border-strong); }}
 
-  .search-wrap {{ position: relative; margin-bottom: 11px; }}
+  .search-row {{ flex-shrink: 0; display: flex; gap: 7px; align-items: center; margin-bottom: 10px; }}
+  .search-wrap {{ position: relative; flex: 1; }}
   .search-wrap svg {{ position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }}
-  .search-input {{ padding: 8px 12px 8px 34px; font-size: 13px; border-radius: 9px; }}
+  .search-input {{ padding: 7.5px 12px 7.5px 34px; font-size: 13px; border-radius: 9px; }}
 
-  /* Suggestion List with CSS Viewport Virtualization */
+  /* Full-Height Dedicated Scrollable Queue List */
   .sug-list {{
-    max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px;
-    padding-right: 2px;
-    scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
+    flex: 1;
+    min-height: 200px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding-right: 3px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
     contain: layout style;
   }}
   .sug-item {{
     background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px;
-    padding: 12px 14px 12px 16px; position: relative; overflow: hidden;
+    padding: 11px 14px 11px 16px; position: relative; overflow: hidden;
     box-shadow: inset 0 1px 0 var(--border-hi);
     content-visibility: auto;
-    contain-intrinsic-size: 0 108px;
+    contain-intrinsic-size: 0 104px;
     contain: layout style paint;
     transition: border-color .15s, background .15s;
   }}
@@ -705,7 +760,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .sug-item.applied::before {{ background: linear-gradient(180deg, var(--ok), rgba(16,185,129,0.4)); }}
   .sug-item.rejected::before {{ background: linear-gradient(180deg, var(--fail), rgba(244,63,94,0.4)); }}
 
-  .sug-head {{ display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }}
+  .sug-head {{ display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }}
   .sug-tags {{ display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }}
   .badge {{
     font-size: 11.5px; font-weight: 700; padding: 2px 7.5px; border-radius: 6px;
@@ -731,9 +786,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .st-chip.rejected {{ background: var(--fail-bg); color: var(--fail); }}
 
   .sug-body {{ color: var(--text); font-size: 14px; word-break: break-word; line-height: 1.55; }}
-  .sug-time {{ font-size: 11.5px; color: var(--muted); margin-top: 6px; font-family: 'Cascadia Mono', Consolas, monospace; }}
+  .sug-time {{ font-size: 11.5px; color: var(--muted); margin-top: 5px; font-family: 'Cascadia Mono', Consolas, monospace; }}
   .sug-reply {{
-    margin-top: 9px; padding: 8px 11px; border-radius: 9px;
+    margin-top: 8px; padding: 8px 11px; border-radius: 9px;
     background: var(--ok-bg); border: 1px solid rgba(74, 222, 128, 0.34);
     color: var(--ok); font-size: 13px; line-height: 1.5; display: flex; gap: 8px; align-items: flex-start;
   }}
@@ -745,14 +800,16 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     background: currentColor; color: var(--surface); display: grid; place-items: center; font-size: 11px; font-weight: 900;
   }}
 
-  .load-more-btn {{ width: 100%; margin-top: 9px; font-size: 12.5px; padding: 8px; display: none; }}
+  .load-more-btn {{ flex-shrink: 0; width: 100%; margin-top: 8px; font-size: 12.5px; padding: 7.5px; display: none; }}
   .empty-state {{
-    text-align: center; padding: 28px 16px; color: var(--text-2); font-size: 13.5px;
+    flex: 1;
+    justify-content: center;
+    text-align: center; padding: 28px 18px; color: var(--text-2); font-size: 13.5px;
     border: 1px dashed var(--border); border-radius: 12px; background: var(--surface-2);
-    display: flex; flex-direction: column; align-items: center; gap: 9px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
   }}
   .empty-ico {{
-    width: 42px; height: 42px; border-radius: 12px; background: var(--accent-glow);
+    width: 44px; height: 44px; border-radius: 12px; background: var(--accent-glow);
     color: var(--accent); display: grid; place-items: center;
   }}
 
@@ -769,7 +826,20 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   @keyframes fadeIn {{ from {{ opacity: 0; transform: translateY(-4px); }} to {{ opacity: 1; transform: translateY(0); }} }}
   @keyframes cardIn {{ from {{ opacity: 0; transform: translateY(-6px) scale(0.99); }} to {{ opacity: 1; transform: translateY(0) scale(1); }} }}
-  @media (max-width: 460px) {{
+
+  /* Responsive Landscape -> Compact Fallback */
+  @media (max-width: 1060px) {{
+    .telemetry-bar {{ grid-template-columns: 1fr; gap: 10px; }}
+    .top-center {{ display: none; }}
+    .btn-row {{ flex-wrap: wrap; }}
+    .btn-row .btn {{ flex: 1; }}
+  }}
+  @media (max-width: 860px) {{
+    body {{ height: auto; }}
+    .split-grid {{ grid-template-columns: 1fr; }}
+    .sug-list {{ max-height: 360px; }}
+  }}
+  @media (max-width: 520px) {{
     .kpi-grid {{ grid-template-columns: repeat(2, 1fr); }}
     .seg-group {{ grid-template-columns: repeat(2, 1fr); }}
     .theme-label {{ display: none; }}
@@ -780,7 +850,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   <header class="topbar">
     <div class="brand">
       <div class="brand-icon" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none">
           <rect x="6" y="6" width="12" height="12" rx="2.5" stroke="#38bdf8" stroke-width="1.9" fill="#0b1324"/>
           <circle cx="9.2" cy="9.2" r="1.25" fill="#38bdf8"/>
           <path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5" stroke="#fde047" stroke-width="1.8" stroke-linecap="round"/>
@@ -788,9 +858,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       </div>
       <div style="min-width:0">
         <div class="brand-title">AI 硬件工作台 <span class="ver-tag">v{WORKBENCH_VERSION}</span></div>
-        <div class="brand-sub">JLCEDA Pro Precision Studio · 高清高对比实时协同</div>
+        <div class="brand-sub">JLCEDA Pro 横版宽屏驾驶舱 · 实时协同</div>
       </div>
     </div>
+
+    <div class="top-center" title="当前连接的嘉立创 EDA 工程状态">
+      <span class="proj-dot"></span>
+      <span class="proj-name" id="proj-name">等待读取工程…</span>
+      <span class="proj-mode" id="eda-mode">检测中</span>
+      <span class="card-meta" id="ctx-timing" style="padding:1px 6px;font-size:11px">就绪</span>
+    </div>
+
     <div class="top-actions">
       <div class="status-pill" id="bridge-status" title="本地桥接通道状态">
         <span class="pulse-dot"></span>
@@ -821,172 +899,162 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       </div>
     </section>
 
-    <section class="card">
-      <div class="card-head">
-        <div class="card-title">
-          <span class="title-ico">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-          </span>
-          <span>嘉立创 EDA 实时驾驶舱</span>
-        </div>
-        <span class="card-meta" id="ctx-timing">就绪</span>
-      </div>
-
-      <div class="proj-strip">
-        <div class="proj-left">
-          <span class="proj-dot"></span>
-          <span class="proj-name" id="proj-name">等待读取工程…</span>
-        </div>
-        <span class="proj-mode" id="eda-mode">检测中</span>
-      </div>
-
+    <!-- Row 1: Compact Widescreen Telemetry & Quick In-EDA Action Strip -->
+    <section class="telemetry-bar" aria-label="嘉立创 EDA 实时状态栏">
       <div class="kpi-grid">
         <div class="kpi" style="--kpi-c:var(--accent)">
-          <div class="kpi-top">
+          <div class="kpi-meta">
             <span class="kpi-lbl">原理图页</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span class="kpi-val" id="kpi-sheets">-</span>
           </div>
-          <span class="kpi-val" id="kpi-sheets">-</span>
+          <svg class="kpi-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
         </div>
         <div class="kpi" style="--kpi-c:var(--purple)">
-          <div class="kpi-top">
+          <div class="kpi-meta">
             <span class="kpi-lbl">PCB 器件</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
+            <span class="kpi-val" id="kpi-comps">-</span>
           </div>
-          <span class="kpi-val" id="kpi-comps">-</span>
+          <svg class="kpi-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
         </div>
         <div class="kpi" style="--kpi-c:var(--ok)">
-          <div class="kpi-top">
+          <div class="kpi-meta">
             <span class="kpi-lbl">真实铺铜</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            <span class="kpi-val" id="kpi-pours">-</span>
           </div>
-          <span class="kpi-val" id="kpi-pours">-</span>
+          <svg class="kpi-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
         </div>
         <div class="kpi" style="--kpi-c:var(--warn)">
-          <div class="kpi-top">
+          <div class="kpi-meta">
             <span class="kpi-lbl">待处理</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span class="kpi-val" id="kpi-pending">0</span>
           </div>
-          <span class="kpi-val" id="kpi-pending">0</span>
+          <svg class="kpi-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         </div>
       </div>
 
       <div class="progress-wrap">
         <div class="progress-head">
-          <span>Agent 修改建议执行进度</span>
+          <span>Agent 执行进度</span>
           <span id="prog-text" style="font-family:'Cascadia Mono',Consolas,monospace">0 / 0 (0%)</span>
         </div>
         <div class="progress-track"><div class="progress-fill" id="prog-fill"></div></div>
       </div>
 
       <div class="btn-row">
-        <button class="btn flex1" id="btn-sync" onclick="refreshEdaContext(true)">
+        <button class="btn" id="btn-sync" onclick="refreshEdaContext(true)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
           同步工程
         </button>
-        <button class="btn flex1" onclick="runInEdaDrc()">
+        <button class="btn" onclick="runInEdaDrc()">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           快速 DRC
         </button>
-        <button class="btn flex1" onclick="rebuildInEdaPour()">
+        <button class="btn" onclick="rebuildInEdaPour()">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
           重建铺铜
         </button>
       </div>
-
-      <div class="console-wrap">
-        <div class="console-toggle" onclick="toggleConsole()">
-          <span id="console-summary">▸ 执行终端日志 (高清引擎就绪)</span>
-          <span>点击展开 / 收起</span>
-        </div>
-        <pre class="console" id="eda-log">[READY] Precision Studio 高清高对比字体 + SSE 增量推送 + O(1) DOM 补丁已就绪。</pre>
-      </div>
     </section>
 
-    <section class="card composer-card" id="composer-card">
-      <div class="card-head">
-        <div class="card-title">
-          <span class="title-ico">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
-          </span>
-          <span>提交实时修改建议</span>
+    <!-- Row 2: Horizontal Side-by-Side Split Workspace (Left Composer | Right Live Queue) -->
+    <div class="split-grid">
+      <!-- Left Pane: Suggestion Composer + Terminal Drawer -->
+      <section class="card composer-card" id="composer-card">
+        <div class="card-head">
+          <div class="card-title">
+            <span class="title-ico">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </span>
+            <span>提交实时修改建议</span>
+          </div>
+          <span class="card-meta" id="char-count">0 字</span>
         </div>
-        <span class="card-meta" id="char-count">0 字</span>
-      </div>
 
-      <div class="seg-group" role="tablist" aria-label="修改范围">
-        <button class="seg-btn active" data-scope="sch" onclick="selectScope('sch')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          原理图 SCH
-        </button>
-        <button class="seg-btn" data-scope="pcb" onclick="selectScope('pcb')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="15" r="1.5"/><path d="M10.5 9h3.5v4.5"/></svg>
-          PCB 布线
-        </button>
-        <button class="seg-btn" data-scope="eco" onclick="selectScope('eco')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          锁约束 ECO
-        </button>
-        <button class="seg-btn" data-scope="bom" onclick="selectScope('bom')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
-          BOM 换料
-        </button>
-      </div>
-
-      <div class="chips" aria-label="常用指令模板">
-        <button class="chip" onclick="applyQuick('sch','','补齐同模块器件之间的真实物理导线并消除悬空网络标签')"><span class="chip-dot" style="background:var(--accent)"></span>补齐同模块真实导线</button>
-        <button class="chip" onclick="applyQuick('pcb','GND','重铺 2L/4L 真实铜皮并确保 RF 天线净空区避让')"><span class="chip-dot" style="background:var(--purple)"></span>重铺铜皮 + RF避让</button>
-        <button class="chip" onclick="applyQuick('bom','U1','检查缺货器件并按封装与引脚兼容性自动替换为立创现货')"><span class="chip-dot" style="background:var(--ok)"></span>缺货引脚兼容换料</button>
-        <button class="chip" onclick="applyQuick('eco','LOCKED','在锁定外框、安装孔与接插件坐标前提下执行增量 ECO 改版')"><span class="chip-dot" style="background:var(--warn)"></span>锁约束 ECO</button>
-      </div>
-
-      <div class="field-row">
-        <input id="sug-target" placeholder="目标位号 / 网络名（可选，如 U1, GND, USB_DP/DM）"/>
-      </div>
-
-      <div class="editor-shell">
-        <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容，例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做等长蛇形绕线…" oninput="updateCharCount()" onkeydown="onComposerKeydown(event)"></textarea>
-        <div class="editor-foot">
-          <span class="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> 快速发送</span>
-          <button class="btn primary" id="btn-submit" onclick="submitSuggestion()">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-            发送给 AI Agent
+        <div class="seg-group" role="tablist" aria-label="修改范围">
+          <button class="seg-btn active" data-scope="sch" onclick="selectScope('sch')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            原理图 SCH
+          </button>
+          <button class="seg-btn" data-scope="pcb" onclick="selectScope('pcb')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="15" r="1.5"/><path d="M10.5 9h3.5v4.5"/></svg>
+            PCB 布线
+          </button>
+          <button class="seg-btn" data-scope="eco" onclick="selectScope('eco')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            锁约束 ECO
+          </button>
+          <button class="seg-btn" data-scope="bom" onclick="selectScope('bom')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+            BOM 换料
           </button>
         </div>
-      </div>
-    </section>
 
-    <section class="card">
-      <div class="card-head">
-        <div class="card-title">
-          <span class="title-ico">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          </span>
-          <span>实时建议队列与回执</span>
+        <div class="chips" aria-label="常用指令模板">
+          <button class="chip" onclick="applyQuick('sch','','补齐同模块器件之间的真实物理导线并消除悬空网络标签')"><span class="chip-dot" style="background:var(--accent)"></span>补齐同模块真实导线</button>
+          <button class="chip" onclick="applyQuick('pcb','GND','重铺 2L/4L 真实铜皮并确保 RF 天线净空区避让')"><span class="chip-dot" style="background:var(--purple)"></span>重铺铜皮 + RF避让</button>
+          <button class="chip" onclick="applyQuick('bom','U1','检查缺货器件并按封装与引脚兼容性自动替换为立创现货')"><span class="chip-dot" style="background:var(--ok)"></span>缺货引脚兼容换料</button>
+          <button class="chip" onclick="applyQuick('eco','LOCKED','在锁定外框、安装孔与接插件坐标前提下执行增量 ECO 改版')"><span class="chip-dot" style="background:var(--warn)"></span>锁约束 ECO</button>
         </div>
-        <span class="card-meta" id="rev-badge">rev 0 · DOM Δ0</span>
-      </div>
 
-      <div class="filter-bar">
-        <div class="filter-pills" id="filter-pills">
-          <button class="fpill active" data-f="all" onclick="setFilter('all')">全部 <span id="cnt-all">0</span></button>
-          <button class="fpill" data-f="pending" onclick="setFilter('pending')">待处理 <span id="cnt-pending">0</span></button>
-          <button class="fpill" data-f="applied" onclick="setFilter('applied')">已应用 <span id="cnt-applied">0</span></button>
-          <button class="fpill" data-f="rejected" onclick="setFilter('rejected')">已驳回 <span id="cnt-rejected">0</span></button>
+        <div class="field-row">
+          <input id="sug-target" placeholder="目标位号 / 网络名（可选，如 U1, GND, USB_DP/DM）"/>
         </div>
-        <button class="icon-btn" title="手动同步队列" onclick="fetchSuggestions(true)" aria-label="手动刷新">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
-        </button>
-      </div>
 
-      <div class="search-wrap">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input class="search-input" id="sug-search" placeholder="快速检索建议编号、位号、网络或关键词…" oninput="onSearchInput()"/>
-      </div>
+        <div class="editor-shell">
+          <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容，例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做等长蛇形绕线…" oninput="updateCharCount()" onkeydown="onComposerKeydown(event)"></textarea>
+          <div class="editor-foot">
+            <span class="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> 快速发送 · 按 <kbd>/</kbd> 检索队列</span>
+            <button class="btn primary" id="btn-submit" onclick="submitSuggestion()">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              发送给 AI Agent
+            </button>
+          </div>
+        </div>
 
-      <div class="sug-list" id="sug-list"></div>
-      <button class="btn load-more-btn" id="btn-more" onclick="loadMore()">加载更多历史记录</button>
-    </section>
+        <div class="console-wrap">
+          <div class="console-toggle" onclick="toggleConsole()">
+            <span id="console-summary">▸ 执行终端日志 (横版高清引擎就绪)</span>
+            <span>点击展开 / 收起</span>
+          </div>
+          <pre class="console" id="eda-log">[READY] 横版双栏驾驶舱 + 高清高对比字体 + SSE 增量推送 + O(1) DOM 补丁已就绪。</pre>
+        </div>
+      </section>
+
+      <!-- Right Pane: Full-Height Live Suggestion Queue -->
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">
+            <span class="title-ico">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </span>
+            <span>实时建议队列与 Agent 回执</span>
+          </div>
+          <span class="card-meta" id="rev-badge">rev 0 · DOM Δ0</span>
+        </div>
+
+        <div class="queue-controls">
+          <div class="filter-pills" id="filter-pills">
+            <button class="fpill active" data-f="all" onclick="setFilter('all')">全部 <span id="cnt-all">0</span></button>
+            <button class="fpill" data-f="pending" onclick="setFilter('pending')">待处理 <span id="cnt-pending">0</span></button>
+            <button class="fpill" data-f="applied" onclick="setFilter('applied')">已应用 <span id="cnt-applied">0</span></button>
+            <button class="fpill" data-f="rejected" onclick="setFilter('rejected')">已驳回 <span id="cnt-rejected">0</span></button>
+          </div>
+          <button class="icon-btn" title="手动同步队列" onclick="fetchSuggestions(true)" aria-label="手动刷新">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+          </button>
+        </div>
+
+        <div class="search-row">
+          <div class="search-wrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input class="search-input" id="sug-search" placeholder="快速检索建议编号、位号、网络或关键词（快捷键 /）…" oninput="onSearchInput()"/>
+          </div>
+        </div>
+
+        <div class="sug-list" id="sug-list"></div>
+        <button class="btn load-more-btn" id="btn-more" onclick="loadMore()">加载更多历史记录</button>
+      </section>
+    </div>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1609,6 +1677,20 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   window.fetchSuggestions = fetchSuggestions;
   window.reconnectBridge = reconnectBridge;
   window.onBridgeUrlInput = onBridgeUrlInput;
+
+  document.addEventListener('keydown', (e) => {{
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {{
+      e.preventDefault();
+      $('sug-search').focus();
+    }} else if (e.key === 'Escape') {{
+      $('settings-drawer').classList.remove('open');
+      if (document.activeElement === $('sug-search') && $('sug-search').value) {{
+        $('sug-search').value = '';
+        onSearchInput();
+      }}
+    }}
+  }});
 
   document.addEventListener('visibilitychange', () => {{
     if (document.visibilityState === 'visible') {{

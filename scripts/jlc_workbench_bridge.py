@@ -23,62 +23,98 @@ from __future__ import annotations
 
 import argparse
 import json
+import struct
 import sys
 import threading
 import time
 import zipfile
+import zlib
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
 
+
+def _make_logo_png(size: int = 64) -> bytes:
+    """Generate a crisp 64x64 pure-stdlib PNG icon (PCB emerald + gold trace emblem) for JLCEDA Pro Extension Manager."""
+    rows = []
+    for y in range(size):
+        row = bytearray([0])  # filter type 0
+        for x in range(size):
+            border = x < 4 or x >= size - 4 or y < 4 or y >= size - 4
+            trace = (abs(x - y) <= 2 and 14 <= x <= 50) or (abs((size - 1 - x) - y) <= 2 and 14 <= x <= 50)
+            pad = ((x - 16) ** 2 + (y - 16) ** 2 <= 25) or ((x - 48) ** 2 + (y - 48) ** 2 <= 25) or ((x - 48) ** 2 + (y - 16) ** 2 <= 25) or ((x - 16) ** 2 + (y - 48) ** 2 <= 25)
+            if border:
+                row.extend((15, 23, 42, 255))
+            elif pad:
+                row.extend((250, 204, 21, 255))
+            elif trace:
+                row.extend((56, 189, 248, 255))
+            else:
+                row.extend((6, 78, 59, 255))
+        rows.append(bytes(row))
+    raw = b"".join(rows)
+
+    def _chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw, 9)) + _chunk(b"IEND", b"")
+
+
+_MENU_ITEMS = [
+    {"id": "OpenWorkbench", "title": "打开 AI 硬件工作台…", "registerFn": "openWorkbench"},
+    {"id": "AboutWorkbench", "title": "关于工作台…", "registerFn": "aboutWorkbench"},
+]
+
 EXTENSION_JSON = {
     "name": "eda-concept-to-fab-workbench",
     "uuid": EXTENSION_UUID,
     "displayName": "AI 硬件工作台 (eda-concept-to-fab)",
     "description": "Embedded JLCEDA Pro AI Hardware Workbench: live project inspector, in-EDA quick actions & real-time user modification suggestion queue.",
-    "version": "10.2.0",
+    "version": "10.2.1",
     "publisher": "eda-concept-to-fab",
+    "categories": "Other",
+    "keywords": ["EDA", "AI", "Workbench", "ECO"],
+    "images": {"logo": "./images/logo.png"},
     "engines": {"eda": "^2.2.0"},
     "license": "MIT",
+    "dependentExtensions": {},
+    "activationEvents": {"onStartupFinished": True},
     "entry": "./dist/index",
     "headerMenus": {
-        "home": [
-            {
-                "id": "eda_agent_wb_menu",
-                "title": "AI 硬件工作台",
-                "registerFn": "openWorkbench",
-            }
-        ],
-        "sch": [
-            {
-                "id": "eda_agent_wb_sch",
-                "title": "AI 硬件工作台",
-                "registerFn": "openWorkbench",
-            }
-        ],
-        "pcb": [
-            {
-                "id": "eda_agent_wb_pcb",
-                "title": "AI 硬件工作台",
-                "registerFn": "openWorkbench",
-            }
-        ],
+        "home": [{"id": "edaAgentWbHome", "title": "AI 硬件工作台", "menuItems": _MENU_ITEMS}],
+        "sch": [{"id": "edaAgentWbSch", "title": "AI 硬件工作台", "menuItems": _MENU_ITEMS}],
+        "pcb": [{"id": "edaAgentWbPcb", "title": "AI 硬件工作台", "menuItems": _MENU_ITEMS}],
     },
 }
 
-DIST_INDEX_JS = """// Native JLCEDA Pro Extension Entrypoint (CommonJS / IIFE compatible)
-function openWorkbench() {
+DIST_INDEX_JS = """// Native JLCEDA Pro Extension Entrypoint (verified for v2.2 - v4.1.x)
+async function openWorkbench() {
   if (typeof eda !== 'undefined' && eda.sys_IFrame && typeof eda.sys_IFrame.openIFrame === 'function') {
-    eda.sys_IFrame.openIFrame('/iframe/index.html', 460, 740, 'eda-agent-workbench');
+    await eda.sys_IFrame.openIFrame('/iframe/index.html', 460, 740, 'eda-agent-workbench', {
+      title: 'AI 硬件工作台 (eda-concept-to-fab)',
+      minimizeButton: true,
+      maximizeButton: true,
+      grayscaleMask: false,
+    });
+  }
+}
+function aboutWorkbench() {
+  if (typeof eda !== 'undefined' && eda.sys_Dialog && typeof eda.sys_Dialog.showInformationMessage === 'function') {
+    eda.sys_Dialog.showInformationMessage(
+      'eda-concept-to-fab AI 硬件工作台 v10.2.1\\n请在本地运行: python scripts/eda_skill.py jlc-bridge serve --port 8766',
+      'AI 硬件工作台'
+    );
   }
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { openWorkbench };
+  module.exports = { openWorkbench, aboutWorkbench };
 }
 if (typeof globalThis !== 'undefined') {
   globalThis.openWorkbench = openWorkbench;
+  globalThis.aboutWorkbench = aboutWorkbench;
 }
 """
 
@@ -317,7 +353,9 @@ def pack_eext(out_path: Path, bridge_url: str = "http://127.0.0.1:8766") -> dict
         zf.writestr("extension.json", json.dumps(EXTENSION_JSON, indent=2, ensure_ascii=False) + "\n")
         zf.writestr("dist/index.js", DIST_INDEX_JS)
         zf.writestr("iframe/index.html", iframe_html)
-        zf.writestr("README.txt", "Import this .eext file into JLCEDA Pro -> Settings -> Extensions -> Import Extension.\n")
+        zf.writestr("images/logo.png", _make_logo_png(64))
+        zf.writestr("LICENSE", "MIT License\n")
+        zf.writestr("README.md", "# AI 硬件工作台 (eda-concept-to-fab)\n\nImport this `.eext` file into JLCEDA Pro -> Settings -> Extensions -> Import Extension.\n")
     return {"passed": True, "out": str(out_path), "uuid": EXTENSION_UUID, "bridge_url": bridge_url}
 
 

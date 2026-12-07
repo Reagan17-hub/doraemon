@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.2.0] - 2026-12-07
+### Added (Native JLCEDA Pro Embedded `.eext` Workbench & Real-Time Suggestion Bridge)
+- `scripts/jlc_workbench_bridge.py` (`eda_skill.py jlc-bridge`): Packs a native JLCEDA Pro extension (`pack --out jlc_agent_workbench.eext` with `extension.json`, `dist/index.js`, `iframe/index.html`) that embeds directly inside JLCEDA Pro via `sys_IFrame.openIFrame`, reads live `window.eda` project context, and pairs with a CORS-enabled real-time local suggestion bridge (`serve`, `add`, `list --pending`, `resolve`) so the AI Agent can read and apply user modification suggestions in real time (**167 Python tools / 166 CLI subcommands / 45 JS scripts / 651 PASS**).
+
 ## [v10.1.0] - 2026-12-07
 ### Added (`.eprj3` Direct Entrypoint & JLCEDA Pro CLI Bootstrap)
 - `scripts/eprj3_inspector.py` (`eda_skill.py eprj3`): Pure-stdlib JLCEDA Pro `.eprj3`/`.epro` ZIP archive inspector (`inspect`), direct workspace bootstrapper (`bootstrap` -> `eprj3_manifest.json`, `eprj3_bom.csv`, `design_spec.json`, `START_CLI_WORKFLOW.md`), and before/after ECO archive comparator (`diff`).

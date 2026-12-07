@@ -3421,6 +3421,46 @@ def run_offline_suite(tmp: Path) -> None:
     )
     assert eprj_diff_md.exists() and "C236551" in eprj_diff_md.read_text(encoding="utf-8")
 
+    # 9zzx. v10.2: jlc_workbench_bridge.py (.eext pack + queue add/list/resolve + live CORS HTTP bridge)
+    eext_out = tmp / "jlc_agent_workbench.eext"
+    run_cmd(
+        "jlc_workbench_bridge.py pack PASS (builds valid JLCEDA Pro .eext extension archive)",
+        [sys.executable, str(SCRIPTS_DIR / "jlc_workbench_bridge.py"), "pack", "--out", str(eext_out)],
+        0,
+    )
+    with zipfile.ZipFile(eext_out, "r") as zf:
+        znames = set(zf.namelist())
+        assert {"extension.json", "dist/index.js", "iframe/index.html"}.issubset(znames)
+
+    sug_q = tmp / "eda_workbench_queue.json"
+    run_cmd(
+        "jlc_workbench_bridge.py add PASS (queues user modification suggestion SUG-1)",
+        [sys.executable, str(SCRIPTS_DIR / "jlc_workbench_bridge.py"), "add", "--queue", str(sug_q), "--scope", "eco", "--target", "U1", "--text", "Swap U1 to RT9193"],
+        0,
+    )
+    run_cmd(
+        "jlc_workbench_bridge.py resolve PASS (marks SUG-1 applied with Agent reply)",
+        [sys.executable, str(SCRIPTS_DIR / "jlc_workbench_bridge.py"), "resolve", "--queue", str(sug_q), "--id", "SUG-1", "--status", "applied", "--reply", "Swapped U1 C82942->C236551"],
+        0,
+    )
+    run_cmd(
+        "jlc_workbench_bridge.py live HTTP bridge smoke PASS (POST/GET /api/suggestions & /api/resolve)",
+        [
+            sys.executable, "-c",
+            "import sys, threading, json, urllib.request; from pathlib import Path; sys.path.insert(0, r'" + str(SCRIPTS_DIR) + "'); "
+            "import jlc_workbench_bridge as jb; q = Path(r'" + str(tmp / 'http_q.json') + "'); "
+            "srv = jb.ThreadingHTTPServer(('127.0.0.1', 0), jb.make_bridge_handler(q, 'http://127.0.0.1')); "
+            "port = srv.server_address[1]; threading.Thread(target=srv.serve_forever, daemon=True).start(); "
+            "req = urllib.request.Request(f'http://127.0.0.1:{port}/api/suggestions', data=json.dumps({'scope':'pcb','target':'GND','text':'Repour 4L GND'}).encode(), headers={'Content-Type':'application/json'}); "
+            "r1 = json.loads(urllib.request.urlopen(req, timeout=5).read().decode()); assert r1['ok'] and r1['suggestion']['id']=='SUG-1'; "
+            "r2 = json.loads(urllib.request.urlopen(f'http://127.0.0.1:{port}/api/suggestions?pending=1', timeout=5).read().decode()); assert r2['count']==1; "
+            "req3 = urllib.request.Request(f'http://127.0.0.1:{port}/api/resolve', data=json.dumps({'id':'SUG-1','status':'applied','reply':'Repoured'}).encode(), headers={'Content-Type':'application/json'}); "
+            "r3 = json.loads(urllib.request.urlopen(req3, timeout=5).read().decode()); assert r3['ok'] and r3['suggestion']['status']=='applied'; "
+            "srv.shutdown(); srv.server_close(); print('JLC_BRIDGE_HTTP_OK')",
+        ],
+        0,
+    )
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

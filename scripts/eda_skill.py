@@ -184,6 +184,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "auto-swap":   ("bom_auto_swap.py",       "Pin-compatible LCSC part swapper for out-of-stock/obsolete BOM replacements"),
     "spice-sim":   ("spice_sim_runner.py",    "SPICE .cir verifier & ngspice + analytical RC/analog simulation bridge"),
     "eprj3":       ("eprj3_inspector.py",     "JLCEDA Pro .eprj3 archive inspector, workspace bootstrapper & revision diff"),
+    "jlc-bridge":  ("jlc_workbench_bridge.py","Native JLCEDA Pro .eext embedded workbench packager & real-time suggestion bridge"),
     "test":        ("self_test.py",           "Run skill regression self-test suite"),
     "test-report": ("self_test_report.py",    "Generate CI JUnit XML & categorized Markdown QA report from self_test.py"),
 }

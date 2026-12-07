@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.5.0] - 2026-12-07
+### Beautified (Precision Hardware Studio UI — 3 Curated Themes, Progress Bar, Search & Copy)
+- **3 Hardware Studio Themes (`scripts/jlc_workbench_bridge.py`)**: Upgraded the embedded JLCEDA Pro IFrame UI with a one-click 3-theme studio switcher persisted in `localStorage` — **深邃电路 (Obsidian Cyan)**, **焊盘黑金 (ENIG Solder-Mask Gold)**, and **净白图纸 (Blueprint Light)** — over a dual-scale CAD blueprint engineering grid with ambient aurora depth and beveled top-specular instrument cards.
+- **Studio Cockpit & Workflow Polish**: Added per-metric SVG KPI tiles with `tabular-nums`, live Agent execution progress bar (`Applied / Total %`), discipline-colored composer scope pills with micro-icons & dynamic border glow, unified textarea footer shell, instant client-side queue search (`#sug-search`), one-click card copy button, and smooth SSE delta card entry animation while preserving the full `v10.4.0` `TCP_NODELAY` + SSE delta + gzip + `O(1)` DOM engine (**167 Python tools / 166 CLI subcommands / 45 JS scripts / 651 PASS**).
+
 ## [v10.4.0] - 2026-12-07
 ### Optimized (Ultra-Low-Latency Workbench Engine: TCP_NODELAY, SSE Delta Push, Gzipped JSON & O(1) DOM Patching)
 - **Server Engine (`scripts/jlc_workbench_bridge.py`)**: Added `FastBridgeServer` with `TCP_NODELAY` (`disable_nagle_algorithm=True`, eliminating Windows 40ms loopback Nagle stalls), incremental SSE **`event: delta`** (~220 B single-item push vs full queue payload, >98% bandwidth cut on 100+ items), single lazy shared external-file watcher thread (30× fewer idle SSE wakeups), O(1) suggestion ID lookup index, stat-coalesced cache, pre-gzipped JSON responses on `GET /api/suggestions` (>90% compression) with `X-Cache`/`X-Rev` headers and `?limit=<N>` pagination, and `@lru_cache` + bounding-box-culled PNG logo rendering.

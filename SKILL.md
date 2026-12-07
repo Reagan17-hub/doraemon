@@ -306,6 +306,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/eda/sch_dnp_and_bom_attrs.js](./scripts/eda/sch_dnp_and_bom_attrs.js) | Safe EasyEDA Pro schematic DNP (`Add into BOM=No`) & variant `Value` attribute syncer via `updateAttribute` |
 | [scripts/eda/sch_wire_audit.js](./scripts/eda/sch_wire_audit.js) | Read-only live multi-page schematic wire orthogonality, 10-grid endpoint & zero-length stub auditor |
 | [scripts/eda/sch_intra_module_wire_audit.js](./scripts/eda/sch_intra_module_wire_audit.js) | Read-only live EasyEDA Pro BFS auditor verifying all same-block same-net pins are joined by continuous physical wires (not floating stubs) |
+| [scripts/eda/sch_auto_wire_intra_module.js](./scripts/eda/sch_auto_wire_intra_module.js) | Live EasyEDA Pro auto-repairer adding unified T-junction-split orthogonal `WIRE` groups across any disconnected same-block pin islands |
 | [scripts/eda/sch_bom_sync.js](./scripts/eda/sch_bom_sync.js) | Live multi-page EasyEDA Pro schematic LCSC/Footprint/RefDes completeness auditor & safe `updateAttribute` BOM syncer |
 | [scripts/eda/sch_erc_fix_hints.js](./scripts/eda/sch_erc_fix_hints.js) | Live multi-page EasyEDA Pro schematic DRC/ERC categorizer returning deterministic fix hints for duplicates & off-grid parts |
 | [scripts/eda/sch_net_highlight_map.js](./scripts/eda/sch_net_highlight_map.js) | Live multi-page EasyEDA Pro schematic `(sheet, net, x, y)` coordinate index & degenerate zero-length wire auditor |

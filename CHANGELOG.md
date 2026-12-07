@@ -2,6 +2,12 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v8.8.0] - 2026-12-07
+### Added & Upgraded (Obstacle-Aware Real-Wire Routing, Viewers & Live EasyEDA Auto-Repair)
+- `scripts/sch_module_wire_router.py` & `scripts/sch_subcircuit_gen.py`: Added component-obstacle-aware `HV`/`VH`/`HVH`/`VHV` detour selection (avoids routing straight through intermediate component bodies), automatic upright `Power`/`Ground` flag attachment on promoted 3+ pin rail buses, and automatic post-pass wiring inside `sch_subcircuit_gen.py` `compose`/`spec-to-plan`.
+- `scripts/sch_plan_lint.py` & `scripts/sch_interactive_viewer.py`: Upgraded offline SVG blueprint previewer and zero-CDN HTML5 interactive viewer to render 3-segment `HVH`/`VHV` detour polylines and solid bus tap drop-lines with T-junction dots.
+- `scripts/eda/sch_auto_wire_intra_module.js` (**42nd EasyEDA Pro JS script**): Live EasyEDA Pro auto-repairer that finds disconnected same-block same-net pin islands and connects them with unified T-junction-split orthogonal `WIRE` groups (**160 Python tools / 159 CLI subcommands / 42 JS scripts / 619 PASS**).
+
 ## [v8.7.0] - 2026-12-07
 ### Added & Upgraded (Intra-Module Real-Wire Schematic Routing)
 - `scripts/sch_module_wire_router.py` (`eda_skill.py sch-wire`): Intra-module real-wire connectivity auditor (`audit`, enforces 100% physical wiring inside every functional block, wired into `sch_signoff_pack.py` Stage `4f`) and automatic router (`route`, promotes 2-pin/3+ pin floating intra-module `sideStubs`/`staircases` into real orthogonal `connections[]` and T-junction-split `buses[]` while preserving cross-block labels).

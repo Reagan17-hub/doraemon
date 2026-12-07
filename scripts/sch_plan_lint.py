@@ -311,19 +311,30 @@ def render_preview_svg(plan: dict) -> str:
             x1, y1 = comp_xy[d1]
             x2, y2 = comp_xy[d2]
             route = str(conn.get("route") or "HV").upper()
-            mx, my = (x1, y2) if route == "VH" else (x2, y1)
+            if route == "HVH":
+                mx = float(conn.get("midX", (x1 + x2) / 2.0))
+                pts_str = f"{x1},{sy(y1)} {mx},{sy(y1)} {mx},{sy(y2)} {x2},{sy(y2)}"
+                lbl_x, lbl_y = mx, (y1 + y2) / 2.0
+            elif route == "VHV":
+                my = float(conn.get("midY", (y1 + y2) / 2.0))
+                pts_str = f"{x1},{sy(y1)} {x1},{sy(my)} {x2},{sy(my)} {x2},{sy(y2)}"
+                lbl_x, lbl_y = (x1 + x2) / 2.0, my
+            else:
+                mx, my = (x1, y2) if route == "VH" else (x2, y1)
+                pts_str = f"{x1},{sy(y1)} {mx},{sy(my)} {x2},{sy(y2)}"
+                lbl_x, lbl_y = (x1 + x2) / 2.0, (y1 + y2) / 2.0
             elems.append(
-                f'<polyline points="{x1},{sy(y1)} {mx},{sy(my)} {x2},{sy(y2)}" '
-                f'fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.8"/>'
+                f'<polyline points="{pts_str}" '
+                f'fill="none" stroke="#6366f1" stroke-width="2.5" opacity="0.85"/>'
             )
             cnet = str(conn.get("net") or "").strip()
             if cnet:
                 elems.append(
-                    f'<text x="{(x1 + x2) / 2}" y="{sy((y1 + y2) / 2) - 4}" text-anchor="middle" '
+                    f'<text x="{lbl_x}" y="{sy(lbl_y) - 4}" text-anchor="middle" '
                     f'font-family="monospace" font-size="11" fill="#4338ca">{html.escape(cnet)}</text>'
                 )
 
-    # Render buses + Power/GND NetFlag markers
+    # Render buses + perpendicular tap drop-lines + T-junction dots + Power/GND NetFlag markers
     for bus in (plan.get("buses") or []):
         axis = str(bus.get("axis") or "H").upper()
         fixed = float(bus.get("fixed", 0))
@@ -338,11 +349,17 @@ def render_preview_svg(plan: dict) -> str:
         if axis == "H":
             x_min = min((p[0] for p in tap_coords), default=m + 20)
             x_max = max((p[0] for p in tap_coords), default=w - m - 20)
-            elems.append(f'<line x1="{x_min}" y1="{sy(fixed)}" x2="{x_max}" y2="{sy(fixed)}" stroke="{bcolor}" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/>')
+            elems.append(f'<line x1="{x_min}" y1="{sy(fixed)}" x2="{x_max}" y2="{sy(fixed)}" stroke="{bcolor}" stroke-width="2.5" opacity="0.85"/>')
+            for tx, ty in tap_coords:
+                elems.append(f'<line x1="{tx}" y1="{sy(fixed)}" x2="{tx}" y2="{sy(ty)}" stroke="{bcolor}" stroke-width="2" opacity="0.75"/>')
+                elems.append(f'<circle cx="{tx}" cy="{sy(fixed)}" r="3.2" fill="{bcolor}"/>')
         else:
             y_min = min((p[1] for p in tap_coords), default=m + 20)
             y_max = max((p[1] for p in tap_coords), default=h - m - 20)
-            elems.append(f'<line x1="{fixed}" y1="{sy(y_min)}" x2="{fixed}" y2="{sy(y_max)}" stroke="{bcolor}" stroke-width="2.5" stroke-dasharray="6,3" opacity="0.75"/>')
+            elems.append(f'<line x1="{fixed}" y1="{sy(y_min)}" x2="{fixed}" y2="{sy(y_max)}" stroke="{bcolor}" stroke-width="2.5" opacity="0.85"/>')
+            for tx, ty in tap_coords:
+                elems.append(f'<line x1="{fixed}" y1="{sy(ty)}" x2="{tx}" y2="{sy(ty)}" stroke="{bcolor}" stroke-width="2" opacity="0.75"/>')
+                elems.append(f'<circle cx="{fixed}" cy="{sy(ty)}" r="3.2" fill="{bcolor}"/>')
         fl = bus.get("flag")
         if fl:
             fpos = float(fl.get("pos", 0))

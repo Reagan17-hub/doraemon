@@ -76,7 +76,17 @@ def _build_sheet_model(plan_path: Path) -> dict:
         f_ep = str(cn.get("from") or "").split(".", 1)[0]
         t_ep = str(cn.get("to") or "").split(".", 1)[0]
         if f_ep and t_ep:
-            conns.append({"net": str(cn.get("net") or ""), "from": f_ep, "to": t_ep})
+            entry = {
+                "net": str(cn.get("net") or ""),
+                "from": f_ep,
+                "to": t_ep,
+                "route": str(cn.get("route") or "HV").upper(),
+            }
+            if cn.get("midX") is not None:
+                entry["midX"] = float(cn["midX"])
+            if cn.get("midY") is not None:
+                entry["midY"] = float(cn["midY"])
+            conns.append(entry)
 
     return {
         "file": plan_path.name,
@@ -161,13 +171,26 @@ function draw() {{
     ctx.fillStyle = '#94a3b8'; ctx.font = '11px Segoe UI'; ctx.fillText(b.title, x1 + 6, y1 + 14);
   }}
   const byDes = Object.fromEntries(s.components.map(c=>[c.des, c]));
-  // Connections
+  // Connections (HV / VH / HVH / VHV orthogonal wires)
   for (const cn of s.connections) {{
     const a = byDes[cn.from], b = byDes[cn.to]; if (!a || !b) continue;
     const hi = query && cn.net.toUpperCase().includes(query);
     const [x1, y1] = w2s(a.x, a.y), [x2, y2] = w2s(b.x, b.y);
-    ctx.strokeStyle = hi ? '#fbbf24' : '#1e3a5f'; ctx.lineWidth = hi ? 2.5 : 1.1;
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.strokeStyle = hi ? '#fbbf24' : '#38bdf8'; ctx.lineWidth = hi ? 2.5 : 1.3;
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    const rt = (cn.route || 'HV').toUpperCase();
+    if (rt === 'HVH') {{
+      const [mx] = w2s(cn.midX !== undefined ? cn.midX : (a.x + b.x) / 2, a.y);
+      ctx.lineTo(mx, y1); ctx.lineTo(mx, y2); ctx.lineTo(x2, y2);
+    }} else if (rt === 'VHV') {{
+      const [, my] = w2s(a.x, cn.midY !== undefined ? cn.midY : (a.y + b.y) / 2);
+      ctx.lineTo(x1, my); ctx.lineTo(x2, my); ctx.lineTo(x2, y2);
+    }} else if (rt === 'VH') {{
+      ctx.lineTo(x1, y2); ctx.lineTo(x2, y2);
+    }} else {{
+      ctx.lineTo(x2, y1); ctx.lineTo(x2, y2);
+    }}
+    ctx.stroke();
   }}
   // Components
   for (const c of s.components) {{

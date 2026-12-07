@@ -1647,6 +1647,8 @@ def main() -> int:
     p_spec.add_argument("--out-dir", type=Path, required=True, help="Output directory for P1_plan.json, P2_plan.json, ...")
 
     args = ap.parse_args()
+    from sch_module_wire_router import route_intra_module_wires
+
     if args.cmd == "spec-to-plan":
         spec = json.loads(args.spec.read_text(encoding="utf-8"))
         pgeom = json.loads(args.parts_geom.read_text(encoding="utf-8")) if args.parts_geom else None
@@ -1654,6 +1656,7 @@ def main() -> int:
         args.out_dir.mkdir(parents=True, exist_ok=True)
         written = []
         for s in sheets:
+            s, _ = route_intra_module_wires(s)
             out_path = args.out_dir / f"{s['pageName']}_plan.json"
             out_path.write_text(json.dumps(s, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             written.append(out_path)
@@ -1669,6 +1672,7 @@ def main() -> int:
 
     if args.cmd == "compose":
         plan = compose_blocks(args.blocks, args.page_name, args.rail, args.dec_count)
+        plan, _ = route_intra_module_wires(plan)
     else:
         plan = gen_led_matrix_page(args.rows, args.cols, args.prefix, args.start_ref, args.page_name, args.lcsc)
 

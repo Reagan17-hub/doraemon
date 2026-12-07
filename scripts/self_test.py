@@ -3204,6 +3204,49 @@ def run_offline_suite(tmp: Path) -> None:
     assert len(rp_data["connections"]) == 1 and len(rp_data["buses"]) == 1
     assert any(ss["comp"] == "U1" for ss in rp_data.get("sideStubs", []))
 
+    # 9zzt. v8.8: Obstacle-aware VHV/HVH detour + auto GND flag + SVG/HTML HVH/VHV rendering
+    obs_plan = tmp / "obs_plan.json"
+    obs_plan.write_text(json.dumps({
+        "pageName": "P1_OBS",
+        "sheetSize": "A4",
+        "blocks": [{"id": "BLK_OBS", "title": "Obstacle Block", "x": 100, "y": 100, "width": 500, "height": 300}],
+        "components": [
+            {"designator": "R1", "lcsc": "C25744", "x": 160, "y": 240, "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10"},
+            {"designator": "U1", "lcsc": "C82942", "x": 300, "y": 240, "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10"},
+            {"designator": "C1", "lcsc": "C307331", "x": 440, "y": 240, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        ],
+        "connections": [],
+        "buses": [],
+        "sideStubs": [
+            {"comp": "R1", "dirX": 1, "pins": [{"pin": "2", "net": "BYPASS_SIG"}, {"pin": "1", "net": "GND"}]},
+            {"comp": "U1", "dirX": 1, "pins": [{"pin": "2", "net": "GND"}]},
+            {"comp": "C1", "dirX": -1, "pins": [{"pin": "1", "net": "BYPASS_SIG"}, {"pin": "2", "net": "GND"}]},
+        ],
+    }, indent=2), encoding="utf-8")
+    obs_routed = tmp / "obs_routed.json"
+    run_cmd(
+        "sch_module_wire_router.py route PASS (VHV obstacle detour around U1 + auto upright GND flag on bus)",
+        [sys.executable, str(SCRIPTS_DIR / "sch_module_wire_router.py"), "route", "--plan", str(obs_plan), "--out", str(obs_routed)],
+        0,
+    )
+    ob_d = json.loads(obs_routed.read_text(encoding="utf-8"))
+    assert ob_d["connections"][0]["route"] == "VHV" and "midY" in ob_d["connections"][0]
+    assert ob_d["buses"][0]["net"] == "GND" and ob_d["buses"][0].get("flag", {}).get("type") == "Ground"
+    obs_svg = tmp / "obs_preview.svg"
+    run_cmd(
+        "sch_plan_lint.py PASS on obstacle-routed VHV plan + SVG T-junction dots",
+        [sys.executable, str(SCRIPTS_DIR / "sch_plan_lint.py"), "--plan", str(obs_routed), "--preview-svg", str(obs_svg)],
+        0,
+    )
+    assert obs_svg.exists() and '<circle cx="160.0"' in obs_svg.read_text(encoding="utf-8")
+    obs_html = tmp / "obs_viewer.html"
+    run_cmd(
+        "sch_interactive_viewer.py PASS rendering VHV/HVH detour wires",
+        [sys.executable, str(SCRIPTS_DIR / "sch_interactive_viewer.py"), "--plans", str(obs_routed), "--out", str(obs_html)],
+        0,
+    )
+    assert obs_html.exists() and "VHV" in obs_html.read_text(encoding="utf-8")
+
     # 10. bom_optimizer.py (offline stock-json) & release_pack.py (pack + verify PASS + tamper FAIL)
     mock_stock = tmp / "mock_stock.json"
     mock_stock.write_text(json.dumps({

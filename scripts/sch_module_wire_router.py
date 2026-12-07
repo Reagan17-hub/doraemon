@@ -184,6 +184,56 @@ def analyze_plan(plan: dict) -> dict:
     }
 
 
+GND_NETS = {"GND", "VSS", "AGND", "DGND", "PGND"}
+PWR_NETS = {"3V3", "3.3V", "5V", "VBUS", "VBAT", "VSYS", "VDD", "VCC", "1V8", "12V", "24V", "VIN", "VM"}
+
+
+def _pt_near_seg(px: float, py: float, x1: float, y1: float, x2: float, y2: float, pad: float = 25.0) -> bool:
+    """Return True if obstacle (px, py) lies within `pad` of orthogonal segment (x1,y1)-(x2,y2)."""
+    if abs(y1 - y2) < 1e-6:
+        return abs(py - y1) <= pad and (min(x1, x2) - pad <= px <= max(x1, x2) + pad)
+    if abs(x1 - x2) < 1e-6:
+        return abs(px - x1) <= pad and (min(y1, y2) - pad <= py <= max(y1, y2) + pad)
+    return False
+
+
+def _choose_obstacle_free_route(
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    obstacles: list[tuple[float, float]],
+    binfo: dict | None,
+) -> dict:
+    """Choose cleanest HV / VH / HVH / VHV orthogonal route avoiding intermediate component anchors."""
+    def _hits(segs: list[tuple[float, float, float, float]]) -> int:
+        return sum(1 for ox, oy in obstacles if any(_pt_near_seg(ox, oy, *s) for s in segs))
+
+    hv_segs = [(x1, y1, x2, y1), (x2, y1, x2, y2)]
+    vh_segs = [(x1, y1, x1, y2), (x1, y2, x2, y2)]
+    hv_hits = _hits(hv_segs)
+    vh_hits = _hits(vh_segs)
+
+    if hv_hits == 0 and vh_hits == 0:
+        return {"route": "HV" if abs(x1 - x2) >= abs(y1 - y2) else "VH"}
+    if hv_hits == 0:
+        return {"route": "HV"}
+    if vh_hits == 0:
+        return {"route": "VH"}
+
+    # Both 2-segment L-routes hit an obstacle -> try 3-segment VHV detour above/below or HVH left/right
+    by = float(binfo.get("y", min(y1, y2) - 60)) if binfo else min(y1, y2) - 60
+    bh = float(binfo.get("height", 300)) if binfo else 300
+    candidates_y = [_snap10(max(y1, y2) + 40), _snap10(min(y1, y2) - 40), _snap10(by + bh - 30), _snap10(by + 30)]
+    for my in candidates_y:
+        vhv = [(x1, y1, x1, my), (x1, my, x2, my), (x2, my, x2, y2)]
+        if _hits(vhv) == 0:
+            return {"route": "VHV", "midY": my}
+
+    mid_x = _snap10((x1 + x2) / 2.0)
+    return {"route": "HVH", "midX": mid_x}
+
+
 def route_intra_module_wires(plan: dict) -> tuple[dict, dict]:
     """Promote all disconnected intra-module stub islands to real orthogonal wires/buses."""
     upgraded = copy.deepcopy(plan)
@@ -197,6 +247,7 @@ def route_intra_module_wires(plan: dict) -> tuple[dict, dict]:
         blocks_by_id[bid] = b
 
     comp_pos = before["comp_pos"]
+    comp_block = before["comp_block"]
     connections = upgraded.setdefault("connections", [])
     buses = upgraded.setdefault("buses", [])
 
@@ -208,7 +259,6 @@ def route_intra_module_wires(plan: dict) -> tuple[dict, dict]:
     for item in before["unwired_intra_nets"]:
         blk = item["block"]
         net = item["net"]
-        islands = item["disconnected_islands"]
         all_pins = item["pins"]
         crosses_out = item["crosses_other_blocks"]
 
@@ -218,38 +268,55 @@ def route_intra_module_wires(plan: dict) -> tuple[dict, dict]:
             return comp_pos.get(des, (0.0, 0.0))
 
         ordered_pins = sorted(all_pins, key=lambda r: (_pin_xy(r)[0], _pin_xy(r)[1], r))
+        binfo = blocks_by_id.get(blk)
 
         if len(ordered_pins) == 2:
             p1, p2 = ordered_pins[0], ordered_pins[1]
+            d1, _ = _norm_pin(p1)
+            d2, _ = _norm_pin(p2)
             x1, y1 = _pin_xy(p1)
             x2, y2 = _pin_xy(p2)
-            # Choose HV vs VH vs HVH cleanly based on relative placement
-            if abs(x1 - x2) >= abs(y1 - y2):
-                route = "HV"
-            else:
-                route = "VH"
-            connections.append({"net": net, "from": p1, "to": p2, "route": route})
+            obstacles = [
+                xy for des, xy in comp_pos.items()
+                if comp_block.get(des) == blk and des not in (d1, d2)
+            ]
+            rt_cfg = _choose_obstacle_free_route(x1, y1, x2, y2, obstacles, binfo)
+            connections.append({"net": net, "from": p1, "to": p2, **rt_cfg})
             promoted_conns += 1
         else:
             # 3+ pins inside same module -> emit ONE unified T-junction-split horizontal bus
-            # Pick a 10-grid trunk Y near the top/bottom of the pin span inside the block
             ys = [_pin_xy(p)[1] for p in ordered_pins]
+            xs = [_pin_xy(p)[0] for p in ordered_pins]
             avg_y = sum(ys) / len(ys)
-            binfo = blocks_by_id.get(blk)
+            net_u = net.upper()
+            is_gnd = net_u in GND_NETS
+            is_pwr = net_u in PWR_NETS
             if binfo:
                 by = float(binfo.get("y", 0))
                 bh = float(binfo.get("height", 300))
-                # Place trunk cleanly inside block bounds, offset by 20 from average component row
-                trunk_y = _snap10(min(by + bh - 40, max(by + 40, avg_y + 30)))
+                if is_gnd:
+                    trunk_y = _snap10(by + 50)
+                elif is_pwr:
+                    trunk_y = _snap10(by + bh - 50)
+                else:
+                    trunk_y = _snap10(min(by + bh - 40, max(by + 40, avg_y + 30)))
             else:
-                trunk_y = _snap10(avg_y + 30)
+                trunk_y = _snap10(avg_y - 40 if is_gnd else avg_y + 40)
 
-            buses.append({
+            bus_entry: dict = {
                 "net": net,
                 "axis": "H",
                 "fixed": trunk_y,
                 "taps": ordered_pins,
-            })
+            }
+            if is_gnd or is_pwr:
+                bus_entry["flag"] = {
+                    "type": "Ground" if is_gnd else "Power",
+                    "pos": _snap10((min(xs) + max(xs)) / 2.0),
+                    "dir": -1 if is_gnd else 1,
+                    "stubLen": 30,
+                }
+            buses.append(bus_entry)
             promoted_buses += 1
 
         # Remove redundant intra-module floating stubs.

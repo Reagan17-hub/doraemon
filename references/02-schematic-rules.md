@@ -115,7 +115,7 @@ To avoid hand-coding fragile raw `SCH_Source*` scripts from scratch, follow the 
 ## 5. Mandatory Verification Gate Before PCB
 
 1. Save & sync: `await eda.sch_Document.save(); await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 });`
-2. **Grid & Aesthetic Hygiene**: Run `scripts/eda/verify_sch_grid.js` AND `scripts/eda/audit_sch_aesthetics.js`.
+2. **Grid & Aesthetic Hygiene**: Run `scripts/eda/verify_sch_grid.js` AND `scripts/eda/audit_sch_aesthetics.js`. Require `gridCheckComplete` and `ok` from the grid check. If geometry is missing, inspect the page and designator in `uncheckedComponents`, confirm the symbol binding and CLI pin-geometry support, then rerun the check.
 3. **Visual Audit via `SCH_Document.renderRegion`** (fast, works offline/online, never black):
    ```javascript
    const rImg = await eda.sch_Document.renderRegion({

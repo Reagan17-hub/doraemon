@@ -44,10 +44,20 @@ def _bucket_for(path: Path) -> str:
 
 def cmd_pack(args: argparse.Namespace) -> int:
     gate_summary = None
+    if args.require_gate_pass and args.gate_json is None:
+        print("[FAIL] --require-gate-pass requires --gate-json")
+        return 1
     if args.gate_json:
-        gd = json.loads(args.gate_json.read_text(encoding="utf-8-sig"))
+        try:
+            gd = json.loads(args.gate_json.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as exc:
+            print(f"[FAIL] Cannot read gate report: {exc}")
+            return 1
+        if not isinstance(gd, dict) or not isinstance(gd.get("ok"), bool):
+            print("[FAIL] Gate report must contain a boolean 'ok' field")
+            return 1
         gate_summary = {
-            "ok": bool(gd.get("ok")),
+            "ok": gd["ok"],
             "mode": gd.get("mode"),
             "gatesExecuted": gd.get("gatesExecuted") or list((gd.get("gates") or {}).keys()),
         }

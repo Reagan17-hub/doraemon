@@ -8,6 +8,7 @@
  */
 const pages = (await eda.dmt_Schematic.getAllSchematicPagesInfo()) || [];
 const offGridPins = [];
+const uncheckedComponents = [];
 const missingLcsc = [];
 const missingFootprint = [];
 let totalComponents = 0;
@@ -40,6 +41,10 @@ for (let i = 0; i < pages.length; i++) {
       try {
         const geom = await eda.sch_SourcePin.getGeometry({ ...ctx, primitiveId: pid });
         const pins = Array.isArray(geom) ? geom : (geom?.pins || []);
+        if (!Array.isArray(pins) || pins.length === 0) {
+          uncheckedComponents.push({ pageName, designator: des, reason: 'No pin geometry returned' });
+          continue;
+        }
         for (const pin of pins) {
           totalPinsChecked++;
           const px = pin.x ?? pin.endX;
@@ -54,16 +59,22 @@ for (let i = 0; i < pages.length; i++) {
             });
           }
         }
-      } catch (_) {
-        // Skip if pin geometry unavailable for non-standard symbol
+      } catch (error) {
+        uncheckedComponents.push({ pageName, designator: des, reason: String(error) });
       }
+    } else {
+      uncheckedComponents.push({ pageName, designator: des, reason: 'Pin geometry API unavailable' });
     }
   }
 }
 
-const ok = offGridPins.length === 0 && missingLcsc.length === 0 && missingFootprint.length === 0;
+const gridCheckComplete = totalPinsChecked > 0 && uncheckedComponents.length === 0;
+const ok = gridCheckComplete && offGridPins.length === 0 && missingLcsc.length === 0 && missingFootprint.length === 0;
 return {
   ok,
+  gridCheckComplete,
+  uncheckedComponentCount: uncheckedComponents.length,
+  uncheckedComponents: uncheckedComponents.slice(0, 30),
   pageCount: pages.length,
   totalComponents,
   totalPinsChecked,

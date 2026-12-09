@@ -23,34 +23,40 @@ const absorbPoint = (x, y) => {
   }
 };
 
-const extractPolygonPoints = (poly) => {
-  const arr = Array.isArray(poly)
-    ? poly
-    : (poly && typeof poly.getSource === 'function' ? poly.getSource() : (poly && poly.source ? poly.source : []));
+const extractPolygonPoints = (poly, absorb = absorbPoint) => {
+  const arr = Array.isArray(poly) ? poly : poly?.getSource?.() ?? poly?.source;
   if (!Array.isArray(arr)) return;
+  if (arr[0] === 'R') {
+    const [, x, y, w, h, rot = 0] = arr;
+    const a = rot * Math.PI / 180;
+    for (const dx of [0, w]) for (const dy of [0, h]) {
+      absorb(x + dx * Math.cos(a) - dy * Math.sin(a), y + dx * Math.sin(a) + dy * Math.cos(a));
+    }
+    return;
+  }
+  if (arr[0] === 'CIRCLE') {
+    const [, x, y, r] = arr;
+    absorb(x - r, y - r); absorb(x + r, y + r);
+    return;
+  }
   for (let i = 0; i < arr.length; i++) {
-    const item = arr[i];
-    if (Array.isArray(item)) {
-      for (let j = 0; j + 1 < item.length; j += 2) {
-        if (typeof item[j] === 'number' && typeof item[j + 1] === 'number') {
-          absorbPoint(item[j], item[j + 1]);
-        }
-      }
-    } else if (typeof item === 'number' && i + 1 < arr.length && typeof arr[i + 1] === 'number') {
-      absorbPoint(item, arr[i + 1]);
-      i++;
+    if (Array.isArray(arr[i])) extractPolygonPoints(arr[i], absorb);
+    else if (typeof arr[i] === 'number' && typeof arr[i + 1] === 'number') {
+      absorb(arr[i], arr[++i]);
     }
   }
 };
 
-const polylines = (await eda.pcb_PrimitivePolyline.getAll(11)) || [];
+const polylines = (await eda.pcb_PrimitivePolyline?.getAll?.(undefined, 11)) || [];
 for (const pl of polylines) {
+  if (Number(pl.getState_Layer?.() ?? pl.layer ?? 11) !== 11) continue;
   const poly = typeof pl.getState_Polygon === 'function' ? pl.getState_Polygon() : pl.polygon;
   extractPolygonPoints(poly);
 }
 if (!Number.isFinite(minX) && eda.pcb_PrimitiveLine && typeof eda.pcb_PrimitiveLine.getAll === 'function') {
-  const lines = (await eda.pcb_PrimitiveLine.getAll(11)) || [];
+  const lines = (await eda.pcb_PrimitiveLine.getAll(undefined, 11)) || [];
   for (const ln of lines) {
+    if (Number(ln.getState_Layer?.() ?? ln.layer ?? 11) !== 11) continue;
     absorbPoint(
       typeof ln.getState_StartX === 'function' ? ln.getState_StartX() : ln.startX,
       typeof ln.getState_StartY === 'function' ? ln.getState_StartY() : ln.startY
@@ -76,24 +82,46 @@ const board_outline = Number.isFinite(minX)
 // 2. Stackup, inner planes & inner signal track audit
 const allLayers = (await eda.pcb_Layer.getAllLayers()) || [];
 const copperLayerIds = new Set();
-const innerLayerMeta = {};
 for (const ly of allLayers) {
-  const id = ly.id ?? ly.layerId;
+  const id = Number(ly.id ?? ly.layerId);
   if (id === 1 || id === 2 || (id >= 15 && id <= 46)) {
-    if (ly.layerStatus === 1 || ly.status === 1 || ly.enable !== false) {
+    const enabled = ly.layerStatus ?? ly.status ?? ly.enable ?? true;
+    if (enabled === 1 || enabled === 2 || enabled === true) {
       copperLayerIds.add(id);
-    }
-    if (id >= 15 && id <= 46 && (ly.layerStatus === 1 || ly.status === 1 || ly.enable !== false)) {
-      innerLayerMeta[id] = ly.name || `Inner${id - 14}`;
     }
   }
 }
 
-const pours = (await eda.pcb_PrimitivePour.getAll()) || [];
+const rawPours = (await eda.pcb_PrimitivePour.getAll()) || [];
+let filledIds = null;
+try {
+  const filled = await eda.pcb_PrimitivePoured?.getAll?.();
+  if (Array.isArray(filled)) filledIds = new Set(filled
+    .filter(p => (p.getState_PourFills?.() ?? p.pourFills ?? [true]).length)
+    .map(p => p.getState_PourPrimitiveId?.() ?? p.pourPrimitiveId));
+} catch (_) {}
+const pours = rawPours.map(p => {
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  const poly = p.getState_ComplexPolygon?.() ?? p.getState_Polygon?.() ?? p.complexPolygon ?? p.polygon;
+  extractPolygonPoints(poly, (x, y) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    x1 = Math.min(x1, x); y1 = Math.min(y1, y);
+    x2 = Math.max(x2, x); y2 = Math.max(y2, y);
+  });
+  const bbox = [x1, y1, x2, y2].every(Number.isFinite);
+  const id = p.getState_PrimitiveId?.() ?? p.primitiveId;
+  return {
+    net: p.getState_Net?.() ?? p.net ?? '',
+    layer: Number(p.getState_Layer?.() ?? p.layer),
+    name: p.getState_PourName?.() ?? p.getState_Name?.() ?? p.pourName ?? p.name ?? '',
+    bbox_mm: bbox ? { x1: toMm(x1), y1: toMm(y1), x2: toMm(x2), y2: toMm(y2) } : null,
+    inset_mm: bbox && board_outline ? toMm(Math.min(x1 - minX, y1 - minY, maxX - x2, maxY - y2)) : null,
+    rebuilt: p.getState_Rebuilt?.() ?? p.rebuilt ?? (filledIds && id ? filledIds.has(id) : null),
+  };
+});
 const inner_planes = {};
 for (const p of pours) {
-  const lid = typeof p.getState_Layer === 'function' ? p.getState_Layer() : p.layer;
-  const net = typeof p.getState_Net === 'function' ? p.getState_Net() : p.net;
+  const { layer: lid, net } = p;
   if (lid >= 15 && lid <= 46 && net) {
     inner_planes[`In${lid - 14}`] = net;
   }
@@ -102,7 +130,8 @@ for (const p of pours) {
 let inner_signal_track_count = 0;
 const linesAll = (await eda.pcb_PrimitiveLine.getAll()) || [];
 const netsSet = new Set();
-const netTrackStats = {};
+const netTrackStats = Object.create(null);
+const tracks = [], vias = [];
 const ensureNetStat = (net) => {
   if (!netTrackStats[net]) {
     netTrackStats[net] = {
@@ -121,7 +150,7 @@ for (const t of linesAll) {
   const net = typeof t.getState_Net === 'function' ? t.getState_Net() : t.net;
   if (net) netsSet.add(net);
   if (lid >= 15 && lid <= 46) inner_signal_track_count++;
-  if (net && (lid === 1 || lid === 2 || (lid >= 15 && lid <= 46))) {
+  if (lid === 1 || lid === 2 || (lid >= 15 && lid <= 46)) {
     const x1 = Number(typeof t.getState_StartX === 'function' ? t.getState_StartX() : (t.startX || 0));
     const y1 = Number(typeof t.getState_StartY === 'function' ? t.getState_StartY() : (t.startY || 0));
     const x2 = Number(typeof t.getState_EndX === 'function' ? t.getState_EndX() : (t.endX || 0));
@@ -129,6 +158,10 @@ for (const t of linesAll) {
     const wMil = Number(typeof t.getState_LineWidth === 'function' ? t.getState_LineWidth() : (t.lineWidth ?? t.width ?? 0));
     const lenMm = toMm(Math.hypot(x2 - x1, y2 - y1));
     const wMm = toMm(wMil);
+    tracks.push({ net: net ?? '', layer: lid, width_mm: wMil * 0.0254,
+      length_mm: Math.hypot(x2 - x1, y2 - y1) * 0.0254,
+      x1_mm: x1 * 0.0254, y1_mm: y1 * 0.0254, x2_mm: x2 * 0.0254, y2_mm: y2 * 0.0254 });
+    if (!net) continue;
     const st = ensureNetStat(net);
     st.length_mm = Math.round((st.length_mm + lenMm) * 1000) / 1000;
     if (wMm > 0 && wMm < st.min_width_mm) st.min_width_mm = wMm;
@@ -141,6 +174,7 @@ if (eda.pcb_PrimitiveVia && typeof eda.pcb_PrimitiveVia.getAll === 'function') {
   const viasAll = (await eda.pcb_PrimitiveVia.getAll()) || [];
   for (const v of viasAll) {
     const net = typeof v.getState_Net === 'function' ? v.getState_Net() : v.net;
+    vias.push({ net: net ?? '', x_mm: toMm(v.getState_X?.() ?? v.x), y_mm: toMm(v.getState_Y?.() ?? v.y) });
     if (net) {
       netsSet.add(net);
       ensureNetStat(net).via_count++;
@@ -175,13 +209,22 @@ for (const c of rawComps) {
 }
 components.sort((a, b) => a.designator.localeCompare(b.designator, undefined, { numeric: true }));
 
-// Collect pad nets too (so unrouted or single-plane nets appear in nets[])
-if (eda.pcb_PrimitivePad && typeof eda.pcb_PrimitivePad.getAll === 'function') {
-  const pads = (await eda.pcb_PrimitivePad.getAll()) || [];
-  for (const pad of pads) {
-    const net = typeof pad.getState_Net === 'function' ? pad.getState_Net() : pad.net;
-    if (net) netsSet.add(net);
-  }
+const padCounts = new Map();
+const seenPads = new Set();
+const collectPad = pad => {
+  const id = pad.getState_PrimitiveId?.() ?? pad.primitiveId;
+  const net = pad.getState_Net?.() ?? pad.net;
+  const key = id || JSON.stringify([net, pad.getState_X?.() ?? pad.x, pad.getState_Y?.() ?? pad.y,
+    pad.getState_Layer?.() ?? pad.layer, pad.getState_PadNumber?.() ?? pad.padNumber ?? pad.number]);
+  if (!net || seenPads.has(key)) return;
+  seenPads.add(key);
+  netsSet.add(net);
+  padCounts.set(net, (padCounts.get(net) || 0) + 1);
+};
+for (const pad of await eda.pcb_PrimitivePad?.getAll?.() || []) collectPad(pad);
+for (const component of components) {
+  if (!component.primitiveId) continue;
+  for (const pad of await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId?.(component.primitiveId) || []) collectPad(pad);
 }
 
 // 4. DRC detailed summary
@@ -193,12 +236,21 @@ try {
   drc = { error: String(err) };
 }
 
+let ratlines = null;
+try {
+  const r = await eda.pcb_Drc?.getRatlines?.();
+  ratlines = Array.isArray(r) ? r.length : null;
+} catch (_) {}
+const layers = copperLayerIds.size || 2;
 return {
+  board: { layers, width_mm: board_outline?.width_mm ?? null, height_mm: board_outline?.height_mm ?? null },
+  ratlines, tracks, vias, pours,
+  expected_nets: Array.from(padCounts).filter(([, count]) => count > 1).map(([net]) => net).sort(),
   schema_version: '1.0',
   captured_at: new Date().toISOString(),
   board_outline,
   stackup: {
-    copper_layers: copperLayerIds.size || 2,
+    copper_layers: layers,
     inner_planes,
     inner_signal_track_count,
   },

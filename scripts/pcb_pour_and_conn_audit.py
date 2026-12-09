@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 
@@ -32,25 +33,75 @@ def _norm_layer(val) -> int:
         "15": 15, "in1": 15, "inner1": 15, "inner_1": 15,
         "16": 16, "in2": 16, "inner2": 16, "inner_2": 16,
     }
-    return mapping.get(s, -1)
+    for prefix in ("inner_", "inner", "in"):
+        if s.startswith(prefix) and s[len(prefix):].isdigit():
+            return 14 + int(s[len(prefix):])
+    return int(s) if s.isdigit() else mapping.get(s, -1)
 
 
 def _rect_overlap(a: dict, b: dict) -> bool:
     return not (a["x2"] <= b["x1"] or b["x2"] <= a["x1"] or a["y2"] <= b["y1"] or b["y2"] <= a["y1"])
 
 
-def audit_pcb_pour_and_conn(snapshot: dict, spec: dict | None = None) -> dict:
+def _bbox(value) -> dict | None:
+    if not isinstance(value, dict):
+        return None
+    try:
+        box = {key: float(value[key]) for key in ("x1", "y1", "x2", "y2")}
+    except (KeyError, TypeError, ValueError):
+        return None
+    if all(map(math.isfinite, box.values())) and box["x1"] < box["x2"] and box["y1"] < box["y2"]:
+        return box
+    return None
+
+
+def _track_points(track: dict) -> tuple[float, ...] | None:
+    try:
+        points = tuple(float(track[key]) for key in ("x1_mm", "y1_mm", "x2_mm", "y2_mm"))
+    except (KeyError, TypeError, ValueError):
+        return None
+    return points if all(map(math.isfinite, points)) else None
+
+
+def _segment_hits_rect(points: tuple[float, ...], box: dict) -> bool:
+    x1, y1, x2, y2 = points
+    lo, hi = 0.0, 1.0
+    for start, end, low, high in ((x1, x2, box["x1"], box["x2"]), (y1, y2, box["y1"], box["y2"])):
+        if start == end:
+            if not low <= start <= high:
+                return False
+            continue
+        near, far = sorted(((low - start) / (end - start), (high - start) / (end - start)))
+        lo, hi = max(lo, near), min(hi, far)
+    return lo <= hi
+
+
+def _union_area(boxes: list[dict]) -> float:
+    xs = sorted({box[key] for box in boxes for key in ("x1", "x2")})
+    area = 0.0
+    for left, right in zip(xs, xs[1:]):
+        intervals = sorted((b["y1"], b["y2"]) for b in boxes if b["x1"] < right and b["x2"] > left)
+        top = -math.inf
+        for low, high in intervals:
+            area += (right - left) * max(0.0, high - max(top, low))
+            top = max(top, high)
+    return area
+
+
+def audit_pcb_pour_and_conn(snapshot: dict, spec: dict | None = None, *,
+                            min_trace_mm: float = 0.127, split_gap_mm: float | None = None) -> dict:
     issues: list[str] = []
     warnings: list[str] = []
 
     board = snapshot.get("board") or {}
-    layers = int(
-        board.get("layers")
-        or ((spec or {}).get("mechanical_and_stackup") or {}).get("layers")
-        or 2
-    )
-    bw = float(board.get("width_mm") or ((spec or {}).get("mechanical_and_stackup") or {}).get("width_mm") or 0)
-    bh = float(board.get("height_mm") or ((spec or {}).get("mechanical_and_stackup") or {}).get("height_mm") or 0)
+    outline = snapshot.get("board_outline") or {}
+    stackup = snapshot.get("stackup") or {}
+    mechanical = (spec or {}).get("mechanical_and_stackup") or {}
+    layers = int(board.get("layers") or stackup.get("copper_layers") or mechanical.get("layers") or 2)
+    bw = float(board.get("width_mm") or outline.get("width_mm") or mechanical.get("width_mm") or 0)
+    bh = float(board.get("height_mm") or outline.get("height_mm") or mechanical.get("height_mm") or 0)
+    if split_gap_mm is None:
+        split_gap_mm = float(snapshot.get("split_gap_mm", mechanical.get("split_gap_mm", 0.25)))
 
     ratlines = int(snapshot.get("ratlines") or snapshot.get("unrouted_ratlines") or 0)
     if ratlines > 0:
@@ -62,7 +113,13 @@ def audit_pcb_pour_and_conn(snapshot: dict, spec: dict | None = None) -> dict:
 
     tracks_by_layer: dict[int, int] = {}
     routed_nets: set[str] = set()
-    for t in tracks:
+    for i, t in enumerate(tracks, 1):
+        width = float(t.get("width_mm") or 0)
+        if 0 < width < min_trace_mm - 1e-9:
+            issues.append(f"Track {i} ({t.get('net')}) width {width:.4f} mm < minimum {min_trace_mm:.4f} mm")
+        points = _track_points(t)
+        if t.get("length_mm") == 0 or (points and points[:2] == points[2:]):
+            warnings.append(f"Track {i} ({t.get('net')}) has zero length")
         lid = _norm_layer(t.get("layer"))
         tracks_by_layer[lid] = tracks_by_layer.get(lid, 0) + 1
         net = str(t.get("net") or "").strip().upper()
@@ -78,7 +135,7 @@ def audit_pcb_pour_and_conn(snapshot: dict, spec: dict | None = None) -> dict:
         if net:
             poured_nets.add(net)
         inset = p.get("inset_mm")
-        min_inset = 0.30 if lid in (15, 16) else 0.25
+        min_inset = 0.30 if 15 <= lid <= 46 else 0.25
         if inset is not None and float(inset) < min_inset - 1e-6:
             issues.append(
                 f"Copper pour '{p.get('name') or net}' on layer {lid} has inset {float(inset):.2f}mm < {min_inset:.2f}mm edge clearance"
@@ -127,16 +184,58 @@ def audit_pcb_pour_and_conn(snapshot: dict, spec: dict | None = None) -> dict:
     if missing_copper_nets:
         issues.append(f"Nets with ZERO real copper tracks or pours: {', '.join(missing_copper_nets[:10])}")
 
-    # 4. Optional RF antenna keepout purity check
-    rf_keepout = snapshot.get("rf_keepout") or ((spec or {}).get("mechanical_and_stackup") or {}).get("rf_keepout")
-    if isinstance(rf_keepout, dict) and all(k in rf_keepout for k in ("x1", "y1", "x2", "y2")):
+    # Compare copper envelopes per layer and compute per-plane coverage.
+    ground_nets = {"GND", "VSS", "AGND", "DGND"}
+    coverage_by_plane = {}
+    for lid, layer_pours in pours_by_layer.items():
+        if lid not in (1, 2) and not 15 <= lid <= 46:
+            continue
+        with_bounds = [(p, _bbox(p.get("bbox_mm"))) for p in layer_pours]
+        with_bounds = [(p, box) for p, box in with_bounds if box is not None]
+        for i, (p, a) in enumerate(with_bounds):
+            net = str(p.get("net") or "").strip().upper()
+            for q, b in with_bounds[i + 1:]:
+                other = str(q.get("net") or "").strip().upper()
+                if not net or not other or net == other:
+                    continue
+                dx = max(0.0, a["x1"] - b["x2"], b["x1"] - a["x2"])
+                dy = max(0.0, a["y1"] - b["y2"], b["y1"] - a["y2"])
+                if _rect_overlap(a, b) or math.hypot(dx, dy) < split_gap_mm - 1e-9:
+                    issues.append(f"Split-plane overlap or clearance violation on layer {lid}: {net} / {other}")
+        if bw > 0 and bh > 0:
+            for net in {str(p.get("net") or "").strip().upper() for p, _ in with_bounds}:
+                if net in ground_nets or lid >= 15:
+                    boxes = [box for p, box in with_bounds if str(p.get("net") or "").strip().upper() == net]
+                    coverage_by_plane[lid, net] = min(100.0, 100 * _union_area(boxes) / (bw * bh))
+
+    main_layers = {15} if layers >= 4 else {1, 2}
+    main_coverage = [pct for (lid, net), pct in coverage_by_plane.items() if lid in main_layers and net in ground_nets]
+    coverage = max(main_coverage or list(coverage_by_plane.values()), default=None)
+    if main_coverage and max(main_coverage) < 25:
+        warnings.append(f"Main GND pour covers only {max(main_coverage):.1f}% of board area")
+
+    raw_keepout = snapshot.get("rf_keepout") or mechanical.get("rf_keepout")
+    rf_keepout = _bbox(raw_keepout)
+    if rf_keepout is None and isinstance(raw_keepout, dict) and bw > 0 and bh > 0:
+        depth = float(raw_keepout.get("depthMm", raw_keepout.get("depth_mm", 0)))
+        x, y = float(outline.get("min_x_mm", 0)), float(outline.get("min_y_mm", 0))
+        rect = {"x1": x, "y1": y, "x2": x + bw, "y2": y + bh}
+        edge = str(raw_keepout.get("edge", "")).lower()
+        if depth > 0 and edge in {"left", "right", "top", "bottom"}:
+            key, value = {"left": ("x2", x + depth), "right": ("x1", x + bw - depth),
+                          "top": ("y1", y + bh - depth), "bottom": ("y2", y + depth)}[edge]
+            rect[key] = value
+            rf_keepout = rect
+    if rf_keepout:
         for p in pours:
-            bbox = p.get("bbox_mm")
-            if isinstance(bbox, dict) and all(k in bbox for k in ("x1", "y1", "x2", "y2")):
-                if _rect_overlap(rf_keepout, bbox):
-                    issues.append(
-                        f"Copper pour '{p.get('name') or p.get('net')}' on layer {_norm_layer(p.get('layer'))} intrudes into RF antenna keepout zone!"
-                    )
+            bbox = _bbox(p.get("bbox_mm"))
+            if bbox and _rect_overlap(rf_keepout, bbox):
+                issues.append(f"Copper pour '{p.get('name') or p.get('net')}' on layer "
+                              f"{_norm_layer(p.get('layer'))} intrudes into RF antenna keepout zone!")
+        for i, t in enumerate(tracks, 1):
+            points = _track_points(t)
+            if points and _segment_hits_rect(points, rf_keepout):
+                issues.append(f"Copper track {i} ({t.get('net')}) intrudes into RF antenna keepout zone!")
 
     return {
         "passed": len(issues) == 0,
@@ -148,6 +247,9 @@ def audit_pcb_pour_and_conn(snapshot: dict, spec: dict | None = None) -> dict:
             "total_pours": len(pours),
             "pours_by_layer": {str(k): len(v) for k, v in pours_by_layer.items()},
             "gnd_stitch_vias": len(gnd_vias),
+            "pour_coverage_pct": round(coverage, 2) if coverage is not None else None,
+            "pour_coverage_by_plane_pct": {f"{lid}:{net}": round(pct, 2)
+                                            for (lid, net), pct in sorted(coverage_by_plane.items())},
         },
         "issues": issues,
         "warnings": warnings,
@@ -160,11 +262,16 @@ def main() -> int:
     ap.add_argument("--spec", type=Path, default=None, help="Optional design_spec.json")
     ap.add_argument("--out-md", type=Path, default=None, help="Optional Markdown audit report path")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--min-trace-mm", type=float, default=0.127, help="Minimum copper trace width in mm")
+    ap.add_argument("--split-gap-mm", type=float, help="Minimum different-net split-plane gap in mm (default 0.25)")
     args = ap.parse_args()
+    for option in (args.min_trace_mm, args.split_gap_mm):
+        if option is not None and (not math.isfinite(option) or option < 0):
+            ap.error("trace width and split-plane gap must be finite and nonnegative")
 
     snap = json.loads(args.snapshot.read_text(encoding="utf-8-sig"))
     spec = json.loads(args.spec.read_text(encoding="utf-8-sig")) if args.spec and args.spec.exists() else None
-    res = audit_pcb_pour_and_conn(snap, spec)
+    res = audit_pcb_pour_and_conn(snap, spec, min_trace_mm=args.min_trace_mm, split_gap_mm=args.split_gap_mm)
 
     if args.out_md:
         r = res["results"]

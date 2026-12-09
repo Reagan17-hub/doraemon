@@ -107,6 +107,189 @@ def check_docs_and_js(tmp: Path) -> None:
         run_cmd(f"CLI --help: {py.name}", [sys.executable, str(py), "--help"], 0)
 
 
+def check_pcb_copper_geometry(tmp: Path) -> None:
+    node = shutil.which("node")
+    if not node:
+        return
+    unit = tmp / "pcb_copper_geometry.js"
+    snapshot_path = tmp / "pcb_snapshot_direct.json"
+    unit.write_text(r"""
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+const invoke = (file, eda) => new AsyncFunction('eda',
+  fs.readFileSync(path.join(process.argv[2], file + '.js'), 'utf8'))(eda);
+const line = (net, layer, startX, startY, endX, endY, lineWidth) =>
+  ({ net, layer, startX, startY, endX, endY, lineWidth });
+async function main() {
+  const pin = (number, x, y, net, layer = 1) => ({ number, x, y, net, layer, pad: ['RECT', 20, 20] });
+  const pins = [
+    pin(1, 50, 100, 'CLK'), pin(2, 250, 100, 'CLK', 2),
+    pin(3, 50, 300, 'P'), pin(4, 550, 300, 'P'),
+    pin(5, 50, 370, 'N'), pin(6, 410, 370, 'N'),
+  ];
+  const blockers = [
+    pin(7, 150, 100, 'BLOCK'),
+    { ...pin(8, 230, 401, 'BLOCK2'), pad: ['RECT', 340, 16] },
+  ];
+  const tracks = [], vias = [];
+  let saves = 0;
+  const eda = {
+    pcb_PrimitiveComponent: {
+      getAll: () => [{ designator: 'u1', primitiveId: 'u' }],
+      getAllPinsByPrimitiveId: () => pins,
+    },
+    pcb_PrimitivePad: { getAll: () => [...pins, ...blockers] },
+    pcb_PrimitiveLine: { getAll: () => tracks, create: (...args) => tracks.push(line(...args)) },
+    pcb_PrimitiveVia: {
+      getAll: () => vias,
+      create: (net, x, y, hole, diameter) => vias.push({ net, x, y, diameter }),
+    },
+    pcb_Document: { save: () => saves++ },
+  };
+  globalThis.__CRIT_ROUTES__ = {
+    dryRun: true,
+    routes: [{ from: 'U1.1', to: 'U1.2', addReturnVia: true }],
+    diffPairs: [{ posFrom: 'U1.3', posTo: 'U1.4', negFrom: 'U1.5', negTo: 'U1.6', maxSkewMm: 0.01 }],
+  };
+  const dry = await invoke('pcb_route_critical_nets', eda);
+  assert.ok(dry.ok, JSON.stringify(dry.errors));
+  assert.equal(tracks.length + vias.length + saves, 0);
+  const detour = dry.plannedTracks.filter(t => t.net === 'CLK');
+  assert.equal(detour.length, 3);
+  assert.ok(detour.every(t => t.topology === 'VHV' && t.collisions === 0));
+  assert.ok(Math.abs(detour[1].y1 - 100) > 20);
+  assert.ok(dry.collisionAvoidedCount > 0);
+  assert.ok(dry.diffResults[0].bumps > 1);
+  assert.ok(dry.diffResults[0].skewAfterMm <= 0.01);
+  const meander = dry.plannedTracks.filter(t => t.net === 'N');
+  assert.ok(meander.some(t => t.y2 < 370) && meander.every(t => t.y2 <= 370));
+  assert.ok(meander.some(t => Math.abs(Math.abs(t.x2 - t.x1) - Math.abs(t.y2 - t.y1)) < 0.011 && t.y2 !== t.y1));
+  assert.equal(dry.plannedVias.filter(v => v.isReturn && v.net === 'GND').length, 1);
+  globalThis.__CRIT_ROUTES__.dryRun = false;
+  const live = await invoke('pcb_route_critical_nets', eda);
+  assert.deepEqual(live.plannedTracks, dry.plannedTracks);
+  assert.equal(live.tracksCreated, tracks.length);
+  assert.equal(live.viasCreated, 2);
+  assert.equal(live.returnViasCreated, 1);
+  assert.equal(vias[1].net, 'GND');
+  assert.equal(saves, 1);
+
+  const pours = [{ layer: 16, net: 'OLD', primitiveId: 'old' }];
+  const deleted = [];
+  let layers = 4, rebuilds = 0, nextId = 0;
+  const mil = mm => mm / 0.0254;
+  eda.pcb_PrimitivePolyline = { getAll: (net, layer) => {
+    assert.equal(net, undefined);
+    assert.equal(layer, 11);
+    return [{ layer: 11, polygon: [0, 0, 'L', mil(60), 0, mil(60), mil(40), 0, mil(40)] }];
+  } };
+  eda.pcb_MathPolygon = { createPolygon: pts => ({ getSource: () => pts }) };
+  eda.pcb_PrimitivePour = {
+    getAll: () => pours,
+    delete: ids => {
+      deleted.push(...ids);
+      for (let i = pours.length - 1; i >= 0; i--) if (ids.includes(pours[i].primitiveId)) pours.splice(i, 1);
+    },
+    create: (net, layer, complexPolygon, fill, islands, pourName) => {
+      assert.equal(fill, 'solid');
+      assert.equal(islands, false);
+      pours.push({ net, layer, complexPolygon, pourName, primitiveId: String(++nextId) });
+    },
+    rebuildAllCopperRegions: () => rebuilds++,
+  };
+  eda.pcb_PrimitivePoured = { getAll: () => pours.map(p => ({ pourPrimitiveId: p.primitiveId })) };
+  eda.pcb_Drc = { getRatlines: () => [], checkDetailed: () => ({ totalCount: 0 }) };
+  eda.pcb_Layer = {
+    setTheNumberOfCopperLayers: n => { layers = n; },
+    getAllLayers: () => [1, 2, 15, 16, 17, 18].map((id, i) => ({ id, layerStatus: i < layers ? 1 : 0 })),
+  };
+  const split = [
+    { layer: 16, net: '5V', x1Mm: 0, y1Mm: 0, x2Mm: 29, y2Mm: 40 },
+    { layer: 16, net: '3V3', x1Mm: 30, y1Mm: 0, x2Mm: 62, y2Mm: 40 },
+  ];
+  globalThis.__POUR_CFG__ = { layers: 4, splitPlanes: split,
+    rfKeepout: { edge: 'top', depthMm: 10 },
+    keepouts: [{ x1Mm: 10, y1Mm: 10, x2Mm: 12, y2Mm: 12, layers: [15] }] };
+  const result = await invoke('pcb_pour_planes', eda);
+  assert.ok(result.ok && result.rfKeepoutApplied && result.splitPlanesCreated === 2, JSON.stringify(result));
+  assert.deepEqual(deleted, ['old']);
+  assert.equal(rebuilds, 1);
+  assert.deepEqual(pours.filter(p => p.layer === 16).map(p => p.net), ['5V', '3V3']);
+  const snapshot = await invoke('snapshot_pcb', eda);
+  assert.equal(snapshot.board.layers, 4);
+  assert.equal(snapshot.ratlines, 0);
+  assert.ok(snapshot.expected_nets.includes('CLK'));
+  assert.ok(snapshot.pours.every(p => p.rebuilt && p.bbox_mm.y2 <= 29.501));
+  const gnd = snapshot.pours.filter(p => p.layer === 15);
+  assert.equal(gnd.length, 4);
+  assert.ok(gnd.every(({ bbox_mm: b }) => b.x2 <= 10 || b.x1 >= 12 || b.y2 <= 10 || b.y1 >= 12));
+  fs.writeFileSync(process.argv[3], JSON.stringify(snapshot));
+
+  split[1].x1Mm = 28;
+  const invalid = await invoke('pcb_pour_planes', eda);
+  assert.ok(!invalid.ok && /overlap/.test(invalid.errors[0]));
+  assert.equal(deleted.length, 1);
+  assert.equal(rebuilds, 1);
+
+  globalThis.__POUR_CFG__ = { layers: 6 };
+  const six = await invoke('pcb_pour_planes', eda);
+  assert.ok(six.ok && layers === 6);
+  assert.deepEqual(six.createdPours.map(p => p.layer), [15, 16, 17, 18]);
+
+  // Exercise both autorouter pour branches and its post-rebuild stitch pass.
+  eda.pcb_AutoRouting = { startAutoRouting: () => 'job', getAutoJobStatus: () => ({ state: 'done' }) };
+  const groundPad = pin(9, 700, 500, 'GND');
+  pins.push(groundPad);
+  eda.pcb_Drc.getRatlines = () => vias.some(v => v.net === 'GND' && v.x > 600) ? [] :
+    [{ net: 'GND', startX: groundPad.x, startY: groundPad.y, startLayer: 1 }];
+  for (const targetLayers of [2, 4]) {
+    globalThis.__ROUTE_CFG__ = { targetLayers, rfKeepout: { edge: 'top', depthMm: 10 }, pollMs: 0,
+      autoStitchRatlines: targetLayers === 2 };
+    const routed = await invoke('pcb_autoroute_clean', eda);
+    assert.ok(routed.ok && routed.rfKeepoutApplied);
+    assert.equal(routed.stitchedViasCreated, targetLayers === 2 ? 1 : 0);
+    assert.equal(routed.ratlinesRemaining, 0);
+    for (const p of pours.filter(p => targetLayers === 2 ? p.layer <= 2 : p.layer >= 15)) {
+      assert.ok(p.complexPolygon.getSource()[6] < mil(30));
+    }
+  }
+}
+main().catch(err => { console.error(err); process.exitCode = 1; });
+""", encoding="utf-8")
+    run_cmd("JS PCB geometry (routing, tuning, stitching, pours, live snapshot)",
+            [node, str(unit), str(SCRIPTS_DIR / "eda"), str(snapshot_path)])
+    snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    audit = [sys.executable, str(SCRIPTS_DIR / "pcb_pour_and_conn_audit.py"), "--json", "--snapshot"]
+    result = run_cmd("PCB copper audit PASS (direct snapshot_pcb.js output)", [*audit, str(snapshot_path)])
+    assert json.loads(result.stdout)["results"]["pour_coverage_pct"] > 25
+
+    snapshot.pop("board")
+    fallback = tmp / "pcb_snapshot_stackup.json"
+    fallback.write_text(json.dumps(snapshot), encoding="utf-8")
+    result = run_cmd("PCB copper audit PASS (stackup and board_outline fallback)", [*audit, str(fallback)])
+    assert json.loads(result.stdout)["results"]["layers"] == 4
+
+    for case, expected_issue in (("overlap", "Split-plane overlap"), ("gap", "clearance violation"),
+                                 ("width", "width 0.1000"), ("rf", "Copper track")):
+        sample = json.loads(snapshot_path.read_text(encoding="utf-8"))
+        if case in ("overlap", "gap"):
+            next(p for p in sample["pours"] if p["net"] == "3V3")["bbox_mm"]["x1"] = 28 if case == "overlap" else 29.1
+        elif case == "width":
+            sample["tracks"][0]["width_mm"] = 0.1
+        else:
+            sample["rf_keepout"] = {"x1": 0, "y1": 30, "x2": 60, "y2": 40}
+            sample["tracks"][0]["y2_mm"] = 40
+        fixture = tmp / f"pcb_geometry_{case}.json"
+        fixture.write_text(json.dumps(sample), encoding="utf-8")
+        result = run_cmd(f"PCB copper audit FAIL ({case})", [*audit, str(fixture)], 1)
+        assert any(expected_issue in issue for issue in json.loads(result.stdout)["issues"])
+        if case == "width":
+            run_cmd("PCB copper audit PASS (configured minimum trace width)",
+                    [*audit, str(fixture), "--min-trace-mm", "0.10"])
+
+
 def make_synthetic_fab_fixtures(tmp: Path, drill_mm: float = 0.30, overlap: bool = False, extra_comp: bool = False) -> tuple[Path, Path, Path]:
     g_zip = tmp / f"board_{drill_mm}_{overlap}_{extra_comp}.zip"
     gko = "%MOMM*%\n%FSLAX34Y34*%\nG04 Outline 96.5x49.5mm*\nX000000Y000000D02*\nX965000Y000000D01*\nX965000Y495000D01*\nX000000Y495000D01*\nX000000Y000000D01*\nM02*\n"
@@ -3313,6 +3496,8 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "pcb_pour_and_conn_audit.py"), "--snapshot", str(snap_2l_rf_bad)],
         1,
     )
+
+    check_pcb_copper_geometry(tmp)
 
     # 9zzv. v10.0: live_eda_orchestrator, skill_router (find/suite), bom_auto_swap, spice_sim_runner & 3rd showcase
     live_md = tmp / "LIVE_RUN_PLAN.md"

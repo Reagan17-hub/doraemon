@@ -94,63 +94,166 @@ let innerPoursCreated = 0;
 let outerPoursCreated = 0;
 const getOutlineBbox = async () => {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  const pls = (await eda.pcb_PrimitivePolyline.getAll(11)) || [];
-  for (const pl of pls) {
-    const poly = typeof pl.getState_Polygon === 'function' ? pl.getState_Polygon() : pl.polygon;
-    const src = Array.isArray(poly) ? poly : (poly?.getSource ? poly.getSource() : (poly?.source || []));
-    const flat = Array.isArray(src) ? src.flat(2) : [];
-    for (let i = 0; i + 1 < flat.length; i += 2) {
-      if (typeof flat[i] === 'number' && typeof flat[i + 1] === 'number') {
-        if (flat[i] < minX) minX = flat[i];
-        if (flat[i] > maxX) maxX = flat[i];
-        if (flat[i + 1] < minY) minY = flat[i + 1];
-        if (flat[i + 1] > maxY) maxY = flat[i + 1];
-      }
+  const absorb = (x, y) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    minX = Math.min(minX, x); minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+  };
+  const visit = arr => {
+    if (!Array.isArray(arr)) return;
+    for (let i = 0; i < arr.length; i++) {
+      if (Array.isArray(arr[i])) visit(arr[i]);
+      else if (typeof arr[i] === 'number' && typeof arr[i + 1] === 'number') absorb(arr[i], arr[++i]);
+    }
+  };
+  for (const pl of await eda.pcb_PrimitivePolyline?.getAll?.(undefined, 11) || []) {
+    if (Number(pl.getState_Layer?.() ?? pl.layer ?? 11) !== 11) continue;
+    const poly = pl.getState_Polygon?.() ?? pl.polygon;
+    visit(poly?.getSource?.() ?? poly?.source ?? poly);
+  }
+  if (!Number.isFinite(minX)) {
+    for (const l of await eda.pcb_PrimitiveLine?.getAll?.(undefined, 11) || []) {
+      if (Number(l.getState_Layer?.() ?? l.layer ?? 11) !== 11) continue;
+      absorb(l.getState_StartX?.() ?? l.startX, l.getState_StartY?.() ?? l.startY);
+      absorb(l.getState_EndX?.() ?? l.endX, l.getState_EndY?.() ?? l.endY);
     }
   }
-  return Number.isFinite(minX) ? { minX, maxX, minY, maxY } : null;
+  return minX < maxX && minY < maxY ? { minX, maxX, minY, maxY } : null;
 };
 
 const bbox = await getOutlineBbox();
-if (TARGET_LAYERS >= 4 && eda.pcb_Layer) {
-  await eda.pcb_Layer.setTheNumberOfCopperLayers(4);
-  if (typeof eda.pcb_Layer.modifyLayer === 'function') {
-    await eda.pcb_Layer.modifyLayer(15, { name: IN1_NET, type: 'SIGNAL' });
-    await eda.pcb_Layer.modifyLayer(16, { name: IN2_NET, type: 'SIGNAL' });
+const errors = [];
+const inner = TARGET_LAYERS >= 4;
+const targets = inner ? [[15, IN1_NET, `In1_${IN1_NET}`], [16, IN2_NET, `In2_${IN2_NET}`]] :
+  TARGET_LAYERS === 2 && cfg.pour2LGnd !== false ? [[2, 'GND', 'Bottom_GND'], [1, 'GND', 'Top_GND']] : [];
+if (inner) {
+  await eda.pcb_Layer?.setTheNumberOfCopperLayers?.(4);
+  for (const [lid, net] of targets) await eda.pcb_Layer?.modifyLayer?.(lid, { name: net, type: 'SIGNAL' });
+}
+let stitchBounds = null, rfKeepoutApplied = false;
+if (targets.length && bbox && eda.pcb_MathPolygon && eda.pcb_PrimitivePour) {
+  const ins = (inner ? INSET_MM : Math.min(INSET_MM, 0.35)) * MIL_PER_MM;
+  const bounds = [bbox.minX + ins, bbox.minY + ins, bbox.maxX - ins, bbox.maxY - ins];
+  const depth = Number(cfg.rfKeepout?.depthMm) * MIL_PER_MM;
+  const edge = ['left', 'bottom', 'right', 'top'].indexOf(String(cfg.rfKeepout?.edge).toLowerCase());
+  if (edge >= 0 && depth > 0) {
+    bounds[edge] += edge < 2 ? depth : -depth;
+    rfKeepoutApplied = true;
   }
-  if (bbox && eda.pcb_MathPolygon && eda.pcb_PrimitivePour) {
-    const ins = INSET_MM * MIL_PER_MM;
-    const rectPts = [
-      bbox.minX + ins, bbox.minY + ins, 'L',
-      bbox.maxX - ins, bbox.minY + ins,
-      bbox.maxX - ins, bbox.maxY - ins,
-      bbox.minX + ins, bbox.maxY - ins,
-    ];
-    for (const [lid, netName, pourName] of [[15, IN1_NET, `In1_${IN1_NET}`], [16, IN2_NET, `In2_${IN2_NET}`]]) {
-      const poly = eda.pcb_MathPolygon.createPolygon(rectPts);
-      await eda.pcb_PrimitivePour.create(netName, lid, poly, pourName);
-      innerPoursCreated++;
+  const [x1, y1, x2, y2] = bounds;
+  if (!(x1 < x2 && y1 < y2)) {
+    errors.push('Invalid pour bounds after inset/rfKeepout pullback.');
+  } else {
+    const targetIds = new Set(targets.map(([lid]) => lid));
+    const stale = ((await eda.pcb_PrimitivePour.getAll?.()) || [])
+      .filter(p => targetIds.has(Number(p.getState_Layer?.() ?? p.layer)))
+      .map(p => p.getState_PrimitiveId?.() ?? p.primitiveId).filter(Boolean);
+    if (stale.length) await eda.pcb_PrimitivePour.delete(stale);
+    for (const [lid, net, name] of targets) {
+      const poly = eda.pcb_MathPolygon.createPolygon([x1, y1, 'L', x2, y1, x2, y2, x1, y2]);
+      await eda.pcb_PrimitivePour.create(net, lid, poly, 'solid', false, name);
+      if (inner) innerPoursCreated++;
+      else outerPoursCreated++;
     }
-    if (typeof eda.pcb_PrimitivePour.rebuildAllCopperRegions === 'function') {
-      await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
+    await eda.pcb_PrimitivePour.rebuildAllCopperRegions?.();
+    stitchBounds = bounds;
+  }
+}
+
+let stitchedViasCreated = 0;
+if (cfg.autoStitchRatlines && stitchBounds && eda.pcb_Drc?.getRatlines &&
+    eda.pcb_PrimitiveVia?.create && eda.pcb_PrimitiveLine?.create) {
+  const read = (p, key, fallback) => p[`getState_${key}`]?.() ?? p[key[0].toLowerCase() + key.slice(1)] ?? fallback;
+  const copper = l => l === 1 || l === 2 || (l >= 15 && l <= 46);
+  const pads = [...(await eda.pcb_PrimitivePad?.getAll?.() || [])];
+  for (const c of await eda.pcb_PrimitiveComponent?.getAll?.() || []) {
+    const id = read(c, 'PrimitiveId');
+    if (!id) continue;
+    for (const pad of await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId?.(id) || []) pads.push(pad);
+  }
+  const tracks = await eda.pcb_PrimitiveLine.getAll?.() || [];
+  const vias = await eda.pcb_PrimitiveVia.getAll?.() || [];
+  const obstacles = [];
+  const add = (p, layer, x, y, u, v, radius, via = false) => {
+    if ([x, y, u, v, radius].every(Number.isFinite)) {
+      obstacles.push({ net: read(p, 'Net'), layer, x, y, u, v, radius, via });
+    }
+  };
+  for (const p of pads) {
+    const x = Number(read(p, 'X')), y = Number(read(p, 'Y')), shape = read(p, 'Pad', []);
+    let radius;
+    if (shape[0] === 'POLYGON') {
+      // Bound the local source, including offset and size parameters.
+      const scalars = Array.isArray(shape[1]) ? shape[1].flat(Infinity).filter(Number.isFinite) : [];
+      radius = scalars.reduce((sum, value) => sum + Math.abs(value), 0) || 17;
+    } else {
+      const w = shape[1] ?? read(p, 'Width', 24);
+      const h = shape[0] === 'NGON' ? w : shape[2] ?? read(p, 'Height', 24);
+      radius = Math.hypot(w, h) / 2 || 17;
+    }
+    add(p, Number(read(p, 'Layer')), x, y, x, y, radius);
+  }
+  for (const p of tracks) {
+    const layer = Number(read(p, 'Layer'));
+    if (copper(layer)) add(p, layer, Number(read(p, 'StartX')), Number(read(p, 'StartY')),
+      Number(read(p, 'EndX')), Number(read(p, 'EndY')), Number(read(p, 'LineWidth', p.width ?? 8)) / 2);
+  }
+  for (const p of vias) {
+    const x = Number(read(p, 'X')), y = Number(read(p, 'Y'));
+    add(p, 0, x, y, x, y, Number(read(p, 'Diameter', 24)) / 2, true);
+  }
+  const distance = (x, y, o) => {
+    const dx = o.u - o.x, dy = o.v - o.y;
+    const t = Math.max(0, Math.min(1, ((x - o.x) * dx + (y - o.y) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - o.x - t * dx, y - o.y - t * dy);
+  };
+  const clearance = Math.max(0, Number(cfg.stitchClearanceMil ?? 6));
+  const [x1, y1, x2, y2] = stitchBounds;
+  const inside = (x, y, r) => x >= x1 + r && y >= y1 + r && x <= x2 - r && y <= y2 - r;
+  const endpointKeys = new Set();
+  for (const rl of await eda.pcb_Drc.getRatlines() || []) {
+    const net = rl.net ?? rl.netName;
+    for (const [x, y, layer] of [
+      [Number(rl.startX ?? rl.x1), Number(rl.startY ?? rl.y1), Number(rl.startLayer ?? rl.layer1 ?? 2)],
+      [Number(rl.endX ?? rl.x2), Number(rl.endY ?? rl.y2), Number(rl.endLayer ?? rl.layer2 ?? 1)],
+    ]) {
+      const key = JSON.stringify([net, x, y, layer]);
+      if (stitchedViasCreated >= Number(cfg.maxStitchVias ?? 20) || endpointKeys.has(key) ||
+          !copper(layer) || !inside(x, y, 5) || !targets.some(([lid, n]) => n === net && lid !== layer)) continue;
+      // Require a same-net source at the ratline endpoint before adding a stub.
+      if (!obstacles.some(o => o.net === net && (!copper(o.layer) || o.layer === layer) && distance(x, y, o) < 0.1)) continue;
+      const foreign = obstacles.filter(o => o.net !== net);
+      let found;
+      for (const r of [25, 35, 45, 60]) {
+        for (let step = 0; step < 8; step++) {
+          const a = step * Math.PI / 4;
+          const vx = Math.round((x + r * Math.cos(a)) * 100) / 100;
+          const vy = Math.round((y + r * Math.sin(a)) * 100) / 100;
+          if (!inside(vx, vy, 12) || obstacles.some(o => (o.net !== net || o.via) &&
+              distance(vx, vy, o) <= o.radius + 12 + clearance)) continue;
+          // Samples are at most 2 mil apart. A 1 mil margin covers the interval.
+          const steps = Math.ceil(Math.hypot(vx - x, vy - y) / 2);
+          let clear = true;
+          for (let i = 0; i <= steps && clear; i++) {
+            const sx = x + (vx - x) * i / steps, sy = y + (vy - y) * i / steps;
+            clear = !foreign.some(o => (!copper(o.layer) || o.layer === layer) &&
+              distance(sx, sy, o) <= o.radius + 5 + clearance + 1);
+          }
+          if (clear) { found = [vx, vy]; break; }
+        }
+        if (found) break;
+      }
+      if (!found) continue;
+      const [vx, vy] = found;
+      await eda.pcb_PrimitiveVia.create(net, vx, vy, 12, 24);
+      await eda.pcb_PrimitiveLine.create(net, layer, x, y, vx, vy, 10);
+      add({ net }, 0, vx, vy, vx, vy, 12, true);
+      add({ net }, layer, x, y, vx, vy, 5);
+      endpointKeys.add(key);
+      stitchedViasCreated++;
     }
   }
-} else if (TARGET_LAYERS === 2 && cfg.pour2LGnd !== false && bbox && eda.pcb_MathPolygon && eda.pcb_PrimitivePour) {
-  const ins = Math.min(INSET_MM, 0.35) * MIL_PER_MM;
-  const rectPts = [
-    bbox.minX + ins, bbox.minY + ins, 'L',
-    bbox.maxX - ins, bbox.minY + ins,
-    bbox.maxX - ins, bbox.maxY - ins,
-    bbox.minX + ins, bbox.maxY - ins,
-  ];
-  for (const [lid, pourName] of [[2, 'Bottom_GND'], [1, 'Top_GND']]) {
-    const poly = eda.pcb_MathPolygon.createPolygon(rectPts);
-    await eda.pcb_PrimitivePour.create('GND', lid, poly, pourName);
-    outerPoursCreated++;
-  }
-  if (typeof eda.pcb_PrimitivePour.rebuildAllCopperRegions === 'function') {
-    await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
-  }
+  await eda.pcb_PrimitivePour.rebuildAllCopperRegions?.();
 }
 
 let ratlines = null;
@@ -170,7 +273,7 @@ if (eda.pcb_Document && typeof eda.pcb_Document.save === 'function') {
 }
 
 return {
-  ok: finalState !== 'failed' && finalState !== 'error',
+  ok: !errors.length && finalState !== 'failed' && finalState !== 'error',
   targetLayers: TARGET_LAYERS,
   jobId,
   finalState,
@@ -179,6 +282,7 @@ return {
   clearedInnerTracks,
   innerPoursCreated,
   outerPoursCreated,
+  errors, rfKeepoutApplied, stitchedViasCreated,
   ratlinesRemaining: ratlines,
   drcTotalCount: drcDet?.totalCount ?? null,
 };

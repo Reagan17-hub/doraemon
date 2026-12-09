@@ -165,6 +165,9 @@ def render_diff_md(d: dict) -> str:
         for x in d["designatorSubstitutions"]:
             lines.append(f"| `{x['designator']}` | {x['before']} | {x['after']} |")
         lines.append("")
+    for label, refs in (("Added designators", d["addedDesignators"]), ("Removed designators", d["removedDesignators"])):
+        if refs:
+            lines.append(f"- **{label}**: " + ", ".join(f"`{ref}`" for ref in refs))
     if s["identical"]:
         lines.append("> **IDENTICAL**: Zero SKU, quantity, or designator differences detected.\n")
     return "\n".join(lines)

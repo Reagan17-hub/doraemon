@@ -1,8 +1,9 @@
 ---
 name: eda-concept-to-fab
 description: >-
-  End-to-end hardware engineering and incremental ECO skill driven by EasyEDA Pro / JLCEDA Pro CLI (`lceda-pro` / `easyeda-pro`).
-  Use when the user starts from a one-sentence product idea to decompose functional specs, component selection (LCSC / JLC SMT stock & BOM cost), mechanical and stackup constraints, and generate editable schematics, PCB, BOM, Pick-and-Place, and Gerber manufacturing files; OR when the user requests incremental revisions / feature additions / BOM swaps (ECO) on an existing EDA project while strictly preserving locked constraints and running closed-loop electrical (DRC/netlist), DFM, and key-metric regression verification.
+  Create or revise EasyEDA Pro / JLCEDA Pro hardware projects from concept through fabrication.
+  Use for schematics, PCB layout, locked-constraint ECOs, manufacturing exports, and focused
+  reviews of existing board artifacts such as BOM revisions, placement files, or Gerbers.
 ---
 
 # EDA Concept-to-Fab & Incremental ECO Skill
@@ -22,7 +23,9 @@ Turn a product concept into a verified, manufacturable PCB project in EasyEDA Pr
 
 ## Mode Selection
 
-Determine the operating mode on Turn 1:
+Choose the workflow from the requested deliverable. Resolve script paths relative to this skill's directory and user input paths relative to the user's project.
+
+- **Focused artifact review**: When the user supplies exported files for a single check, use the matching helper directly. For two BOM revisions, run `python scripts/eda_skill.py bom-diff diff --before OLD.csv --after NEW.csv --out-md BOM_DIFF.md --json`. Inspect the SKU, quantity and designator changes. Report the scope as a BOM comparison. An EDA session is only needed for steps that access the live design.
 
 - **Mode A — End-to-End Creation (`Concept → Fab`)**: User describes a new hardware product / board idea from scratch. Follow **Workflow A (Phases 0–5)**.
 - **Mode B — Incremental Revision (`ECO on Existing Project`)**: User adds features, changes specs/parts/interfaces, or modifies an existing design. Follow **Workflow B (Phases E1–E5)**.

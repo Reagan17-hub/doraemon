@@ -374,7 +374,7 @@ for (const bus of (plan.buses || [])) {
     else segs.push([fixed, b.pos, b.tap, b.pos]);
   }
   if (segs.length > 0) {
-    await eda.sch_SourcePrimitiveWire.add({ ...ctx, line: segs, net: bus.net });
+    await eda.sch_SourcePrimitiveWire.add({ ...ctx, line: splitTjunctionSegs(segs), net: bus.net });
     wireGroupsCreated++;
   }
   if (flagPt && eda.sch_SourcePrimitiveNetFlag && typeof eda.sch_SourcePrimitiveNetFlag.add === 'function') {

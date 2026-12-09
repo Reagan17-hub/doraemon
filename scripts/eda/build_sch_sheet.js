@@ -157,9 +157,16 @@ for (let i = 0; i < plan.components.length; i += CHUNK) {
       const geom = await eda.sch_SourcePin.getGeometry({ ...ctx, primitiveId: pid });
       const rawPins = Array.isArray(geom) ? geom : (geom?.pins || []);
       for (const p of rawPins) {
+        const x = p.x ?? p.endX;
+        const y = p.y ?? p.endY;
+        if (![x, y].every(v => Number.isFinite(v) && Math.abs(v - snap10(v)) < 1e-3)) {
+          const pin = p.pinNumber ?? p.number ?? p.pinName ?? p.name ?? '?';
+          errors.push(`Invalid or off-grid pin coordinates for ${c.designator}.${pin}: (${x}, ${y})`);
+          continue;
+        }
         const info = {
-          x: snap10(p.x ?? p.endX ?? ax),
-          y: snap10(p.y ?? p.endY ?? ay),
+          x: snap10(x),
+          y: snap10(y),
           pinId: p.pinId || p.id || '',
           pinNumber: String(p.pinNumber ?? p.number ?? ''),
           pinName: String(p.pinName ?? p.name ?? ''),

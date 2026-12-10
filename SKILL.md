@@ -21,6 +21,12 @@ Turn a product concept into a verified, manufacturable PCB project in EasyEDA Pr
 
 ---
 
+## Trial repairs and verify the result
+
+When a review uncovers a reproducible issue and the user requests repair, capture the failing gate, input revision and applicable design locks. Create a separate editable project copy, apply one evidence-backed correction there, regenerate the affected exports, and rerun the same gate with identical inputs and options apart from the revised files. Also rerun dependent gates and compare connectivity, placement or BOM changes against the intended change. Keep the copy only when the target failure clears and the comparison shows no unintended changes or new failures. Otherwise discard the trial copy and retain the diagnostics. Report the change, before/after findings, and the retained artifact or reason for rejection. Leave the original project available as the baseline.
+
+For a Protel export with known missing endpoints, use `python scripts/eda_skill.py trial-netlist --net board.net --connections additions.json --out-dir trial-01`. Supply a fresh directory and a JSON mapping such as `{"SDA":["J1-3"]}` only when a schematic or verified pin map establishes that connection. Pass the same `--require-net` assertions used for the baseline. The command keeps `candidate.net` only if the baseline fails, the revised netlist passes, and its parsed changes exactly match the proposed additions. Inspect `trial.json` for the decision. An accepted export demonstrates the connectivity edit; apply it in an editable project copy and re-export before claiming the schematic is repaired.
+
 ## Mode Selection
 
 Choose the workflow from the requested deliverable. Resolve script paths relative to this skill's directory and user input paths relative to the user's project.

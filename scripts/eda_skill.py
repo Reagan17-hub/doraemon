@@ -92,6 +92,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "cross-check": ("bom_cross_audit.py",     "4-way Schematic <-> BOM <-> PnP <-> Netlist designator & LCSC sync auditor"),
     "fab-audit":   ("fab_package_audit.py",   "Final factory release folder Gerber/BOM/CPL/SHA-256 pre-upload self-check"),
     "score":       ("design_review_score.py", "Compute 0-100 5-pillar Hardware Readiness Score"),
+    "trial-netlist": ("netlist_trial.py", "Trial verified endpoint additions in a copy and re-audit"),
     "remediate":   ("remediation_advisor.py", "Deterministic failure/warning-to-action advisor"),
     "dashboard":   ("render_dashboard.py",    "Interactive HTML5 + SVG placement review dashboard"),
     "portal":      ("project_portal.py",      "Single-file zero-CDN Interactive Hardware Engineering Portal"),

@@ -20,6 +20,7 @@ import csv
 import html
 import io
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -56,7 +57,7 @@ def _parse_mm(val: str) -> float | None:
         return None
 
 
-def load_pnp_points(pnp_path: Path | None) -> list[dict]:
+def load_pnp_points(pnp_path: Path | None, *, strict: bool = False) -> list[dict]:
     if not pnp_path or not pnp_path.exists():
         return []
     text = _read_text_auto(pnp_path)
@@ -64,19 +65,52 @@ def load_pnp_points(pnp_path: Path | None) -> list[dict]:
     try:
         dialect = csv.Sniffer().sniff(sample, delimiters="\t,;")
     except csv.Error:
-        dialect = csv.excel_tab if "\t" in sample.splitlines()[0] else csv.excel
+        dialect = csv.excel_tab if "\t" in sample.partition("\n")[0] else csv.excel
     reader = csv.DictReader(io.StringIO(text), dialect=dialect)
     pts = []
+    seen = set()
     for row in reader:
         d = _col(row, "Designator", "Ref", "位号")
         x = _parse_mm(_col(row, "Mid X", "Center-X(mm)", "PosX", "X", "中心点X"))
         y = _parse_mm(_col(row, "Mid Y", "Center-Y(mm)", "PosY", "Y", "中心点Y"))
+        if strict:
+            location = f"{pnp_path}:{reader.line_num}"
+            if None in row:
+                raise ValueError(f"{location}: unexpected extra CSV fields")
+            if not d:
+                raise ValueError(f"{location}: missing designator")
+            if d.upper() in seen:
+                raise ValueError(f"{location}: duplicate designator {d}")
+            seen.add(d.upper())
+            for axis, value in (("X", x), ("Y", y)):
+                if value is None or not math.isfinite(value):
+                    raise ValueError(f"{location}: {d} has missing or invalid {axis} coordinate")
         if not d or x is None or y is None:
             continue
         ly_raw = _col(row, "Layer", "Side", "层").upper()
-        layer = "Top" if ly_raw.startswith("T") else ("Bottom" if ly_raw.startswith("B") else "Top")
-        rot = _col(row, "Rotation", "Rot", "旋转角度") or "0"
+        rot = _col(row, "Rotation", "Rot", "旋转角度")
+        if strict:
+            side = ly_raw.replace(" ", "")
+            if side in ("T", "TOP", "TOPLAYER", "F.CU", "顶层"):
+                layer = "Top"
+            elif side in ("B", "BOTTOM", "BOTTOMLAYER", "B.CU", "底层"):
+                layer = "Bottom"
+            else:
+                raise ValueError(f"{location}: {d} has missing or invalid board side {ly_raw!r}")
+            angle = re.sub(r"(deg|°)$", "", rot, flags=re.IGNORECASE).strip()
+            try:
+                degrees = float(angle)
+                if not math.isfinite(degrees):
+                    raise ValueError
+            except ValueError:
+                raise ValueError(f"{location}: {d} has missing or invalid rotation {rot!r}") from None
+            rot = str(degrees)
+        else:
+            layer = "Bottom" if ly_raw.startswith("B") else "Top"
+            rot = rot or "0"
         pts.append({"des": d, "x": x, "y": y, "layer": layer, "rot": rot})
+    if strict and not pts:
+        raise ValueError(f"{pnp_path}: no placement rows")
     return pts
 
 

@@ -19,6 +19,20 @@ import sys
 from pathlib import Path
 
 
+def measurement(fields, key, context, violations):
+    try:
+        raw = fields[key]
+        if isinstance(raw, bool):
+            raise ValueError
+        value = float(raw)
+        if math.isfinite(value):
+            return value
+    except (KeyError, ValueError, TypeError, OverflowError):
+        pass
+    violations.append(f"{context}: missing or invalid {key}")
+    return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Validate PCB snapshot against locked constraints in design_lock.json")
     ap.add_argument("--lock", type=Path, required=True, help="Path to design_lock.json")
@@ -35,20 +49,21 @@ def main() -> int:
     # 1. Board outline check
     l_board = lock.get("board_outline")
     s_board = snap.get("board_outline")
-    if l_board and s_board:
-        checked["boardOutline"] = True
-        tol = float(l_board.get("tolerance_mm", 0.05))
-        dw = abs(float(s_board["width_mm"]) - float(l_board["width_mm"]))
-        dh = abs(float(s_board["height_mm"]) - float(l_board["height_mm"]))
-        if dw > tol or dh > tol:
-            violations.append(
-                f"Board outline drifted: locked {l_board['width_mm']}x{l_board['height_mm']}mm, "
-                f"got {s_board['width_mm']}x{s_board['height_mm']}mm (tol {tol}mm)"
-            )
+    if l_board:
+        measured = s_board if isinstance(s_board, dict) else {}
+        tol = measurement({"tolerance_mm": l_board.get("tolerance_mm", 0.05)}, "tolerance_mm", "Outline lock", violations)
+        for key in ("width_mm", "height_mm"):
+            expected = measurement(l_board, key, "Outline lock", violations)
+            actual = measurement(measured, key, "PCB outline", violations)
+            if None not in (expected, actual, tol) and abs(actual - expected) > tol:
+                violations.append(f"Board outline {key} drifted: locked {expected}, got {actual} (tol {tol}mm)")
+        checked["boardOutline"] = all(key in measured for key in ("width_mm", "height_mm"))
 
     # 2. Stackup check
     l_stack = lock.get("stackup")
     s_stack = snap.get("stackup")
+    if l_stack and not s_stack:
+        violations.append("PCB snapshot missing locked stackup")
     if l_stack and s_stack:
         checked["stackup"] = True
         if int(s_stack.get("copper_layers", 0)) != int(l_stack.get("copper_layers", 0)):
@@ -83,20 +98,29 @@ def main() -> int:
                 f"got ({sc['x_mm']},{sc['y_mm']}) [tol {tol}mm]"
             )
         if lc.get("rotation") is not None:
-            r_diff = abs((float(sc.get("rotation", 0)) - float(lc["rotation"])) % 360)
+            actual = measurement(sc, "rotation", f"Locked component {ref}", violations)
+            expected = measurement(lc, "rotation", f"Component lock {ref}", violations)
+            if actual is None or expected is None:
+                continue
+            r_diff = abs((actual - expected) % 360)
             r_diff = min(r_diff, 360 - r_diff)
             if r_diff > 0.5:
                 violations.append(f"Locked component '{ref}' rotated: locked {lc['rotation']}deg, got {sc.get('rotation')}deg")
 
     # 4. Locked nets
-    has_nets = "nets" in snap and snap.get("nets") is not None
-    snap_nets = set(snap.get("nets") or [])
-    for ln in (lock.get("locked_nets") or []):
-        checked["lockedNets"] += 1
-        if has_nets and ln not in snap_nets:
-            violations.append(f"Locked net '{ln}' missing from PCB snapshot")
+    locked_nets = lock.get("locked_nets") or []
+    if locked_nets:
+        nets = snap.get("nets")
+        if not isinstance(nets, list) or not all(isinstance(net, str) for net in nets):
+            violations.append("PCB snapshot must supply nets as a list of net names to verify locked nets")
+        else:
+            snap_nets = set(nets)
+            for net in locked_nets:
+                checked["lockedNets"] += 1
+                if net not in snap_nets:
+                    violations.append(f"Locked net '{net}' missing from PCB snapshot")
 
-    # 5. Budget checks (if provided in snapshot metrics)
+    # 5. Verify each configured budget against its snapshot metric.
     l_bud = lock.get("budgets") or {}
     s_met = snap.get("metrics") or {}
     for b_key, m_key, label in [
@@ -104,10 +128,15 @@ def main() -> int:
         ("max_5v_ma", "peak_5v_ma", "5V rail current (mA)"),
         ("max_3v3_ma", "peak_3v3_ma", "3V3 rail current (mA)"),
     ]:
-        if b_key in l_bud and m_key in s_met and l_bud[b_key] is not None and s_met[m_key] is not None:
-            checked["budgets"] += 1
-            if float(s_met[m_key]) > float(l_bud[b_key]):
-                violations.append(f"{label} exceeded lock budget: {s_met[m_key]} > max {l_bud[b_key]}")
+        if l_bud.get(b_key) is None:
+            continue
+        limit = measurement(l_bud, b_key, "Design budget", violations)
+        actual = measurement(s_met if isinstance(s_met, dict) else {}, m_key, "PCB metrics", violations)
+        if actual is None or limit is None:
+            continue
+        checked["budgets"] += 1
+        if actual > limit:
+            violations.append(f"{label} exceeded lock budget: {actual} > max {limit}")
 
     report = {
         "ok": len(violations) == 0,

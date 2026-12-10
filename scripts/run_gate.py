@@ -32,15 +32,20 @@ def _run_py(script_name: str, extra_args: list[str]) -> tuple[int, dict]:
     cmd = [sys.executable, str(SCRIPTS_DIR / script_name), *extra_args, "--json"]
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
-    data = {}
-    if proc.stdout.strip():
-        try:
-            data = json.loads(proc.stdout)
-        except json.JSONDecodeError:
-            data = {"ok": False, "rawStdout": proc.stdout.strip(), "stderr": proc.stderr.strip()}
-    else:
-        data = {"ok": False, "stderr": proc.stderr.strip()}
-    return proc.returncode, data
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        data = None
+    if not isinstance(data, dict) or not isinstance(data.get("ok"), bool):
+        detail = proc.stderr.strip().splitlines()
+        reason = detail[-1] if detail else "expected a JSON report with a boolean ok field"
+        data = {"ok": False, "failures": [f"{script_name}: {reason}"]}
+    if proc.returncode or not data["ok"]:
+        data["ok"] = False
+        if not (data.get("failures") or data.get("violations")):
+            data["failures"] = [data.get("error") or f"{script_name} reported failure (exit {proc.returncode})"]
+        return proc.returncode or 1, data
+    return 0, data
 
 
 def unpack_bundle(bundle_path: Path, out_dir: Path) -> int:
@@ -120,6 +125,12 @@ def render_report_markdown(gate_report: dict, title: str) -> str:
             "",
             f"- **Components**: `{net_g.get('componentCount')}` | **Nets**: `{net_g.get('netCount')}` | **Single-pin nets**: `{net_g.get('singlePinNetCount')}`",
         ])
+
+    if net_g.get("singlePinNets"):
+        lines.extend(["", "### Nets with fewer than two connected pins", ""])
+        for item in net_g["singlePinNets"]:
+            endpoints = ", ".join(item["pins"]) or "(no pins)"
+            lines.append(f"- `{item['net']}` — `{endpoints}`")
 
     # Key electrical/thermal metrics (baseline or ECO delta)
     spec_g = gates.get("spec_budget_audit") or {}
@@ -236,6 +247,13 @@ def main() -> int:
             ap.error("--unpack-bundle requires --out-dir")
         return unpack_bundle(args.unpack_bundle, args.out_dir)
 
+    if args.write_bringup and not args.net:
+        ap.error("--write-bringup requires --net")
+    if args.emit_jlc_dir:
+        missing = [f"--{name}" for name in ("gerber", "bom", "pnp") if getattr(args, name) is None]
+        if missing:
+            ap.error("--emit-jlc-dir requires " + ", ".join(missing))
+
     lock_data = json.loads(args.lock.read_text(encoding="utf-8-sig")) if args.lock and args.lock.exists() else {}
     spec_data = json.loads(args.spec.read_text(encoding="utf-8-sig")) if args.spec and args.spec.exists() else {}
 
@@ -351,7 +369,14 @@ def main() -> int:
 
     # 4b. Routed Copper SI/PI Audit (runs automatically when snapshot contains netTrackStats)
     if args.snapshot and args.snapshot.exists():
-        snap_preview = json.loads(args.snapshot.read_text(encoding="utf-8-sig"))
+        try:
+            snap_preview = json.loads(args.snapshot.read_text(encoding="utf-8-sig"))
+            if not isinstance(snap_preview, dict):
+                raise ValueError("expected a snapshot JSON object")
+        except (OSError, ValueError) as error:
+            gates["pcb_route_audit"] = {"ok": False, "failures": [f"{args.snapshot}: {error}"]}
+            all_ok = False
+            snap_preview = {}
         if snap_preview.get("netTrackStats"):
             rt_args = ["--snapshot", str(args.snapshot)]
             if args.spec:

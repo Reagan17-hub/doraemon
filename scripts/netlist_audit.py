@@ -75,6 +75,8 @@ def audit_single(data: dict, required_nets: list[str]) -> dict:
     nets = data["nets"]
     single_pin = [{"net": k, "pins": v} for k, v in nets.items() if len(v) < 2]
     failures = []
+    if not comps or not nets:
+        failures.append("Incomplete Protel netlist: expected both component blocks and net blocks")
     if single_pin:
         failures.append(f"Found {len(single_pin)} single-pin net(s): {[x['net'] for x in single_pin[:10]]}")
 
@@ -96,7 +98,7 @@ def audit_single(data: dict, required_nets: list[str]) -> dict:
         "componentCount": len(comps),
         "netCount": len(nets),
         "singlePinNetCount": len(single_pin),
-        "singlePinNets": single_pin[:20],
+        "singlePinNets": single_pin,
         "requiredNetChecks": req_checks,
         "failures": failures,
     }
@@ -122,7 +124,9 @@ def diff_netlists(before: dict, after: dict, locked_nets: list[str]) -> dict:
 
     lock_violations = []
     for ln in locked_nets:
-        if ln in removed_nets:
+        if ln not in b_nets:
+            lock_violations.append(f"Locked net '{ln}' missing from baseline; cannot verify original pins")
+        elif ln in removed_nets:
             lock_violations.append(f"Locked net '{ln}' was REMOVED")
         elif ln in modified_nets and modified_nets[ln]["removedPins"]:
             lock_violations.append(f"Locked net '{ln}' lost pins: {modified_nets[ln]['removedPins']}")
@@ -148,6 +152,8 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
+    if args.locked_net and not args.before:
+        ap.error("--locked-net requires --before to verify the original pins")
     target = args.after or args.net
     if not target:
         ap.error("Provide --net or --before/--after")
@@ -157,6 +163,9 @@ def main() -> int:
 
     if args.before:
         before_data = parse_protel2(args.before)
+        if not before_data["components"] or not before_data["nets"]:
+            report["failures"].append("Before revision lacks component or net blocks; verify the baseline export")
+            report["ok"] = False
         d = diff_netlists(before_data, after_data, args.locked_net)
         report["ecoDiff"] = d
         if d["lockedNetViolations"]:

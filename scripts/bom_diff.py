@@ -6,7 +6,6 @@ Two production supply-chain modes:
   1. `diff` : Compares `before.csv` vs `after.csv` BOMs at both SKU (LCSC/Value) and Designator level:
               - Added / Removed / Quantity-Changed SKUs
               - Designator-level LCSC or Value substitutions (critical for Mode B ECO reviews)
-              - Estimated JLC Extended feeder-fee delta
               - Emits structured JSON + `BOM_DIFF_REPORT.md`
   2. `merge`: Consolidates multiple board BOMs into one unified LCSC/supplier purchase order with
               configurable `--boards` multiplier and SMT pick-and-place feeder attrition buffer
@@ -40,12 +39,24 @@ def _read_bom_rows(path: Path) -> list[dict]:
     except csv.Error:
         dialect = csv.excel
     out = []
-    for row in csv.DictReader(io.StringIO(text), dialect=dialect):
-        norm = {str(k).strip().lower(): str(v).strip() for k, v in row.items() if k}
+    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
+    headers = {name.strip().lower() for name in reader.fieldnames or []}
+    identity_columns = {"designator", "designators", "ref", "lcsc", "lcsc part", "lcsc part #",
+                        "supplier part", "comment", "value", "name", "mpn"}
+    if headers.isdisjoint(identity_columns):
+        raise ValueError(f"{path}: missing a component column such as Designator, LCSC Part #, or Value")
+    for row in reader:
+        if None in row:
+            raise ValueError(f"{path}:{reader.line_num}: extra CSV fields; check delimiters and quoting")
+        norm = {k.strip().lower(): (v or "").strip() for k, v in row.items() if k}
+        if not any(norm.values()):
+            continue
         des_s = norm.get("designator") or norm.get("designators") or norm.get("ref") or ""
         des_list = sorted(d.strip() for d in re.split(r"[,\s;]+", des_s) if d.strip())
         qty_s = norm.get("quantity") or norm.get("qty") or ""
-        qty = int(qty_s) if qty_s.isdigit() else max(1, len(des_list))
+        if qty_s and not qty_s.isdecimal():
+            raise ValueError(f"{path}:{reader.line_num}: invalid quantity {qty_s!r}")
+        qty = int(qty_s) if qty_s else max(1, len(des_list))
         lcsc = (norm.get("lcsc") or norm.get("lcsc part") or norm.get("lcsc part #") or norm.get("supplier part") or "").upper()
         comment = norm.get("comment") or norm.get("value") or norm.get("name") or norm.get("mpn") or ""
         fp = norm.get("footprint") or norm.get("package") or ""
@@ -59,6 +70,8 @@ def _read_bom_rows(path: Path) -> list[dict]:
                 "qty": qty,
                 "designators": des_list,
             })
+        else:
+            raise ValueError(f"{path}:{reader.line_num}: missing component identity")
     return out
 
 
@@ -253,8 +266,19 @@ def main() -> int:
     pm.add_argument("--json", action="store_true")
 
     args = ap.parse_args()
+    try:
+        if args.cmd == "diff":
+            res = diff_boms(args.before, args.after)
+        else:
+            res = merge_boms(args.boms, args.boards, args.attrition)
+    except (ValueError, OSError, csv.Error) as error:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False))
+        else:
+            print(f"[BOM] {error}", file=sys.stderr)
+        return 2
+
     if args.cmd == "diff":
-        res = diff_boms(args.before, args.after)
         if args.out_md:
             args.out_md.parent.mkdir(parents=True, exist_ok=True)
             args.out_md.write_text(render_diff_md(res), encoding="utf-8")
@@ -269,7 +293,6 @@ def main() -> int:
             )
         return 0
 
-    res = merge_boms(args.boms, boards=args.boards, attrition=args.attrition)
     if args.out:
         write_merged_csv(res, args.out)
     if args.json:

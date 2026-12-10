@@ -34,6 +34,8 @@ def _load_parts(pnp_path: Path | None, snap_path: Path | None) -> tuple[dict[str
     bbox = None
     if snap_path and snap_path.exists():
         sd = json.loads(snap_path.read_text(encoding="utf-8-sig"))
+        if not isinstance(sd, dict) or not isinstance(sd.get("components"), list):
+            raise ValueError(f"{snap_path}: expected a snapshot with a components array")
         bo = sd.get("board_outline") or {}
         if bo.get("width_mm") and bo.get("height_mm"):
             min_x = float(bo.get("min_x_mm", 0.0))
@@ -46,30 +48,43 @@ def _load_parts(pnp_path: Path | None, snap_path: Path | None) -> tuple[dict[str
                 "width_mm": float(bo["width_mm"]),
                 "height_mm": float(bo["height_mm"]),
             }
-        for c in (sd.get("components") or []):
-            des = str(c.get("designator") or "").strip()
-            if not des:
-                continue
-            ly = str(c.get("layer", "Bottom")).upper()
-            layer = "Top" if ly in ("1", "T", "TOP", "TOPLAYER") else "Bottom"
-            parts[des] = {
-                "des": des,
-                "x": float(c.get("x_mm", 0.0)),
-                "y": float(c.get("y_mm", 0.0)),
-                "rot": float(c.get("rotation", 0.0)),
-                "layer": layer,
-            }
+        seen = set()
+        for index, c in enumerate(sd["components"]):
+            location = f"{snap_path}: components[{index}]"
+            if not isinstance(c, dict):
+                raise ValueError(f"{location}: expected a component object")
+            des = c.get("designator")
+            if not isinstance(des, str) or not des.strip():
+                raise ValueError(f"{location}: missing designator")
+            des = des.strip()
+            if des.upper() in seen:
+                raise ValueError(f"{location}: duplicate designator {des}")
+            seen.add(des.upper())
+            side = str(c.get("layer")).strip().upper().replace(" ", "")
+            if side in ("1", "T", "TOP", "TOPLAYER", "F.CU", "顶层"):
+                layer = "Top"
+            elif side in ("2", "B", "BOTTOM", "BOTTOMLAYER", "B.CU", "底层"):
+                layer = "Bottom"
+            else:
+                raise ValueError(f"{location}: {des} has missing or invalid layer")
+            part = {"des": des, "layer": layer}
+            for field, key in (("x_mm", "x"), ("y_mm", "y"), ("rotation", "rot")):
+                raw = c.get(field)
+                try:
+                    value = float(raw)
+                    if isinstance(raw, bool) or not math.isfinite(value):
+                        raise ValueError
+                except (TypeError, ValueError, OverflowError):
+                    raise ValueError(f"{location}: {des} has missing or invalid {field}") from None
+                part[key] = value
+            parts[des] = part
     elif pnp_path and pnp_path.exists():
-        for p in load_pnp_points(pnp_path):
-            try:
-                rot = float(str(p.get("rot", "0")).replace("deg", "").strip() or 0.0)
-            except ValueError:
-                rot = 0.0
+        for p in load_pnp_points(pnp_path, strict=True):
             parts[p["des"]] = {
                 "des": p["des"],
                 "x": float(p["x"]),
                 "y": float(p["y"]),
-                "rot": rot,
+                "rot": float(p["rot"]),
                 "layer": p["layer"],
             }
     return parts, bbox
@@ -96,15 +111,16 @@ def compute_eco_diff(
 
     for des in sorted(set(before) & set(after)):
         b, a = before[des], after[des]
-        dx = round(a["x"] - b["x"], 3)
-        dy = round(a["y"] - b["y"], 3)
-        dist = round(math.hypot(dx, dy), 3)
+        dx = a["x"] - b["x"]
+        dy = a["y"] - b["y"]
+        dist = math.hypot(dx, dy)
         rdiff = abs((a["rot"] - b["rot"]) % 360.0)
-        rdiff = round(min(rdiff, 360.0 - rdiff), 2)
+        rdiff = min(rdiff, 360.0 - rdiff)
         layer_changed = b["layer"] != a["layer"]
         is_locked = des.upper() in locked_des
 
-        if dist > tol_mm or rdiff > 0.5 or layer_changed:
+        # Allow only numerical noise at the boundary; keep sub-micron drift visible.
+        if dist > tol_mm + 1e-12 or rdiff > 0.5 + 1e-12 or layer_changed:
             entry = {
                 "des": des,
                 "before": b,
@@ -293,8 +309,16 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    before, bbox_b = _load_parts(args.before_pnp, args.before_snapshot)
-    after, bbox_a = _load_parts(args.after_pnp, args.after_snapshot)
+    if not math.isfinite(args.tol_mm) or args.tol_mm < 0:
+        ap.error("--tol-mm must be finite and nonnegative")
+    if args.lock and not args.lock.is_file():
+        ap.error(f"Lock file not found: {args.lock}")
+
+    try:
+        before, bbox_b = _load_parts(args.before_pnp, args.before_snapshot)
+        after, bbox_a = _load_parts(args.after_pnp, args.after_snapshot)
+    except (ValueError, OSError) as error:
+        ap.error(str(error))
     if not before or not after:
         ap.error("Provide both before (--before-pnp or --before-snapshot) and after (--after-pnp or --after-snapshot)")
 

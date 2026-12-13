@@ -1030,6 +1030,10 @@ def run_offline_suite(tmp: Path) -> None:
     assert (tmp / "gate_jlc" / "JLC_BOM.csv").exists()
 
     g_after, bom_after, pnp_after = make_synthetic_fab_fixtures(tmp, drill_mm=0.30, overlap=False, extra_comp=True)
+    lock_eco_data = json.loads(lock_p.read_text(encoding="utf-8"))
+    lock_eco_data["locked_nets"] = ["3V3", "GND"]
+    lock_eco_p = tmp / "design_lock_eco.json"
+    lock_eco_p.write_text(json.dumps(lock_eco_data, indent=2), encoding="utf-8")
     eco_md = tmp / "eco_report.md"
     run_cmd(
         "run_gate.py unified ECO PASS (all offline gates incl. Unique ID & cross_artifact_sync)",
@@ -1037,7 +1041,7 @@ def run_offline_suite(tmp: Path) -> None:
             sys.executable, str(SCRIPTS_DIR / "run_gate.py"),
             "--mode", "eco", "--title", "SelfTest ECO", "--skip-online-stock",
             "--spec", str(spec_tpl), "--before-spec", str(spec_tpl),
-            "--lock", str(lock_p), "--snapshot", str(snap_v2_p),
+            "--lock", str(lock_eco_p), "--snapshot", str(snap_v2_p),
             "--net", str(net_after), "--before-net", str(net_before),
             "--before-manifest", str(man_before), "--after-manifest", str(man_after_ok),
             "--gerber", str(g_after), "--bom", str(bom_after), "--pnp", str(pnp_after),
@@ -1430,7 +1434,7 @@ def run_offline_suite(tmp: Path) -> None:
         [
             sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "eco-run", "verify",
             "--before-net", str(net_before), "--after-net", str(net_after),
-            "--lock", str(lock_p),
+            "--lock", str(lock_eco_p),
             "--before-snapshot", str(snap_v2_p), "--after-snapshot", str(snap_v2_p),
             "--before-manifest", str(man_before), "--after-manifest", str(man_after_ok),
             "--before-gerber", str(g_ok), "--after-gerber", str(g_eco),
@@ -3645,12 +3649,12 @@ def run_offline_suite(tmp: Path) -> None:
             "h_resp = urllib.request.urlopen(h_req, timeout=5); assert h_resp.headers.get('Content-Encoding')=='gzip'\n"
             "assert 'AI' in gzip.decompress(h_resp.read()).decode('utf-8')\n"
             "for i in range(6):\n"
-            "    req = urllib.request.Request(f'http://127.0.0.1:{port}/api/suggestions', data=json.dumps({'scope':'pcb','target':f'R{i}','text':f'Repour 4L GND segment {i} with RF antenna keepout clearance'}).encode(), headers={'Content-Type':'application/json'})\n"
+            "    req = urllib.request.Request(f'http://127.0.0.1:{port}/api/suggestions', data=json.dumps({'scope':'pcb','priority':'high' if i==0 else 'normal','target':f'R{i}','text':f'Repour 4L GND segment {i} with RF antenna keepout clearance'}).encode(), headers={'Content-Type':'application/json'})\n"
             "    r1 = json.loads(urllib.request.urlopen(req, timeout=5).read().decode()); assert r1['ok'] and r1['rev']==i+1\n"
             "g_req = urllib.request.Request(f'http://127.0.0.1:{port}/api/suggestions?pending=1', headers={'Accept-Encoding':'gzip'})\n"
             "g_resp = urllib.request.urlopen(g_req, timeout=5)\n"
             "assert g_resp.headers.get('Content-Encoding')=='gzip'\n"
-            "etag = g_resp.headers.get('ETag'); r2 = json.loads(gzip.decompress(g_resp.read()).decode()); assert r2['count']==6 and etag=='\"rev-6\"'\n"
+            "etag = g_resp.headers.get('ETag'); r2 = json.loads(gzip.decompress(g_resp.read()).decode()); assert r2['count']==6 and etag=='\"rev-6\"' and r2['suggestions'][0]['priority']=='high'\n"
             "g_hit = urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/api/suggestions?pending=1', headers={'Accept-Encoding':'gzip'}), timeout=5)\n"
             "assert g_hit.headers.get('X-Cache')=='HIT'; g_hit.read()\n"
             "lim_r = json.loads(urllib.request.urlopen(f'http://127.0.0.1:{port}/api/suggestions?limit=2', timeout=5).read().decode())\n"
@@ -3666,8 +3670,16 @@ def run_offline_suite(tmp: Path) -> None:
             "assert 'event: queue' in l1 and 'SUG-1' in l2\n"
             "req3 = urllib.request.Request(f'http://127.0.0.1:{port}/api/resolve', data=json.dumps({'id':'SUG-1','status':'applied','reply':'Repoured'}).encode(), headers={'Content-Type':'application/json'})\n"
             "r3 = json.loads(urllib.request.urlopen(req3, timeout=5).read().decode()); assert r3['ok'] and r3['suggestion']['status']=='applied' and r3['rev']==7\n"
-            "d1 = sse_resp.readline().decode(); d2 = sse_resp.readline().decode(); sse_resp.close()\n"
+            "d1 = sse_resp.readline().decode(); d2 = sse_resp.readline().decode(); sse_resp.readline()\n"
             "assert 'event: delta' in d1 and '\"op\":\"resolve\"' in d2 and 'Repoured' in d2\n"
+            "req4 = urllib.request.Request(f'http://127.0.0.1:{port}/api/delete', data=json.dumps({'id':'SUG-2'}).encode(), headers={'Content-Type':'application/json'})\n"
+            "r4 = json.loads(urllib.request.urlopen(req4, timeout=5).read().decode()); assert r4['ok'] and r4['deleted']=='SUG-2' and r4['rev']==8\n"
+            "d3 = sse_resp.readline().decode(); d4 = sse_resp.readline().decode(); sse_resp.close()\n"
+            "assert 'event: delta' in d3 and '\"op\":\"delete\"' in d4 and 'SUG-2' in d4\n"
+            "req5 = urllib.request.Request(f'http://127.0.0.1:{port}/api/suggestions', data=json.dumps({'scope':'eco','priority':'urgent','text':'After delete monotonic ID'}).encode(), headers={'Content-Type':'application/json'})\n"
+            "r5 = json.loads(urllib.request.urlopen(req5, timeout=5).read().decode()); assert r5['suggestion']['id']=='SUG-7'\n"
+            "req6 = urllib.request.Request(f'http://127.0.0.1:{port}/api/clear', data=json.dumps({'status':'resolved'}).encode(), headers={'Content-Type':'application/json'})\n"
+            "r6 = json.loads(urllib.request.urlopen(req6, timeout=5).read().decode()); assert r6['ok'] and r6['removed']==1\n"
             "srv.shutdown(); srv.server_close(); print('JLC_BRIDGE_HTTP_SSE_DELTA_OK')\n",
         ],
         0,

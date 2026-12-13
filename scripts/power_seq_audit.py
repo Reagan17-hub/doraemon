@@ -207,6 +207,7 @@ def main() -> int:
 
     res = {
         "project": proj,
+        "ok": len(issues) == 0,
         "passed": len(issues) == 0,
         "railCount": len(schedule),
         "rstHoldMs": args.rst_hold_ms,

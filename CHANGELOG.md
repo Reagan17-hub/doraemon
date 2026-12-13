@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.9.0] - 2026-12-13
+### Upgraded (Closed-Loop Studio Workbench: Live Ratlines KPI, Priority, Draft Auto-Save, Delete/Clear & Markdown Export)
+- **Interactive Closed-Loop Queue & Draft Persistence (`scripts/jlc_workbench_bridge.py`)**: Added live PCB unrouted ratlines KPI (`未连飞线`, concurrently queried via `eda.pcb_Drc.getRatlines()` with emerald/rose status border), 3-tier suggestion priority pills (`普通` / `P1 高优` / `P0 紧急`), `localStorage` composer draft auto-save/restore, updated quick-prompt templates covering `v10.8.0` obstacle-aware routing + 45° multi-bump diff-pair tuning & 4L split power planes, per-card `复用` / `复制` / `撤回·删除` buttons, one-click offline Markdown ECO log export (`导出 MD`), and one-click `清已办` cleanup.
+- **Bridge API & Monotonic IDs (`scripts/jlc_workbench_bridge.py`)**: Added `POST /api/delete` (with `O(1)` SSE `event: delta` `op: "delete"` push), `POST /api/clear`, `priority` field support on HTTP & CLI `add`, and monotonic `_next_sug_id()` generation preventing duplicate IDs after deletions (**168 Python tools / 167 CLI subcommands / 45 JS scripts / 659+ PASS**).
+
 ## [v10.8.0] - 2026-12-09
 ### Upgraded (Obstacle-Aware PCB Real Copper Routing, 2L/4L/6L Split-Plane Copper Pours & Closed-Loop Audit)
 - **`scripts/eda/pcb_route_critical_nets.js`**: Added live obstacle extraction (pads, vias, copper tracks, board outline), multi-topology candidate scoring (`45deg-A/B`, `HV/VH`, offset `HVH`/`VHV` detours), clearance-checked `GND` return stitching vias (`addReturnVia: true`), multi-bump 45°-chamfered differential-pair serpentine tuning with automatic obstacle-safe side selection, and `dryRun: true` planning output.

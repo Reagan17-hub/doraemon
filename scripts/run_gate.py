@@ -36,6 +36,8 @@ def _run_py(script_name: str, extra_args: list[str]) -> tuple[int, dict]:
         data = json.loads(proc.stdout)
     except json.JSONDecodeError:
         data = None
+    if isinstance(data, dict) and not isinstance(data.get("ok"), bool) and isinstance(data.get("passed"), bool):
+        data["ok"] = data["passed"]
     if not isinstance(data, dict) or not isinstance(data.get("ok"), bool):
         detail = proc.stderr.strip().splitlines()
         reason = detail[-1] if detail else "expected a JSON report with a boolean ok field"

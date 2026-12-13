@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.7.0"
+WORKBENCH_VERSION = "10.9.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -526,12 +526,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     padding: 10px 14px;
     box-shadow: var(--shadow), inset 0 1px 0 var(--border-hi);
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(170px, 0.55fr) auto;
+    grid-template-columns: minmax(0, 1.55fr) minmax(150px, 0.45fr) auto;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
     contain: layout style;
   }}
-  .kpi-grid {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }}
+  .kpi-grid {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }}
   .kpi {{
     background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
     padding: 7px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -772,13 +772,38 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .badge.eco {{ background: rgba(252,211,77,0.18); color: var(--warn); }}
   .badge.bom {{ background: rgba(74,222,128,0.18); color: var(--ok); }}
   .badge.tgt {{ background: transparent; border: 1px solid var(--border); color: var(--text-2); }}
+  .badge.p-high {{ background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(252,211,77,0.4); }}
+  .badge.p-urgent {{ background: var(--fail-bg); color: var(--fail); border: 1px solid rgba(253,164,175,0.45); }}
 
-  .sug-head-r {{ display: flex; align-items: center; gap: 6px; }}
+  .prio-group {{
+    display: inline-flex; gap: 3px; padding: 3px; border-radius: 9px;
+    background: var(--surface-2); border: 1px solid var(--border); flex-shrink: 0;
+  }}
+  .prio-btn {{
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    font-size: 12px; font-weight: 600; padding: 4.5px 9px; border-radius: 6px; cursor: pointer; transition: all .14s; white-space: nowrap;
+  }}
+  .prio-btn:hover {{ color: var(--text); }}
+  .prio-btn.active[data-prio="normal"] {{ background: var(--surface-3); color: var(--text); border-color: var(--border); }}
+  .prio-btn.active[data-prio="high"] {{ background: var(--warn-bg); color: var(--warn); border-color: rgba(252,211,77,0.45); }}
+  .prio-btn.active[data-prio="urgent"] {{ background: var(--fail-bg); color: var(--fail); border-color: rgba(253,164,175,0.48); }}
+
+  .queue-actions {{ display: flex; align-items: center; gap: 5px; }}
+  .mini-tool-btn {{
+    display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 9px;
+    border-radius: 7px; border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer; transition: all .14s; white-space: nowrap;
+  }}
+  .mini-tool-btn:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
+  .mini-tool-btn.danger:hover {{ border-color: rgba(253,164,175,0.55); color: var(--fail); background: var(--fail-bg); }}
+
+  .sug-head-r {{ display: flex; align-items: center; gap: 5px; }}
   .copy-mini {{
     background: var(--surface-3); border: 1px solid var(--border); color: var(--text-2);
-    border-radius: 6px; padding: 2.5px 8px; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all .14s;
+    border-radius: 6px; padding: 2px 7.5px; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all .14s;
   }}
   .copy-mini:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
+  .copy-mini.del:hover {{ border-color: rgba(253,164,175,0.55); color: var(--fail); background: var(--fail-bg); }}
 
   .st-chip {{ font-size: 12px; font-weight: 700; padding: 2.5px 9px; border-radius: 999px; }}
   .st-chip.pending {{ background: var(--warn-bg); color: var(--warn); }}
@@ -923,6 +948,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           </div>
           <svg class="kpi-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
         </div>
+        <div class="kpi" id="kpi-rat-card" style="--kpi-c:var(--ok)">
+          <div class="kpi-meta">
+            <span class="kpi-lbl">未连飞线</span>
+            <span class="kpi-val" id="kpi-ratlines">-</span>
+          </div>
+          <svg class="kpi-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19L19 5"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/></svg>
+        </div>
         <div class="kpi" style="--kpi-c:var(--warn)">
           <div class="kpi-meta">
             <span class="kpi-lbl">待处理</span>
@@ -990,18 +1022,24 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         </div>
 
         <div class="chips" aria-label="常用指令模板">
-          <button class="chip" onclick="applyQuick('sch','','补齐同模块器件之间的真实物理导线并消除悬空网络标签')"><span class="chip-dot" style="background:var(--accent)"></span>补齐同模块真实导线</button>
-          <button class="chip" onclick="applyQuick('pcb','GND','重铺 2L/4L 真实铜皮并确保 RF 天线净空区避让')"><span class="chip-dot" style="background:var(--purple)"></span>重铺铜皮 + RF避让</button>
-          <button class="chip" onclick="applyQuick('bom','U1','检查缺货器件并按封装与引脚兼容性自动替换为立创现货')"><span class="chip-dot" style="background:var(--ok)"></span>缺货引脚兼容换料</button>
+          <button class="chip" onclick="applyQuick('sch','','补齐同模块器件之间的真实物理导线并消除悬空网络标签')"><span class="chip-dot" style="background:var(--accent)"></span>同模块真实导线</button>
+          <button class="chip" onclick="applyQuick('pcb','DIFF','执行障碍感知关键线预布与多波峰45°差分等长调谐并补打GND回流过孔')"><span class="chip-dot" style="background:var(--purple)"></span>绕障布线 + 差分等长</button>
+          <button class="chip" onclick="applyQuick('pcb','In1/In2','构建2L/4L分割电源平面真实铺铜、执行RF天线净空裁切并校验铜箔审计')"><span class="chip-dot" style="background:var(--ok)"></span>分割平面 + RF避让铺铜</button>
+          <button class="chip" onclick="applyQuick('bom','U1','检查缺货器件并按封装与引脚兼容性自动替换为立创现货')"><span class="chip-dot" style="background:var(--ok)"></span>缺货换料</button>
           <button class="chip" onclick="applyQuick('eco','LOCKED','在锁定外框、安装孔与接插件坐标前提下执行增量 ECO 改版')"><span class="chip-dot" style="background:var(--warn)"></span>锁约束 ECO</button>
         </div>
 
         <div class="field-row">
-          <input id="sug-target" placeholder="目标位号 / 网络名（可选，如 U1, GND, USB_DP/DM）"/>
+          <input id="sug-target" placeholder="目标位号 / 网络名（可选，如 U1, GND, USB_DP/DM）" oninput="saveDraft()"/>
+          <div class="prio-group" role="radiogroup" aria-label="建议优先级">
+            <button class="prio-btn active" data-prio="normal" onclick="selectPriority('normal')">普通</button>
+            <button class="prio-btn" data-prio="high" onclick="selectPriority('high')">P1 高优</button>
+            <button class="prio-btn" data-prio="urgent" onclick="selectPriority('urgent')">P0 紧急</button>
+          </div>
         </div>
 
         <div class="editor-shell">
-          <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容，例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做等长蛇形绕线…" oninput="updateCharCount()" onkeydown="onComposerKeydown(event)"></textarea>
+          <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容（草稿自动保存），例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做 45° 多波峰蛇形等长…" oninput="onTextInput()" onkeydown="onComposerKeydown(event)"></textarea>
           <div class="editor-foot">
             <span class="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> 快速发送 · 按 <kbd>/</kbd> 检索队列</span>
             <button class="btn primary" id="btn-submit" onclick="submitSuggestion()">
@@ -1039,9 +1077,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
             <button class="fpill" data-f="applied" onclick="setFilter('applied')">已应用 <span id="cnt-applied">0</span></button>
             <button class="fpill" data-f="rejected" onclick="setFilter('rejected')">已驳回 <span id="cnt-rejected">0</span></button>
           </div>
-          <button class="icon-btn" title="手动同步队列" onclick="fetchSuggestions(true)" aria-label="手动刷新">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
-          </button>
+          <div class="queue-actions">
+            <button class="mini-tool-btn" title="导出 Markdown 修改日志" onclick="exportMarkdownLog()">导出 MD</button>
+            <button class="mini-tool-btn danger" title="清理所有已应用/已驳回条目" onclick="clearResolved()">清已办</button>
+            <button class="icon-btn" style="width:30px;height:30px" title="手动同步队列" onclick="fetchSuggestions(true)" aria-label="手动刷新">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+            </button>
+          </div>
         </div>
 
         <div class="search-row">
@@ -1080,6 +1122,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     themeIdx: 0,
     fontMode: 'normal',
     scope: 'sch',
+    priority: 'normal',
     filter: 'all',
     search: '',
     rev: -1,
@@ -1095,7 +1138,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     urlDebounce: null,
     refreshingEda: false,
     consoleOpen: false,
-    liveContext: {{ project: 'unknown', sheets: 0, pcbComps: 0, pcbPours: 0 }},
+    liveContext: {{ project: 'unknown', sheets: 0, pcbComps: 0, pcbPours: 0, ratlines: null }},
   }};
 
   const $ = (id) => document.getElementById(id);
@@ -1170,17 +1213,117 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   function selectScope(sc) {{
-    state.scope = sc;
-    document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.scope === sc));
-    $('composer-card').style.setProperty('--scope-border', SCOPE_BORDER[sc] || 'var(--border)');
+    state.scope = VALID_SC.has(sc) ? sc : 'sch';
+    document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.scope === state.scope));
+    $('composer-card').style.setProperty('--scope-border', SCOPE_BORDER[state.scope] || 'var(--border)');
+    saveDraft();
+  }}
+
+  function selectPriority(pr) {{
+    state.priority = ['normal', 'high', 'urgent'].includes(pr) ? pr : 'normal';
+    document.querySelectorAll('.prio-btn').forEach(b => b.classList.toggle('active', b.dataset.prio === state.priority));
+    saveDraft();
+  }}
+
+  function saveDraft() {{
+    try {{
+      localStorage.setItem('eda_wb_draft', JSON.stringify({{
+        scope: state.scope,
+        priority: state.priority,
+        target: $('sug-target').value,
+        text: $('sug-text').value,
+      }}));
+    }} catch (_) {{}}
+  }}
+
+  function onTextInput() {{
+    updateCharCount();
+    saveDraft();
   }}
 
   function applyQuick(sc, target, text) {{
     selectScope(sc);
     if (target) $('sug-target').value = target;
     $('sug-text').value = text;
-    updateCharCount();
+    onTextInput();
     $('sug-text').focus();
+  }}
+
+  function reuseCard(id) {{
+    const s = state.itemById.get(id);
+    if (!s) return;
+    selectScope(s.scope || 'sch');
+    selectPriority(s.priority || 'normal');
+    $('sug-target').value = s.target || '';
+    $('sug-text').value = s.text || '';
+    onTextInput();
+    $('sug-text').focus();
+    showToast(`已载入 ${{s.id}} 到编辑区`);
+  }}
+
+  async function deleteCard(id) {{
+    try {{
+      const resp = await fetch(bridgeUrl() + '/api/delete', {{
+        method: 'POST',
+        headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify({{ id }}),
+      }});
+      const data = await resp.json();
+      if (resp.ok && data.ok) {{
+        showToast(`已移除 ${{id}}`);
+        if (!state.sse || state.sse.readyState !== 1) await fetchSuggestions(true);
+      }} else {{
+        showToast('移除失败: ' + (data.error || resp.status));
+      }}
+    }} catch (_) {{
+      showToast('桥接服务离线，无法移除');
+    }}
+  }}
+
+  async function clearResolved() {{
+    const doneCnt = state.items.filter(x => x.status === 'applied' || x.status === 'rejected').length;
+    if (!doneCnt) {{ showToast('当前没有已办条目可清理'); return; }}
+    try {{
+      const resp = await fetch(bridgeUrl() + '/api/clear', {{
+        method: 'POST',
+        headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify({{ status: 'resolved' }}),
+      }});
+      const data = await resp.json();
+      if (resp.ok && data.ok) {{
+        showToast(`已清理 ${{data.removed ?? doneCnt}} 条已办记录`);
+        if (!state.sse || state.sse.readyState !== 1) await fetchSuggestions(true);
+      }}
+    }} catch (_) {{
+      showToast('桥接服务离线，清理失败');
+    }}
+  }}
+
+  function exportMarkdownLog() {{
+    if (!state.items.length) {{ showToast('队列为空，无需导出'); return; }}
+    const lines = [
+      `# AI 硬件工作台修改记录 (${{state.liveContext.project}})`,
+      '',
+      `- 导出时间: ${{new Date().toISOString()}}`,
+      `- 总条目: ${{state.items.length}} | 原理图页: ${{state.liveContext.sheets}} | PCB器件: ${{state.liveContext.pcbComps}} | 铺铜: ${{state.liveContext.pcbPours}}`,
+      '',
+      '| ID | 范围 | 优先级 | 目标 | 状态 | 修改建议 | Agent 回执 |',
+      '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+    ];
+    const clean = (v) => String(v || '').replace(/\\|/g, '\\\\|').replace(/\\r?\\n/g, ' ');
+    for (const s of state.items) {{
+      lines.push(`| ${{clean(s.id)}} | ${{clean((s.scope || '').toUpperCase())}} | ${{clean(s.priority || 'normal')}} | ${{clean(s.target)}} | ${{clean(s.status)}} | ${{clean(s.text)}} | ${{clean(s.reply)}} |`);
+    }}
+    const blob = new Blob([lines.join('\\n') + '\\n'], {{ type: 'text/markdown;charset=utf-8' }});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'eda_workbench_log.md';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`已导出 ${{state.items.length}} 条记录为 Markdown`);
   }}
 
   function updateCharCount() {{
@@ -1240,34 +1383,40 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         $('kpi-sheets').textContent = '-';
         $('kpi-comps').textContent = '-';
         $('kpi-pours').textContent = '-';
+        $('kpi-ratlines').textContent = '-';
         $('ctx-timing').textContent = '预览模式';
         if (userTriggered) showToast('当前为浏览器预览；导入嘉立创 .eext 后自动直连');
         return;
       }}
-      const [pRes, shRes, pcRes, prRes] = await Promise.allSettled([
+      const [pRes, shRes, pcRes, prRes, rlRes] = await Promise.allSettled([
         api.dmt_Project?.getCurrentProjectInfo ? withTimeout(api.dmt_Project.getCurrentProjectInfo(), 3500) : Promise.resolve(null),
         api.dmt_Schematic?.getAllSchematicPagesInfo ? withTimeout(api.dmt_Schematic.getAllSchematicPagesInfo(), 3500) : Promise.resolve([]),
         api.pcb_PrimitiveComponent?.getAll ? withTimeout(api.pcb_PrimitiveComponent.getAll(), 3500) : Promise.resolve([]),
         api.pcb_PrimitivePour?.getAll ? withTimeout(api.pcb_PrimitivePour.getAll(), 3500) : Promise.resolve([]),
+        api.pcb_Drc?.getRatlines ? withTimeout(api.pcb_Drc.getRatlines(), 3500) : Promise.resolve(null),
       ]);
       const p = pRes.status === 'fulfilled' ? pRes.value : null;
       const sh = (shRes.status === 'fulfilled' && Array.isArray(shRes.value)) ? shRes.value : [];
       const pc = (pcRes.status === 'fulfilled' && Array.isArray(pcRes.value)) ? pcRes.value : [];
       const pr = (prRes.status === 'fulfilled' && Array.isArray(prRes.value)) ? prRes.value : [];
+      const rat = (rlRes.status === 'fulfilled' && Array.isArray(rlRes.value)) ? rlRes.value.length : null;
       const dt = Math.round(performance.now() - t0);
       state.liveContext = {{
         project: p?.friendlyName || p?.name || 'ActiveProject',
         sheets: sh.length,
         pcbComps: pc.length,
         pcbPours: pr.length,
+        ratlines: rat,
       }};
       $('proj-name').textContent = state.liveContext.project;
       $('eda-mode').textContent = 'In-EDA 直连';
       $('kpi-sheets').textContent = String(state.liveContext.sheets);
       $('kpi-comps').textContent = String(state.liveContext.pcbComps);
       $('kpi-pours').textContent = String(state.liveContext.pcbPours);
+      $('kpi-ratlines').textContent = rat === null ? '-' : String(rat);
+      $('kpi-rat-card').style.setProperty('--kpi-c', rat && rat > 0 ? 'var(--fail)' : 'var(--ok)');
       $('ctx-timing').textContent = `${{dt}}ms`;
-      setLog(`[OK ${{dt}}ms] 同步工程 "${{state.liveContext.project}}" | 原理图=${{sh.length}} | 器件=${{pc.length}} | 铺铜=${{pr.length}}`);
+      setLog(`[OK ${{dt}}ms] 同步工程 "${{state.liveContext.project}}" | 原理图=${{sh.length}} | 器件=${{pc.length}} | 铺铜=${{pr.length}} | 飞线=${{rat ?? 'N/A'}}`);
       if (userTriggered) showToast(`工程状态已同步 (${{dt}}ms)`);
     }} catch (err) {{
       setLog('[WARN] 读取上下文失败: ' + String(err), true);
@@ -1327,16 +1476,23 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   function renderCardInner(s) {{
     const st = VALID_ST.has(s.status) ? s.status : 'pending';
     const sc = VALID_SC.has(s.scope) ? s.scope : 'sch';
+    const pr = s.priority === 'urgent' ? 'urgent' : (s.priority === 'high' ? 'high' : 'normal');
     const safeId = escHtml(s.id);
+    const prioBadge = pr === 'urgent'
+      ? '<span class="badge p-urgent">P0 紧急</span>'
+      : (pr === 'high' ? '<span class="badge p-high">P1 高优</span>' : '');
     return `
       <div class="sug-head">
         <div class="sug-tags">
           <span class="badge id">${{safeId}}</span>
           <span class="badge ${{sc}}">${{escHtml(sc.toUpperCase())}}</span>
+          ${{prioBadge}}
           ${{s.target ? `<span class="badge tgt">${{escHtml(s.target)}}</span>` : ''}}
         </div>
         <div class="sug-head-r">
+          <button class="copy-mini" onclick="reuseCard('${{safeId}}')" title="载入到编辑区继续修改">复用</button>
           <button class="copy-mini" onclick="copyCardText('${{safeId}}')" title="复制条目内容">复制</button>
+          <button class="copy-mini del" onclick="deleteCard('${{safeId}}')" title="${{st === 'pending' ? '撤回该建议' : '删除记录'}}">${{st === 'pending' ? '撤回' : '删除'}}</button>
           <span class="st-chip ${{st}}">${{STATUS_LABEL[st] || escHtml(st)}}</span>
         </div>
       </div>
@@ -1514,8 +1670,20 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     hydrateQueueDom();
   }}
 
+  function patchDeleteDelta(delId) {{
+    if (!delId) return;
+    state.items = state.items.filter(x => x.id !== delId);
+    state.itemById.delete(delId);
+    requestAnimationFrame(() => {{
+      const card = state.cardMap.get(delId);
+      if (card) {{ card.remove(); state.cardMap.delete(delId); }}
+      syncEmptyAndMore();
+      updateCounters(1);
+    }});
+  }}
+
   function applyDelta(data) {{
-    if (!data || !data.ok || !data.suggestion) return;
+    if (!data || !data.ok) return;
     if (state.rev >= 0 && typeof data.prev_rev === 'number' && data.prev_rev !== state.rev) {{
       fetchSuggestions(true);
       return;
@@ -1525,7 +1693,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       state.etag = `"rev-${{data.rev}}"`;
     }}
     setBridgeBadge(true, 'SSE Δ实时', 1);
-    patchSingleDelta(data.op, data.suggestion);
+    if (data.op === 'delete') {{
+      patchDeleteDelta(data.id);
+    }} else if (data.suggestion) {{
+      patchSingleDelta(data.op, data.suggestion);
+    }}
   }}
 
   async function fetchSuggestions(force = false) {{
@@ -1636,6 +1808,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         headers: {{ 'Content-Type': 'application/json' }},
         body: JSON.stringify({{
           scope: state.scope,
+          priority: state.priority,
           target: $('sug-target').value.trim(),
           text,
           context: state.liveContext,
@@ -1644,7 +1817,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       const data = await resp.json();
       if (resp.ok && data.ok) {{
         $('sug-text').value = '';
-        updateCharCount();
+        onTextInput();
         showToast(`已发送 ${{data.suggestion?.id || ''}} (${{Math.max(1, Math.round(performance.now() - t0))}}ms)`);
         if (!state.sse || state.sse.readyState !== 1) await fetchSuggestions(true);
       }} else {{
@@ -1663,7 +1836,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   window.toggleSettings = toggleSettings;
   window.toggleConsole = toggleConsole;
   window.selectScope = selectScope;
+  window.selectPriority = selectPriority;
+  window.saveDraft = saveDraft;
+  window.onTextInput = onTextInput;
   window.applyQuick = applyQuick;
+  window.reuseCard = reuseCard;
+  window.deleteCard = deleteCard;
+  window.clearResolved = clearResolved;
+  window.exportMarkdownLog = exportMarkdownLog;
   window.updateCharCount = updateCharCount;
   window.onComposerKeydown = onComposerKeydown;
   window.onSearchInput = onSearchInput;
@@ -1698,6 +1878,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     }}
   }});
 
+  let restoredDraft = false;
   try {{
     const savedTheme = localStorage.getItem('eda_wb_theme');
     if (savedTheme === 'dark') applyThemeById('obsidian');
@@ -1707,9 +1888,21 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     applyFontMode(savedFont === 'large' ? 'large' : 'normal');
     const savedUrl = localStorage.getItem('eda_wb_url');
     if (savedUrl && /^https?:\\/\\//i.test(savedUrl)) $('bridge-url').value = savedUrl;
+    const rawDraft = localStorage.getItem('eda_wb_draft');
+    if (rawDraft) {{
+      const d = JSON.parse(rawDraft);
+      if (d && typeof d === 'object') {{
+        if (d.scope) selectScope(d.scope);
+        if (d.priority) selectPriority(d.priority);
+        if (typeof d.target === 'string') $('sug-target').value = d.target;
+        if (typeof d.text === 'string') $('sug-text').value = d.text;
+        updateCharCount();
+        restoredDraft = true;
+      }}
+    }}
   }} catch (_) {{}}
 
-  selectScope('sch');
+  if (!restoredDraft) {{ selectScope('sch'); selectPriority('normal'); }}
   refreshEdaContext(false);
   connectSSE();
 }})();
@@ -1741,13 +1934,31 @@ def _save_queue(queue_path: Path, items: list[dict]) -> None:
     os.replace(tmp_path, queue_path)
 
 
-def add_suggestion(queue_path: Path, text: str, scope: str = "sch", target: str = "", context: dict | None = None) -> dict:
+def _next_sug_id(items: list[dict]) -> str:
+    max_num = 0
+    for it in items:
+        raw_id = str(it.get("id") or "").upper()
+        if raw_id.startswith("SUG-") and raw_id[4:].isdigit():
+            max_num = max(max_num, int(raw_id[4:]))
+    return f"SUG-{max(max_num, len(items)) + 1}"
+
+
+def add_suggestion(
+    queue_path: Path,
+    text: str,
+    scope: str = "sch",
+    target: str = "",
+    context: dict | None = None,
+    priority: str = "normal",
+) -> dict:
     with _QUEUE_LOCK:
         items = _load_queue(queue_path)
+        prio = priority if priority in ("normal", "high", "urgent") else "normal"
         entry = {
-            "id": f"SUG-{len(items) + 1}",
+            "id": _next_sug_id(items),
             "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "scope": scope,
+            "priority": prio,
             "target": target,
             "text": text,
             "context": context or {},
@@ -1898,14 +2109,23 @@ class _QueueStore:
             self._json_cache[key] = (self._rev, raw, gz)
             return self._rev, raw, gz, False
 
-    def add(self, text: str, scope: str = "sch", target: str = "", context: dict | None = None) -> tuple[int, dict]:
+    def add(
+        self,
+        text: str,
+        scope: str = "sch",
+        target: str = "",
+        context: dict | None = None,
+        priority: str = "normal",
+    ) -> tuple[int, dict]:
         with self._lock:
             self._sync_external_locked(force=True)
             prev_rev = self._rev
+            prio = priority if priority in ("normal", "high", "urgent") else "normal"
             entry = {
-                "id": f"SUG-{len(self._items) + 1}",
+                "id": _next_sug_id(self._items),
                 "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "scope": scope,
+                "priority": prio,
                 "target": target,
                 "text": text,
                 "context": context or {},
@@ -1923,6 +2143,54 @@ class _QueueStore:
                 self._delta_pushes += 1
                 self._push_frame_locked(self._build_delta_sse_frame_locked("add", prev_rev, entry))
             return self._rev, entry
+
+    def delete(self, sug_id: str) -> tuple[int, str | None]:
+        with self._lock:
+            self._sync_external_locked(force=True)
+            key = sug_id.upper()
+            idx = self._id_index.get(key)
+            if idx is None or idx >= len(self._items):
+                return self._rev, None
+            prev_rev = self._rev
+            removed_id = str(self._items[idx].get("id") or sug_id)
+            self._items.pop(idx)
+            self._rebuild_index_locked()
+            _save_queue(self.queue_path, self._items)
+            self._sig = self._stat_sig()
+            self._last_stat_at = time.monotonic()
+            self._rev += 1
+            self._json_cache.clear()
+            if self._subscribers:
+                self._delta_pushes += 1
+                payload = json.dumps(
+                    {"ok": True, "op": "delete", "rev": self._rev, "prev_rev": prev_rev, "id": removed_id},
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+                self._push_frame_locked(f"event: delta\ndata: {payload}\n\n".encode("utf-8"))
+            return self._rev, removed_id
+
+    def clear(self, status: str = "resolved") -> tuple[int, int]:
+        with self._lock:
+            self._sync_external_locked(force=True)
+            before = len(self._items)
+            if status == "all":
+                self._items = []
+            elif status == "resolved":
+                self._items = [x for x in self._items if x.get("status") not in ("applied", "rejected")]
+            else:
+                self._items = [x for x in self._items if x.get("status") != status]
+            removed = before - len(self._items)
+            if removed > 0:
+                self._rebuild_index_locked()
+                _save_queue(self.queue_path, self._items)
+                self._sig = self._stat_sig()
+                self._last_stat_at = time.monotonic()
+                self._rev += 1
+                self._json_cache.clear()
+                if self._subscribers:
+                    self._push_frame_locked(self._build_full_sse_frame_locked())
+            return self._rev, removed
 
     def resolve(self, sug_id: str, status: str, reply: str) -> tuple[int, dict | None]:
         with self._lock:
@@ -2175,6 +2443,7 @@ def make_bridge_handler(queue_path: Path, bridge_url: str):
                     scope=str(data.get("scope") or "sch"),
                     target=str(data.get("target") or ""),
                     context=data.get("context") if isinstance(data.get("context"), dict) else {},
+                    priority=str(data.get("priority") or "normal"),
                 )
                 self._send_json({"ok": True, "rev": rev, "suggestion": entry}, code=201, etag=f'"rev-{rev}"')
                 return
@@ -2189,6 +2458,19 @@ def make_bridge_handler(queue_path: Path, bridge_url: str):
                     self._send_json({"ok": False, "error": "Suggestion ID not found"}, code=404)
                     return
                 self._send_json({"ok": True, "rev": rev, "suggestion": updated}, etag=f'"rev-{rev}"')
+                return
+
+            if self.path == "/api/delete":
+                rev, removed_id = store.delete(sug_id=str(data.get("id") or ""))
+                if not removed_id:
+                    self._send_json({"ok": False, "error": "Suggestion ID not found"}, code=404)
+                    return
+                self._send_json({"ok": True, "rev": rev, "deleted": removed_id}, etag=f'"rev-{rev}"')
+                return
+
+            if self.path == "/api/clear":
+                rev, removed = store.clear(status=str(data.get("status") or "resolved"))
+                self._send_json({"ok": True, "rev": rev, "removed": removed}, etag=f'"rev-{rev}"')
                 return
 
             self._send_json({"ok": False, "error": "Unknown endpoint"}, code=404)
@@ -2216,6 +2498,7 @@ def main() -> int:
     p_add = sub.add_parser("add", help="Append a user modification suggestion to the queue")
     p_add.add_argument("--queue", type=Path, default=Path("eda_workbench_queue.json"))
     p_add.add_argument("--scope", choices=("sch", "pcb", "eco", "bom"), default="sch")
+    p_add.add_argument("--priority", choices=("normal", "high", "urgent"), default="normal")
     p_add.add_argument("--target", default="")
     p_add.add_argument("--text", required=True)
     p_add.add_argument("--json", action="store_true")
@@ -2260,7 +2543,7 @@ def main() -> int:
         return 0
 
     if args.cmd == "add":
-        entry = add_suggestion(args.queue, text=args.text, scope=args.scope, target=args.target)
+        entry = add_suggestion(args.queue, text=args.text, scope=args.scope, target=args.target, priority=args.priority)
         print(json.dumps(entry, indent=2, ensure_ascii=False) if args.json else f"[jlc-bridge:add] PASS | {entry['id']} ({entry['scope']})")
         return 0
 

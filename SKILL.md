@@ -262,6 +262,7 @@ Export updated fab files via [scripts/eda/export_fab_bundle.js](./scripts/eda/ex
 | [scripts/pcba_quote_est.py](./scripts/pcba_quote_est.py) | Estimates turnkey JLCPCB-style PCB + SMT + BOM + Courier batch pricing (5–500 pcs) with `PCBA_QUOTE_ESTIMATE.md` & `pcba_cost_curve.svg` |
 | [scripts/project_audit.py](./scripts/project_audit.py) | Unified pre-fab completeness & 5-gate live engineering sign-off auditor generating 0–100 Grade (`A+`–`F`) `PROJECT_AUDIT_CERTIFICATE.md` |
 | [scripts/netlist_audit.py](./scripts/netlist_audit.py) | Protel 2.0 netlist auditor (0 single-pin nets, bus checks) and before/after ECO netlist diff guard |
+| [scripts/netlist_trial.py](./scripts/netlist_trial.py) | Safe copy-based netlist repair trial runner that verifies candidates before keeping changes |
 | [scripts/erc_topology_audit.py](./scripts/erc_topology_audit.py) | Real netlist circuit-topology ERC (shorted passives, decoupling, I2C/CS/BOOT pullups, XTAL, USB-C CC, split rails, typos, MOSFET gate, USB ESD) |
 | [scripts/pcb_layout_audit.py](./scripts/pcb_layout_audit.py) | Physical PCB layout & DFA audit (decoupling/XTAL proximity, MLCC edge clearance, courtyard, dual-side IC) |
 | [scripts/pcb_place_planner.py](./scripts/pcb_place_planner.py) | Collision-free PCB placement solver (edge connectors, mounting keepouts, MCU/XTAL/decoupling clustering) & SVG previewer |

@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.23.0"
+WORKBENCH_VERSION = "10.24.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -893,7 +893,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .title-ico {{
     width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
-    background: var(--accent-glow); color: var(--accent); flex-shrink: 0;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    color: var(--accent); flex-shrink: 0;
   }}
   .card.queue-card::before {{
     content: ""; position: absolute; left: 18px; right: 18px; top: 0; height: 2px; border-radius: 999px;
@@ -903,7 +905,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .card-meta {{
     font-size: 12px; color: var(--text-2); font-family: 'Cascadia Mono', Consolas, monospace; font-weight: 600;
     padding: 3px 9px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border);
-    transition: color .16s, border-color .16s, background .16s;
+    transition: color .16s, border-color .16s, background .16s, box-shadow .16s;
+  }}
+  .card-meta.delta-flash {{
+    color: var(--ok); border-color: rgba(74,222,128,0.52); background: var(--ok-bg);
+    box-shadow: 0 0 12px var(--ok-bg);
   }}
   .card-meta.active {{
     color: var(--scope-c, var(--accent));
@@ -1041,9 +1047,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .target-wrap {{ position: relative; flex: 1; min-width: 0; }}
   .target-wrap svg {{
     position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
-    color: var(--muted); pointer-events: none;
+    color: var(--muted); pointer-events: none; transition: color .16s;
   }}
+  .target-wrap:focus-within svg {{ color: var(--scope-c, var(--accent)); }}
   .target-input {{ padding: 8px 11px 8px 31px; font-size: 13px; }}
+  .target-input:focus {{ border-color: var(--scope-c, var(--accent)); box-shadow: 0 0 0 3px var(--scope-glow, var(--accent-glow)); }}
   input {{
     width: 100%; background: var(--surface-2); color: var(--text);
     border: 1px solid var(--border); border-radius: 9px; padding: 8.5px 12px;
@@ -1270,12 +1278,16 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   .queue-actions {{ display: flex; align-items: center; gap: 5px; }}
   .mini-tool-btn {{
-    display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 9px;
+    display: inline-flex; align-items: center; gap: 4.5px; height: 30px; padding: 0 9.5px;
     border-radius: 7px; border: 1px solid var(--border); background: var(--surface-2);
     color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer; transition: all .14s; white-space: nowrap;
   }}
+  .mini-tool-btn svg {{ color: var(--accent); opacity: .88; transition: color .14s, opacity .14s; }}
+  .mini-tool-btn.danger svg {{ color: var(--muted); }}
+  .mini-tool-btn:hover svg {{ opacity: 1; }}
   .mini-tool-btn:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
   .mini-tool-btn.danger:hover {{ border-color: rgba(253,164,175,0.55); color: var(--fail); background: var(--fail-bg); }}
+  .mini-tool-btn.danger:hover svg {{ color: var(--fail); }}
 
   .sug-head-r {{ display: flex; align-items: center; gap: 5px; flex-shrink: 0; }}
   .copy-mini {{
@@ -1350,7 +1362,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .empty-state::after {{ right: 12px; bottom: 12px; border-right: 1.5px solid var(--accent-2); border-bottom: 1.5px solid var(--accent-2); border-bottom-right-radius: 3px; }}
   .empty-kicker {{
     font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; font-weight: 700;
-    letter-spacing: 0.14em; color: var(--accent); opacity: .82; text-transform: uppercase;
+    letter-spacing: 0.13em; color: var(--accent); text-transform: uppercase;
+    padding: 3px 11px; border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+    box-shadow: inset 0 1px 0 var(--border-hi);
   }}
   .empty-divider {{
     width: 46px; height: 2px; border-radius: 999px;
@@ -1380,10 +1396,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .espec {{
     display: inline-flex; align-items: center; gap: 5px;
     font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; font-weight: 600;
-    color: var(--muted); padding: 2.5px 8px; border-radius: 999px;
+    color: var(--muted); padding: 2.5px 8.5px; border-radius: 999px;
     background: color-mix(in srgb, var(--surface) 82%, transparent);
     border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+    transition: border-color .15s, color .15s;
   }}
+  .espec:hover {{ border-color: var(--border-strong); color: var(--text-2); }}
   .espec i {{ width: 5.5px; height: 5.5px; border-radius: 50%; display: block; }}
   .empty-ico-wrap {{
     position: relative; width: 176px; height: 102px; display: grid; place-items: center;
@@ -2378,7 +2396,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       ring.style.stroke = pct === 100 && total > 0 ? 'var(--ok)' : 'url(#progGrad)';
     }}
     state.lastDomOps = domOps;
-    $('rev-badge').textContent = `rev ${{Math.max(0, state.rev)}} · DOM Δ${{domOps}}`;
+    const rb = $('rev-badge');
+    rb.textContent = `rev ${{Math.max(0, state.rev)}} · DOM Δ${{domOps}}`;
+    if (domOps > 0) {{
+      rb.classList.add('delta-flash');
+      clearTimeout(state.deltaFlashTimer);
+      state.deltaFlashTimer = setTimeout(() => rb.classList.remove('delta-flash'), 650);
+    }}
   }}
 
   function matchesFilter(it) {{
@@ -2434,7 +2458,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
             <div class="empty-ico">
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
                 <rect x="6" y="6" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
-                <circle cx="9.2" cy="9.2" r="1.25" fill="currentColor"/>
+                <circle class="pin1-led" cx="9.2" cy="9.2" r="1.3" fill="currentColor"/>
                 <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" stroke="#fde047" stroke-width="1.75" stroke-linecap="round"/>
               </svg>
             </div>

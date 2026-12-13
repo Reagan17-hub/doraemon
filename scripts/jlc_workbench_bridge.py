@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.9.0"
+WORKBENCH_VERSION = "10.10.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -346,7 +346,41 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     --term-bg: #030c09;
   }}
 
-  /* Theme 3: Studio Blueprint Light (matches JLCEDA Pro Light) */
+  /* Theme 3: Cyber Violet (Midnight Indigo + Electric Violet-Cyan) */
+  [data-theme="violet"] {{
+    --bg: #080716;
+    --bg-grid: rgba(167, 139, 250, 0.055);
+    --bg-dot: rgba(56, 189, 248, 0.13);
+    --aurora-1: rgba(168, 85, 247, 0.17);
+    --aurora-2: rgba(56, 189, 248, 0.12);
+    --surface: #13112b;
+    --surface-top: #0d0b20;
+    --surface-2: #0c0a1d;
+    --surface-3: #1b183d;
+    --surface-hover: #24204f;
+    --border: rgba(192, 132, 252, 0.24);
+    --border-hi: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(192, 132, 252, 0.58);
+    --text: #ffffff;
+    --text-2: #e9d5ff;
+    --muted: #b5a8d6;
+    --placeholder: #9486bd;
+    --accent: #c084fc;
+    --accent-2: #38bdf8;
+    --accent-ink: #0c061c;
+    --accent-glow: rgba(192, 132, 252, 0.20);
+    --ok: #4ade80;
+    --ok-bg: rgba(34, 197, 94, 0.16);
+    --warn: #fcd34d;
+    --warn-bg: rgba(245, 158, 11, 0.16);
+    --fail: #fda4af;
+    --fail-bg: rgba(244, 63, 94, 0.16);
+    --purple: #38bdf8;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+    --term-bg: #050412;
+  }}
+
+  /* Theme 4: Studio Blueprint Light (matches JLCEDA Pro Light) */
   [data-theme="light"] {{
     --bg: #eef3f9;
     --bg-grid: rgba(2, 132, 199, 0.06);
@@ -412,7 +446,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     text-rendering: optimizeLegibility;
   }}
 
-  /* Precision Top Studio Bar (Landscape Full-Width) */
+  /* Precision Top Studio Bar (Landscape Full-Width with Luminous Hairline) */
   .topbar {{
     position: sticky;
     top: 0;
@@ -426,8 +460,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     background: var(--surface-top);
     border-top: 2px solid var(--accent);
     border-bottom: 1px solid var(--border);
-    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.22);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
     contain: layout style;
+  }}
+  .topbar::after {{
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+    background: linear-gradient(90deg, transparent 0%, var(--accent) 32%, var(--accent-2) 68%, transparent 100%);
+    opacity: .55; pointer-events: none;
   }}
   .brand {{ display: flex; align-items: center; gap: 11px; min-width: 0; }}
   .brand-icon {{
@@ -533,25 +572,31 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .kpi-grid {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }}
   .kpi {{
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
-    padding: 7px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
+    border: 1px solid var(--border); border-radius: 11px;
+    padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     position: relative; overflow: hidden;
     box-shadow: inset 0 1px 0 var(--border-hi);
     contain: layout style paint;
-    transition: border-color .16s, transform .14s;
+    transition: border-color .16s, transform .14s, box-shadow .16s;
   }}
-  .kpi:hover {{ border-color: var(--kpi-c, var(--accent)); transform: translateY(-1px); }}
+  .kpi:hover {{ border-color: var(--kpi-c, var(--accent)); transform: translateY(-1.5px); box-shadow: 0 6px 16px rgba(0,0,0,0.22); }}
   .kpi::before {{
-    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3.5px;
     background: var(--kpi-c, var(--accent));
   }}
-  .kpi-meta {{ display: flex; flex-direction: column; gap: 1px; min-width: 0; }}
+  .kpi-meta {{ display: flex; flex-direction: column; gap: 2px; min-width: 0; }}
   .kpi-lbl {{ font-size: 12px; color: var(--text-2); font-weight: 600; white-space: nowrap; }}
   .kpi-val {{
     font-size: 20px; font-weight: 700; font-family: 'Cascadia Mono', Consolas, monospace;
     font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--text);
   }}
-  .kpi-ico {{ color: var(--kpi-c, var(--accent)); flex-shrink: 0; opacity: .92; }}
+  .kpi-ico-box {{
+    width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+    display: grid; place-items: center;
+    color: var(--kpi-c, var(--accent));
+    background: var(--surface); border: 1px solid var(--border);
+  }}
 
   .progress-wrap {{ display: flex; flex-direction: column; gap: 6px; padding: 0 4px; }}
   .progress-head {{ display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--text-2); font-weight: 600; white-space: nowrap; }}
@@ -577,12 +622,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     align-items: stretch;
   }}
 
-  /* Beveled Instrument Cards */
+  /* Beveled Instrument Cards with Subtle Top Sheen */
   .card {{
-    background: var(--surface);
+    background: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 26%), var(--surface);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 14px 16px;
+    border-radius: 15px;
+    padding: 15px 17px;
     box-shadow: var(--shadow), inset 0 1px 0 var(--border-hi);
     position: relative;
     display: flex;
@@ -592,7 +637,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .card.composer-card {{
     border-color: var(--scope-border, var(--border));
-    transition: border-color .22s;
+    box-shadow: var(--shadow), 0 0 0 1px var(--scope-glow, transparent), inset 0 1px 0 var(--border-hi);
+    transition: border-color .22s, box-shadow .22s;
   }}
   .card-head {{
     flex-shrink: 0;
@@ -662,15 +708,16 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .seg-btn.active[data-scope="eco"] {{ background: rgba(252,211,77,0.18); color: var(--warn); border-color: rgba(252,211,77,0.50); }}
   .seg-btn.active[data-scope="bom"] {{ background: rgba(74,222,128,0.18); color: var(--ok); border-color: rgba(74,222,128,0.48); }}
 
-  /* Quick Prompt Chips */
+  /* Quick Prompt Chips (Balanced Single-Row Micro-Strip) */
   .chips {{ flex-shrink: 0; display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }}
   .chip {{
-    display: inline-flex; align-items: center; gap: 6px;
-    font-size: 12px; font-weight: 500; padding: 4.5px 10px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 600; padding: 4.5px 9.5px; border-radius: 999px; cursor: pointer;
     background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
+    box-shadow: inset 0 1px 0 var(--border-hi);
     transition: border-color .15s, color .15s, background .15s, transform .12s;
   }}
-  .chip-dot {{ width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }}
+  .chip-dot {{ width: 6.5px; height: 6.5px; border-radius: 50%; flex-shrink: 0; }}
   .chip:hover {{ border-color: var(--accent); color: var(--text); background: var(--accent-glow); transform: translateY(-1px); }}
 
   /* Unified Studio Composer Box (Fills Left Pane Flexibly) */
@@ -829,14 +876,32 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .empty-state {{
     flex: 1;
     justify-content: center;
-    text-align: center; padding: 28px 18px; color: var(--text-2); font-size: 13.5px;
-    border: 1px dashed var(--border); border-radius: 12px; background: var(--surface-2);
-    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    text-align: center; padding: 28px 20px; color: var(--text-2); font-size: 13.5px;
+    border: 1px dashed var(--border); border-radius: 13px;
+    background: radial-gradient(360px 180px at 50% 32%, var(--accent-glow), transparent 72%), var(--surface-2);
+    display: flex; flex-direction: column; align-items: center; gap: 11px;
   }}
   .empty-ico {{
-    width: 44px; height: 44px; border-radius: 12px; background: var(--accent-glow);
+    width: 58px; height: 58px; border-radius: 16px;
+    background: linear-gradient(145deg, var(--surface-3), var(--surface));
+    border: 1px solid var(--border-strong);
     color: var(--accent); display: grid; place-items: center;
+    box-shadow: 0 8px 22px var(--accent-glow), inset 0 1px 0 var(--border-hi);
   }}
+  .empty-steps {{
+    display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; margin-top: 4px;
+  }}
+  .estep {{
+    font-size: 12px; font-weight: 600; color: var(--text-2);
+    padding: 4px 10px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--border);
+  }}
+  .estep-arrow {{ color: var(--muted); font-size: 12px; }}
+
+  /* Refined Scrollbars */
+  .sug-list::-webkit-scrollbar, pre.console::-webkit-scrollbar {{ width: 6px; height: 6px; }}
+  .sug-list::-webkit-scrollbar-thumb, pre.console::-webkit-scrollbar-thumb {{ background: var(--border); border-radius: 999px; }}
+  .sug-list::-webkit-scrollbar-thumb:hover, pre.console::-webkit-scrollbar-thumb:hover {{ background: var(--border-strong); }}
 
   /* Floating Toast */
   .toast {{
@@ -891,7 +956,6 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       <span class="proj-dot"></span>
       <span class="proj-name" id="proj-name">等待读取工程…</span>
       <span class="proj-mode" id="eda-mode">检测中</span>
-      <span class="card-meta" id="ctx-timing" style="padding:1px 6px;font-size:11px">就绪</span>
     </div>
 
     <div class="top-actions">
@@ -903,7 +967,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       <button class="ctrl-pill" id="btn-font" title="切换标准 / 大字模式" onclick="toggleFontSize()">
         <span id="font-label">A 标准</span>
       </button>
-      <button class="ctrl-pill" id="btn-theme" title="切换工作台视觉主题（深邃电路 / 焊盘黑金 / 净白图纸）" onclick="cycleTheme()">
+      <button class="ctrl-pill" id="btn-theme" title="切换视觉主题（深邃电路 / 焊盘黑金 / 极光紫晶 / 净白图纸）" onclick="cycleTheme()">
         <span class="swatch"></span>
         <span class="theme-label" id="theme-label">深邃电路</span>
       </button>
@@ -932,35 +996,35 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
             <span class="kpi-lbl">原理图页</span>
             <span class="kpi-val" id="kpi-sheets">-</span>
           </div>
-          <svg class="kpi-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
         </div>
         <div class="kpi" style="--kpi-c:var(--purple)">
           <div class="kpi-meta">
             <span class="kpi-lbl">PCB 器件</span>
             <span class="kpi-val" id="kpi-comps">-</span>
           </div>
-          <svg class="kpi-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
+          <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span>
         </div>
         <div class="kpi" style="--kpi-c:var(--ok)">
           <div class="kpi-meta">
             <span class="kpi-lbl">真实铺铜</span>
             <span class="kpi-val" id="kpi-pours">-</span>
           </div>
-          <svg class="kpi-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
         </div>
         <div class="kpi" id="kpi-rat-card" style="--kpi-c:var(--ok)">
           <div class="kpi-meta">
             <span class="kpi-lbl">未连飞线</span>
             <span class="kpi-val" id="kpi-ratlines">-</span>
           </div>
-          <svg class="kpi-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19L19 5"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/></svg>
+          <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19L19 5"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/></svg></span>
         </div>
         <div class="kpi" style="--kpi-c:var(--warn)">
           <div class="kpi-meta">
             <span class="kpi-lbl">待处理</span>
             <span class="kpi-val" id="kpi-pending">0</span>
           </div>
-          <svg class="kpi-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
         </div>
       </div>
 
@@ -1022,11 +1086,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         </div>
 
         <div class="chips" aria-label="常用指令模板">
-          <button class="chip" onclick="applyQuick('sch','','补齐同模块器件之间的真实物理导线并消除悬空网络标签')"><span class="chip-dot" style="background:var(--accent)"></span>同模块真实导线</button>
-          <button class="chip" onclick="applyQuick('pcb','DIFF','执行障碍感知关键线预布与多波峰45°差分等长调谐并补打GND回流过孔')"><span class="chip-dot" style="background:var(--purple)"></span>绕障布线 + 差分等长</button>
-          <button class="chip" onclick="applyQuick('pcb','In1/In2','构建2L/4L分割电源平面真实铺铜、执行RF天线净空裁切并校验铜箔审计')"><span class="chip-dot" style="background:var(--ok)"></span>分割平面 + RF避让铺铜</button>
+          <button class="chip" onclick="applyQuick('sch','','补齐同模块器件之间的真实物理导线并消除悬空网络标签')"><span class="chip-dot" style="background:var(--accent)"></span>同模块导线</button>
+          <button class="chip" onclick="applyQuick('pcb','DIFF','执行障碍感知关键线预布与多波峰45°差分等长调谐并补打GND回流过孔')"><span class="chip-dot" style="background:var(--purple)"></span>绕障+差分</button>
+          <button class="chip" onclick="applyQuick('pcb','In1/In2','构建2L/4L分割电源平面真实铺铜、执行RF天线净空裁切并校验铜箔审计')"><span class="chip-dot" style="background:var(--ok)"></span>分割铺铜</button>
           <button class="chip" onclick="applyQuick('bom','U1','检查缺货器件并按封装与引脚兼容性自动替换为立创现货')"><span class="chip-dot" style="background:var(--ok)"></span>缺货换料</button>
-          <button class="chip" onclick="applyQuick('eco','LOCKED','在锁定外框、安装孔与接插件坐标前提下执行增量 ECO 改版')"><span class="chip-dot" style="background:var(--warn)"></span>锁约束 ECO</button>
+          <button class="chip" onclick="applyQuick('eco','LOCKED','在锁定外框、安装孔与接插件坐标前提下执行增量 ECO 改版')"><span class="chip-dot" style="background:var(--warn)"></span>锁约束ECO</button>
         </div>
 
         <div class="field-row">
@@ -1109,6 +1173,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   const THEMES = [
     {{ id: 'obsidian', name: '深邃电路' }},
     {{ id: 'enig', name: '焊盘黑金' }},
+    {{ id: 'violet', name: '极光紫晶' }},
     {{ id: 'light', name: '净白图纸' }},
   ];
   const SCOPE_BORDER = {{
@@ -1116,6 +1181,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     pcb: 'rgba(216, 180, 254, 0.48)',
     eco: 'rgba(252, 211, 77, 0.50)',
     bom: 'rgba(74, 222, 128, 0.48)',
+  }};
+  const SCOPE_GLOW = {{
+    sch: 'rgba(56, 189, 248, 0.12)',
+    pcb: 'rgba(216, 180, 254, 0.12)',
+    eco: 'rgba(252, 211, 77, 0.12)',
+    bom: 'rgba(74, 222, 128, 0.12)',
   }};
 
   const state = {{
@@ -1216,6 +1287,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     state.scope = VALID_SC.has(sc) ? sc : 'sch';
     document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.scope === state.scope));
     $('composer-card').style.setProperty('--scope-border', SCOPE_BORDER[state.scope] || 'var(--border)');
+    $('composer-card').style.setProperty('--scope-glow', SCOPE_GLOW[state.scope] || 'transparent');
     saveDraft();
   }}
 
@@ -1378,13 +1450,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     const api = getEda();
     try {{
       if (!api) {{
-        $('proj-name').textContent = '独立浏览器预览模式';
+        $('proj-name').textContent = '独立浏览器预览';
         $('eda-mode').textContent = '导入 .eext 后自动直连';
         $('kpi-sheets').textContent = '-';
         $('kpi-comps').textContent = '-';
         $('kpi-pours').textContent = '-';
         $('kpi-ratlines').textContent = '-';
-        $('ctx-timing').textContent = '预览模式';
         if (userTriggered) showToast('当前为浏览器预览；导入嘉立创 .eext 后自动直连');
         return;
       }}
@@ -1409,13 +1480,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         ratlines: rat,
       }};
       $('proj-name').textContent = state.liveContext.project;
-      $('eda-mode').textContent = 'In-EDA 直连';
+      $('eda-mode').textContent = `In-EDA 直连 · ${{dt}}ms`;
       $('kpi-sheets').textContent = String(state.liveContext.sheets);
       $('kpi-comps').textContent = String(state.liveContext.pcbComps);
       $('kpi-pours').textContent = String(state.liveContext.pcbPours);
       $('kpi-ratlines').textContent = rat === null ? '-' : String(rat);
       $('kpi-rat-card').style.setProperty('--kpi-c', rat && rat > 0 ? 'var(--fail)' : 'var(--ok)');
-      $('ctx-timing').textContent = `${{dt}}ms`;
       setLog(`[OK ${{dt}}ms] 同步工程 "${{state.liveContext.project}}" | 原理图=${{sh.length}} | 器件=${{pc.length}} | 铺铜=${{pr.length}} | 飞线=${{rat ?? 'N/A'}}`);
       if (userTriggered) showToast(`工程状态已同步 (${{dt}}ms)`);
     }} catch (err) {{
@@ -1571,12 +1641,21 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         d.className = 'empty-state';
         d.innerHTML = `
           <div class="empty-ico">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
-              <rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+              <rect x="6" y="6" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+              <circle cx="9.2" cy="9.2" r="1.25" fill="currentColor"/>
+              <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" stroke="#fde047" stroke-width="1.75" stroke-linecap="round"/>
             </svg>
           </div>
-          <div style="font-weight:700;color:var(--text)">暂无匹配的修改建议</div>
-          <div style="font-size:12.5px;color:var(--muted)">在上方点选快捷模板或输入硬件改动需求，AI Agent 将毫秒级响应并回传执行结果</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">等待您的第一条硬件修改指令</div>
+          <div style="font-size:12.5px;color:var(--muted);max-width:390px">左侧选择工程范围或点选快捷模板，AI Agent 将通过 SSE 毫秒级接收并回传实机修改回执</div>
+          <div class="empty-steps">
+            <span class="estep">① 选择范围 / 模板</span>
+            <span class="estep-arrow">→</span>
+            <span class="estep">② 实时推送 Agent</span>
+            <span class="estep-arrow">→</span>
+            <span class="estep">③ 接收回执 / 导出日志</span>
+          </div>
         `;
         container.appendChild(d);
       }}

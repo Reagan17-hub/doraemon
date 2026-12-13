@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.10.0] - 2026-12-13
+### Beautified (Studio Visual Craft Polish — 4 Themes, Single-Row Chips, KPI Squircles & Guided Empty State)
+- **Visual Craft Refinement (`scripts/jlc_workbench_bridge.py`)**: Added a 4th curated studio theme (**极光紫晶 Cyber Violet**) alongside Obsidian Cyan, ENIG Solder-Mask Gold, and Blueprint Light; added a luminous PCB hairline gradient beneath the sticky topbar; streamlined the centered live project capsule; upgraded all 5 KPI tiles with subtle surface gradients and `30×30` tinted squircle icon badges; tightened all 5 quick-prompt chips onto a single symmetrical row (eliminating orphan wrap); added top-light card sheen + discipline-matched active composer glow + refined scrollbars; and redesigned the queue empty state with an illuminated PCB chip emblem and 3-step visual workflow rail (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.9.0] - 2026-12-13
 ### Upgraded (Closed-Loop Studio Workbench: Live Ratlines KPI, Priority, Draft Auto-Save, Delete/Clear & Markdown Export)
 - **Interactive Closed-Loop Queue & Draft Persistence (`scripts/jlc_workbench_bridge.py`)**: Added live PCB unrouted ratlines KPI (`未连飞线`, concurrently queried via `eda.pcb_Drc.getRatlines()` with emerald/rose status border), 3-tier suggestion priority pills (`普通` / `P1 高优` / `P0 紧急`), `localStorage` composer draft auto-save/restore, updated quick-prompt templates covering `v10.8.0` obstacle-aware routing + 45° multi-bump diff-pair tuning & 4L split power planes, per-card `复用` / `复制` / `撤回·删除` buttons, one-click offline Markdown ECO log export (`导出 MD`), and one-click `清已办` cleanup.

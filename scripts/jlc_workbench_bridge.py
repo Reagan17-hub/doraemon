@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.13.0"
+WORKBENCH_VERSION = "10.14.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -483,7 +483,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     text-rendering: optimizeLegibility;
   }}
 
-  /* Precision Top Studio Bar (Landscape Full-Width with Luminous Hairline) */
+  /* Precision Top Studio Bar (Frosted Glass + Luminous Hairline) */
   .topbar {{
     position: sticky;
     top: 0;
@@ -494,16 +494,18 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     justify-content: space-between;
     gap: 12px;
     padding: 9px 18px;
-    background: var(--surface-top);
+    background: color-mix(in srgb, var(--surface-top) 90%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-top: 2px solid var(--accent);
     border-bottom: 1px solid var(--border);
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
     contain: layout style;
   }}
   .topbar::after {{
-    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
-    background: linear-gradient(90deg, transparent 0%, var(--accent) 32%, var(--accent-2) 68%, transparent 100%);
-    opacity: .55; pointer-events: none;
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1.5px;
+    background: linear-gradient(90deg, transparent 0%, var(--accent) 28%, var(--accent-2) 72%, transparent 100%);
+    opacity: .68; pointer-events: none;
   }}
   .brand {{ display: flex; align-items: center; gap: 11px; min-width: 0; }}
   .brand-icon {{
@@ -581,7 +583,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .theme-swatches {{ display: inline-flex; align-items: center; gap: 5px; }}
   .tsw {{
     width: 14px; height: 14px; border-radius: 50%; padding: 0; cursor: pointer;
-    border: 1.5px solid rgba(255,255,255,0.28); position: relative;
+    border: 1.5px solid rgba(255,255,255,0.32); position: relative;
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.45);
     transition: transform .15s, box-shadow .15s, border-color .15s;
   }}
   [data-theme="light"] .tsw {{ border-color: rgba(15,23,42,0.24); }}
@@ -591,6 +594,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3.5px var(--accent);
     transform: scale(1.08);
   }}
+  .theme-sep {{ width: 1px; height: 14px; background: var(--border); flex-shrink: 0; }}
   .theme-cycle-btn {{
     border: none; background: transparent; color: var(--text); font-size: 12px; font-weight: 600;
     cursor: pointer; padding: 0 2px; line-height: 1; white-space: nowrap;
@@ -667,8 +671,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   .progress-wrap {{
-    display: flex; align-items: center; gap: 10px; padding: 0 12px;
-    border-left: 1px solid var(--border); border-right: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 12px 6px 10px; border-radius: 11px;
+    background: linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
+    border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 var(--border-hi);
   }}
   .prog-ring {{
     width: 42px; height: 42px; flex-shrink: 0; position: relative; display: grid; place-items: center;
@@ -700,9 +707,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   .btn-row {{ display: flex; gap: 7px; align-items: center; flex-wrap: nowrap; }}
-  .btn.act-sync:hover {{ border-color: var(--accent); color: var(--accent); }}
-  .btn.act-drc:hover {{ border-color: var(--ok); color: var(--ok); }}
-  .btn.act-pour:hover {{ border-color: var(--purple); color: var(--purple); }}
+  .btn.act-sync svg {{ color: var(--accent); }}
+  .btn.act-drc svg {{ color: var(--ok); }}
+  .btn.act-pour svg {{ color: var(--purple); }}
+  .btn.act-sync:hover {{ border-color: var(--accent); color: var(--accent); box-shadow: 0 4px 14px var(--accent-glow); }}
+  .btn.act-drc:hover {{ border-color: var(--ok); color: var(--ok); box-shadow: 0 4px 14px var(--ok-bg); }}
+  .btn.act-pour:hover {{ border-color: var(--purple); color: var(--purple); box-shadow: 0 4px 14px rgba(192,132,252,0.16); }}
 
   /* Widescreen 2-Column Split Workspace */
   .split-grid {{
@@ -796,6 +806,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     font-size: 12px; color: var(--muted); font-weight: 600; padding: 2px; user-select: none;
   }}
   .console-toggle:hover {{ color: var(--text); }}
+  .console-toggle:hover .console-pill {{ border-color: var(--border-strong); color: var(--accent); }}
+  .console-pill {{
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    transition: border-color .15s, color .15s;
+  }}
   .console-title {{ display: inline-flex; align-items: center; gap: 7px; min-width: 0; }}
   .term-led {{
     width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex-shrink: 0;
@@ -847,8 +863,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     box-shadow: inset 0 1px 0 var(--border-hi);
     transition: border-color .15s, color .15s, background .15s, transform .12s, box-shadow .15s;
   }}
-  .chip-dot {{ width: 6.5px; height: 6.5px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 6px currentColor; }}
-  .chip:hover {{ border-color: var(--accent); color: var(--text); background: var(--accent-glow); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.18); }}
+  .chip-dot {{ width: 6.5px; height: 6.5px; border-radius: 50%; flex-shrink: 0; background: var(--chip-c, var(--accent)); box-shadow: 0 0 6px var(--chip-c, var(--accent)); }}
+  .chip:hover {{
+    border-color: var(--chip-c, var(--accent)); color: var(--text);
+    background: color-mix(in srgb, var(--chip-c, var(--accent)) 14%, var(--surface-2));
+    transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+  }}
 
   /* Unified Studio Composer Box (Fills Left Pane Flexibly) */
   .field-row {{ flex-shrink: 0; display: flex; gap: 7px; align-items: center; margin-bottom: 9px; }}
@@ -886,11 +906,23 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     padding: 6px 12px; background: var(--surface-3); border-bottom: 1px solid var(--border);
     font-size: 11.5px; color: var(--muted); font-weight: 600;
   }}
-  .editor-ctx {{ display: inline-flex; align-items: center; gap: 6px; min-width: 0; }}
+  .editor-ctx {{ display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }}
   .editor-ctx-dot {{
     width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
     background: var(--scope-c, var(--accent)); box-shadow: 0 0 8px var(--scope-c, var(--accent));
   }}
+  .ctx-pill {{
+    font-size: 11px; font-weight: 700; padding: 1.5px 7px; border-radius: 999px;
+    background: color-mix(in srgb, var(--scope-c, var(--accent)) 15%, var(--surface-2));
+    color: var(--scope-c, var(--accent));
+    border: 1px solid color-mix(in srgb, var(--scope-c, var(--accent)) 36%, transparent);
+  }}
+  .ctx-pill.prio {{
+    background: var(--surface-2); color: var(--text-2); border-color: var(--border);
+  }}
+  .ctx-pill.prio.high {{ background: var(--warn-bg); color: var(--warn); border-color: rgba(252,211,77,0.42); }}
+  .ctx-pill.prio.urgent {{ background: var(--fail-bg); color: var(--fail); border-color: rgba(253,164,175,0.45); }}
+  .ctx-note {{ font-size: 11px; color: var(--muted); }}
   .editor-clear {{
     border: none; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 600;
     cursor: pointer; padding: 1px 6px; border-radius: 5px; transition: color .14s, background .14s;
@@ -1041,13 +1073,20 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .copy-mini:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
   .copy-mini.del:hover {{ border-color: rgba(253,164,175,0.55); color: var(--fail); background: var(--fail-bg); }}
 
-  .st-chip {{ font-size: 12px; font-weight: 700; padding: 2.5px 9px; border-radius: 999px; }}
+  .st-chip {{
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 700; padding: 2.5px 9px; border-radius: 999px;
+  }}
+  .st-chip::before {{ content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }}
   .st-chip.pending {{ background: var(--warn-bg); color: var(--warn); }}
   .st-chip.applied {{ background: var(--ok-bg); color: var(--ok); }}
   .st-chip.rejected {{ background: var(--fail-bg); color: var(--fail); }}
 
   .sug-body {{ color: var(--text); font-size: 14px; word-break: break-word; line-height: 1.55; }}
-  .sug-time {{ font-size: 11.5px; color: var(--muted); margin-top: 5px; font-family: 'Cascadia Mono', Consolas, monospace; }}
+  .sug-time {{
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; color: var(--muted); margin-top: 6px; font-family: 'Cascadia Mono', Consolas, monospace;
+  }}
   .sug-reply {{
     margin-top: 9px; padding: 8.5px 11px; border-radius: 9px;
     background: var(--ok-bg); border: 1px solid rgba(74, 222, 128, 0.34);
@@ -1065,11 +1104,29 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .load-more-btn {{ flex-shrink: 0; width: 100%; margin-top: 8px; font-size: 12.5px; padding: 7.5px; display: none; }}
   .empty-state {{
     flex: 1;
+    position: relative; overflow: hidden;
     justify-content: center;
-    text-align: center; padding: 28px 20px; color: var(--text-2); font-size: 13.5px;
+    text-align: center; padding: 26px 20px; color: var(--text-2); font-size: 13.5px;
     border: 1px dashed var(--border); border-radius: 13px;
-    background: radial-gradient(360px 180px at 50% 32%, var(--accent-glow), transparent 72%), var(--surface-2);
+    background:
+      radial-gradient(380px 190px at 50% 34%, var(--accent-glow), transparent 72%),
+      radial-gradient(var(--bg-dot) 1px, transparent 1px),
+      var(--surface-2);
+    background-size: 100% 100%, 22px 22px, 100% 100%;
     display: flex; flex-direction: column; align-items: center; gap: 11px;
+  }}
+  .empty-starters {{
+    display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 4px;
+  }}
+  .estart-btn {{
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; font-weight: 600; padding: 4.5px 11px; border-radius: 999px; cursor: pointer;
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+    color: var(--text-2); transition: all .15s;
+  }}
+  .estart-btn:hover {{
+    border-color: var(--accent); color: var(--accent); background: var(--accent-glow); transform: translateY(-1px);
   }}
   .empty-ico-wrap {{
     position: relative; width: 164px; height: 78px; display: grid; place-items: center;
@@ -1208,6 +1265,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           <button class="tsw" data-t="copper" style="background:linear-gradient(135deg,#fb923c,#9a3412)" title="铜箔琥珀 (Matte Copper)" onclick="pickTheme('copper')" aria-label="铜箔琥珀"></button>
           <button class="tsw" data-t="light" style="background:linear-gradient(135deg,#f8fafc,#0369a1)" title="净白图纸 (Blueprint Light)" onclick="pickTheme('light')" aria-label="净白图纸"></button>
         </div>
+        <span class="theme-sep" aria-hidden="true"></span>
         <button class="theme-cycle-btn" id="btn-theme" title="点击循环切换主题" onclick="cycleTheme()">
           <span class="theme-label" id="theme-label">深邃电路</span>
         </button>
@@ -1336,11 +1394,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         </div>
 
         <div class="chips" aria-label="常用指令模板">
-          <button class="chip" onclick="applyQuick('sch','','补齐同模块器件之间的真实物理导线并消除悬空网络标签')"><span class="chip-dot" style="background:var(--accent)"></span>同模块导线</button>
-          <button class="chip" onclick="applyQuick('pcb','DIFF','执行障碍感知关键线预布与多波峰45°差分等长调谐并补打GND回流过孔')"><span class="chip-dot" style="background:var(--purple)"></span>绕障+差分</button>
-          <button class="chip" onclick="applyQuick('pcb','In1/In2','构建2L/4L分割电源平面真实铺铜、执行RF天线净空裁切并校验铜箔审计')"><span class="chip-dot" style="background:var(--ok)"></span>分割铺铜</button>
-          <button class="chip" onclick="applyQuick('bom','U1','检查缺货器件并按封装与引脚兼容性自动替换为立创现货')"><span class="chip-dot" style="background:var(--ok)"></span>缺货换料</button>
-          <button class="chip" onclick="applyQuick('eco','LOCKED','在锁定外框、安装孔与接插件坐标前提下执行增量 ECO 改版')"><span class="chip-dot" style="background:var(--warn)"></span>锁约束ECO</button>
+          <button class="chip" style="--chip-c:var(--accent)" onclick="applyQuick('sch','','补齐同模块器件之间的真实物理导线并消除悬空网络标签')"><span class="chip-dot"></span>同模块导线</button>
+          <button class="chip" style="--chip-c:var(--purple)" onclick="applyQuick('pcb','DIFF','执行障碍感知关键线预布与多波峰45°差分等长调谐并补打GND回流过孔')"><span class="chip-dot"></span>绕障+差分</button>
+          <button class="chip" style="--chip-c:var(--ok)" onclick="applyQuick('pcb','In1/In2','构建2L/4L分割电源平面真实铺铜、执行RF天线净空裁切并校验铜箔审计')"><span class="chip-dot"></span>分割铺铜</button>
+          <button class="chip" style="--chip-c:var(--accent-2)" onclick="applyQuick('bom','U1','检查缺货器件并按封装与引脚兼容性自动替换为立创现货')"><span class="chip-dot"></span>缺货换料</button>
+          <button class="chip" style="--chip-c:var(--warn)" onclick="applyQuick('eco','LOCKED','在锁定外框、安装孔与接插件坐标前提下执行增量 ECO 改版')"><span class="chip-dot"></span>锁约束ECO</button>
         </div>
 
         <div class="field-row">
@@ -1357,7 +1415,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
         <div class="editor-shell">
           <div class="editor-bar">
-            <span class="editor-ctx"><span class="editor-ctx-dot"></span><span id="editor-ctx-label">原理图 SCH · 普通 · 草稿自动保存</span></span>
+            <span class="editor-ctx">
+              <span class="editor-ctx-dot"></span>
+              <span class="ctx-pill" id="editor-scope-pill">原理图 SCH</span>
+              <span class="ctx-pill prio" id="editor-prio-pill">普通</span>
+              <span class="ctx-note">草稿自动保存</span>
+            </span>
             <button type="button" class="editor-clear" id="btn-clear-draft" onclick="clearDraft()" title="清空当前输入内容">清空</button>
           </div>
           <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容，例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做 45° 多波峰蛇形等长…" oninput="onTextInput()" onkeydown="onComposerKeydown(event)"></textarea>
@@ -1373,7 +1436,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         <div class="console-wrap">
           <div class="console-toggle" onclick="toggleConsole()">
             <span class="console-title"><span class="term-led"></span><span id="console-summary">▸ 执行终端日志 (横版高清引擎就绪)</span></span>
-            <span>点击展开 / 收起</span>
+            <span class="console-pill" id="console-btn-lbl">展开日志 ▾</span>
           </div>
           <pre class="console" id="eda-log">[READY] 横版双栏驾驶舱 + 高清高对比字体 + SSE 增量推送 + O(1) DOM 补丁已就绪。</pre>
         </div>
@@ -1518,6 +1581,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     $('eda-log').classList.toggle('open', state.consoleOpen);
     const first = $('eda-log').textContent.split('\\n')[0].slice(0, 48);
     $('console-summary').textContent = (state.consoleOpen ? '▾ ' : '▸ ') + first;
+    const lbl = $('console-btn-lbl');
+    if (lbl) lbl.textContent = state.consoleOpen ? '收起日志 ▴' : '展开日志 ▾';
   }}
 
   function applyFontMode(mode) {{
@@ -1558,8 +1623,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   function updateEditorContext() {{
-    const el = $('editor-ctx-label');
-    if (el) el.textContent = `${{SCOPE_NAME[state.scope] || '原理图 SCH'}} · ${{PRIO_NAME[state.priority] || '普通'}} · 草稿自动保存`;
+    const sp = $('editor-scope-pill');
+    const pp = $('editor-prio-pill');
+    if (sp) sp.textContent = SCOPE_NAME[state.scope] || '原理图 SCH';
+    if (pp) {{
+      pp.textContent = PRIO_NAME[state.priority] || '普通';
+      pp.className = 'ctx-pill prio' + (state.priority === 'urgent' ? ' urgent' : (state.priority === 'high' ? ' high' : ''));
+    }}
   }}
 
   function selectScope(sc) {{
@@ -1873,7 +1943,10 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         </div>
       </div>
       <div class="sug-body">${{escHtml(s.text)}}</div>
-      <div class="sug-time">${{escHtml(fmtTime(s.created_at))}}${{s.resolved_at ? ' → ' + escHtml(fmtTime(s.resolved_at)) : ''}}</div>
+      <div class="sug-time">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>${{escHtml(fmtTime(s.created_at))}}${{s.resolved_at ? ' → ' + escHtml(fmtTime(s.resolved_at)) : ''}}</span>
+      </div>
       ${{s.reply ? `<div class="sug-reply"><span class="reply-ico">${{st === 'rejected' ? '!' : '✓'}}</span><span><b>Agent 回执：</b>${{escHtml(s.reply)}}</span></div>` : ''}}
     `;
   }}
@@ -1984,6 +2057,10 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
             <span class="estep"><span class="estep-num">2</span>实时推送 Agent</span>
             <span class="estep-arrow">→</span>
             <span class="estep"><span class="estep-num">3</span>接收回执 / 导出日志</span>
+          </div>
+          <div class="empty-starters">
+            <button type="button" class="estart-btn" onclick="applyQuick('pcb','USB_DP, USB_DM','执行障碍感知关键线预布与多波峰 45° 差分等长调谐并补打 GND 回流过孔')">⚡ 试填：PCB 差分等长</button>
+            <button type="button" class="estart-btn" onclick="applyQuick('pcb','In1_GND, In2_PWR','构建 4L 分割电源平面真实铺铜、执行 RF 天线净空裁切并校验铜箔审计')">⚡ 试填：4L 分割铺铜</button>
           </div>
         `;
         container.appendChild(d);

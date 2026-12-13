@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.14.0] - 2026-12-13
+### Beautified (Frosted Topbar, Unified Telemetry Progress Pod, Color-Matched Action Icons & Interactive Empty-State Starters)
+- **Unified Studio Aesthetics (`scripts/jlc_workbench_bridge.py`)**: Upgraded `.topbar` with translucent frosted glass (`backdrop-filter: blur(12px)`) and jewel-cut theme swatches separated by a hairline divider; enclosed the `42×42` SVG radial progress gauge in a matching beveled `.progress-wrap` instrument pod; color-coded the 3 In-EDA action button icons (`同步工程` cyan / `快速 DRC` emerald / `重建铺铜` violet) and per-chip hover glows (`--chip-c`); upgraded `.editor-bar` with live discipline & priority status pills; added a pill-styled `展开日志 ▾` / `收起日志 ▴` terminal toggle, status-dot `.st-chip` & clock-icon `.sug-time` on queue cards, and subtle CAD dot-grid depth + 2 one-click quick-fill starter pills (`⚡ 试填：PCB 差分等长` / `⚡ 试填：4L 分割铺铜`) in the empty state (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.13.0] - 2026-12-13
 ### Beautified (5-Theme Hardware Palette, CAD Drafting Editor Header, Animated PCB Signal Traces & Search Keycap)
 - **5th Hardware Theme & Specificity Hardening (`scripts/jlc_workbench_bridge.py`)**: Added **铜箔琥珀 (`copper` — Matte Carbon + FR4 Copper/Amber)** as the 5th direct swatch in `.theme-dock` and upgraded all theme selectors to `html[data-theme="..."]` with explicit `color-scheme` declarations for rock-solid light/dark fidelity across Electron & Chromium webviews.

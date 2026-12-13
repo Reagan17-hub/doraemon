@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.19.0] - 2026-12-13
+### Beautified (Zero-Flash Atomic 5-Theme Switching, Vector Workflow Chevrons, Pulsing Pin-1/P0 LEDs & Tactile Hover Micro-Interactions)
+- **Synchronized Visual Polish (`scripts/jlc_workbench_bridge.py`)**: Implemented single-frame atomic theme switching (`html.theme-instant`) so switching across all 5 studio themes (`深邃电路` / `焊盘黑金` / `极光紫晶` / `铜箔琥珀` / `净白图纸`) repaints every surface and button in unison with zero staggered contrast flash; added subtle Pin-1 breathing LED inside the brand IC icon, pulsing rose alert dot inside `P0 紧急` badges, tactile scale/glow hover micro-interactions on KPI squircles and action tile icons, editor highlight flash when applying quick templates, crisp vector chevron arrows between the 3 empty-state workflow steps, and specular `.ver-tag` gradient (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.18.0] - 2026-12-13
 ### Beautified (Rotating CAD Precision Reticle, Metallic Brand Sheen, Studio Settings/Terminal Drawers & Live Typing Hairline)
 - **Complete Surface Craft (`scripts/jlc_workbench_bridge.py`)**: Upgraded `.brand-icon` (`36×36` double-ring bevel) and brand title with metallic specular text gradient, added dynamic discipline-tinted ambient spotlight inside `.composer-card`, a live `2px` discipline-colored typing progress hairline along `.editor-bar`, a slowly rotating `88×88` dashed CAD reticle ring around the empty-state PCB emblem, elevated `.settings-drawer` (beveled header, protocol pill & one-click `默认` reset), upgraded `.console-drawer` with a studio terminal titlebar (`JLCEDA IPC CONSOLE` LED dots + `复制日志` button), theme-matched `::selection` highlight, and deeper card hover elevation (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

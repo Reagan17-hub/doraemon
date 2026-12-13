@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.18.0"
+WORKBENCH_VERSION = "10.19.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -525,10 +525,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }}
   .ver-tag {{
-    font-size: 11px; font-weight: 700; padding: 1.5px 7px; border-radius: 999px;
-    background: var(--accent-glow); color: var(--accent); border: 1px solid var(--border-strong);
+    font-size: 11px; font-weight: 700; padding: 1.5px 7.5px; border-radius: 999px;
+    background: linear-gradient(135deg, var(--accent-glow), transparent);
+    color: var(--accent); border: 1px solid var(--border-strong);
     font-family: 'Cascadia Mono', Consolas, monospace;
+    box-shadow: inset 0 1px 0 var(--border-hi);
   }}
+  .pin1-led {{ animation: pinPulse 2.8s ease-in-out infinite; }}
+  @keyframes pinPulse {{ 0%, 100% {{ opacity: 1; }} 50% {{ opacity: .42; }} }}
   .brand-sub {{ font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 
   .top-center {{
@@ -678,6 +682,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     transition: border-color .16s, transform .14s, box-shadow .16s;
   }}
   .kpi:hover {{ border-color: var(--kpi-c, var(--accent)); transform: translateY(-1.5px); box-shadow: 0 7px 18px rgba(0,0,0,0.24); }}
+  .kpi:hover .kpi-ico-box {{ transform: scale(1.07); box-shadow: 0 0 12px color-mix(in srgb, var(--kpi-c, var(--accent)) 28%, transparent); }}
   .kpi::before {{
     content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3.5px;
     background: linear-gradient(180deg, var(--kpi-c, var(--accent)), color-mix(in srgb, var(--kpi-c, var(--accent)) 45%, transparent));
@@ -699,6 +704,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     background: color-mix(in srgb, var(--kpi-c, var(--accent)) 13%, var(--surface));
     border: 1px solid color-mix(in srgb, var(--kpi-c, var(--accent)) 32%, var(--border));
     box-shadow: inset 0 1px 0 var(--border-hi);
+    transition: transform .16s ease, box-shadow .16s ease;
   }}
 
   .progress-wrap {{
@@ -763,7 +769,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .act-tile.act-sync {{ --act-c: var(--accent); }}
   .act-tile.act-drc {{ --act-c: var(--ok); }}
   .act-tile.act-pour {{ --act-c: var(--purple); }}
-  .act-tile svg {{ color: var(--act-c, var(--accent)); }}
+  .act-tile svg {{ color: var(--act-c, var(--accent)); transition: transform .16s ease; }}
+  .act-tile:hover svg {{ transform: scale(1.1); }}
   .act-tile:hover {{ border-color: var(--act-c, var(--accent)); box-shadow: 0 6px 16px color-mix(in srgb, var(--act-c, var(--accent)) 22%, transparent); }}
 
   /* Widescreen 2-Column Split Workspace */
@@ -989,6 +996,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .editor-shell:focus-within {{
     border-color: var(--scope-c, var(--accent)); box-shadow: 0 0 0 3px var(--scope-glow, var(--accent-glow));
   }}
+  .editor-shell.flash {{ animation: editorFlash .42s ease; }}
+  @keyframes editorFlash {{
+    0% {{ box-shadow: 0 0 0 0 var(--scope-c, var(--accent)); }}
+    40% {{ box-shadow: 0 0 0 4px var(--scope-glow, var(--accent-glow)); }}
+    100% {{ box-shadow: 0 0 0 0 transparent; }}
+  }}
+  textarea:focus::placeholder {{ opacity: .62; transition: opacity .15s; }}
   .editor-bar {{
     position: relative;
     flex-shrink: 0;
@@ -1146,7 +1160,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); opacity: .85;
   }}
   .badge.p-high {{ background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(252,211,77,0.4); }}
-  .badge.p-urgent {{ background: var(--fail-bg); color: var(--fail); border: 1px solid rgba(253,164,175,0.45); }}
+  .badge.p-urgent {{
+    display: inline-flex; align-items: center; gap: 4.5px;
+    background: var(--fail-bg); color: var(--fail); border: 1px solid rgba(253,164,175,0.45);
+  }}
+  .badge.p-urgent::before {{
+    content: ""; width: 5.5px; height: 5.5px; border-radius: 50%; background: currentColor;
+    animation: pinPulse 1.8s ease-in-out infinite;
+  }}
 
   .prio-group {{
     display: inline-flex; gap: 3px; padding: 3px; border-radius: 9px;
@@ -1301,7 +1322,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .estep.actionable {{ cursor: pointer; }}
   .estep.actionable:hover {{ border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }}
-  .estep-arrow {{ color: var(--muted); font-size: 12px; }}
+  .estep-arrow {{ color: var(--muted); display: inline-flex; align-items: center; opacity: .75; }}
+  html.theme-instant *, html.theme-instant *::before, html.theme-instant *::after {{ transition: none !important; }}
 
   /* Refined Scrollbars */
   .sug-list::-webkit-scrollbar, pre.console::-webkit-scrollbar {{ width: 6px; height: 6px; }}
@@ -1358,7 +1380,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       <div class="brand-icon" aria-hidden="true">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none">
           <rect x="6" y="6" width="12" height="12" rx="2.5" stroke="#38bdf8" stroke-width="1.9" fill="#0b1324"/>
-          <circle cx="9.2" cy="9.2" r="1.25" fill="#38bdf8"/>
+          <circle class="pin1-led" cx="9.2" cy="9.2" r="1.3" fill="#38bdf8"/>
           <path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5" stroke="#fde047" stroke-width="1.8" stroke-linecap="round"/>
         </svg>
       </div>
@@ -1562,7 +1584,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           </div>
         </div>
 
-        <div class="editor-shell">
+        <div class="editor-shell" id="editor-shell">
           <div class="editor-bar">
             <span class="editor-ctx">
               <span class="editor-ctx-dot"></span>
@@ -1784,7 +1806,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     const idx = THEMES.findIndex(t => t.id === themeId);
     state.themeIdx = idx >= 0 ? idx : 0;
     const t = THEMES[state.themeIdx];
-    document.documentElement.setAttribute('data-theme', t.id);
+    const root = document.documentElement;
+    root.classList.add('theme-instant');
+    root.setAttribute('data-theme', t.id);
+    void root.offsetWidth;
+    requestAnimationFrame(() => root.classList.remove('theme-instant'));
     $('theme-label').textContent = t.name;
     document.querySelectorAll('.tsw').forEach(b => b.classList.toggle('active', b.dataset.t === t.id));
     try {{ localStorage.setItem('eda_wb_theme', t.id); }} catch (_) {{}}
@@ -1861,6 +1887,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     if (target) $('sug-target').value = target;
     $('sug-text').value = text;
     onTextInput();
+    const sh = $('editor-shell');
+    if (sh) {{
+      sh.classList.remove('flash');
+      void sh.offsetWidth;
+      sh.classList.add('flash');
+    }}
     $('sug-text').focus();
   }}
 
@@ -2264,9 +2296,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           <div style="font-size:12.5px;color:var(--muted);max-width:390px">左侧选择工程范围或点选快捷模板，AI Agent 将通过 SSE 毫秒级接收并回传实机修改回执</div>
           <div class="empty-steps">
             <button type="button" class="estep actionable" onclick="focusComposer()"><span class="estep-num">1</span>选择范围 / 模板</button>
-            <span class="estep-arrow">→</span>
+            <span class="estep-arrow" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg></span>
             <span class="estep"><span class="estep-num">2</span>实时推送 Agent</span>
-            <span class="estep-arrow">→</span>
+            <span class="estep-arrow" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg></span>
             <span class="estep"><span class="estep-num">3</span>接收回执 / 导出日志</span>
           </div>
           <div class="empty-starters">

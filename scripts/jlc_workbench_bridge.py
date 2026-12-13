@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.22.0"
+WORKBENCH_VERSION = "10.23.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -623,6 +623,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     opacity: .92;
   }}
   .lat-badge:empty {{ display: none; }}
+  .sse-wave {{ display: none; width: 20px; height: 11px; flex-shrink: 0; opacity: .9; }}
+  .status-pill.ok .sse-wave {{ display: block; }}
+  .sse-wave path {{
+    stroke-dasharray: 28; stroke-dashoffset: 28;
+    animation: waveSweep 2.6s linear infinite;
+  }}
+  @keyframes waveSweep {{ 0% {{ stroke-dashoffset: 28; }} 60%, 100% {{ stroke-dashoffset: 0; }} }}
 
   .icon-btn {{
     width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
@@ -701,8 +708,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   /* Horizontal Telemetry Strip (Single-Row KPI + Progress + In-EDA Actions) */
   .telemetry-bar {{
+    position: relative;
     flex-shrink: 0;
-    background: linear-gradient(180deg, rgba(255,255,255,0.028) 0%, transparent 45%), var(--surface);
+    background: linear-gradient(180deg, rgba(255,255,255,0.032) 0%, transparent 45%), var(--surface);
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 10px 14px;
@@ -712,6 +720,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     align-items: center;
     gap: 13px;
     contain: layout style;
+  }}
+  .telemetry-bar::before {{
+    content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 1.5px; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent-2) 70%, transparent);
+    opacity: .52; pointer-events: none;
   }}
   .kpi-grid {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }}
   .kpi {{
@@ -1098,7 +1111,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .editor-clear.has-content {{ opacity: 1; color: var(--text-2); }}
   .editor-clear:hover {{ opacity: 1; color: var(--fail); background: var(--fail-bg); }}
+  .editor-canvas {{
+    position: relative; flex: 1; display: flex; min-height: 92px;
+  }}
+  .editor-watermark {{
+    position: absolute; right: 14px; bottom: 10px; width: 82px; height: 82px;
+    color: var(--scope-c, var(--accent)); opacity: .075; pointer-events: none;
+    transition: color .22s ease, opacity .22s ease, transform .24s ease;
+  }}
+  .editor-shell:focus-within .editor-watermark {{ opacity: .115; transform: scale(1.04); }}
   textarea {{
+    position: relative; z-index: 1;
     flex: 1;
     width: 100%; background: transparent; color: var(--text); border: none; outline: none;
     padding: 11px 13px 8px; font-size: 14px; font-family: inherit;
@@ -1194,10 +1217,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .sug-item.prio-high {{
     background: radial-gradient(240px 80px at 0% 0%, rgba(245,158,11,0.10), transparent 72%), var(--surface-2);
   }}
-  .sug-item::before {{ content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }}
+  .sug-item::before {{ content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; transition: box-shadow .16s; }}
   .sug-item.pending::before {{ background: linear-gradient(180deg, var(--warn), rgba(245,158,11,0.4)); }}
   .sug-item.applied::before {{ background: linear-gradient(180deg, var(--ok), rgba(16,185,129,0.4)); }}
   .sug-item.rejected::before {{ background: linear-gradient(180deg, var(--fail), rgba(244,63,94,0.4)); }}
+  .sug-item.pending:hover::before {{ box-shadow: 0 0 12px var(--warn); }}
+  .sug-item.applied:hover::before {{ box-shadow: 0 0 12px var(--ok); }}
+  .sug-item.rejected:hover::before {{ box-shadow: 0 0 12px var(--fail); }}
 
   .sug-head {{ display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }}
   .sug-tags {{ display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; flex: 1; }}
@@ -1360,7 +1386,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .espec i {{ width: 5.5px; height: 5.5px; border-radius: 50%; display: block; }}
   .empty-ico-wrap {{
-    position: relative; width: 176px; height: 92px; display: grid; place-items: center;
+    position: relative; width: 176px; height: 102px; display: grid; place-items: center;
   }}
   .empty-reticle {{
     position: absolute; width: 88px; height: 88px; pointer-events: none; opacity: .34; color: var(--accent);
@@ -1499,6 +1525,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     <div class="top-actions">
       <div class="status-pill" id="bridge-status" title="本地桥接通道状态">
         <span class="pulse-dot"></span>
+        <svg class="sse-wave" viewBox="0 0 22 12" fill="none" aria-hidden="true">
+          <path d="M1 6h4l2-4 3 8 2.5-6 2 2H21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
         <span id="bridge-label">连接中</span>
         <span class="lat-badge" id="bridge-lat"></span>
       </div>
@@ -1698,7 +1727,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
             </button>
             <span class="editor-progress" id="editor-progress" aria-hidden="true"></span>
           </div>
-          <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容，例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做 45° 多波峰蛇形等长…" oninput="onTextInput()" onkeydown="onComposerKeydown(event)"></textarea>
+          <div class="editor-canvas">
+            <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容，例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做 45° 多波峰蛇形等长…" oninput="onTextInput()" onkeydown="onComposerKeydown(event)"></textarea>
+            <svg class="editor-watermark" id="editor-watermark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
+          </div>
           <div class="editor-foot">
             <span class="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> 快速发送 · 按 <kbd>/</kbd> 检索队列</span>
             <button class="btn primary" id="btn-submit" onclick="submitSuggestion()">
@@ -1788,6 +1822,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     {{ id: 'light', name: '净白图纸' }},
   ];
   const SCOPE_NAME = {{ sch: '原理图 SCH', pcb: 'PCB 布线', eco: '锁约束 ECO', bom: 'BOM 换料' }};
+  const SCOPE_WM_SVG = {{
+    sch: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+    pcb: '<rect x="5" y="5" width="14" height="14" rx="2"/><circle cx="9.5" cy="9.5" r="1.4"/><circle cx="14.5" cy="14.5" r="1.4"/><path d="M11 9.5h3.5v3.5M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+    eco: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.3"/>',
+    bom: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+  }};
   const PRIO_NAME = {{ normal: '普通', high: 'P1 高优', urgent: 'P0 紧急' }};
   const SCOPE_COLOR = {{
     sch: 'var(--accent)',
@@ -1935,7 +1975,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   function updateEditorContext() {{
     const sp = $('editor-scope-pill');
     const pp = $('editor-prio-pill');
+    const wm = $('editor-watermark');
     if (sp) sp.textContent = SCOPE_NAME[state.scope] || '原理图 SCH';
+    if (wm) wm.innerHTML = SCOPE_WM_SVG[state.scope] || SCOPE_WM_SVG.sch;
     if (pp) {{
       pp.textContent = PRIO_NAME[state.priority] || '普通';
       pp.className = 'ctx-pill prio' + (state.priority === 'urgent' ? ' urgent' : (state.priority === 'high' ? ' high' : ''));
@@ -2377,11 +2419,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         d.innerHTML = `
           <div class="empty-kicker">SCH · PCB · ECO · BOM · SSE Δ-SYNC</div>
           <div class="empty-ico-wrap">
-            <svg class="empty-traces" viewBox="0 0 164 78" fill="none" aria-hidden="true">
-              <path d="M6 22h34l10 10M6 56h34l10-10M158 22h-34l-10 10M158 56h-34l-10-10" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity=".55"/>
-              <path class="trace-pulse" d="M6 22h34l10 10M6 56h34l10-10M158 22h-34l-10 10M158 56h-34l-10-10" stroke="var(--accent-2)" stroke-width="1.8" stroke-linecap="round"/>
-              <circle cx="6" cy="22" r="2.6" fill="currentColor"/><circle cx="6" cy="56" r="2.6" fill="currentColor"/>
-              <circle cx="158" cy="22" r="2.6" fill="currentColor"/><circle cx="158" cy="56" r="2.6" fill="currentColor"/>
+            <svg class="empty-traces" viewBox="0 0 176 102" fill="none" aria-hidden="true">
+              <path d="M8 32h38l10 10M8 70h38l10-10M168 32h-38l-10 10M168 70h-38l-10-10M88 6v14M88 82v14" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity=".55"/>
+              <path class="trace-pulse" d="M8 32h38l10 10M8 70h38l10-10M168 32h-38l-10 10M168 70h-38l-10-10" stroke="var(--accent-2)" stroke-width="1.8" stroke-linecap="round"/>
+              <circle cx="8" cy="32" r="2.5" fill="currentColor"/><circle cx="8" cy="70" r="2.5" fill="currentColor"/>
+              <circle cx="168" cy="32" r="2.5" fill="currentColor"/><circle cx="168" cy="70" r="2.5" fill="currentColor"/>
+              <circle cx="88" cy="6" r="2.2" fill="var(--accent-2)"/><circle cx="88" cy="96" r="2.2" fill="var(--accent-2)"/>
             </svg>
             <svg class="empty-reticle" viewBox="0 0 88 88" fill="none" aria-hidden="true">
               <circle cx="44" cy="44" r="41" stroke="currentColor" stroke-width="1" stroke-dasharray="4 6"/>

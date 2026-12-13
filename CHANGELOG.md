@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.23.0] - 2026-12-13
+### Beautified (Dynamic Discipline Blueprint Watermark, Live SSE Oscilloscope Wave, Telemetry Specular Ribbon & 4-Way PCB Empty Emblem)
+- **Live Hardware Visuals (`scripts/jlc_workbench_bridge.py`)**: Embedded a whisper-subtle dynamic vector blueprint watermark (`82×82px`) inside `.editor-canvas` that morphs seamlessly across `原理图 SCH` (waveform), `PCB 布线` (IC traces), `锁约束 ECO` (precision lock), and `BOM 换料` (3D component cube) in the active discipline color; added a live animated `20×11px` oscilloscope heartbeat wave inside the `SSE Δ实时` status pill; added a luminous top specular ribbon across `.telemetry-bar`, 4-way vertical+horizontal PCB trace vias around the empty-state chip emblem, and glowing left status-rail hover illumination on queue cards (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.22.0] - 2026-12-13
 ### Beautified (Calibrated KPI Units, Rotating Project-Sync Icon, Symmetrical Priority Dots & Editorial Empty-State Accent Bar)
 - **Calibrated Instrument Details (`scripts/jlc_workbench_bridge.py`)**: Added calibrated Chinese hardware units beside all 5 KPI values (`页` / `颗` / `块` / `条` / `项`, subtly dimmed in standby `-` state), added a subtle rotating sync icon inside the clickable topbar project capsule, unified all 3 priority segmented buttons (`普通` / `P1 高优` / `P0 紧急`) with matching color dots, added launch micro-motion on the primary CTA send icon and accent highlight on the search magnifying glass when focused, and added a glowing `46px` cyan-to-emerald editorial divider bar beneath the empty-state heading (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

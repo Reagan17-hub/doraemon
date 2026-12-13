@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.25.0"
+WORKBENCH_VERSION = "10.26.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -1154,7 +1154,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .editor-foot {{
     flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 8px 12px; background: var(--surface-3); border-top: 1px solid var(--border);
+    padding: 8px 12px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.025), transparent), var(--surface-3);
+    border-top: 1px solid var(--border);
   }}
   .kbd-hint {{ display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); font-weight: 500; }}
   kbd {{
@@ -1295,10 +1297,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .prio-btn.active[data-prio="high"] {{ background: var(--warn-bg); color: var(--warn); border-color: rgba(252,211,77,0.45); }}
   .prio-btn.active[data-prio="urgent"] {{ background: var(--fail-bg); color: var(--fail); border-color: rgba(253,164,175,0.48); }}
 
-  .queue-actions {{ display: flex; align-items: center; gap: 5px; }}
+  .queue-actions {{
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 3.5px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+  }}
   .mini-tool-btn {{
-    display: inline-flex; align-items: center; gap: 4.5px; height: 30px; padding: 0 9.5px;
-    border-radius: 7px; border: 1px solid var(--border); background: var(--surface-2);
+    display: inline-flex; align-items: center; gap: 4.5px; height: 28px; padding: 0 9px;
+    border-radius: 7px; border: 1px solid transparent; background: transparent;
     color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer; transition: all .14s; white-space: nowrap;
   }}
   .mini-tool-btn svg {{ color: var(--accent); opacity: .88; transition: color .14s, opacity .14s; }}
@@ -1307,6 +1312,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .mini-tool-btn:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
   .mini-tool-btn.danger:hover {{ border-color: rgba(253,164,175,0.55); color: var(--fail); background: var(--fail-bg); }}
   .mini-tool-btn.danger:hover svg {{ color: var(--fail); }}
+  .queue-actions .icon-btn {{
+    width: 28px; height: 28px; border-radius: 7px; border-color: transparent; background: transparent; box-shadow: none;
+  }}
+  .queue-actions .icon-btn:hover {{ border-color: var(--border-strong); background: var(--surface-hover); transform: none; }}
+  .is-spinning svg {{ animation: spinOnce .48s cubic-bezier(.22, 1, .36, 1); }}
+  @keyframes spinOnce {{ from {{ transform: rotate(0deg); }} to {{ transform: rotate(360deg); }} }}
 
   .sug-head-r {{ display: flex; align-items: center; gap: 5px; flex-shrink: 0; }}
   .copy-mini {{
@@ -1396,15 +1407,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 4px;
   }}
   .estart-btn {{
-    display: inline-flex; align-items: center; gap: 5.5px;
-    font-size: 11.5px; font-weight: 600; padding: 5px 11.5px; border-radius: 999px; cursor: pointer;
-    background: color-mix(in srgb, var(--accent) 9%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
-    color: var(--text-2); transition: all .15s;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; font-weight: 600; padding: 4.5px 10.5px; border-radius: 999px; cursor: pointer;
+    background: color-mix(in srgb, var(--st-c, var(--accent)) 9%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--st-c, var(--accent)) 30%, var(--border));
+    color: var(--text-2); transition: all .15s; white-space: nowrap;
   }}
-  .estart-btn svg {{ color: var(--warn); flex-shrink: 0; }}
+  .estart-btn svg {{ color: var(--st-c, var(--warn)); flex-shrink: 0; }}
   .estart-btn:hover {{
-    border-color: var(--accent); color: var(--accent); background: var(--accent-glow); transform: translateY(-1px);
+    border-color: var(--st-c, var(--accent)); color: var(--text);
+    background: color-mix(in srgb, var(--st-c, var(--accent)) 18%, var(--surface));
+    transform: translateY(-1px);
   }}
   .empty-specs {{
     display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
@@ -1827,7 +1840,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
               清已办
             </button>
-            <button class="icon-btn" style="width:30px;height:30px" title="手动同步队列" onclick="fetchSuggestions(true)" aria-label="手动刷新">
+            <button class="icon-btn" id="btn-refresh-q" title="手动同步队列" onclick="triggerRefreshQueue()" aria-label="手动刷新">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
             </button>
           </div>
@@ -2236,8 +2249,22 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     try {{ return window.eda || (window.parent && window.parent.eda) || null; }} catch (_) {{ return null; }}
   }}
 
+  function spinBtn(id) {{
+    const el = $(id);
+    if (!el) return;
+    el.classList.remove('is-spinning');
+    void el.offsetWidth;
+    el.classList.add('is-spinning');
+  }}
+
+  function triggerRefreshQueue() {{
+    spinBtn('btn-refresh-q');
+    fetchSuggestions(true);
+  }}
+
   async function refreshEdaContext(userTriggered = false) {{
     if (state.refreshingEda) return;
+    if (userTriggered) spinBtn('btn-sync');
     state.refreshingEda = true;
     const t0 = performance.now();
     const api = getEda();
@@ -2500,13 +2527,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
             <span class="estep"><span class="estep-num">3</span>接收回执 / 导出日志</span>
           </div>
           <div class="empty-starters">
-            <button type="button" class="estart-btn" onclick="applyQuick('pcb','USB_DP, USB_DM','执行障碍感知关键线预布与多波峰 45° 差分等长调谐并补打 GND 回流过孔')">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <button type="button" class="estart-btn" style="--st-c:var(--purple)" onclick="applyQuick('pcb','USB_DP, USB_DM','执行障碍感知关键线预布与多波峰 45° 差分等长调谐并补打 GND 回流过孔')">
+              <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               试填：PCB 差分等长
             </button>
-            <button type="button" class="estart-btn" onclick="applyQuick('pcb','In1_GND, In2_PWR','构建 4L 分割电源平面真实铺铜、执行 RF 天线净空裁切并校验铜箔审计')">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <button type="button" class="estart-btn" style="--st-c:var(--accent)" onclick="applyQuick('pcb','In1_GND, In2_PWR','构建 4L 分割电源平面真实铺铜、执行 RF 天线净空裁切并校验铜箔审计')">
+              <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               试填：4L 分割铺铜
+            </button>
+            <button type="button" class="estart-btn" style="--st-c:var(--ok)" onclick="applyQuick('bom','U1, U2','核查缺货器件并按封装与引脚兼容性自动替换为立创现货')">
+              <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              试填：BOM 现货换料
             </button>
           </div>
           <div class="empty-specs" aria-hidden="true">
@@ -2803,6 +2834,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   window.rebuildInEdaPour = rebuildInEdaPour;
   window.submitSuggestion = submitSuggestion;
   window.fetchSuggestions = fetchSuggestions;
+  window.triggerRefreshQueue = triggerRefreshQueue;
   window.reconnectBridge = reconnectBridge;
   window.onBridgeUrlInput = onBridgeUrlInput;
 

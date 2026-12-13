@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.26.0] - 2026-12-13
+### Beautified (Recessed Queue Action Tray, 3-3-3 Empty-State Symmetry, Anodized Composer Footer & Sync Spin Feedback)
+- **Full-Row Toolbar & Empty-State Symmetry (`scripts/jlc_workbench_bridge.py`)**: Enclosed `.queue-actions` (`导出 MD` / `清已办` / `↻`) inside a matching recessed `36px` toolbar tray flush with `.filter-pills` and `.seg-group`; expanded the empty-state quick-fill starters into a discipline-colored trio (`PCB 差分等长` violet, `4L 分割铺铜` cyan, `BOM 现货换料` emerald) creating balanced 3-3-3 symmetry across workflow steps, starters, and engine capability pills; added subtle anodized specular sheen on `.editor-foot` and smooth `360°` spin feedback when triggering sync or queue refresh (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.25.0] - 2026-12-13
 ### Beautified (Symmetrical Recessed Filter Tray, Luminous Progress Pod Hairline, Active Rotating Settings Gear & Interactive Hero Chip)
 - **Split-Pane Architectural Symmetry (`scripts/jlc_workbench_bridge.py`)**: Enclosed `.filter-pills` (`全部` / `待处理` / `已应用` / `已驳回`) inside a matching recessed segmented tray mirroring `.seg-group` on the left panel; added a `2px` cyan-to-emerald luminous top hairline and ring ambient glow to the `Agent 进度` pod so all 9 `60px` telemetry bays share identical industrial-design DNA; added active accent highlight + `45°` smooth gear rotation on `#btn-settings` when the settings drawer is open (resetting cleanly on `Esc`), hover illumination on `.queue-card`, and click-to-focus interactive glow on the empty-state PCB chip emblem (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

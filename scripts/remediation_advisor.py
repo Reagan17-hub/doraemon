@@ -134,7 +134,7 @@ RULES: list[tuple[str, str, str, str]] = [
         "Connect SWDIO/SWCLK (or USB/UART) to an accessible 1x4 2.54mm header (`C2691448`) or SMD test pads before fabrication.",
     ),
     (
-        r"Stale/mismatched component counts",
+        r"Stale/mismatched component counts|Designators in .* but missing from",
         "Cross-Artifact Sync",
         "CRITICAL",
         "Re-export `.net`, `BOM.csv`, and `PnP.csv` together from the exact same saved revision (`export_sch_audit.js` + `export_fab_bundle.js`) and re-run `run_gate.py`.",

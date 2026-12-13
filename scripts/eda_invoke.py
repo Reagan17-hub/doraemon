@@ -41,14 +41,17 @@ def resolve_cli_bin(explicit: str | None = None) -> str:
 
 
 def call_cli_json(cli_bin: str, args: list[str], timeout: float = 180.0) -> tuple[int, dict]:
-    proc = subprocess.run(
-        [cli_bin, *args],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-    )
+    try:
+        proc = subprocess.run(
+            [cli_bin, *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return 1, {"ok": False, "error": str(exc)}
     raw = (proc.stdout or "").strip()
     if not raw:
         return proc.returncode or 1, {
@@ -69,22 +72,43 @@ def call_cli_json(cli_bin: str, args: list[str], timeout: float = 180.0) -> tupl
                 return 1, {"ok": False, "error": f"JSON parse error: {exc}", "rawStdout": raw[:1000]}
         else:
             return 1, {"ok": False, "error": "Non-JSON CLI output", "rawStdout": raw[:1000]}
+    if not isinstance(data, dict):
+        return 1, {"ok": False, "error": "Expected a JSON object from the EDA client"}
     return proc.returncode, data
 
 
 def unpack_files_map(files: dict, out_dir: Path) -> list[str]:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    written: list[str] = []
-    for fname, meta in (files or {}).items():
-        dest = out_dir / Path(fname).name
-        enc = (meta.get("encoding") or "utf8").lower()
-        data = meta.get("data") or ""
+    if not isinstance(files, dict) or not files:
+        raise ValueError("Expected a nonempty files map")
+    decoded = {}
+    names = set()
+    for fname, meta in files.items():
+        name = Path(fname.replace("\\", "/")).name
+        if not name or name in (".", "..") or ":" in name or name.casefold() in names:
+            raise ValueError(f"Invalid or duplicate export filename: {fname}")
+        names.add(name.casefold())
+        if not isinstance(meta, dict) or not isinstance(meta.get("data"), str) or not meta["data"]:
+            raise ValueError(f"Empty or malformed export: {fname}")
+        enc = str(meta.get("encoding") or "utf8").lower()
+        data = meta["data"]
         if enc == "base64":
-            dest.write_bytes(base64.b64decode(data))
+            decoded[name] = base64.b64decode("".join(data.split()), validate=True)
+        elif enc in ("utf8", "utf-8", "text"):
+            decoded[name] = data.encode("utf-8")
         else:
-            dest.write_text(data, encoding="utf-8")
-        written.append(f"{dest.name} ({dest.stat().st_size} B)")
-    return written
+            raise ValueError(f"Unknown export encoding {enc} for {fname}")
+        if not decoded[name]:
+            raise ValueError(f"Empty export: {fname}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out_dir) as scratch:
+        stage = Path(scratch)
+        for name, payload in decoded.items():
+            if (out_dir / name).is_dir():
+                raise ValueError(f"Export destination is a directory: {name}")
+            (stage / name).write_bytes(payload)
+        for name in decoded:
+            (stage / name).replace(out_dir / name)
+    return [f"{name} ({len(payload)} B)" for name, payload in decoded.items()]
 
 
 def compose_script(script_path: Path, config_var: str | None, config_obj: dict | None) -> str:
@@ -96,22 +120,48 @@ def compose_script(script_path: Path, config_var: str | None, config_obj: dict |
 
 
 def cmd_preflight(args: argparse.Namespace) -> int:
-    cli_bin = resolve_cli_bin(args.cli_bin)
-    _, doc_res = call_cli_json(cli_bin, ["doctor"], timeout=30.0)
-    connected = bool((doc_res.get("value") or {}).get("connected"))
-    mode_res = None
-    sess_res = None
+    errors = []
+    try:
+        cli_bin = resolve_cli_bin(args.cli_bin)
+    except FileNotFoundError as error:
+        cli_bin = None
+        errors.append(str(error))
+
+    def query(command):
+        rc, result = call_cli_json(cli_bin, command, timeout=30.0)
+        value = result.get("value")
+        if rc or result.get("ok") is not True or value is None:
+            detail = result.get("error") or f"invalid response (exit {rc})"
+            errors.append(f"{' '.join(command)}: {detail}")
+            return None
+        return value
+
+    doctor = query(["doctor"]) if cli_bin else None
+    connected = isinstance(doctor, dict) and doctor.get("connected") is True
+    mode = None
+    sessions = []
     if connected:
-        _, mode_res = call_cli_json(cli_bin, ["mode", "query"], timeout=30.0)
-        _, sess_res = call_cli_json(cli_bin, ["session", "list"], timeout=30.0)
+        mode = query(["mode", "query"])
+        session_data = query(["session", "list"])
+        if isinstance(session_data, dict):
+            session_data = session_data.get("sessions")
+        if isinstance(session_data, list) and all(isinstance(s, dict) for s in session_data):
+            sessions = session_data
+        else:
+            errors.append("Unable to verify session ownership from session list")
+        if not mode:
+            errors.append("Unable to determine client mode")
+    elif not errors:
+        errors.append("Desktop client disconnected. Open the desktop app to use live operations.")
 
     report = {
-        "ok": bool(doc_res.get("ok")),
+        "ok": connected and not errors,
+        "errors": errors,
         "cliBin": cli_bin,
         "connected": connected,
-        "doctor": doc_res.get("value"),
-        "mode": (mode_res or {}).get("value"),
-        "sessions": (sess_res or {}).get("value") or [],
+        "doctor": doctor,
+        "mode": mode,
+        "sessions": sessions,
     }
     if args.save_evidence:
         args.save_evidence.parent.mkdir(parents=True, exist_ok=True)
@@ -123,9 +173,9 @@ def cmd_preflight(args: argparse.Namespace) -> int:
         print(f"CLI: {cli_bin} | Connected: {connected} | Mode: {report['mode']} | Sessions: {len(report['sessions'])}")
         for s in report["sessions"]:
             print(f"  - session={s.get('sessionId') or s.get('id')} origin={s.get('origin')} title={s.get('title') or s.get('projectName')}")
-        if not connected:
-            print("[NOTICE] Desktop EasyEDA Pro / JLCEDA Pro client is not connected. Launch desktop client before running EDA mutations.")
-    return 0 if connected else 2
+        for error in errors:
+            print(f"[FAIL] {error}")
+    return 0 if report["ok"] else 2
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -162,27 +212,39 @@ def cmd_run(args: argparse.Namespace) -> int:
         args.save_evidence.parent.mkdir(parents=True, exist_ok=True)
         args.save_evidence.write_text(json.dumps(res, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    top_ok = bool(res.get("ok"))
+    transport_ok = rc == 0 and res.get("ok") is True
     val = res.get("value")
     val_ok = True if args.ignore_value_ok else (not (isinstance(val, dict) and val.get("ok") is False))
-    passed = (rc == 0) and top_ok and val_ok
+    passed = transport_ok and val_ok
+    error = res.get("error")
+    if not val_ok:
+        error = val.get("error") or val.get("failures") or "EDA script returned ok=false"
+    if args.save_value and val is None:
+        passed = False
+        error = error or "No value returned for --save-value"
 
     if args.save_value and val is not None:
         args.save_value.parent.mkdir(parents=True, exist_ok=True)
         args.save_value.write_text(json.dumps(val, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     unpacked: list[str] = []
-    if args.unpack_to and isinstance(val, dict) and isinstance(val.get("files"), dict):
-        unpacked = unpack_files_map(val["files"], args.unpack_to)
+    if args.unpack_to and passed:
+        files = val.get("files") if isinstance(val, dict) else None
+        if not isinstance(files, dict) or not files:
+            passed = False
+            error = "No files returned for --unpack-to"
+        else:
+            unpacked = unpack_files_map(files, args.unpack_to)
 
     summary = {
         "ok": passed,
+        "transportOk": transport_ok,
         "script": args.script.name,
         "durationMs": res.get("durationMs"),
         "savedEvidence": str(args.save_evidence) if args.save_evidence else None,
-        "savedValue": str(args.save_value) if args.save_value else None,
+        "savedValue": str(args.save_value) if args.save_value and val is not None else None,
         "unpackedFiles": unpacked,
-        "error": res.get("error") if not passed else None,
+        "error": (error or f"EDA client failed (exit {rc})") if not passed else None,
     }
     if args.json:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
@@ -191,7 +253,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         if unpacked:
             print(f"Unpacked {len(unpacked)} file(s) to {args.unpack_to}: {', '.join(unpacked)}")
         if not passed:
-            print(f"[FAIL] {res.get('error') or res}")
+            print(f"[FAIL] {summary['error']}")
     return 0 if passed else 1
 
 
@@ -239,7 +301,14 @@ def main() -> int:
     p_doc.set_defaults(func=cmd_doc)
 
     args = ap.parse_args()
-    return args.func(args)
+    try:
+        return args.func(args)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        if getattr(args, "json", False):
+            print(json.dumps({"ok": False, "error": str(error)}))
+        else:
+            print(f"[FAIL] {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

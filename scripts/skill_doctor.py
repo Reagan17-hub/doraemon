@@ -5,7 +5,7 @@ skill_doctor.py - Skill Meta-Integrity, Stdlib-Only AST, Registry, Link & Enviro
 Performs a fast (<1s) comprehensive structural & runtime health check of the `eda-concept-to-fab` skill:
   1. Runtime Environment   : Verifies Python >= 3.10, detects optional `node` & `lceda-pro`/`easyeda-pro` CLI
   2. Zero-Dependency AST   : Parses every `scripts/*.py` with Python `ast` to guarantee 100% stdlib + local imports
-  3. CLI & Doc Sync        : Verifies every `scripts/*.py` is dispatched in `eda_skill.py` and documented in `SKILL.md`
+  3. CLI & Doc Sync        : Checks dispatch and documentation in SKILL.md or directly linked references
   4. Markdown Link Check   : Resolves every relative `[label](./path)` link in `SKILL.md`, `README.md` & `references/*.md`
   5. Windows UTF-8 Guard   : Flags any `subprocess.run(..., text=True)` missing explicit `encoding=` (cp1252 trap)
   6. Privacy & Cleanliness : Scans for hardcoded personal paths / tokens and stray `__pycache__` directories
@@ -107,22 +107,28 @@ def run_doctor() -> dict:
     non_stdlib = _check_stdlib_only(py_files)
     errors.extend(non_stdlib)
 
-    # 3. Registry & SKILL.md sync
+    # 3. A tool can be documented in the entrypoint or in a discoverable reference.
     sys.path.insert(0, str(SCRIPTS_DIR))
     import eda_skill  # noqa: E402
     registered_scripts = {v[0] for v in eda_skill.COMMANDS.values()}
-    skill_md_txt = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8-sig")
+    entrypoint = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8-sig")
+    docs = [entrypoint]
+    for name in set(re.findall(r"\]\((?:\./)?references/([\w.-]+\.md)\)", entrypoint)):
+        reference = SKILL_DIR / "references" / name
+        if reference.is_file():
+            docs.append(reference.read_text(encoding="utf-8-sig"))
+    documented = set(re.findall(r"\b[\w-]+\.(?:py|js)\b", "\n".join(docs)))
 
     unregistered = [p.name for p in py_files if p.name not in registered_scripts and p.name != "eda_skill.py"]
-    undoc_py = [p.name for p in py_files if p.name != "eda_skill.py" and p.name not in skill_md_txt]
-    undoc_js = [p.name for p in js_files if p.name not in skill_md_txt]
+    undoc_py = [p.name for p in py_files if p.name != "eda_skill.py" and p.name not in documented]
+    undoc_js = [p.name for p in js_files if p.name not in documented]
 
     for u in unregistered:
         errors.append(f"Script '{u}' is missing from scripts/eda_skill.py COMMANDS registry")
     for u in undoc_py:
-        warnings.append(f"Script '{u}' is not referenced in SKILL.md")
+        warnings.append(f"Script '{u}' is missing from SKILL.md and its linked references")
     for u in undoc_js:
-        warnings.append(f"EDA JS '{u}' is not referenced in SKILL.md")
+        warnings.append(f"EDA JS '{u}' is missing from SKILL.md and its linked references")
 
     # 4. Broken relative Markdown links
     broken_links = _check_markdown_links()
@@ -136,6 +142,9 @@ def run_doctor() -> dict:
     leaks: list[str] = []
     for f in SKILL_DIR.rglob("*"):
         if ".git" in f.parts or not f.is_file():
+            continue
+        # Python bytecode embeds the local compilation path. Count caches separately.
+        if f.parent.name == "__pycache__" and f.suffix == ".pyc":
             continue
         if f.name == "skill_doctor.py" or f.suffix.lower() in (".png", ".jpg", ".zip", ".pdf"):
             continue

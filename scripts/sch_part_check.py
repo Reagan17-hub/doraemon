@@ -29,6 +29,9 @@ GND_NETS = {"GND", "AGND", "DGND", "PGND", "VSS"}
 # Golden JLCPCB SMT IC Pinout Knowledge Base (verified against datasheets & sch_subcircuit_gen.py)
 # Format: LCSC -> {name, pins, gnd_pins, pwr_pins}
 GOLDEN_PINOUTS: dict[str, dict] = {
+    "C8734": {"name": "STM32F103C8T6 (LQFP-48)", "pins": 48,
+              "gnd": {"8", "23", "35", "47"}, "pwr": {"1", "9", "24", "36", "48"}},
+    "C2909890": {"name": "SHT40-AD1B-R2", "pins": 4, "gnd": {"4"}, "pwr": {"3"}},
     "C6186":    {"name": "AMS1117-3.3 (SOT-223)",    "pins": 4,  "gnd": {"1"},      "pwr": {"2", "3", "4"}},
     "C82942":   {"name": "ME6211C33M5G (SOT-23-5)",  "pins": 5,  "gnd": {"2"},      "pwr": {"1", "5"}},
     "C16581":   {"name": "TP4056-42 (ESOP-8)",       "pins": 9,  "gnd": {"3"},      "pwr": {"4", "5"}},
@@ -68,13 +71,22 @@ def audit_part_pinouts(plan_paths: list[Path]) -> dict:
     comp_pins: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
 
     for pp in plan_paths:
-        if not pp.exists():
+        if not pp.is_file():
+            errors.append(f"Missing schematic sheet: {pp}")
             continue
-        plan = json.loads(pp.read_text(encoding="utf-8-sig"))
+        try:
+            plan = json.loads(pp.read_text(encoding="utf-8-sig"))
+            if not isinstance(plan, dict) or not isinstance(plan.get("components"), list) or not plan["components"]:
+                raise ValueError("Expected nonempty components")
+        except (ValueError, OSError) as error:
+            errors.append(f"{pp}: {error}")
+            continue
         sheet = str(plan.get("pageName") or pp.stem)
         for c in plan.get("components") or []:
             des = str(c.get("designator") or "").strip()
             if des:
+                if des in comp_meta:
+                    errors.append(f"{sheet}: duplicate designator {des}")
                 comp_meta[des] = {"lcsc": str(c.get("lcsc") or "").upper(), "sheet": sheet}
         for conn in plan.get("connections") or []:
             net = str(conn.get("net") or "").strip()
@@ -100,10 +112,30 @@ def audit_part_pinouts(plan_paths: list[Path]) -> dict:
 
     for des, meta in sorted(comp_meta.items()):
         lcsc = meta["lcsc"]
+        pmap = comp_pins.get(des, {})
+        part_warnings = []
+        is_ic = bool(re.fullmatch(r"(?:U|IC)\d+[A-Z]?", des, re.I))
+        if is_ic:
+            nets = {n for connected in pmap.values() for n in connected}
+            if not any(_is_pwr_net(n) for n in nets):
+                part_warnings.append(f"{des} ({lcsc}): no recognized supply net. Check the actual supply pins.")
+            if not any(_is_gnd_net(n) for n in nets):
+                part_warnings.append(f"{des} ({lcsc}): no recognized ground net. Check the actual ground pins.")
+            if len(pmap) < 2:
+                part_warnings.append(f"{des} ({lcsc}): only {len(pmap)} wired pin(s). Verify the intended circuit.")
         if lcsc not in GOLDEN_PINOUTS:
+            warnings.extend(part_warnings)
+            if is_ic:
+                checked_parts.append({"designator": des, "lcsc": lcsc, "name": "No built-in pin map",
+                                      "sheet": meta["sheet"], "wiredPinCount": len(pmap),
+                                      "status": "REVIEW" if part_warnings else "UNVERIFIED", "issues": part_warnings})
             continue
         kb = GOLDEN_PINOUTS[lcsc]
-        pmap = comp_pins.get(des, {})
+        if is_ic:
+            absent = sorted((kb["gnd"] | kb["pwr"]) - pmap.keys())
+            if absent:
+                part_warnings.append(f"{des} ({lcsc}): verify unaccounted supply/ground pin numbers {absent}")
+        warnings.extend(part_warnings)
         part_issues: list[str] = []
 
         # 1. Check numeric pin indices within package pin count
@@ -119,7 +151,7 @@ def audit_part_pinouts(plan_paths: list[Path]) -> dict:
         for gp in kb["gnd"]:
             if gp in pmap:
                 nets = pmap[gp]
-                if not any(_is_gnd_net(n) for n in nets):
+                if not all(_is_gnd_net(n) for n in nets):
                     msg = f"{des} ({kb['name']}, {lcsc}): GND pin '{gp}' wired to non-GND net {sorted(nets)} (polarity reversal risk)!"
                     errors.append(msg)
                     part_issues.append(msg)
@@ -139,14 +171,15 @@ def audit_part_pinouts(plan_paths: list[Path]) -> dict:
             "name": kb["name"],
             "sheet": meta["sheet"],
             "wiredPinCount": len(pmap),
-            "status": "ERROR" if part_issues else "PASS",
-            "issues": part_issues,
+            "status": "ERROR" if part_issues else "REVIEW" if part_warnings else "PASS",
+            "issues": part_issues + part_warnings,
         })
 
     return {
         "ok": len(errors) == 0,
         "knowledgeBaseSize": len(GOLDEN_PINOUTS),
-        "goldenPartsVerified": len(checked_parts),
+        "goldenPartsVerified": sum(p["status"] == "PASS" for p in checked_parts),
+        "failures": errors,
         "errorCount": len(errors),
         "warningCount": len(warnings),
         "parts": checked_parts,
@@ -159,7 +192,10 @@ def render_markdown(res: dict) -> str:
     lines = [
         "# Schematic Golden IC Pinout & Polarity Verification Report",
         "",
-        f"- **Audit Status**: **{'PASS' if res['ok'] else 'FAIL'}** (Verified `{res['goldenPartsVerified']}` known JLCPCB active ICs against `{res['knowledgeBaseSize']}`-part Golden Pinout KB)",
+        f"Golden Pinout KB · {res['knowledgeBaseSize']} built-in part records.",
+        "",
+        f"- **Pin checks** — **{'FAIL' if not res['ok'] else 'REVIEW' if res['warnings'] else 'PASS'}** · "
+        f"{res['goldenPartsVerified']} parts passed the available rules. Confirm unverified parts against the actual symbols.",
         "",
         "| Designator | LCSC | Device | Sheet | Wired Pins | Status |",
         "| --- | --- | --- | --- | ---: | --- |",
@@ -169,6 +205,9 @@ def render_markdown(res: dict) -> str:
     if res["errors"]:
         lines.extend(["", "## Pinout / Polarity Errors", ""])
         lines.extend(f"- **[ERROR]** {e}" for e in res["errors"])
+    if res["warnings"]:
+        lines.extend(["", "## Missing or unverified connections", ""])
+        lines.extend(f"- {w}" for w in res["warnings"])
     lines.append("")
     return "\n".join(lines)
 
@@ -190,10 +229,12 @@ def main() -> int:
     else:
         print(
             f"[SCH-PARTS] {'PASS' if res['ok'] else 'FAIL'} | Verified {res['goldenPartsVerified']} Golden ICs "
-            f"| Errors={res['errorCount']}"
+            f"| Errors={res['errorCount']} Warnings={res['warningCount']}"
         )
         for e in res["errors"]:
             print(f"  [ERROR] {e}")
+        for w in res["warnings"]:
+            print(f"  [WARN] {w}")
     return 0 if res["ok"] else 1
 
 

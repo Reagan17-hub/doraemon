@@ -1,18 +1,8 @@
 #!/usr/bin/env python3
-"""
-live_eda_orchestrator.py - Self-Healing End-to-End EasyEDA Pro (`lceda-pro`) Orchestrator (`eda_skill.py live-run`).
+"""Run EasyEDA Pro stages and recheck bounded repairs in the selected session.
 
-Chains schematic build, intra-module real-wire verification/repair, PCB placement, critical-net pre-routing,
-2L/4L autorouting, real copper pouring, and fab export with automatic bounded self-healing retries:
-  - Schematic loop: `build_sch_sheet.js` -> `sch_intra_module_wire_audit.js`
-      (if disconnected islands -> auto-runs `sch_auto_wire_intra_module.js` + `sch_erc_auto_fix.js` & retries)
-  - PCB loop: `create_pcb_outline.js` -> `apply_pcb_placement.js` -> [`pcb_route_critical_nets.js`] ->
-      `pcb_autoroute_clean.js` -> `pcb_pour_planes.js` -> `audit_pcb_rules.js`
-      (if ratlines > 0 -> `pcb_stitch_islands.js`; if DRC > 0 -> `pcb_clean_drc.js` & retries up to --max-retries)
-  - Supports `--dry-run` to emit the full deterministic execution & self-healing DAG plan without a live session.
-
-Usage:
-  python scripts/live_eda_orchestrator.py --stage all --spec design_spec.json --sch-plan sch_plans/P1_plan.json --pcb-place pcb_placement_plan.json --dry-run --out-report LIVE_RUN_PLAN.md
+Use an editable project copy for live commands. --dry-run plans the normal path
+and its conditional retries without invoking the EDA client.
 """
 from __future__ import annotations
 
@@ -20,107 +10,235 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 EDA_DIR = SCRIPTS_DIR / "eda"
 
 
-def _invoke_js(session: str, script_name: str, cfg_var: str | None = None, cfg_file: str | None = None, cfg_json: str | None = None, dry_run: bool = False) -> dict:
-    cmd = [sys.executable, str(SCRIPTS_DIR / "eda_invoke.py"), "run", "--session", session, "--script", str(EDA_DIR / script_name)]
-    if cfg_var and cfg_file:
-        cmd.extend(["--config-var", cfg_var, "--config-file", cfg_file])
-    elif cfg_var and cfg_json:
-        cmd.extend(["--config-var", cfg_var, "--config-json", cfg_json])
-    if dry_run:
-        return {"ok": True, "dryRun": True, "script": script_name, "cmd": " ".join(cmd)}
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    parsed = {}
-    for line in reversed(proc.stdout.splitlines()):
-        line = line.strip()
-        if line.startswith("{") and line.endswith("}"):
-            try:
-                parsed = json.loads(line)
-                break
-            except Exception:
-                pass
-    return {
-        "ok": proc.returncode == 0 and parsed.get("ok", True) is not False,
-        "returncode": proc.returncode,
-        "script": script_name,
-        "result": parsed,
-        "stderr": proc.stderr.strip()[:300],
-    }
+def _invoke_js(session, script_name, value_path, cfg_var=None, cfg_file=None, cfg_json=None):
+    cmd = [sys.executable, "-X", "utf8", str(SCRIPTS_DIR / "eda_invoke.py"), "run", "--session", session,
+           "--script", str(EDA_DIR / script_name), "--json"]
+    if cfg_file:
+        cmd.extend(["--config-var", cfg_var, "--config-file", str(cfg_file)])
+    elif cfg_json is not None:
+        cmd.extend(["--config-var", cfg_var, "--config-json", json.dumps(cfg_json)])
+    if value_path is None:
+        return {"ok": True, "dryRun": True, "script": script_name, "cmd": subprocess.list2cmdline(cmd)}
+
+    cmd.extend(["--save-value", str(value_path)])
+    if script_name == "pcb_autoroute_clean.js":
+        # The autorouter can poll for 180 s before restoring layers and saving.
+        cmd.extend(["--timeout", "300"])
+    step = {"ok": False, "script": script_name, "result": {}}
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        step["returncode"] = proc.returncode
+        step["stderr"] = proc.stderr.strip()[:500]
+        summary = json.loads(proc.stdout)
+        if not isinstance(summary, dict) or summary.get("transportOk") is not True:
+            error = summary.get("error") if isinstance(summary, dict) else None
+            raise ValueError(error or "EDA invocation failed or returned no transport status")
+        value = json.loads(value_path.read_text(encoding="utf-8-sig"))
+        if not isinstance(value, dict) or not value:
+            raise ValueError("Expected a nonempty JS result object")
+        step["valuePath"] = str(value_path)
+        # Keep large files and copper geometry in the evidence, not in the event log.
+        step["result"] = {k: v for k, v in value.items() if k not in ("files", "tracks", "vias", "pours")}
+        if "files" in value:
+            if not isinstance(value["files"], dict):
+                raise ValueError("Malformed export file map")
+            step["files"] = sorted(value["files"])
+        if script_name == "export_fab_bundle.js":
+            files = value.get("files") or {}
+            for suffix in ("_Gerber.zip", "_BOM.csv", "_PickAndPlace.csv"):
+                if not any(name.endswith(suffix) and isinstance(meta, dict) and meta.get("data")
+                           for name, meta in files.items()):
+                    raise ValueError(f"Missing or empty fabrication export: {suffix}")
+        if script_name != "snapshot_pcb.js" and not isinstance(value.get("ok"), bool):
+            raise ValueError("Missing JS success status")
+        if value.get("error") or value.get("errors"):
+            raise ValueError(value.get("error") or value["errors"])
+        if value.get("ok") is False:
+            if proc.returncode != 1 or summary.get("ok") is not False:
+                raise ValueError("Inconsistent EDA failure status")
+            step["auditFailure"] = script_name in ("audit_pcb_rules.js", "sch_intra_module_wire_audit.js")
+            step["error"] = str(value.get("failures") or "JS check failed")
+        elif proc.returncode != 0 or summary.get("ok") is not True:
+            raise ValueError(summary.get("error") or "EDA command failed")
+        else:
+            step["ok"] = True
+    except (OSError, ValueError) as exc:
+        step["error"] = str(exc)
+    return step
+
+
+def _count(value):
+    return type(value) is int and value >= 0
+
+
+def _read_config(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected a JSON object in {path}")
+    return data
+
+
+class StepFailed(Exception):
+    """The current EDA step failed. Preserve the trace and stop the stage."""
 
 
 def run_orchestration(args: argparse.Namespace) -> dict:
-    spec = json.loads(Path(args.spec).read_text(encoding="utf-8-sig")) if args.spec and Path(args.spec).exists() else {}
-    mech = spec.get("mechanical_and_stackup") or {}
-    layers = int(args.layers or mech.get("layers") or 4)
+    spec = _read_config(args.spec) if args.spec else {}
+    mech = spec.get("mechanical_and_stackup", spec)
+    if not isinstance(mech, dict):
+        raise ValueError("Invalid mechanical_and_stackup")
+    layers = args.layers or mech.get("copper_layers", mech.get("layers", 4))
+    if str(layers) not in ("2", "4"):
+        raise ValueError("The live autorouter supports 2 or 4 copper layers")
+    layers = int(layers)
+    sch = args.stage in ("sch", "all")
+    pcb = args.stage in ("pcb", "all")
+    if sch and args.sch_plan:
+        _read_config(args.sch_plan)
+    if pcb:
+        for path in (args.pcb_place, args.crit_routes):
+            if path:
+                _read_config(path)
+    rails = (spec.get("power_budget") or {}).get("rails") or []
+    has_5v = any(str(r.get("net", "")).upper().lstrip("+") == "5V" for r in rails)
     in1_net = args.in1_net or "GND"
-    in2_net = args.in2_net or ("5V" if any("5V" in str(r.get("net", "")).upper() for r in ((spec.get("power_budget") or {}).get("rails") or [])) else "3V3")
+    in2_net = args.in2_net or ("5V" if has_5v else "3V3")
     session = args.session or "DRY_RUN_SESSION"
+    steps = []
+    heals = []
+    evidence = None
+    if not args.dry_run:
+        root = args.evidence_dir or (args.out_report.parent if args.out_report else Path.cwd()) / "evidence"
+        root.mkdir(parents=True, exist_ok=True)
+        evidence = Path(tempfile.mkdtemp(prefix="live-run-", dir=root)).resolve()
 
-    steps: list[dict] = []
-    heals_triggered: list[str] = []
+    def stop(message):
+        steps[-1].update(ok=False, error=message)
+        raise StepFailed(f"{steps[-1]['phase']}: {message}")
 
-    def rec(phase: str, res: dict) -> dict:
+    def step(phase, script, cfg_var=None, cfg_file=None, cfg_json=None):
+        value_path = evidence / f"{len(steps) + 1:03}-{Path(script).stem}.json" if evidence else None
+        res = _invoke_js(session, script, value_path, cfg_var, cfg_file, cfg_json)
         steps.append({"phase": phase, **res})
-        return res
+        if not res["ok"] and not res.get("auditFailure"):
+            stop(res["error"])
+        return res.get("result", {})
 
-    # 1. Schematic Build + Intra-Module Real-Wire Self-Heal Loop
-    if args.stage in ("sch", "all"):
+    def schematic():
         if args.sch_plan:
-            rec("sch:build", _invoke_js(session, "build_sch_sheet.js", "__SCH_PLAN__", cfg_file=args.sch_plan, dry_run=args.dry_run))
-        for attempt in range(1, args.max_retries + 1):
-            aud = rec(f"sch:wire_audit#{attempt}", _invoke_js(session, "sch_intra_module_wire_audit.js", dry_run=args.dry_run))
-            if aud["ok"]:
+            step("sch:build", "build_sch_sheet.js", "__SCH_PLAN__", args.sch_plan)
+        for attempt in range(1, args.max_retries + 2):
+            audit = step(f"sch:wire_audit#{attempt}", "sch_intra_module_wire_audit.js")
+            if args.dry_run:
                 break
-            heals_triggered.append(f"sch:auto_wire_intra_module(attempt={attempt})")
-            rec(f"sch:heal_wire#{attempt}", _invoke_js(session, "sch_auto_wire_intra_module.js", dry_run=args.dry_run))
-            rec(f"sch:heal_erc#{attempt}", _invoke_js(session, "sch_erc_auto_fix.js", dry_run=args.dry_run))
-        rec("sch:export_audit", _invoke_js(session, "export_sch_audit.js", dry_run=args.dry_run))
+            islands = audit.get("disconnectedIslands")
+            if not isinstance(islands, list) or audit["ok"] != (not islands):
+                stop("Missing or inconsistent disconnected-island findings")
+            if not islands:
+                break
+            if attempt > args.max_retries:
+                stop(f"{len(islands)} disconnected islands remain after {args.max_retries} retries")
+            heals.append(f"sch:auto_wire_intra_module(attempt={attempt})")
+            step(f"sch:heal_wire#{attempt}", "sch_auto_wire_intra_module.js")
+        export = step("sch:export_audit", "export_sch_audit.js")
+        if args.dry_run:
+            return
+        if (export.get("drc") or {}).get("passed") is not True or export.get("netlistExported") is not True:
+            stop("Schematic DRC or netlist export failed")
+        pages = export.get("pages")
+        if not pages or len(pages) != export.get("pageCount") or not all(p.get("rendered") is True for p in pages):
+            stop("Missing schematic page renders")
 
-    # 2. PCB Layout, Real Routing, Real Pour + DRC/Ratline Self-Heal Loop
-    if args.stage in ("pcb", "all"):
+    def board():
         if args.spec:
-            rec("pcb:outline", _invoke_js(session, "create_pcb_outline.js", "__BOARD_SPEC__", cfg_file=args.spec, dry_run=args.dry_run))
+            step("pcb:outline", "create_pcb_outline.js", "__BOARD_SPEC__", cfg_json={**mech, "copper_layers": layers})
         if args.pcb_place:
-            rec("pcb:place", _invoke_js(session, "apply_pcb_placement.js", "__PCB_PLACE__", cfg_file=args.pcb_place, dry_run=args.dry_run))
+            step("pcb:place", "apply_pcb_placement.js", "__PCB_PLACE__", args.pcb_place)
         if args.crit_routes:
-            rec("pcb:crit_route", _invoke_js(session, "pcb_route_critical_nets.js", "__CRIT_ROUTES__", cfg_file=args.crit_routes, dry_run=args.dry_run))
+            step("pcb:crit_route", "pcb_route_critical_nets.js", "__CRIT_ROUTES__", args.crit_routes)
+        planes = {"in1Net": in1_net, "in2Net": in2_net}
+        route = step("pcb:autoroute", "pcb_autoroute_clean.js", "__ROUTE_CFG__",
+                     cfg_json={"targetLayers": layers, **planes})
+        if not args.dry_run and route.get("finalState") not in ("done", "completed"):
+            stop(f"Autorouter did not finish: {route.get('finalState')}")
+        pour = {"layers": layers, "outerGndPour": True, **planes}
+        step("pcb:pour", "pcb_pour_planes.js", "__POUR_CFG__", cfg_json=pour)
 
-        route_cfg = json.dumps({"targetLayers": layers, "in1Net": in1_net, "in2Net": in2_net})
-        rec("pcb:autoroute", _invoke_js(session, "pcb_autoroute_clean.js", "__ROUTE_CFG__", cfg_json=route_cfg, dry_run=args.dry_run))
-        pour_cfg = json.dumps({"layers": layers, "in1Net": in1_net, "in2Net": in2_net, "outerGndPour": True})
-        rec("pcb:pour", _invoke_js(session, "pcb_pour_planes.js", "__POUR_CFG__", cfg_json=pour_cfg, dry_run=args.dry_run))
-
-        for attempt in range(1, args.max_retries + 1):
-            aud = rec(f"pcb:rule_audit#{attempt}", _invoke_js(session, "audit_pcb_rules.js", dry_run=args.dry_run))
-            if aud["ok"]:
+        for attempt in range(1, args.max_retries + 2):
+            audit = step(f"pcb:rule_audit#{attempt}", "audit_pcb_rules.js")
+            if args.dry_run:
                 break
-            res_body = aud.get("result") or {}
-            if (res_body.get("ratlinesCount") or 0) > 0:
-                heals_triggered.append(f"pcb:stitch_islands(attempt={attempt})")
-                rec(f"pcb:heal_stitch#{attempt}", _invoke_js(session, "pcb_stitch_islands.js", "__STITCH_CFG__", cfg_json=json.dumps({"nets": [in1_net, in2_net]}), dry_run=args.dry_run))
-            if (res_body.get("drc", {}).get("totalCount") or 0) > 0:
-                heals_triggered.append(f"pcb:clean_drc(attempt={attempt})")
-                rec(f"pcb:heal_drc#{attempt}", _invoke_js(session, "pcb_clean_drc.js", dry_run=args.dry_run))
-            rec(f"pcb:repour#{attempt}", _invoke_js(session, "pcb_pour_planes.js", "__POUR_CFG__", cfg_json=pour_cfg, dry_run=args.dry_run))
+            ratlines = audit.get("ratlinesCount")
+            drc = audit.get("drc") or {}
+            count = drc.get("totalCount")
+            if not _count(ratlines) or not _count(count):
+                stop("Missing or invalid PCB ratline or DRC count")
+            if audit["ok"]:
+                if ratlines or count or drc.get("passed") is not True:
+                    stop("Inconsistent PCB audit result")
+                break
+            if attempt > args.max_retries:
+                stop(f"PCB verification failed after {args.max_retries} retries")
+            stitch = layers == 4 and ratlines > 0
+            if not stitch and not count:
+                stop("No applicable automatic repair for this PCB finding")
+            if stitch:
+                heals.append(f"pcb:stitch_islands(attempt={attempt})")
+                step(f"pcb:heal_stitch#{attempt}", "pcb_stitch_islands.js", "__STITCH_CFG__",
+                     cfg_json={"nets": [in1_net, in2_net]})
+            if count:
+                heals.append(f"pcb:clean_drc(attempt={attempt})")
+                step(f"pcb:heal_drc#{attempt}", "pcb_clean_drc.js")
+            step(f"pcb:repour#{attempt}", "pcb_pour_planes.js", "__POUR_CFG__", cfg_json=pour)
 
-        rec("pcb:snapshot", _invoke_js(session, "snapshot_pcb.js", dry_run=args.dry_run))
-        rec("pcb:export_fab", _invoke_js(session, "export_fab_bundle.js", "__FAB_CFG__", cfg_json=json.dumps({"prefix": args.prefix}), dry_run=args.dry_run))
+        snap = step("pcb:snapshot", "snapshot_pcb.js")
+        if not args.dry_run:
+            if snap.get("ratlines") != 0 or (snap.get("drc") or {}).get("totalCount") != 0:
+                stop("PCB snapshot does not confirm zero ratlines and DRC findings")
+            if (snap.get("stackup") or {}).get("copper_layers") != layers:
+                stop("PCB snapshot does not confirm the requested stackup")
+        export = step("pcb:export_fab", "export_fab_bundle.js", "__FAB_CFG__",
+                      cfg_json={"prefix": args.prefix, "includeOrderUrl": False})
+        if not args.dry_run:
+            drc = export.get("drc") or {}
+            if drc.get("passed") is not True or drc.get("totalCount") != 0:
+                stop("Fabrication export did not confirm a clean DRC")
 
-    all_ok = all(s["ok"] for s in steps) if steps else False
-    return {
-        "passed": all_ok,
+    failure = None
+    try:
+        if sch:
+            schematic()
+        if pcb:
+            board()
+    except StepFailed as exc:
+        failure = str(exc)
+    except (TypeError, AttributeError, KeyError) as exc:
+        steps[-1].update(ok=False, error=f"Malformed EDA result: {exc}")
+        failure = f"{steps[-1]['phase']}: {steps[-1]['error']}"
+
+    result = {
+        "passed": failure is None,
         "dryRun": args.dry_run,
         "stage": args.stage,
         "layers": layers,
+        "maxRetries": args.max_retries,
         "totalSteps": len(steps),
-        "healsTriggered": heals_triggered,
+        "healsTriggered": heals,
         "steps": steps,
+        "error": failure,
     }
+    if evidence:
+        result["evidenceDir"] = str(evidence)
+        (evidence / "run.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    return result
+
 
 
 def main() -> int:
@@ -137,6 +255,7 @@ def main() -> int:
     ap.add_argument("--prefix", default="V1", help="Export file prefix (default: V1)")
     ap.add_argument("--max-retries", type=int, default=3, help="Max self-healing retry iterations (default: 3)")
     ap.add_argument("--dry-run", action="store_true", help="Emit deterministic self-healing execution plan without invoking live EDA")
+    ap.add_argument("--evidence-dir", type=Path, help="Parent directory for a fresh live run and its raw JS results")
     ap.add_argument("--out-report", type=Path, default=None, help="Optional Markdown execution report path")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
@@ -145,19 +264,38 @@ def main() -> int:
         print("[FAIL] --session <SID> is required unless --dry-run is set.", file=sys.stderr)
         return 2
 
-    res = run_orchestration(args)
+    if args.max_retries < 0:
+        ap.error("--max-retries must be zero or greater")
+    try:
+        res = run_orchestration(args)
+    except (OSError, ValueError, TypeError, AttributeError) as error:
+        ap.error(str(error))
+    verdict = "PLAN" if args.dry_run else ("PASS" if res["passed"] else "FAIL")
     if args.out_report:
         lines = [
             "# Live EasyEDA Pro Self-Healing Orchestration Report",
             "",
-            f"- **Mode**: `{'DRY-RUN PLAN' if res['dryRun'] else 'LIVE EXECUTION'}` | **Stage**: `{res['stage']}` | **Stackup**: `{res['layers']}L` | **Verdict**: **{'PASS' if res['passed'] else 'FAIL'}**",
+            f"- **Mode**: `{'DRY-RUN PLAN' if res['dryRun'] else 'LIVE EXECUTION'}` | **Stage**: `{res['stage']}` | **Stackup**: `{res['layers']}L` | **Verdict**: **{verdict}**",
             f"- **Self-Heals Triggered**: `{len(res['healsTriggered'])}` ({', '.join(res['healsTriggered']) or 'none'})",
             "",
             "| # | Phase | Script | Status |",
             "| ---: | --- | --- | :---: |",
         ]
         for idx, s in enumerate(res["steps"], 1):
-            lines.append(f"| {idx} | `{s['phase']}` | `{s['script']}` | **{'PASS' if s['ok'] else 'FAIL'}** |")
+            status = "PLANNED" if args.dry_run else ("PASS" if s["ok"] else "FAIL")
+            lines.append(f"| {idx} | `{s['phase']}` | `{s['script']}` | **{status}** |")
+        if args.dry_run:
+            lines.extend(["", f"Allow up to {args.max_retries} repair rounds per stage. Re-audit after every repair."])
+            if args.stage in ("sch", "all"):
+                lines.append("- Disconnected islands trigger sch_auto_wire_intra_module.js.")
+            if args.stage in ("pcb", "all"):
+                lines.append("- DRC findings trigger pcb_clean_drc.js. Rebuild pours before rechecking.")
+                if res["layers"] == 4:
+                    lines.append("- Remaining ratlines trigger pcb_stitch_islands.js on configured plane nets.")
+        else:
+            lines.extend(["", f"Raw step results and run.json are in `{res['evidenceDir']}`."])
+            if res["error"]:
+                lines.append(f"Stopped at {res['error']}")
         args.out_report.parent.mkdir(parents=True, exist_ok=True)
         args.out_report.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -165,9 +303,13 @@ def main() -> int:
         print(json.dumps(res, indent=2, ensure_ascii=False))
     else:
         print(
-            f"[live-run] {'PASS' if res['passed'] else 'FAIL'} ({'DRY-RUN' if res['dryRun'] else 'LIVE'}, {res['layers']}L) | "
+            f"[live-run] {verdict} ({'DRY-RUN' if res['dryRun'] else 'LIVE'}, {res['layers']}L) | "
             f"Steps={res['totalSteps']} | Heals={len(res['healsTriggered'])}"
         )
+        if res.get("evidenceDir"):
+            print(f"Evidence: {res['evidenceDir']}")
+        if res["error"]:
+            print(res["error"], file=sys.stderr)
     return 0 if res["passed"] else 1
 
 

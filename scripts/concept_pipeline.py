@@ -25,7 +25,16 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+import placement_trial
+import draft_coverage
+import schematic_trial
+from pcb_place_planner import render_pcb_plan_svg
+from project_audit import draft_files
+from sch_netlist_gen import compile_plans_to_netlist, render_protel2
+from schematic_trial import digest, inputs, pages, read_json
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 
@@ -44,31 +53,183 @@ def _run_stage(name: str, cmd: list[str], quiet: bool = False) -> tuple[bool, st
     return ok, combined
 
 
+def accepted(directory, kind):
+    report = read_json(directory / "trial.json")
+    if report.get("ok") is not True or report.get("decision") != "keep" or report.get("kind") != kind:
+        raise ValueError(f"Expected an accepted {kind} trial in {directory}")
+    return report
+
+
+def rebuild(args, out_dir):
+    """Replay approved trials on the source. Publish only independently reproduced inputs."""
+    source = args.from_draft
+    original = inputs(source)
+    layout = source / "pcb_placement_plan.json"
+    original["pcb_placement_plan.json"] = digest(layout.read_bytes())
+    lock = args.lock or (source / "design_lock.json" if (source / "design_lock.json").exists() else None)
+    geom = args.parts_geom or (source / "parts_geom.json" if (source / "parts_geom.json").exists() else None)
+    lock_hash = digest(lock.read_bytes()) if lock else None
+    geom_hash = digest(geom.read_bytes()) if geom else None
+    evidence = {"sourceFiles": original, "geometrySha256": geom_hash, "lockSha256": lock_hash,
+                "schematicTrial": False, "placementTrial": False}
+    with tempfile.TemporaryDirectory(dir=out_dir.parent) as tmp:
+        work = Path(tmp)
+        page_root = source
+        if args.schematic_trial:
+            previous = accepted(args.schematic_trial, "schematic")
+            if not geom or previous["geometrySha256"] != geom_hash or previous["lockSha256"] != lock_hash:
+                raise ValueError("Provide the same --parts-geom and lock as the schematic trial")
+            proposals = work / "connections.json"
+            proposals.write_text(json.dumps(previous["connections"]), encoding="utf-8")
+            replay = argparse.Namespace(draft=source, parts_geom=geom, connections=proposals, lock=lock,
+                                        require_net=previous["requireNet"], strict_warnings=previous["strictWarnings"])
+            result = {}
+            schematic_trial.trial(replay, result, work)
+            page_root = work / "candidate"
+            published = args.schematic_trial / "candidate"
+            if (any(previous[k] != result[k] for k in ("sourceFiles", "candidatePages", "candidateSha256"))
+                    or {p.name: digest(p.read_bytes()) for p in pages(published)} != result["candidatePages"]
+                    or digest((published / "pre_eda.net").read_bytes()) != result["candidateSha256"]):
+                raise ValueError("Source or schematic candidate changed since the trial")
+            evidence.update(schematicTrial=True, connections=result["changes"])
+
+        data = compile_plans_to_netlist(pages(page_root))
+        net_path = page_root / "pre_eda.net"
+        if render_protel2(data) != net_path.read_text(encoding="utf-8-sig"):
+            raise ValueError("Source sheets and pre_eda.net disagree")
+        plan_path = layout
+        if args.placement_trial:
+            previous = accepted(args.placement_trial, "placement")
+            if previous["sourceSha256"] != original["pcb_placement_plan.json"] or previous["lockSha256"] != lock_hash:
+                raise ValueError("Placement trial uses another baseline or design lock")
+            if previous["netlistSha256"] and previous["netlistSha256"] != original["pre_eda.net"]:
+                raise ValueError("Placement trial uses a different source netlist")
+            replay = argparse.Namespace(plan=layout, only=previous["only"], lock=lock,
+                                        net=source / "pre_eda.net" if previous["netlistSha256"] else None,
+                                        max_move_mm=previous["maxMoveMm"], clearance_mm=previous["clearanceMm"])
+            if not (0.5 <= replay.max_move_mm <= 50 and 0 <= replay.clearance_mm < float("inf")):
+                raise ValueError("Invalid placement search parameters")
+            result = {}
+            placement_trial.trial(replay, result, work)
+            plan_path = work / "candidate.json"
+            if (result.get("decision") != "keep" or previous["candidateSha256"] != result["candidateSha256"]
+                    or digest((args.placement_trial / "candidate.json").read_bytes()) != result["candidateSha256"]):
+                raise ValueError("Could not reproduce the approved placement")
+            evidence.update(placementTrial=True, moves=result["moves"])
+
+        plan = read_json(plan_path)
+        parts, _, _ = placement_trial.geometry(plan)
+        spec = read_json(source / "design_spec.json")
+        mech = spec["mechanical_and_stackup"]
+        if (any(plan["board"][k] != mech[k] for k in ("width_mm", "height_mm"))
+                or plan.get("mounting_holes", []) != mech.get("mounting_holes", [])):
+            raise ValueError("Placement board outline or holes disagree with the spec")
+        if ({p["designator"]: p["lcsc"] for p in parts.values()} !=
+                {ref: c["lcsc"] for ref, c in data["components"].items()}):
+            raise ValueError("Placement and schematic designators or LCSC codes disagree")
+        stats = plan["stats"]
+        if any(stats[k] != len(parts) for k in ("placedCount", "totalComponents")):
+            raise ValueError("Placement counts disagree with parts")
+        # Even if each trial passed separately, new nets may invalidate the combined placement.
+        gap = max(0, (previous["clearanceMm"] if args.placement_trial else 0.6) - 1e-9)
+        locks = read_json(lock) if lock else {}
+        nets = placement_trial.parse_protel2(net_path)
+        check = placement_trial.audit(plan, locks, nets, gap)
+        baseline = placement_trial.audit(read_json(layout), locks, nets, gap)
+        if not check["ok"] or placement_trial.regressions(baseline["layout"], check["layout"]):
+            raise ValueError(f"Combined layout recheck failed. Check placement and locks: {check['conflicts'][:5]}")
+        evidence["layoutWarnings"] = check["layout"]["warnings"]
+        for path in pages(page_root):
+            (out_dir / "sch_plans" / path.name).write_bytes(path.read_bytes())
+        (out_dir / "pcb_placement_plan.json").write_bytes(plan_path.read_bytes())
+        (out_dir / "pcb_plan_preview.svg").write_text(render_pcb_plan_svg(plan), encoding="utf-8")
+        if lock:
+            (out_dir / "design_lock.json").write_bytes(lock.read_bytes())
+        if geom:
+            (out_dir / "parts_geom.json").write_bytes(geom.read_bytes())
+            args.parts_geom = out_dir / "parts_geom.json"
+        if any(digest((source / name).read_bytes()) != sha for name, sha in original.items()):
+            raise ValueError("Source changed while rebuilding")
+        evidence["netlistSha256"] = digest(render_protel2(data).encode("utf-8"))
+        evidence["placementSha256"] = digest(plan_path.read_bytes())
+    return evidence
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="One-shot end-to-end Pre-EDA hardware compiler")
     src_grp = ap.add_mutually_exclusive_group(required=True)
     src_grp.add_argument("--concept", help="One-sentence Chinese or English product concept")
     src_grp.add_argument("--spec", type=Path, help="Existing design_spec.json to compile")
+    src_grp.add_argument("--from-draft", type=Path, help="Rebuild from saved editable pages and placement, with connectivity required")
+    ap.add_argument("--schematic-trial", type=Path, help="Replay a kept trial-schematic directory with --from-draft")
+    ap.add_argument("--placement-trial", type=Path, help="Replay a kept trial-placement directory with --from-draft")
+    ap.add_argument("--lock", type=Path, help="Existing design lock for --from-draft")
     ap.add_argument("--out-dir", type=Path, required=True, help="Output workspace directory")
     ap.add_argument("--parts-geom", type=Path, help="Optional parts_geom.json for geometry-aware MCU fanout & pin linting")
     ap.add_argument("--online-stock", action="store_true", help="Run live JLC SMT stock & cost check on extracted pre_eda_bom.csv")
-    ap.add_argument("--boards", type=int, default=5, help="Batch board quantity for stock check (default 5)")
+    ap.add_argument("--boards", type=int, help="Batch size for stock check (default: design quantity or 5)")
     ap.add_argument("--json", action="store_true", help="Print structured JSON summary")
+    ap.add_argument("--require-connectivity", action="store_true",
+                    help="Keep draft and reports, but exit 1 when connectivity checks fail")
+    ap.add_argument("--require-coverage", action="store_true",
+                    help="Require connectivity, requested functions and consistent draft files")
+    ap.add_argument("--strict-warnings", action="store_true", help="Require connectivity and block on connectivity warnings")
     args = ap.parse_args()
+    args.require_connectivity |= args.strict_warnings or args.require_coverage
 
     out_dir = args.out_dir.resolve()
     sch_dir = out_dir / "sch_plans"
     fw_dir = out_dir / "firmware"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    sch_dir.mkdir(parents=True, exist_ok=True)
-    fw_dir.mkdir(parents=True, exist_ok=True)
 
     spec_path = out_dir / "design_spec.json"
     stages: list[dict] = []
 
+    def failed(stage, message):
+        report = {"ok": False, "outDir": str(out_dir), "failedStage": stage,
+                  "error": message.strip()[-3000:], "stages": stages}
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(f"[FAIL] {stage}: {report['error']}", file=sys.stderr)
+        return 1
+
+    evidence = None
+    try:
+        if (args.schematic_trial or args.placement_trial or args.lock) and not args.from_draft:
+            return failed("Workspace", "Trial and lock options require --from-draft")
+        if args.from_draft:
+            args.spec = args.from_draft / "design_spec.json"
+            args.require_connectivity = True
+            if any(out_dir.is_relative_to(p.resolve()) for p in (args.from_draft, args.schematic_trial, args.placement_trial) if p):
+                return failed("Workspace", "Rebuild into a fresh directory outside the source and trial directories")
+            if out_dir.exists() and any(out_dir.iterdir()):
+                return failed("Workspace", "Rebuild requires an empty output directory")
+        if args.parts_geom and not args.parts_geom.is_file():
+            return failed("Workspace", f"Missing symbol geometry: {args.parts_geom}")
+        if ((out_dir / "PIPELINE_SUMMARY.md").exists() or any(sch_dir.glob("*_plan.json"))
+                or (args.concept and spec_path.exists())
+                or (args.spec and spec_path.exists() and args.spec.resolve() != spec_path.resolve())):
+            return failed("Workspace", "Existing design found. Use a fresh --out-dir to keep revisions separate.")
+        sch_dir.mkdir(parents=True, exist_ok=True)
+        fw_dir.mkdir(parents=True, exist_ok=True)
+        if args.from_draft:
+            evidence = rebuild(args, out_dir)
+        elif args.parts_geom:
+            geometry = read_json(args.parts_geom)
+            if geometry.get("ok") is False or not geometry.get("parts"):
+                return failed("Workspace", "No usable parts geometry")
+            (out_dir / "parts_geom.json").write_bytes(args.parts_geom.read_bytes())
+            args.parts_geom = out_dir / "parts_geom.json"
+    except (ValueError, KeyError, AttributeError, TypeError, IndexError, OverflowError) as error:
+        return failed("Rebuild" if args.from_draft else "Workspace", str(error))
+    except OSError as error:
+        return failed("Workspace", str(error))
+
     def record(name: str, cmd: list[str]) -> bool:
         ok, output = _run_stage(name, cmd, quiet=args.json)
         stages.append({"stage": name, "ok": ok, "summary": next((l.strip() for l in output.splitlines() if l.strip()), "")})
+        if not ok and args.json:
+            failed(name, output)
         return ok
 
     if not args.json:
@@ -83,8 +244,23 @@ def main() -> int:
         if not ok:
             return 1
     else:
-        spec_path.write_text(args.spec.read_text(encoding="utf-8-sig"), encoding="utf-8")
         stages.append({"stage": "1. Load design_spec.json", "ok": True, "summary": str(args.spec)})
+
+    try:
+        source_spec = args.spec or spec_path
+        raw_spec = source_spec.read_text(encoding="utf-8-sig")
+        spec_obj = json.loads(raw_spec)
+        if not isinstance(spec_obj, dict) or not spec_obj:
+            raise ValueError("Expected a nonempty design specification object")
+        quantity = (spec_obj.get("cost_and_sourcing") or {}).get("board_quantity", 5)
+        boards = args.boards if args.boards is not None else quantity
+        if type(boards) is not int or boards < 1:
+            raise ValueError("Board quantity must be a positive integer")
+        if source_spec.resolve() != spec_path:
+            spec_path.write_text(raw_spec, encoding="utf-8")
+    except (ValueError, OSError, AttributeError) as error:
+        stages[-1]["ok"] = False
+        return failed(stages[-1]["stage"], str(error))
 
     # Stage 2: Budget & Pin-Mux Audits
     if not record("2a. Power/Thermal/Budget Audit", [sys.executable, str(SCRIPTS_DIR / "spec_budget_audit.py"), "--spec", str(spec_path)]):
@@ -96,13 +272,14 @@ def main() -> int:
     s3_cmd = [sys.executable, str(SCRIPTS_DIR / "sch_subcircuit_gen.py"), "spec-to-plan", "--spec", str(spec_path), "--out-dir", str(sch_dir)]
     if args.parts_geom:
         s3_cmd.extend(["--parts-geom", str(args.parts_geom)])
-    if not record("3. Compile Multi-Page Schematic Plans", s3_cmd):
+    if evidence:
+        stages.append({"stage": "3. Replay editable pages", "ok": True, "summary": "Rechecked source & candidate"})
+    elif not record("3. Compile Multi-Page Schematic Plans", s3_cmd):
         return 1
 
     plan_files = sorted(sch_dir.glob("*_plan.json"))
     if not plan_files:
-        print("[FAIL] No schematic plan files generated", file=sys.stderr)
-        return 1
+        return failed("3. Compile Multi-Page Schematic Plans", "No schematic plan files generated")
 
     # Stage 4: Per-Sheet Lint + Rich SVG Preview + Multi-Page Cross-Sheet Audit
     svg_previews: list[Path] = []
@@ -124,7 +301,8 @@ def main() -> int:
     erc_matrix_md = out_dir / "SCH_ERC_MATRIX_REPORT.md"
     if not record(
         "4c. Pin-Direction ERC & Voltage-Domain Matrix Audit",
-        [sys.executable, str(SCRIPTS_DIR / "sch_erc_matrix.py"), "--plans", *[str(p) for p in plan_files], "--spec", str(spec_path), "--out-md", str(erc_matrix_md)],
+        [sys.executable, str(SCRIPTS_DIR / "sch_erc_matrix.py"), "--plans", *[str(p) for p in plan_files], "--spec", str(spec_path), "--out-md", str(erc_matrix_md),
+         *(["--parts-geom", str(args.parts_geom)] if args.parts_geom else [])],
     ):
         return 1
     netclass_json = out_dir / "sch_net_classes.json"
@@ -160,12 +338,13 @@ def main() -> int:
     if args.online_stock:
         ok_s, out_s = _run_stage(
             "5b. Live JLC SMT Stock & Cost Check",
-            [sys.executable, str(SCRIPTS_DIR / "jlc_stock_check.py"), "--bom", str(pre_bom_csv), "--boards", str(args.boards), "--json"],
+            [sys.executable, str(SCRIPTS_DIR / "jlc_stock_check.py"), "--bom", str(pre_bom_csv), "--boards", str(boards), "--json"],
             quiet=args.json,
         )
         stages.append({"stage": "5b. Live JLC SMT Stock & Cost Check", "ok": ok_s, "summary": "online stock queried"})
-        if ok_s:
-            stock_json_path.write_text(out_s, encoding="utf-8")
+        if not ok_s:
+            return failed(stages[-1]["stage"], out_s)
+        stock_json_path.write_text(out_s, encoding="utf-8")
 
     # Stage 6: Schematic Architecture & Peer-Review Pack + Interactive Signal Explorer
     rev_pack_md = out_dir / "sch_review_pack.md"
@@ -184,7 +363,11 @@ def main() -> int:
     # Stage 7: Collision-Free PCB Placement Plan & SVG Floorplan
     pcb_plan_json = out_dir / "pcb_placement_plan.json"
     pcb_svg = out_dir / "pcb_plan_preview.svg"
-    if not record(
+    if evidence:
+        if digest(pre_net_p.read_text(encoding="utf-8").encode("utf-8")) != evidence["netlistSha256"]:
+            return failed("Rebuild", "Final netlist differs from the verified sheets")
+        stages.append({"stage": "7. Recheck retained layout", "ok": True, "summary": "Verified layout & preview"})
+    elif not record(
         "7. Collision-Free PCB Placement Planner",
         [
             sys.executable, str(SCRIPTS_DIR / "pcb_place_planner.py"),
@@ -359,8 +542,49 @@ def main() -> int:
     ):
         return 1
 
+    # A completed draft may still have dangling signals or inaccessible test ports.
+    review_md = out_dir / "CONNECTIVITY_REVIEW.md"
+    review_json = out_dir / "connectivity_review.json"
+    reviewed = draft_files(out_dir)
+    review = subprocess.run(
+        [sys.executable, "-X", "utf8", str(SCRIPTS_DIR / "run_gate.py"),
+         "--net", str(pre_net_p), "--bom", str(pre_bom_csv), "--skip-online-stock",
+         "--plans", *map(str, plan_files),
+         "--write-report", str(review_md), "--title", "Pre-EDA connectivity", "--json",
+         *(["--strict-warnings"] if args.strict_warnings else [])],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    try:
+        checks = json.loads(review.stdout)
+        blocked = [name for name, gate in checks["gates"].items() if not gate["ok"]]
+        if not checks["gates"] or review.returncode != int(bool(blocked)) or not review_md.is_file():
+            raise ValueError("Incomplete connectivity review")
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        return failed("Pre-EDA connectivity", review.stderr or str(error))
+    if reviewed != draft_files(out_dir):
+        return failed("Pre-EDA connectivity", "Draft changed during review. Check the new revision.")
+    checks["reviewedFiles"] = reviewed
+    try:
+        coverage = draft_coverage.audit(out_dir)
+        if coverage["reviewedFiles"] != reviewed:
+            return failed("Draft coverage", "Files changed between connectivity and coverage checks")
+        coverage_md = out_dir / "REQUIREMENTS_REVIEW.md"
+        coverage_md.write_text(draft_coverage.markdown(coverage), encoding="utf-8")
+        checks["coverage"] = coverage
+    except (ValueError, TypeError, OSError, AttributeError, KeyError, IndexError) as error:
+        return failed("Draft coverage", str(error))
+    coverage_state = "Matched" if coverage["ok"] else "Review required"
+    review_json.write_text(json.dumps(checks, ensure_ascii=False, indent=2), encoding="utf-8")
+    warnings = [w for gate in checks["gates"].values() for w in (gate.get("warnings") or [])]
+    connectivity = "Review required: " + ", ".join(blocked) if blocked else "Passed available checks"
+    if warnings:
+        connectivity += f" ({len(warnings)} warning(s))"
+    if evidence:
+        evidence["connectivityPassed"] = checks["ok"]
+        evidence["coveragePassed"] = coverage["ok"]
+        (out_dir / "rebuild.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2), encoding="utf-8")
+
     # Stage 9: Executive PIPELINE_SUMMARY.md
-    spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
     pcb_obj = json.loads(pcb_plan_json.read_text(encoding="utf-8"))
     proj_name = (spec_obj.get("project") or {}).get("friendly_name") or out_dir.name
     layers = (spec_obj.get("mechanical_and_stackup") or {}).get("copper_layers", 4)
@@ -371,7 +595,9 @@ def main() -> int:
         f"- **Board**: {pcb_obj['board']['width_mm']} × {pcb_obj['board']['height_mm']} mm, {layers}-layer",
         f"- **Schematic Sheets**: {len(plan_files)} ({', '.join(p.name for p in plan_files)})",
         f"- **Components Planned**: {pcb_obj['stats']['placedCount']}/{pcb_obj['stats']['totalComponents']} (Top={pcb_obj['stats']['topCount']}, Bottom={pcb_obj['stats']['bottomCount']}, Locked={pcb_obj['stats']['lockedCount']})",
-        f"- **Pipeline Status**: **ALL {len(stages)} STAGES PASSED**",
+        "- **Scope**: Offline design draft. Verify the editable project, DRC, routing and manufacturing exports separately.",
+        f"- **Connectivity**: {connectivity}. [Review findings](CONNECTIVITY_REVIEW.md)",
+        f"- **Requirements** — {coverage_state}. [See actual pins, missing functions and assumptions](REQUIREMENTS_REVIEW.md)",
         "",
         "## Generated Artifacts",
         "",
@@ -380,36 +606,32 @@ def main() -> int:
         "- `sch_plans/*_plan.json` & `*_preview.svg` — Linted declarative schematic blueprints + visual previews",
         "- `sch_net_index.md`, `sch_review_pack.md`, `SCH_ERC_MATRIX_REPORT.md`, `SCH_NET_CLASSES.md`, `pre_eda.net` & `sch_explorer.html` — Full schematic review, net classes, Protel2/SPICE netlist & signal explorer",
         "- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification",
-        "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Zero-collision PCB plan, CAD DXF & fab spec",
+        "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Placement draft, CAD DXF & fab spec",
         "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `POWER_SEQ_AUDIT.md`, `power_seq_timing.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, startup sequencing, EMC/ESD audit & lab QC sheet",
         "- `ibom.html`, `pcb_3d_preview.html`, `enclosure.scad`, `pogo_jig.scad` & `POGO_JIG_SPEC.md` — Interactive BOM, 3D PCB viewer, 3D enclosure & pogo-pin test jig",
         "- `HARNESS_SPEC.md`, `harness_pinout.svg` & `RELIABILITY_REPORT.md` — Connector pinout card & FIT/MTBF derating report",
-        "- `PCBA_QUOTE_ESTIMATE.md`, `pcba_cost_curve.svg` & `PROJECT_AUDIT_CERTIFICATE.md` — Turnkey 5–500 pcs COGS curve & 0–100 sign-off certificate",
+        "- `PCBA_QUOTE_ESTIMATE.md`, `pcba_cost_curve.svg` & `PROJECT_AUDIT_CERTIFICATE.md` — Cost estimates and draft completeness review",
         "- `firmware/board_pins.h`, `board_pins.py`, `bringup_smoke.py` & `bringup_smoke.ino` — Synced pin headers & bring-up self-tests",
         "",
-        "## Next Step: Execute in EasyEDA Pro (`lceda-pro`)",
+        "## Review before opening the editable project",
+        "",
+        ("Resolve the connectivity findings first. Check the pin map before using trial-netlist. " if blocked else
+         "Review missing or unverified functions in REQUIREMENTS_REVIEW.md first. " if not coverage["ok"] else
+         "Review the component pin map and confirm the intended interfaces. ") +
+        "Run trial-placement on a copy to check geometry. Use the skill directory for the commands below.",
         "",
         "```powershell",
-        "# 1. Build every schematic sheet declaratively",
+        "$draft = '" + str(out_dir).replace("'", "''") + "'",
+        "# Preview each sheet build without changing the desktop project",
         *[
-            f"python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/build_sch_sheet.js --config-var __SCH_PLAN__ --config-file {pf.name}"
+            f'python scripts/eda_skill.py invoke run --dry-run --script scripts/eda/build_sch_sheet.js --config-var __SCH_PLAN__ --config-file "$draft/sch_plans/{pf.name}"'
             for pf in plan_files
         ],
-        "# 2. Verify schematic 10-grid, aesthetics, PNGs, ERC & SCH DRC = 0",
-        "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/verify_sch_grid.js",
-        "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/audit_sch_aesthetics.js",
-        "# 3. Create PCB outline & apply collision-free placement after importChanges",
-        "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/create_pcb_outline.js --config-var __BOARD_SPEC__ --config-file design_spec.json",
-        "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/apply_pcb_placement.js --config-var __PCB_PLACE__ --config-file pcb_placement_plan.json",
-        "# 4. Finalize 4-layer planes, audit rules & export full manufacturing bundle",
-        "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_autoroute_clean.js",
-        "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/audit_pcb_rules.js",
-        "python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/export_fab_bundle.js --unpack-to outputs/",
+        'python scripts/eda_skill.py invoke run --dry-run --script scripts/eda/apply_pcb_placement.js --config-var __PCB_PLACE__ --config-file "$draft/pcb_placement_plan.json"',
         "```",
         "",
     ]
     summary_md = out_dir / "PIPELINE_SUMMARY.md"
-    summary_md.write_text("\n".join(summary_lines), encoding="utf-8")
 
     # Stage 10: Compile Single-File Interactive Hardware Engineering Portal
     portal_html = out_dir / "hardware_portal.html"
@@ -422,7 +644,7 @@ def main() -> int:
     # Stage 11: Final Unified Project Completeness & Maturity Sign-Off Certificate + Release Notes
     audit_cert_md = out_dir / "PROJECT_AUDIT_CERTIFICATE.md"
     if not record(
-        "11a. Unified Project Maturity & Sign-Off Audit",
+        "11a. Draft completeness audit",
         [sys.executable, str(SCRIPTS_DIR / "project_audit.py"), "--project-dir", str(out_dir), "--min-score", "90", "--out-md", str(audit_cert_md)],
     ):
         return 1
@@ -433,8 +655,25 @@ def main() -> int:
     ):
         return 1
 
+    summary_lines.insert(6, f"- **Completed stages**: {len(stages)}")
+    if evidence:
+        summary_lines.insert(7, f"- **Rebuilt from editable plans**: {len(evidence.get('connections', []))} added endpoints, "
+                                f"{len(evidence.get('moves', []))} moved parts. [Evidence](rebuild.json)")
+    summary_md.write_text("\n".join(summary_lines), encoding="utf-8")
     result = {
-        "ok": True,
+        "ok": (not args.require_connectivity or checks["ok"]) and (not args.require_coverage or coverage["ok"]),
+        "coveragePassed": coverage["ok"],
+        "missingFunctions": coverage["missingFunctions"],
+        "unverifiedFunctions": coverage["unverifiedFunctions"],
+        "artifactIssues": coverage["artifactIssues"],
+        "assumptions": coverage["assumptions"],
+        "draftGenerated": True,
+        "rebuilt": bool(evidence),
+        "scope": "pre-EDA",
+        "connectivityPassed": checks["ok"],
+        "blockingChecks": blocked,
+        "connectivityWarnings": warnings,
+        "boards": boards,
         "project": proj_name,
         "outDir": str(out_dir),
         "stagesPassed": len(stages),
@@ -447,6 +686,9 @@ def main() -> int:
             "netClassesJson": str(netclass_json),
             "netClassesMd": str(netclass_md),
             "preEdaNet": str(pre_net_p),
+            "connectivityReview": str(review_json),
+            "requirementsReview": str(coverage_md),
+            "connectivityReport": str(review_md),
             "preEdaSpice": str(pre_cir_p),
             "pinoutAuditMd": str(pinout_audit_md),
             "reviewPack": str(rev_pack_md),
@@ -491,11 +733,17 @@ def main() -> int:
         },
         "stages": stages,
     }
+    if args.require_connectivity and not checks["ok"]:
+        result.update(failedStage="Pre-EDA connectivity", error=connectivity)
+    elif not result["ok"]:
+        result.update(failedStage="Draft coverage", error="Review missing functions or mismatched files in REQUIREMENTS_REVIEW.md")
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        print(f"=== PIPELINE COMPLETE: {len(stages)}/{len(stages)} stages PASSED -> {summary_md} ===")
-    return 0
+        print(f"Pre-EDA draft generated in {len(stages)} stages -> {summary_md}")
+        print(f"Connectivity: {connectivity} -> {review_md}")
+        print(f"Requirements: {coverage_state} -> {coverage_md}")
+    return int(not result["ok"])
 
 
 if __name__ == "__main__":

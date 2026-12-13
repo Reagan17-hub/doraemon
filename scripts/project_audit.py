@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -25,6 +26,40 @@ import sys
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
+
+
+def draft_files(root):
+    paths = [root / f for f in ("design_spec.json", "pre_eda.net", "pre_eda_bom.csv", "pcb_placement_plan.json")]
+    paths += sorted((root / "sch_plans").glob("*_plan.json"))
+    paths += [root / f for f in ("parts_geom.json", "design_lock.json") if (root / f).exists()]
+    return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+
+
+def draft_status(root):
+    """Ignore stale or incomplete connectivity evidence even when it used to pass."""
+    path = root / "connectivity_review.json"
+    status = {"state": "unverified", "checks": 0, "blocking": [], "warnings": [], "issues": []}
+    if not path.exists():
+        return status
+    try:
+        review = json.loads(path.read_text(encoding="utf-8-sig"))
+        gates = review["gates"]
+        expected = {"netlist_audit", "erc_topology_audit", "dft_bringup_audit", "cross_artifact_sync", "sch_part_check"}
+        if not expected.issubset(gates) or review.get("reviewedFiles") != draft_files(root):
+            return status
+        blocking = [k for k, g in gates.items() if g.get("ok") is not True]
+        if not isinstance(review.get("ok"), bool) or review["ok"] == bool(blocking):
+            return status
+        warnings = [str(w) for g in gates.values() for w in g.get("warnings") or []]
+        issues = [str(f) for g in gates.values() for f in g.get("failures") or []]
+        status.update(state="blocked" if blocking else "review" if warnings else "passed",
+                      checks=len(gates), blocking=blocking, warnings=warnings, issues=issues)
+        coverage = review.get("coverage") or {}
+        if coverage.get("reviewedFiles") == review.get("reviewedFiles"):
+            status["coverage"] = coverage
+    except (ValueError, KeyError, TypeError, AttributeError, OSError):
+        pass
+    return status
 
 
 def _run_py(script: str, args: list[str]) -> tuple[bool, str]:
@@ -101,6 +136,7 @@ def audit_project(project_dir: Path, min_score: int = 80) -> dict:
 
     return {
         "ok": passed,
+        "connectivity": draft_status(root),
         "project": proj_name,
         "projectDir": str(root),
         "score": total_score,
@@ -119,13 +155,16 @@ def audit_project(project_dir: Path, min_score: int = 80) -> dict:
 
 def render_markdown(res: dict) -> str:
     lines = [
-        f"# Pre-Fab Hardware Maturity & Sign-Off Certificate — {res['project']}",
+        f"# Pre-EDA Project Completeness — {res['project']}",
         "",
-        f"- **Overall Verdict**: **{'PASS' if res['ok'] else 'FAIL'}** | **Maturity Score**: **`{res['score']} / 100` (Grade `{res['grade']}`)**",
+        "This score covers draft artifacts and the five checks below. Review connectivity, DRC and fabrication exports separately.",
+        "",
+        f"- **Connectivity** — {res['connectivity']['state'].upper()} · {len(res['connectivity']['warnings'])} warning(s)",
+        f"- **Draft completeness** — **{'PASS' if res['ok'] else 'FAIL'}** · **`{res['score']} / 100` (Grade `{res['grade']}`)**",
         f"- **Artifact Completeness**: `{res['artifactsPresent']}/{res['artifactsTotal']}` (`{res['artifactScore']}/40 pts`)",
-        f"- **Live Engineering Gates**: `{res['gatesPassed']}/{res['gatesTotal']}` (`{res['gateScore']}/60 pts`)",
+        f"- **Offline engineering checks** — `{res['gatesPassed']}/{res['gatesTotal']}` (`{res['gateScore']}/60 pts`)",
         "",
-        "## Live Engineering Audit Gates",
+        "## Offline engineering checks",
         "",
         "| Gate | Script | Status | Summary |",
         "| --- | --- | --- | --- |",

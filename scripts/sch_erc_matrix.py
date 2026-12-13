@@ -31,13 +31,17 @@ from pathlib import Path
 # Infer electrical pin direction from pin name / role when explicit type is absent
 def _infer_pin_dir(comp: str, pin_name: str, net: str, explicit_dir: str = "") -> str:
     if explicit_dir:
-        return explicit_dir.upper()
+        direction = explicit_dir.upper().replace(" ", "_").replace("-", "_")
+        if direction in {"INPUT", "OUTPUT", "POWER_IN", "POWER_OUT", "BIDIR", "PASSIVE"}:
+            return direction
+        if direction in {"BIDIRECTIONAL", "INOUT"}:
+            return "BIDIR"
     pref = re.sub(r"\d+.*", "", comp.upper())
     if pref in ("R", "C", "L", "F", "FB", "D", "LED", "Q", "SW", "J", "CON", "CN", "Y", "TP"):
         return "PASSIVE"
     pn = (pin_name or "").upper()
     nt = (net or "").upper()
-    if any(k in pn for k in ("VOUT", "SW", "REG_OUT", "BAT_OUT")):
+    if pn == "SW" or any(k in pn for k in ("VOUT", "REG_OUT", "BAT_OUT")):
         return "POWER_OUT"
     if any(k in pn for k in ("VCC", "VDD", "VIN", "VBUS", "GND", "VSS", "AVDD", "DVDD")):
         return "POWER_IN"

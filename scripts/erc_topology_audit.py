@@ -281,29 +281,34 @@ def run_erc(data: dict) -> dict:
     # 11. USB differential pair & ESD hygiene
     usb_dp_nets = [n for n in sorted(nets) if re.search(r"(^USB_?D[P\+]$|^D\+$|^USBD_?P$)", n, re.I)]
     usb_dm_nets = [n for n in sorted(nets) if re.search(r"(^USB_?D[M\-]$|^D\-$|^USBD_?M$)", n, re.I)]
+    protected = []
     if usb_dp_nets and usb_dm_nets:
         dp_comps = set().union(*(net_comps.get(n, set()) for n in usb_dp_nets))
         dm_comps = set().union(*(net_comps.get(n, set()) for n in usb_dm_nets))
         usb_all_comps = dp_comps | dm_comps
-        has_esd_or_r = any(
-            _prefix(d) in ("D", "R", "TVS", "ESD")
-            or "ESD" in (comps.get(d) or {}).get("value", "").upper()
-            or "USBLC" in (comps.get(d) or {}).get("value", "").upper()
-            or "SR05" in (comps.get(d) or {}).get("value", "").upper()
-            for d in usb_all_comps
-        )
-        if not has_esd_or_r:
-            warnings.append(
-                f"USB differential pair ({usb_dp_nets}/{usb_dm_nets}) has no detected ESD/TVS or series resistor on {sorted(usb_all_comps)}"
-            )
+        for d in sorted(dp_comps & dm_comps):
+            meta = comps.get(d) or {}
+            if not any(tag in str(meta.get("value", "")).upper() for tag in ("USBLC6-2SC6", "C2827654")):
+                continue
+            pin = comp_pin_net[d]
+            pairs = (pin.get("1"), pin.get("3"))
+            if (None not in pairs and pin.get("6") == pairs[0] and pin.get("4") == pairs[1]
+                    and any(n in pairs for n in usb_dp_nets) and any(n in pairs for n in usb_dm_nets)
+                    and _is_gnd(pin.get("2", "")) and pin.get("5") in {"VBUS", "5V"}):
+                protected.append(d)
+            else:
+                failures.append(f"{d}: USBLC6 channel pairing, supply or ground mismatch")
+        if not protected:
+            warnings.append(f"USB data pair protection unverified on {sorted(usb_all_comps)}. Check both channels and rails.")
         else:
-            checks_passed.append(f"USB differential pair ({usb_dp_nets}/{usb_dm_nets}) includes ESD/series protection")
+            checks_passed.append(f"USBLC6 channel and rail connectivity verified on {protected}")
 
     return {
         "ok": len(failures) == 0,
         "componentCount": len(comps),
         "netCount": len(nets),
         "checksPassed": checks_passed,
+        "verifiedUsbProtection": protected,
         "warnings": warnings,
         "failures": failures,
     }

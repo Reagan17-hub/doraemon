@@ -6,7 +6,7 @@ render_dashboard.py - Generates a single-file, zero-CDN interactive HTML5 Engine
 Features:
   - Executive KPI cards (Gate status, BOM cost, Power/Fuse headroom bar, Max LDO Tj, Board size/stackup)
   - Interactive SVG PCB Placement Map (board outline + Top/Bottom layer toggle + Locked part highlight + hover tooltips)
-  - 7-Gate Scorecard table with expandable findings
+  - Audit scorecard with findings and skipped checks
   - ECO Netlist Diff & Before/After Key-Metric Delta tables (in ECO mode)
   - Interactive SMT Polarity & Orientation checklist (in-browser checkboxes)
 
@@ -57,7 +57,8 @@ def _parse_mm(val: str) -> float | None:
         return None
 
 
-def load_pnp_points(pnp_path: Path | None, *, strict: bool = False) -> list[dict]:
+def load_pnp_points(pnp_path: Path | None, *, strict: bool = False, validate_positions: bool = False) -> list[dict]:
+    """Layout checks require coordinates. Orientation comparisons also require side and angle."""
     if not pnp_path or not pnp_path.exists():
         return []
     text = _read_text_auto(pnp_path)
@@ -73,7 +74,7 @@ def load_pnp_points(pnp_path: Path | None, *, strict: bool = False) -> list[dict
         d = _col(row, "Designator", "Ref", "位号")
         x = _parse_mm(_col(row, "Mid X", "Center-X(mm)", "PosX", "X", "中心点X"))
         y = _parse_mm(_col(row, "Mid Y", "Center-Y(mm)", "PosY", "Y", "中心点Y"))
-        if strict:
+        if strict or validate_positions:
             location = f"{pnp_path}:{reader.line_num}"
             if None in row:
                 raise ValueError(f"{location}: unexpected extra CSV fields")
@@ -109,7 +110,7 @@ def load_pnp_points(pnp_path: Path | None, *, strict: bool = False) -> list[dict
             layer = "Bottom" if ly_raw.startswith("B") else "Top"
             rot = rot or "0"
         pts.append({"des": d, "x": x, "y": y, "layer": layer, "rot": rot})
-    if strict and not pts:
+    if (strict or validate_positions) and not pts:
         raise ValueError(f"{pnp_path}: no placement rows")
     return pts
 
@@ -190,7 +191,9 @@ def render_html(gate_report: dict, title: str, pnp_path: Path | None, lock_path:
     bom_usd = jlc_g.get("singleBoardBomUsd")
     bom_str = f"${bom_usd:.2f}" if isinstance(bom_usd, (int, float)) else "N/A"
     ext_fee = jlc_g.get("estimatedExtendedFeeUsd")
-    ext_str = f"Basic {jlc_g.get('basicPartTypes', 0)} / Ext {jlc_g.get('extendedPartTypes', 0)} (Fee ~${ext_fee:.0f})" if jlc_g else "Offline"
+    ext_str = "Unavailable" if jlc_g else "Offline"
+    if isinstance(ext_fee, (int, float)):
+        ext_str = f"Basic {jlc_g.get('basicPartTypes', 0)} / Ext {jlc_g.get('extendedPartTypes', 0)} (Fee ~${ext_fee:.0f})"
 
     peak_ma = spec_sum.get("totalInputPeak_ma")
     hold_ma = spec_sum.get("protectionHold_ma")
@@ -211,6 +214,11 @@ def render_html(gate_report: dict, title: str, pnp_path: Path | None, lock_path:
         if not detail_items:
             detail_items = '<span class="muted">Clean (0 issues)</span>'
         gate_rows.append(f"<tr><td><code>{html.escape(gname)}</code></td><td>{badge}</td><td>{detail_items}</td></tr>")
+    for name, reason in gate_report.get("gatesSkipped", {}).items():
+        gate_rows.append(
+            f'<tr class="muted"><td><code>{html.escape(name)}</code></td>'
+            f'<td>SKIPPED</td><td>{html.escape(reason)}</td></tr>'
+        )
 
     # Build optional ECO delta section
     eco_section = ""
@@ -287,6 +295,8 @@ def render_html(gate_report: dict, title: str, pnp_path: Path | None, lock_path:
     status_cls = "pass" if ok else "fail"
     status_txt = "PASS" if ok else "FAIL"
     sc = gate_report.get("readinessScore") or {}
+    if sc.get("partial"):
+        status_txt += " · PARTIAL COVERAGE"
     score_badge = (
         f'<span class="pill {status_cls}" style="margin-right:8px;">SCORE {sc.get("totalScore")}/{sc.get("maxScore")} ({html.escape(str(sc.get("grade","")))})</span>'
         if sc

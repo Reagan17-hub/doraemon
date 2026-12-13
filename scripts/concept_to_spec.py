@@ -47,7 +47,7 @@ MCU_PROFILES = {
         "gpio_pool": ["GPIO4", "GPIO5", "GPIO6", "GPIO7", "GPIO15", "GPIO16"],
     },
     "STM32F103": {
-        "pattern": r"stm32(?:f103|g0|f4|c0)?",
+        "pattern": r"stm32(?:f103(?:c8t6)?)?(?![a-z0-9])",
         "model": "STM32F103C8T6",
         "lcsc": "C8734",
         "vdd_v": 3.3,
@@ -70,7 +70,7 @@ MCU_PROFILES = {
         "gpio_pool": ["PA0", "PA1", "PA2", "PA3", "PB0", "PB1"],
     },
     "RP2040": {
-        "pattern": r"rp2040|rp2350",
+        "pattern": r"rp2040(?![a-z0-9])",
         "model": "RP2040",
         "lcsc": "C2040",
         "vdd_v": 3.3,
@@ -93,7 +93,7 @@ MCU_PROFILES = {
         "gpio_pool": ["GPIO6", "GPIO7", "GPIO8", "GPIO9", "GPIO10", "GPIO11"],
     },
     "CH32V203": {
-        "pattern": r"ch32v203|ch32|risc-?v",
+        "pattern": r"ch32(?:v203(?:c8t6)?)?(?![a-z0-9])|risc-?v",
         "model": "CH32V203C8T6",
         "lcsc": "C3001172",
         "vdd_v": 3.3,
@@ -143,8 +143,9 @@ PERIPHERAL_CATALOG = [
     {
         "pattern": r"oled|ssd1306|sh1106",
         "name": "OLED Display",
-        "part_model": "0.96\" I2C OLED Header",
-        "lcsc": "C2691448",
+        "part_model": "I2C OLED module header",
+        "lcsc": "C124378",
+        "template": "oled_i2c_fpc",
         "bus": "I2C",
         "rail": "3V3",
         "typ_ma": 20,
@@ -154,8 +155,9 @@ PERIPHERAL_CATALOG = [
     {
         "pattern": r"温湿度|sht30|sht40|aht20|bme280|temp.*humid",
         "name": "Temperature & Humidity Sensor",
-        "part_model": "SHT30 / AHT20 (I2C)",
-        "lcsc": "",
+        "part_model": "SHT40-AD1B-R2",
+        "lcsc": "C2909890",
+        "template": "sensor_i2c_env",
         "bus": "I2C",
         "rail": "3V3",
         "typ_ma": 2,
@@ -225,32 +227,82 @@ def _slugify(name: str) -> str:
     return s or "eda-product"
 
 
+def requested_features(concept: str) -> str:
+    """Remove explicitly excluded options without dropping the original request from the spec."""
+    option = (
+        r"\s*(?:外接|板载|配备|添加|使用|a\s+|an\s+)?"
+        r"(?:锂电池?(?:充电)?|电池(?:充电)?|充电|蜂鸣器|按键|温湿度(?:传感器)?|墨水屏|屏幕|显示屏|"
+        r"oled(?:显示屏|\s+display)?|sht(?:30|40)|aht20|bme280|qwiic|buzzer|battery(?:\s+charger)?|lipo|buttons?|display|e-?paper)"
+    )
+    return re.sub(
+        r"(?:不需要|不用|不要|去掉|取消|不带|无需|不含|不加|不装|不接|不使用|不支持|\bwithout\b|\bno\b)"
+        + option + r"(?:\s*(?:和|及|与|、|或|以及|\band\b|\bor\b)" + option + r")*",
+        " ", concept, flags=re.I,
+    )
+
+
 def compile_spec(concept: str, project_name: str | None = None) -> dict:
+    original_concept = concept
+    concept = requested_features(concept)
+    assumptions = []
     # 1. Extract board dimensions (e.g. 70x50mm, 96.5 × 49.5 mm)
     m_dim = re.search(r"(\d+(?:\.\d+)?)\s*[xX×\*]\s*(\d+(?:\.\d+)?)\s*(?:mm|毫米)?", concept)
     width_mm = float(m_dim.group(1)) if m_dim else 65.0
     height_mm = float(m_dim.group(2)) if m_dim else 45.0
+    if min(width_mm, height_mm) <= 0:
+        raise ValueError("Board dimensions must be positive")
+    if not m_dim:
+        assumptions.append("未指定板框尺寸，草案暂用 65 × 45 mm。")
 
     # 2. Extract copper layers (default 4L for dense/USB/wireless, 2L if explicitly requested)
-    m_lay = re.search(r"([246])\s*(?:层|layer|L\b)", concept, re.I)
-    layers = int(m_lay.group(1)) if m_lay else 4
+    m_lay = re.search(r"(?<!\d)(\d+|[单双两一二四六八十])\s*[- ]?\s*(?:层|layers?|L\b)", concept, re.I)
+    layer_counts = {"单": 1, "一": 1, "双": 2, "两": 2, "二": 2, "四": 4, "六": 6, "八": 8, "十": 10}
+    layers = int(layer_counts.get(m_lay[1], m_lay[1])) if m_lay else 4
+    if layers not in {2, 4, 6}:
+        raise ValueError(f"不支持自动生成 {layers} 层板，请提供明确的 --spec 和叠层设计。")
+    if not m_lay:
+        assumptions.append("未指定铜层数，草案暂用四层。")
 
     # 3. Extract target BOM cost in USD (or convert RMB/元 roughly at 7.2)
     target_bom = 15.0
     m_usd = re.search(r"(?:\$|USD\s*)(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:美元|美金|USD)", concept, re.I)
-    m_rmb = re.search(r"(\d+(?:\.\d+)?)\s*(?:元|RMB|CNY|块)", concept, re.I)
+    m_rmb = re.search(r"(\d+(?:\.\d+)?)\s*(?:元|RMB|CNY|块钱)", concept, re.I)
+    if not m_rmb:
+        m_rmb = re.search(r"(?:预算|成本|BOM|单价)[^\d，。；,]{0,12}(\d+(?:\.\d+)?)\s*块(?!板)", concept, re.I)
     if m_usd:
         target_bom = float(m_usd.group(1) or m_usd.group(2))
     elif m_rmb:
         target_bom = round(float(m_rmb.group(1)) / 7.2, 2)
+    quantity = re.search(r"(?:打样|制作|生产|做|数量|首批)\s*([1-9]\d*)\s*(?:块|片|套)", concept)
 
     # 4. Detect MCU archetype (default CH32V203)
+    for token in re.findall(r"(?:stm32[a-z0-9]*|ch32[a-z0-9]*|rp2\d{3}|esp32(?:[-_ ]?[scph]\d)?)(?![a-z0-9])", concept, re.I):
+        if not any(re.fullmatch(profile["pattern"], token, re.I) for profile in MCU_PROFILES.values()):
+            raise ValueError(f"Unsupported MCU '{token}'. Supply a matching --spec and verified pin map. "
+                             "内置模板无法匹配指定主控，未替换型号。")
     mcu_key = "CH32V203"
     for k, prof in MCU_PROFILES.items():
         if re.search(prof["pattern"], concept, re.I):
             mcu_key = k
             break
+    else:
+        assumptions.append("未识别到受支持的主控型号，草案暂用 CH32V203C8T6。")
+    if len([p for p in MCU_PROFILES.values() if re.search(p["pattern"], concept, re.I)]) > 1:
+        raise ValueError("Multiple MCU profiles requested. Supply an explicit --spec for the selected design.")
     mcu = MCU_PROFILES[mcu_key]
+    if mcu_key == "STM32F103":
+        assumptions.append("采用 STM32F103C8T6 的 48 脚封装，3V3 单电源，未设置独立后备电源。")
+        if re.search(r"后备电源|后备电池|纽扣电池|备用电池|backup battery|独立\s*VBAT", concept, re.I):
+            raise ValueError("独立后备电源需要在 --spec 中明确指定 vbat_net，不能使用默认 3V3 接法。")
+    power_only = bool(re.search(
+        r"(?:usb(?:\s*[- ]?c)?|type[- ]?c)\s*(?:接口|端口)?\s*"
+        r"(?:(?:仅|只)(?:用于|作|用作)?(?:供电|充电|电源)|纯供电|power[- ]only|charge[- ]only)"
+        r"|(?:无需|不要|不需要|禁用)\s*usb\s*(?:数据|通信|通讯)",
+        concept, re.I,
+    ))
+
+    if not power_only and not re.search(r"数据|通讯|通信|传输|data|USB\s*2\.0", concept, re.I):
+        assumptions.append("未明确 USB 用途，暂按 USB-C 供电与数据处理。如只需电源，请明确写“USB-C 仅供电”。")
 
     # 5. Detect peripherals
     blocks = [
@@ -258,7 +310,7 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
             "name": f"MCU / Control ({mcu_key})",
             "part_model": mcu["model"],
             "lcsc_id": mcu["lcsc"],
-            "interfaces": ["USB", "SYS"],
+            "interfaces": ["SYS"] if power_only else ["USB", "SYS"],
             "notes": "Per-VDD 100nF (C307331) + 10uF (C96446) decoupling; deterministic BOOT/NRST.",
         }
     ]
@@ -272,12 +324,26 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
 
     for per in PERIPHERAL_CATALOG:
         if re.search(per["pattern"], concept, re.I):
+            per = dict(per)
+            if per.get("template") == "sensor_i2c_env":
+                requested = re.search(r"sht30|aht20|bme280|sht40[-_][a-z0-9-]+", concept, re.I)
+                if requested and requested[0].upper() != "SHT40-AD1B-R2":
+                    per.update(part_model=requested[0].upper(), lcsc="", template="")
+                elif not re.search(r"sht40", concept, re.I):
+                    assumptions.append("未指定温湿度传感器型号，草案暂用 SHT40-AD1B-R2。")
+            if per.get("template") == "oled_i2c_fpc":
+                oled = re.search(r"ssd1306|sh1106", concept, re.I)
+                if oled:
+                    per["part_model"] = oled[0].upper() + " I2C OLED module header"
+                assumptions.append("OLED 使用外接模块接口，按 GND、3V3、SCL、SDA 排列，需对照模块确认。")
             blocks.append({
                 "name": per["name"],
                 "part_model": per["part_model"],
                 "lcsc_id": per["lcsc"],
                 "interfaces": [per["bus"]],
                 "notes": per["notes"],
+                **({"template": per["template"]} if "template" in per else {}),
+                **({"qwiic": True} if per.get("template") == "sensor_i2c_env" and re.search("qwiic", concept, re.I) else {}),
             })
             if per["rail"] == "5V":
                 i_5v_typ += per["typ_ma"]
@@ -301,7 +367,7 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
                 gpio_needed.append(per["name"])
 
     # 6. Build Pin-Mux allocation cleanly
-    pins = list(mcu["base_pins"])
+    pins = [dict(p) for p in mcu["base_pins"] if not power_only or p["bus"] != "USB"]
     if need_i2c:
         blocks[0]["interfaces"].append("I2C1")
         pull_v = 5.0 if any(b["bus"] == "I2C1" and b["pullup_v"] == 5.0 for b in bus_checks) else 3.3
@@ -333,7 +399,7 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
             net_slug = re.sub(r"[^A-Z0-9]+", "_", gname.upper()).strip("_")[:12]
             pins.append({
                 "mcu_pin": mcu["gpio_pool"][idx],
-                "net": f"GPIO_{net_slug}",
+                "net": "BUZZER_PWM" if gname == "Buzzer & Driver" else f"GPIO_{net_slug}",
                 "bus": "GPIO",
                 "role": "IO",
                 "bus_v": 3.3,
@@ -375,12 +441,14 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
         "project": {
             "friendly_name": friendly,
             "project_name": slug,
-            "concept_summary": concept.strip(),
+            "concept_summary": original_concept.strip(),
+            "assumptions": assumptions,
+            "usb_mode": "power_only" if power_only else "data",
             "eda_project_uuid": "",
         },
         "functional_blocks": blocks,
         "power_budget": {
-            "input_source": "USB-C 5V (TYPE-C-31-M-12 C165948 + dual 5.1k CC C25905 + USBLC6 ESD C2827654)",
+            "input_source": "USB-C 5V (TYPE-C-31-M-12 C165948 + dual 5.1k CC C25905)",
             "protection": {"type": "PPTC", "hold_ma": pptc_hold, "trip_ma": pptc_hold * 2},
             "rails": [
                 {
@@ -414,11 +482,13 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
         "crystals": crystals,
         "pin_allocation": {
             "mcu": mcu["model"],
+            **({"supply_net": "3V3", "vbat_net": "3V3", "boot0_net": "BOOT0"} if mcu_key == "STM32F103" else {}),
             "mcu_vdd_v": mcu["vdd_v"],
             "require_system_pins": True,
             "pins": pins,
         },
         "cost_and_sourcing": {
+            **({"board_quantity": int(quantity[1])} if quantity else {}),
             "target_single_board_bom_usd": target_bom,
             "actual_single_board_bom_usd": None,
             "prefer_jlc_basic_passives": True,
@@ -468,7 +538,14 @@ def main() -> int:
     ap.add_argument("--json", action="store_true", help="Print compiled JSON to stdout")
     args = ap.parse_args()
 
-    spec = compile_spec(args.concept, project_name=args.name)
+    try:
+        spec = compile_spec(args.concept, project_name=args.name)
+    except ValueError as error:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False))
+        else:
+            print(error, file=sys.stderr)
+        return 1
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -63,6 +63,9 @@ def audit_layout(
     failures: list[str] = []
     warnings: list[str] = []
     metrics: dict = {}
+    # Positive excesses let placement trials compare risk per part, even if
+    # multiple findings are grouped into a single human-readable warning.
+    excess = {}
 
     pos_map = {p["des"]: p for p in pts}
 
@@ -91,6 +94,7 @@ def audit_layout(
                 continue
             d_edge = min(p["x"] - min_x, max_x - p["x"], p["y"] - min_y, max_y - p["y"])
             if d_edge < min_edge_mm:
+                excess[f"edge:{p['des']}"] = min_edge_mm - d_edge
                 edge_violations.append(f"{p['des']}(d={d_edge:.2f}mm)")
         if edge_violations:
             warnings.append(
@@ -137,10 +141,11 @@ def audit_layout(
             ]
             if not cand_ics:
                 continue
-            best_u = min(cand_ics, key=lambda u: _dist(pos_map[des], pos_map[u]))
+            best_u = min(cand_ics, key=lambda u: (_dist(pos_map[des], pos_map[u]), u))
             d_mm = round(_dist(pos_map[des], pos_map[best_u]), 2)
             decoupling_dists.append(d_mm)
             if d_mm > max_decoupling_mm:
+                excess[f"decoupling:{des}"] = d_mm - max_decoupling_mm
                 far_caps.append(f"{des}->{best_u}({d_mm}mm)")
         if decoupling_dists:
             metrics["decouplingCapCount"] = len(decoupling_dists)
@@ -164,12 +169,14 @@ def audit_layout(
                 entry["nearestMcu"] = best_ic
                 entry["distToMcu_mm"] = d_ic
                 if d_ic > max_xtal_mcu_mm:
+                    excess[f"crystal:{y}"] = d_ic - max_xtal_mcu_mm
                     warnings.append(f"Crystal {y} is {d_ic}mm from MCU {best_ic} (recommend <= {max_xtal_mcu_mm}mm)")
             if caps:
                 max_c = max(round(_dist(pos_map[y], pos_map[c]), 2) for c in caps)
                 entry["loadCaps"] = caps
                 entry["maxCapDist_mm"] = max_c
                 if max_c > max_xtal_cap_mm:
+                    excess[f"loadCaps:{y}"] = max_c - max_xtal_cap_mm
                     warnings.append(f"Crystal {y} load cap distance {max_c}mm > {max_xtal_cap_mm}mm ({caps})")
             xtal_metrics.append(entry)
         if xtal_metrics:
@@ -178,6 +185,7 @@ def audit_layout(
     return {
         "ok": len(failures) == 0,
         "placementCount": len(pts),
+        "warningExcessMm": excess,
         "metrics": metrics,
         "warnings": warnings,
         "failures": failures,
@@ -197,7 +205,16 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    pts = load_pnp_points(args.pnp)
+    try:
+        if not args.pnp.is_file():
+            raise ValueError(f"Missing placement file: {args.pnp}")
+        pts = load_pnp_points(args.pnp, validate_positions=True)
+    except (OSError, ValueError) as error:
+        if args.json:
+            print(json.dumps({"ok": False, "failures": [str(error)]}))
+        else:
+            print(f"[FAIL] {error}", file=sys.stderr)
+        return 1
     net_data = parse_protel2(args.net) if args.net and args.net.exists() else None
     gko_bbox = _load_gko_bbox(args.gerber)
 

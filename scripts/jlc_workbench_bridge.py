@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.29.0"
+WORKBENCH_VERSION = "10.30.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -544,10 +544,15 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     background: color-mix(in srgb, var(--surface-top) 90%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    border-top: 2px solid var(--accent);
+    border-top: 2px solid transparent;
     border-bottom: 1px solid var(--border);
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
     contain: layout style;
+  }}
+  .topbar::before {{
+    content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 2px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 50%, var(--accent) 100%);
+    pointer-events: none;
   }}
   .topbar::after {{
     content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1.5px;
@@ -975,13 +980,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .btn.primary:hover {{ filter: brightness(1.06); box-shadow: 0 6px 22px var(--accent-glow); }}
   .btn.primary.ready {{ box-shadow: 0 0 0 3px var(--accent-glow), 0 6px 20px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.45); }}
 
-  /* Collapsible Terminal Drawer (Pinned to Left Card Footer) */
-  .console-wrap {{ flex-shrink: 0; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }}
+  /* Collapsible Terminal Drawer (Machined Status Bar Module Pinned to Left Card Footer) */
+  .console-wrap {{ flex-shrink: 0; margin-top: 10px; }}
   .console-toggle {{
     display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
-    font-size: 12px; color: var(--muted); font-weight: 600; padding: 2px; user-select: none;
+    font-size: 12px; color: var(--muted); font-weight: 600;
+    padding: 5px 8px 5px 11px; border-radius: 9px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 var(--border-hi);
+    user-select: none; transition: border-color .15s, color .15s, background .15s;
   }}
-  .console-toggle:hover {{ color: var(--text); }}
+  .console-toggle:hover {{ color: var(--text); border-color: var(--border-strong); background: var(--surface-3); }}
   .console-toggle:hover .console-pill {{ border-color: var(--border-strong); color: var(--accent); }}
   .console-pill {{
     flex-shrink: 0; white-space: nowrap;
@@ -1085,7 +1094,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     color: var(--muted); pointer-events: none; transition: color .16s;
   }}
   .target-wrap:focus-within svg {{ color: var(--scope-c, var(--accent)); }}
-  .target-input {{ padding: 8px 11px 8px 31px; font-size: 13px; }}
+  .target-input {{
+    height: 36px; padding: 0 11px 0 31px; font-size: 13px;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
+  }}
+  html[data-theme="light"] .target-input {{ box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06); }}
   .target-input:focus {{ border-color: var(--scope-c, var(--accent)); box-shadow: 0 0 0 3px var(--scope-glow, var(--accent-glow)); }}
   input {{
     width: 100%; background: var(--surface-2); color: var(--text);
@@ -1307,13 +1320,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   .prio-group {{
-    display: inline-flex; gap: 3px; padding: 3px; border-radius: 9px;
+    display: inline-flex; align-items: center; gap: 3px; height: 36px; padding: 3px; border-radius: 9px;
     background: var(--surface-2); border: 1px solid var(--border); flex-shrink: 0;
   }}
   .prio-btn {{
-    display: inline-flex; align-items: center; gap: 4.5px;
+    display: inline-flex; align-items: center; gap: 4.5px; height: 28px;
     border: 1px solid transparent; background: transparent; color: var(--muted);
-    font-size: 12px; font-weight: 600; padding: 4.5px 8.5px; border-radius: 6px; cursor: pointer; transition: all .14s; white-space: nowrap;
+    font-size: 12px; font-weight: 600; padding: 0 8.5px; border-radius: 6px; cursor: pointer; transition: all .14s; white-space: nowrap;
   }}
   .prio-dot {{ width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0; }}
   .prio-btn:hover {{ color: var(--text); }}
@@ -1465,7 +1478,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .espec:hover {{ border-color: var(--border-strong); color: var(--text-2); }}
   .espec i {{ width: 5.5px; height: 5.5px; border-radius: 50%; display: block; }}
   .empty-ico-wrap {{
-    position: relative; width: 176px; height: 102px; display: grid; place-items: center;
+    position: relative; width: 176px; height: 108px; display: grid; place-items: center;
+  }}
+  .empty-orbit {{
+    position: absolute; width: 106px; height: 106px; border-radius: 50%;
+    border: 1px solid color-mix(in srgb, var(--accent-2) 22%, transparent);
+    pointer-events: none;
   }}
   .empty-reticle {{
     position: absolute; width: 88px; height: 88px; pointer-events: none; opacity: .34; color: var(--accent);
@@ -2527,6 +2545,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
               <circle cx="168" cy="32" r="2.5" fill="currentColor"/><circle cx="168" cy="70" r="2.5" fill="currentColor"/>
               <circle cx="88" cy="6" r="2.2" fill="var(--accent-2)"/><circle cx="88" cy="96" r="2.2" fill="var(--accent-2)"/>
             </svg>
+            <span class="empty-orbit" aria-hidden="true"></span>
             <svg class="empty-reticle" viewBox="0 0 88 88" fill="none" aria-hidden="true">
               <circle cx="44" cy="44" r="41" stroke="currentColor" stroke-width="1" stroke-dasharray="4 6"/>
               <path d="M44 1v6M44 81v6M1 44h6M81 44h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>

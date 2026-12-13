@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.30.0] - 2026-12-13
+### Beautified (Twin Topbar Gradient Light Rails, Machined Console Bar Module, Exact 36px Target/Priority Row & Dual-Orbit CAD Alignment Reticle)
+- **Studio Craft Milestone (`scripts/jlc_workbench_bridge.py`)**: Framed `.topbar` between twin horizontal cyan-to-emerald luminous gradient rails (top + bottom), upgraded `.console-toggle` into a recessed machined status-bar module with subtle hover surface elevation, locked `.target-input` (with machined inset shadow) and `.prio-group` (`28px` internal pills) to an exact `36px` matching height, and added an outer `106×106px` concentric CAD orbit ring framing the `88×88px` rotating reticle in `.empty-state` (**171 Python tools / 171 CLI subcommands / 45 JS scripts / 7/7 workbench regression tests + full self-test PASS**).
+
 ## [v10.29.0] - 2026-12-13
 ### Beautified (Swiss-Grid 38px Split-Pane Baseline Unity, Typographic `Aa` Font Pill, Machined Search Inset & Live Empty-State Kicker LED)
 - **Cross-Column Architectural Alignment (`scripts/jlc_workbench_bridge.py`)**: Unified `.seg-group`, `.filter-pills`, and `.queue-actions` onto an exact `38px` height (`29px` inner controls, `0.0px` top AND bottom delta across the split pane), upgraded `#btn-font` with a crisp monospace `Aa` typographic badge (`Aa 标准` / `Aa 大字`), added subtle machined inset depth on `.search-input` (with dedicated Light-theme shadow calibration), and embedded a live pulsing emerald micro-LED inside the `.empty-kicker` pill (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.11.0] - 2026-12-13
+### Beautified (Flagship Hardware Instrument UI — Direct 4-Swatch Theme Dock, Discipline Glow, Micro-Tag Cards & Circuit Empty State)
+- **Visual Craft & Interaction Polish (`scripts/jlc_workbench_bridge.py`)**: Replaced blind single-button theme cycling with an inline **4-swatch direct theme dock** (`深邃电路` / `焊盘黑金` / `极光紫晶` / `净白图纸`) plus click-to-cycle label; upgraded KPI tiles with `color-mix()` corner ambient radial glows, tinted squircle icon badges, and recessed progress track with vertical telemetry dividers; added dynamic discipline-tinted top accent rail & header icon on the Composer card; fixed target input placeholder truncation with a crosshair pin icon prefix; upgraded queue cards with split multi-target micro-tags (up to 4 refdes/net pills), priority radial aura (`P0 紧急` / `P1 高优`), left-accented Agent reply callouts, tactile 3D `<kbd>` keycaps, terminal status LED, radiating PCB copper-trace empty state with clickable `① 选择范围 / 模板` quick-focus pill, and `prefers-reduced-motion` support (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.10.0] - 2026-12-13
 ### Beautified (Studio Visual Craft Polish — 4 Themes, Single-Row Chips, KPI Squircles & Guided Empty State)
 - **Visual Craft Refinement (`scripts/jlc_workbench_bridge.py`)**: Added a 4th curated studio theme (**极光紫晶 Cyber Violet**) alongside Obsidian Cyan, ENIG Solder-Mask Gold, and Blueprint Light; added a luminous PCB hairline gradient beneath the sticky topbar; streamlined the centered live project capsule; upgraded all 5 KPI tiles with subtle surface gradients and `30×30` tinted squircle icon badges; tightened all 5 quick-prompt chips onto a single symmetrical row (eliminating orphan wrap); added top-light card sheen + discipline-matched active composer glow + refined scrollbars; and redesigned the queue empty state with an illuminated PCB chip emblem and 3-step visual workflow rail (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

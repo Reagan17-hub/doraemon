@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.17.0] - 2026-12-13
+### Beautified (Semantic Filter Pill States, Full 4-Corner PCB Silkscreen Frame, Vector Card Actions & KPI Value Hierarchy)
+- **Micro-Craft & Visual Hierarchy Polish (`scripts/jlc_workbench_bridge.py`)**: Added semantic active states to queue filter tabs (`待处理` amber, `已应用` emerald, `已驳回` rose with matching `.fcnt` badges), completed all 4 symmetric PCB silkscreen corner brackets (`┌ ┐ └ ┘`) on the empty-state test bench, added crisp 11px vector SVG icons to every queue card action (`复用` / `复制` / `撤回·删除`) and `.editor-clear` (smartly dimmed when empty and highlighted when content is present), distinguished standby `-` KPI dashes (`.is-dash`) from live numeric values with subtle `.bump` update transitions, added a hairline separator inside the SSE live latency pill, and highlighted `A+ 大字` when active (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.16.0] - 2026-12-13
 ### Beautified (Zero-Offset 60px Telemetry Console, Color-Topped Action Tiles, Framed Panel Headers & PCB Silkscreen Empty State)
 - **Sub-Pixel Architectural Alignment (`scripts/jlc_workbench_bridge.py`)**: Unified all 9 telemetry bays — 5 KPI tiles, `Agent 进度` radial gauge pod, and 3 In-EDA action tiles (`同步工程` / `快速 DRC` / `重建铺铜`) — to an exact `60px` height (`0.0px` vertical step); added color-matched top hairlines and corner radial glows on each action tile; added crisp hairline header dividers inside both main panels, priority color dots (`P1 高优` / `P0 紧急`), an active readiness halo on the primary CTA when text is entered, `:focus-visible` keyboard rings, and PCB silkscreen corner brackets + tracked monospace coordinate kicker (`SCH · PCB · ECO · BOM · SSE Δ-SYNC`) in the queue empty state (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

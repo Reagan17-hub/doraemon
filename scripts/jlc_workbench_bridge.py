@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.16.0"
+WORKBENCH_VERSION = "10.17.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -550,8 +550,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .top-actions {{ display: flex; align-items: center; gap: 7px; flex-shrink: 0; }}
   .status-pill {{
     display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    padding: 5px 10.5px; border-radius: 999px; font-size: 12px; font-weight: 700;
     background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    box-shadow: inset 0 1px 0 var(--border-hi);
     transition: border-color .2s, color .2s;
   }}
   .status-pill.ok {{ color: var(--ok); border-color: rgba(74, 222, 128, 0.45); background: var(--ok-bg); }}
@@ -562,7 +563,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     border: 1.5px solid currentColor; opacity: 0; animation: ping 2.4s cubic-bezier(0,0,.2,1) infinite;
   }}
   @keyframes ping {{ 0% {{ transform: scale(.7); opacity: .8; }} 100% {{ transform: scale(2.0); opacity: 0; }} }}
-  .lat-badge {{ font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11.5px; }}
+  .lat-badge {{
+    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px;
+    padding-left: 6px; border-left: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+    opacity: .92;
+  }}
+  .lat-badge:empty {{ display: none; }}
 
   .icon-btn {{
     width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
@@ -580,6 +586,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     transition: border-color .15s, color .15s, background .15s;
   }}
   .ctrl-pill:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
+  .ctrl-pill.is-large {{ border-color: var(--border-strong); color: var(--accent); background: var(--accent-glow); }}
   .theme-dock {{
     display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px 0 7px;
     border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2);
@@ -666,7 +673,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .kpi-val {{
     font-size: 20.5px; font-weight: 700; font-family: 'Cascadia Mono', Consolas, monospace;
     font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--text); letter-spacing: -0.02em;
+    transition: color .18s, transform .18s;
   }}
+  .kpi-val.is-dash {{ color: var(--muted); opacity: .72; }}
+  @keyframes kpiBump {{ 0% {{ transform: scale(1); }} 45% {{ transform: scale(1.12); }} 100% {{ transform: scale(1); }} }}
+  .kpi-val.bump {{ animation: kpiBump .28s ease; }}
   .kpi-ico-box {{
     width: 31px; height: 31px; border-radius: 9px; flex-shrink: 0;
     display: grid; place-items: center;
@@ -965,10 +976,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .ctx-pill.prio.urgent {{ background: var(--fail-bg); color: var(--fail); border-color: rgba(253,164,175,0.45); }}
   .ctx-note {{ font-size: 11px; color: var(--muted); }}
   .editor-clear {{
+    display: inline-flex; align-items: center; gap: 4px;
     border: none; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 600;
-    cursor: pointer; padding: 1px 6px; border-radius: 5px; transition: color .14s, background .14s;
+    cursor: pointer; padding: 2px 7px; border-radius: 6px; opacity: .45;
+    transition: color .14s, background .14s, opacity .15s;
   }}
-  .editor-clear:hover {{ color: var(--fail); background: var(--fail-bg); }}
+  .editor-clear.has-content {{ opacity: 1; color: var(--text-2); }}
+  .editor-clear:hover {{ opacity: 1; color: var(--fail); background: var(--fail-bg); }}
   textarea {{
     flex: 1;
     width: 100%; background: transparent; color: var(--text); border: none; outline: none;
@@ -1002,12 +1016,18 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .fpill:hover {{ color: var(--text); border-color: var(--border-strong); }}
   .fpill.active {{ background: var(--accent-glow); color: var(--accent); border-color: var(--border-strong); }}
+  .fpill.active[data-f="pending"] {{ background: var(--warn-bg); color: var(--warn); border-color: rgba(252,211,77,0.48); }}
+  .fpill.active[data-f="applied"] {{ background: var(--ok-bg); color: var(--ok); border-color: rgba(74,222,128,0.48); }}
+  .fpill.active[data-f="rejected"] {{ background: var(--fail-bg); color: var(--fail); border-color: rgba(253,164,175,0.48); }}
   .fcnt {{
     font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px; font-weight: 700;
     font-variant-numeric: tabular-nums; padding: 1px 6px; border-radius: 999px;
     background: var(--surface-3); color: var(--text-2); min-width: 20px; text-align: center;
   }}
   .fpill.active .fcnt {{ background: var(--accent); color: var(--accent-ink); }}
+  .fpill.active[data-f="pending"] .fcnt {{ background: var(--warn); color: #1c1204; }}
+  .fpill.active[data-f="applied"] .fcnt {{ background: var(--ok); color: #051c0f; }}
+  .fpill.active[data-f="rejected"] .fcnt {{ background: var(--fail); color: #2a0610; }}
 
   .search-row {{ flex-shrink: 0; display: flex; gap: 7px; align-items: center; margin-bottom: 10px; }}
   .search-wrap {{ position: relative; flex: 1; }}
@@ -1110,8 +1130,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   .sug-head-r {{ display: flex; align-items: center; gap: 5px; }}
   .copy-mini {{
+    display: inline-flex; align-items: center; gap: 3.5px;
     background: var(--surface-3); border: 1px solid var(--border); color: var(--text-2);
-    border-radius: 6px; padding: 2px 7.5px; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all .14s;
+    border-radius: 6px; padding: 2.5px 7.5px; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all .14s;
   }}
   .copy-mini:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
   .copy-mini.del:hover {{ border-color: rgba(253,164,175,0.55); color: var(--fail); background: var(--fail-bg); }}
@@ -1152,14 +1173,18 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     text-align: center; padding: 24px 20px; color: var(--text-2); font-size: 13.5px;
     border: 1px dashed var(--border); border-radius: 13px;
     background:
+      linear-gradient(var(--accent), var(--accent)) right 12px top 12px / 12px 1.5px no-repeat,
+      linear-gradient(var(--accent), var(--accent)) right 12px top 12px / 1.5px 12px no-repeat,
+      linear-gradient(var(--accent-2), var(--accent-2)) left 12px bottom 12px / 12px 1.5px no-repeat,
+      linear-gradient(var(--accent-2), var(--accent-2)) left 12px bottom 12px / 1.5px 12px no-repeat,
       radial-gradient(380px 190px at 50% 34%, var(--accent-glow), transparent 72%),
       radial-gradient(var(--bg-dot) 1px, transparent 1px),
       var(--surface-2);
-    background-size: 100% 100%, 22px 22px, 100% 100%;
+    background-size: 12px 1.5px, 1.5px 12px, 12px 1.5px, 1.5px 12px, 100% 100%, 22px 22px, 100% 100%;
     display: flex; flex-direction: column; align-items: center; gap: 10px;
   }}
   .empty-state::before, .empty-state::after {{
-    content: ""; position: absolute; width: 12px; height: 12px; pointer-events: none; opacity: .45;
+    content: ""; position: absolute; width: 12px; height: 12px; pointer-events: none; opacity: .62;
   }}
   .empty-state::before {{ left: 12px; top: 12px; border-left: 1.5px solid var(--accent); border-top: 1.5px solid var(--accent); border-top-left-radius: 3px; }}
   .empty-state::after {{ right: 12px; bottom: 12px; border-right: 1.5px solid var(--accent-2); border-bottom: 1.5px solid var(--accent-2); border-bottom-right-radius: 3px; }}
@@ -1346,28 +1371,28 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         <div class="kpi" style="--kpi-c:var(--accent)">
           <div class="kpi-meta">
             <span class="kpi-lbl">原理图页</span>
-            <span class="kpi-val" id="kpi-sheets">-</span>
+            <span class="kpi-val is-dash" id="kpi-sheets">-</span>
           </div>
           <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
         </div>
         <div class="kpi" style="--kpi-c:var(--purple)">
           <div class="kpi-meta">
             <span class="kpi-lbl">PCB 器件</span>
-            <span class="kpi-val" id="kpi-comps">-</span>
+            <span class="kpi-val is-dash" id="kpi-comps">-</span>
           </div>
           <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span>
         </div>
         <div class="kpi" style="--kpi-c:var(--ok)">
           <div class="kpi-meta">
             <span class="kpi-lbl">真实铺铜</span>
-            <span class="kpi-val" id="kpi-pours">-</span>
+            <span class="kpi-val is-dash" id="kpi-pours">-</span>
           </div>
           <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
         </div>
         <div class="kpi" id="kpi-rat-card" style="--kpi-c:var(--ok)">
           <div class="kpi-meta">
             <span class="kpi-lbl">未连飞线</span>
-            <span class="kpi-val" id="kpi-ratlines">-</span>
+            <span class="kpi-val is-dash" id="kpi-ratlines">-</span>
           </div>
           <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19L19 5"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/></svg></span>
         </div>
@@ -1472,7 +1497,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         <div class="field-row">
           <div class="target-wrap">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
-            <input class="target-input" id="sug-target" placeholder="位号 / 网络名（如 U1, GND, USB_DP）" oninput="saveDraft()"/>
+            <input class="target-input" id="sug-target" placeholder="位号 / 网络名（如 U1, GND, USB_DP）" oninput="onTextInput()"/>
           </div>
           <div class="prio-group" role="radiogroup" aria-label="建议优先级">
             <button class="prio-btn active" data-prio="normal" onclick="selectPriority('normal')">普通</button>
@@ -1489,7 +1514,10 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
               <span class="ctx-pill prio" id="editor-prio-pill">普通</span>
               <span class="ctx-note">草稿自动保存</span>
             </span>
-            <button type="button" class="editor-clear" id="btn-clear-draft" onclick="clearDraft()" title="清空当前输入内容">清空</button>
+            <button type="button" class="editor-clear" id="btn-clear-draft" onclick="clearDraft()" title="清空当前输入内容">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+              清空
+            </button>
           </div>
           <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容，例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做 45° 多波峰蛇形等长…" oninput="onTextInput()" onkeydown="onComposerKeydown(event)"></textarea>
           <div class="editor-foot">
@@ -1663,6 +1691,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     state.fontMode = mode === 'large' ? 'large' : 'normal';
     document.documentElement.setAttribute('data-font', state.fontMode);
     $('font-label').textContent = state.fontMode === 'large' ? 'A+ 大字' : 'A 标准';
+    const fb = $('btn-font');
+    if (fb) fb.classList.toggle('is-large', state.fontMode === 'large');
     try {{ localStorage.setItem('eda_wb_font', state.fontMode); }} catch (_) {{}}
   }}
 
@@ -1834,11 +1864,27 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   function updateCharCount() {{
     const len = $('sug-text').value.trim().length;
+    const tgtLen = ($('sug-target').value || '').trim().length;
     const el = $('char-count');
     el.textContent = len + ' 字';
     el.classList.toggle('active', len > 0);
     const submitBtn = $('btn-submit');
     if (submitBtn) submitBtn.classList.toggle('ready', len > 0);
+    const clrBtn = $('btn-clear-draft');
+    if (clrBtn) clrBtn.classList.toggle('has-content', len > 0 || tgtLen > 0);
+  }}
+
+  function setKpiVal(id, valStr) {{
+    const el = $(id);
+    if (!el) return;
+    const changed = el.textContent !== valStr;
+    el.textContent = valStr;
+    el.classList.toggle('is-dash', valStr === '-');
+    if (changed && valStr !== '-') {{
+      el.classList.remove('bump');
+      void el.offsetWidth;
+      el.classList.add('bump');
+    }}
   }}
 
   function onComposerKeydown(e) {{
@@ -1899,10 +1945,10 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       if (!api) {{
         $('proj-name').textContent = '独立浏览器预览';
         $('eda-mode').textContent = '导入 .eext 后自动直连';
-        $('kpi-sheets').textContent = '-';
-        $('kpi-comps').textContent = '-';
-        $('kpi-pours').textContent = '-';
-        $('kpi-ratlines').textContent = '-';
+        setKpiVal('kpi-sheets', '-');
+        setKpiVal('kpi-comps', '-');
+        setKpiVal('kpi-pours', '-');
+        setKpiVal('kpi-ratlines', '-');
         if (userTriggered) showToast('当前为浏览器预览；导入嘉立创 .eext 后自动直连');
         return;
       }}
@@ -1928,10 +1974,10 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       }};
       $('proj-name').textContent = state.liveContext.project;
       $('eda-mode').textContent = `In-EDA 直连 · ${{dt}}ms`;
-      $('kpi-sheets').textContent = String(state.liveContext.sheets);
-      $('kpi-comps').textContent = String(state.liveContext.pcbComps);
-      $('kpi-pours').textContent = String(state.liveContext.pcbPours);
-      $('kpi-ratlines').textContent = rat === null ? '-' : String(rat);
+      setKpiVal('kpi-sheets', String(state.liveContext.sheets));
+      setKpiVal('kpi-comps', String(state.liveContext.pcbComps));
+      setKpiVal('kpi-pours', String(state.liveContext.pcbPours));
+      setKpiVal('kpi-ratlines', rat === null ? '-' : String(rat));
       $('kpi-rat-card').style.setProperty('--kpi-c', rat && rat > 0 ? 'var(--fail)' : 'var(--ok)');
       setLog(`[OK ${{dt}}ms] 同步工程 "${{state.liveContext.project}}" | 原理图=${{sh.length}} | 器件=${{pc.length}} | 铺铜=${{pr.length}} | 飞线=${{rat ?? 'N/A'}}`);
       if (userTriggered) showToast(`工程状态已同步 (${{dt}}ms)`);
@@ -2015,9 +2061,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           ${{renderTargetChips(s.target)}}
         </div>
         <div class="sug-head-r">
-          <button class="copy-mini" onclick="reuseCard('${{safeId}}')" title="载入到编辑区继续修改">复用</button>
-          <button class="copy-mini" onclick="copyCardText('${{safeId}}')" title="复制条目内容">复制</button>
-          <button class="copy-mini del" onclick="deleteCard('${{safeId}}')" title="${{st === 'pending' ? '撤回该建议' : '删除记录'}}">${{st === 'pending' ? '撤回' : '删除'}}</button>
+          <button class="copy-mini" onclick="reuseCard('${{safeId}}')" title="载入到编辑区继续修改"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>复用</button>
+          <button class="copy-mini" onclick="copyCardText('${{safeId}}')" title="复制条目内容"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>复制</button>
+          <button class="copy-mini del" onclick="deleteCard('${{safeId}}')" title="${{st === 'pending' ? '撤回该建议' : '删除记录'}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>${{st === 'pending' ? '撤回' : '删除'}}</button>
           <span class="st-chip ${{st}}">${{STATUS_LABEL[st] || escHtml(st)}}</span>
         </div>
       </div>
@@ -2061,7 +2107,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     $('cnt-pending').textContent = String(cPend);
     $('cnt-applied').textContent = String(cApp);
     $('cnt-rejected').textContent = String(cRej);
-    $('kpi-pending').textContent = String(cPend);
+    setKpiVal('kpi-pending', String(cPend));
     $('kpi-pending').style.color = cPend > 0 ? 'var(--warn)' : 'var(--text)';
     $('prog-text').textContent = `${{cApp}} / ${{total}}`;
     $('prog-pct').textContent = `${{pct}}%`;

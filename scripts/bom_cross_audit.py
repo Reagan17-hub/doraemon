@@ -22,9 +22,13 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import re
 from pathlib import Path
+
+from jlc_stock_check import read_text_auto
+from netlist_audit import parse_protel2
 
 DNP_SKIP_RE = re.compile(r"^(TP\d+|FID\d+|MH\d+|H\d+)$", re.IGNORECASE)
 
@@ -64,25 +68,36 @@ def _parse_plans(plan_paths: list[Path]) -> tuple[dict[str, str], list[str]]:
     return des_lcsc, issues
 
 
+def _reader(path):
+    text = read_text_auto(path)
+    try:
+        dialect = csv.Sniffer().sniff(text[:2048], delimiters="\t,;")
+    except csv.Error:
+        dialect = csv.excel_tab if "\t" in text.partition("\n")[0] else csv.excel
+    return csv.DictReader(io.StringIO(text), dialect=dialect)
+
+
 def _parse_bom(bom_path: Path) -> tuple[dict[str, str], list[str]]:
     des_lcsc: dict[str, str] = {}
     issues: list[str] = []
-    with bom_path.open("r", encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f)
+    reader = _reader(bom_path)
+    if reader.fieldnames:
         headers = reader.fieldnames or []
-        c_des = _pick_col(headers, ("designator", "designators", "refdes", "reference"))
+        c_des = _pick_col(headers, ("designator", "designators", "refdes", "reference", "ref", "位号"))
         c_lcsc = _pick_col(headers, ("lcsc part #", "lcsc part", "lcsc", "supplier part"))
         c_qty = _pick_col(headers, ("quantity", "qty"))
         if not c_des:
             issues.append(f"BOM '{bom_path.name}' missing Designator column")
             return des_lcsc, issues
         for row_idx, row in enumerate(reader, 2):
-            des_list = [d for d in _split_des(row.get(c_des, "")) if not DNP_SKIP_RE.match(d)]
+            refs = _split_des(row.get(c_des, ""))
+            if not refs or None in row:
+                issues.append(f"BOM row {row_idx}: missing designator or extra fields")
+            des_list = [d for d in refs if not DNP_SKIP_RE.match(d)]
             lcsc = str(row.get(c_lcsc, "") if c_lcsc else "").strip().upper()
-            if c_qty and row.get(c_qty, "").strip().isdigit():
-                q = int(row[c_qty].strip())
-                if q != len(des_list):
-                    issues.append(f"BOM row {row_idx}: Quantity={q} does not match {len(des_list)} designators ({','.join(des_list)})")
+            quantity = (row.get(c_qty) or "").strip()
+            if quantity and (not quantity.isdecimal() or int(quantity) != len(refs)):
+                issues.append(f"BOM row {row_idx}: Quantity={quantity} does not match {len(refs)} designators ({','.join(refs)})")
             for d in des_list:
                 if d in des_lcsc:
                     issues.append(f"Duplicate designator '{d}' in BOM '{bom_path.name}'")
@@ -93,14 +108,16 @@ def _parse_bom(bom_path: Path) -> tuple[dict[str, str], list[str]]:
 def _parse_pnp(pnp_path: Path) -> tuple[set[str], list[str]]:
     seen: set[str] = set()
     issues: list[str] = []
-    with pnp_path.open("r", encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f)
+    reader = _reader(pnp_path)
+    if reader.fieldnames:
         headers = reader.fieldnames or []
-        c_des = _pick_col(headers, ("designator", "refdes", "reference"))
+        c_des = _pick_col(headers, ("designator", "refdes", "reference", "ref", "位号"))
         if not c_des:
             issues.append(f"PnP '{pnp_path.name}' missing Designator column")
             return seen, issues
         for row in reader:
+            if not (row.get(c_des) or "").strip() or None in row:
+                issues.append(f"PnP row {reader.line_num}: missing designator or extra fields")
             for d in _split_des(row.get(c_des, "")):
                 if DNP_SKIP_RE.match(d):
                     continue
@@ -112,15 +129,8 @@ def _parse_pnp(pnp_path: Path) -> tuple[set[str], list[str]]:
 
 def _parse_netlist(net_path: Path) -> set[str]:
     """Parse Protel 2.0 component blocks `[ <DES> ... ]`."""
-    txt = net_path.read_text(encoding="utf-8-sig", errors="replace")
-    comps: set[str] = set()
-    lines = [ln.strip() for ln in txt.splitlines()]
-    for i, ln in enumerate(lines):
-        if ln == "[" and i + 1 < len(lines):
-            des = lines[i + 1].strip().upper()
-            if des and not DNP_SKIP_RE.match(des):
-                comps.add(des)
-    return comps
+    components = parse_protel2(net_path)["components"]
+    return {des.upper() for des in components if not DNP_SKIP_RE.match(des)}
 
 
 def run_cross_audit(
@@ -148,6 +158,13 @@ def run_cross_audit(
         sets["pnp"] = pnp_set
     if net_path and net_path.exists():
         sets["netlist"] = _parse_netlist(net_path)
+
+    for path in (bom_path, pnp_path, net_path):
+        if path and not path.exists():
+            issues.append(f"Missing input: {path}")
+    for name, refs in sets.items():
+        if not refs:
+            issues.append(f"No comparable designators in {name}")
 
     if len(sets) < 2:
         issues.append("Provide at least 2 artifact sources (--plans, --bom, --pnp, --net) for cross-artifact verification")

@@ -14,7 +14,7 @@
  */
 const cfg = globalThis.__FAB_CFG__ || {};
 const PREFIX = cfg.prefix || 'Board_Fab';
-const INCLUDE_ORDER_URL = cfg.includeOrderUrl !== false;
+const INCLUDE_ORDER_URL = cfg.includeOrderUrl === true;
 
 const blobToBase64 = (blob) =>
   new Promise((resolve, reject) => {

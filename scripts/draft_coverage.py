@@ -1,0 +1,252 @@
+"""Reconcile requested functions with actual schematic pins, netlist, BOM and placement."""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+
+from bom_cross_audit import _parse_bom, run_cross_audit
+from erc_topology_audit import run_erc
+from netlist_audit import parse_protel2
+from netlist_trial import unique_connections
+from project_audit import draft_files
+from sch_netlist_gen import compile_plans_to_netlist, render_protel2
+from sch_subcircuit_gen import F103_PINS, PPTC_PARTS, XTAL_PARTS
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_connections)
+
+
+def pages(root):
+    paths = sorted((root / "sch_plans").glob("*_plan.json"))
+    if not paths or len({p.name.casefold() for p in paths}) != len(paths):
+        raise ValueError("Expected distinct sch_plans/*_plan.json files")
+    return paths
+
+
+def check_requirements(spec, model):
+    blocks = spec.get("functional_blocks") or []
+    parts = {d: c["lcsc"] for d, c in model["components"].items()}
+    pins = defaultdict(dict)
+    members = defaultdict(set)
+    issues = []
+    for name, tokens in model["nets"].items():
+        for token in tokens:
+            ref, pin = token.split("-", 1)
+            if pin in pins[ref] or ref not in parts:
+                issues.append(f"{token} 存在多重分配或未知位号")
+            pins[ref][pin] = name
+            members[name].add(ref)
+
+    checks = []
+    def record(name, state, refs, detail):
+        checks.append({"name": name, "status": state, "designators": sorted(refs), "detail": detail})
+
+    def match(name, code, expected, extra=None):
+        refs = [r for r, part in parts.items() if part == code]
+        detail = " · ".join(f"{n}→{net}" for n, net in expected.items())
+        if len(refs) == 1:
+            ref = refs[0]
+            for n, net in expected.items():
+                actual = pins[ref].get(n)
+                if actual and actual != net:
+                    issues.append(f"{name} · {ref}-{n} 应接 {net}，实际接 {actual}")
+        good = [r for r in refs if all(pins[r].get(n) == net for n, net in expected.items())
+                and (extra is None or extra(r))]
+        if not good:
+            record(name, "missing", refs, f"未找到符合接线要求的 {code} · {detail}")
+        else:
+            record(name, "checked", good, f"{code} · {detail}")
+        return good
+
+    pa = spec.get("pin_allocation") or {}
+    ctrl = [b for b in blocks if "MCU" in b.get("name", "").upper() or "CONTROL" in b.get("name", "").upper()]
+    mcu_refs = []
+    if len(ctrl) == 1:
+        b = ctrl[0]
+        code = b.get("lcsc_id")
+        required = {}
+        if code == "C8734" and pa.get("mcu") == "STM32F103C8T6":
+            if b.get("part_model") and b["part_model"].upper() != pa["mcu"]:
+                issues.append(f"主控型号不一致 · {b['part_model']} 与 {pa['mcu']}")
+            required.update({n: "GND" for n in ("8", "23", "35", "47")})
+            required.update({n: pa.get("supply_net", "3V3") for n in ("9", "24", "36", "48")})
+            required.update({"1": pa.get("vbat_net", "3V3"), "44": pa.get("boot0_net", "BOOT0")})
+            for signal in pa.get("pins", []):
+                number = F103_PINS.get(str(signal["mcu_pin"]).upper())
+                if not number or number in required:
+                    issues.append(f"主控引脚冲突或未知 · {signal['mcu_pin']}")
+                else:
+                    required[number] = signal["net"]
+        if required and pa.get("pins"):
+            mcu_refs = match(b["name"], code, required)
+        else:
+            mcu_refs = [r for r, v in parts.items() if code and v == code]
+            signals = {p["net"] for p in pa.get("pins", [])}
+            complete = any(signals and signals <= set(pins[r].values()) for r in mcu_refs)
+            record(b["name"], "review" if complete else "missing", mcu_refs,
+                   "请核对该型号的物理引脚和电源" if complete else "主控或分配的信号缺失")
+    elif ctrl or pa.get("pins"):
+        record("主控", "review", [], "需明确主控的型号与料号。")
+
+    def on_bus(ref):
+        return any(all(host in members[n] for n in ("I2C1_SCL", "I2C1_SDA")) for host in mcu_refs if host != ref)
+
+    for b in blocks:
+        if b in ctrl:
+            continue
+        name, code = b["name"], b.get("lcsc_id")
+        if code == "C2909890":
+            if b.get("part_model") and b["part_model"].upper() not in {"SHT40", "SHT40-AD1B-R2"}:
+                issues.append(f"{name} · {b['part_model']} 与 C2909890 的模板不匹配")
+            match(name, code, {"1": "I2C1_SDA", "2": "I2C1_SCL", "3": "3V3", "4": "GND"}, on_bus)
+        elif code == "C124378" and "OLED" in name.upper():
+            match(name, code, {"1": "GND", "2": "3V3", "3": "I2C1_SCL", "4": "I2C1_SDA"}, on_bus)
+        elif code and isinstance(b.get("expected_pins"), dict) and b["expected_pins"]:
+            match(name, code, b["expected_pins"])
+        else:
+            refs = [r for r, part in parts.items() if code and part == code]
+            record(name, "review" if refs else "missing", refs,
+                   f"{b.get('part_model') or name} · " + ("仅匹配料号，需要引脚依据" if refs else "缺少匹配器件或专用模板"))
+    mode = (spec.get("project") or {}).get("usb_mode")
+    if mode:
+        def verify_usb(ref):
+            valid = True
+            for cc in ("USB_CC1", "USB_CC2"):
+                if not any(parts.get(r) == "C25905" and set(pins[r].values()) == {cc, "GND"}
+                           for r in members[cc]):
+                    issues.append(f"{cc} · 未核实独立的 5.1 kΩ 下拉，请核对电阻和接地端。")
+                    valid = False
+            if mode == "power_only":
+                return valid and not any(members.get(n) for n in ("USB_DP", "USB_DM"))
+            if mode != "data" or not any(host in members["USB_DP"] & members["USB_DM"] for host in mcu_refs):
+                valid = False
+            for digit, signal in (("6", "USB_DP"), ("7", "USB_DM")):
+                a, b = "A" + digit, "B" + digit
+                if a+b in pins[ref] and (a in pins[ref] or b in pins[ref]):
+                    issues.append(f"{ref} · {signal} 同时使用了合并和分开的触点编号")
+                    valid = False
+                for contact in (a, b, a+b):
+                    if contact in pins[ref] and pins[ref][contact] != signal:
+                        issues.append(f"{ref}-{contact} 应接 {signal}，实际接 {pins[ref][contact]}")
+                        valid = False
+                if not (pins[ref].get(a) == pins[ref].get(b) == signal or pins[ref].get(a+b) == signal):
+                    valid = False
+            return valid
+
+        ports = match("USB-C 仅供电" if mode == "power_only" else "USB-C 供电与数据", "C165948",
+                      {"A4B9": "VBUS", "A1B12": "GND", "A5": "USB_CC1", "B5": "USB_CC2"}, verify_usb)
+        if mode == "data":
+            if ports:
+                data_pins = [f"{p}→{n}" for p, n in sorted(pins[ports[0]].items()) if n in ("USB_DP", "USB_DM")]
+                checks[-1]["detail"] += " · " + " · ".join(data_pins)
+            else:
+                checks[-1]["detail"] += " · 核对主控和接口两侧的 D+、D− 触点及实际符号资料"
+            protected = [r for r in run_erc(model)["verifiedUsbProtection"] if parts.get(r) == "C2827654"]
+            record("USB 数据线保护", "checked" if protected else "review", protected,
+                   "两组 I/O 及供电接线已核对" if protected else "需核对实际保护器件、两个通道和供电引脚")
+    budget = spec.get("power_budget") or {}
+    hold = (budget.get("protection") or {}).get("hold_ma")
+    if hold is not None:
+        if hold in PPTC_PARTS:
+            match(f"输入保护 {hold:g} mA", PPTC_PARTS[hold], {"1": "VBUS", "2": "5V"})
+        else:
+            record("输入保护", "review", [], f"需核对 {hold} mA 料号")
+    for xtal in spec.get("crystals", []):
+        freq = xtal.get("freq_mhz")
+        if freq in XTAL_PARTS and xtal.get("rated_cl_pf") == 20:
+            match(f"主晶振 {freq:g} MHz", XTAL_PARTS[freq], {"1": "OSC_IN", "3": "OSC_OUT", "2": "GND", "4": "GND"})
+        else:
+            record("晶振", "review", [], "核对频率、额定负载与实际料号")
+    for rail in budget.get("rails", []):
+        if rail.get("net") == "3V3":
+            code = re.search(r"C\d{4,}", rail.get("regulator", ""))
+            if code and code[0] == "C82942":
+                match("3V3 稳压", code[0], {"1": "5V", "2": "GND", "3": "5V", "5": "3V3"})
+            elif code and code[0] not in parts.values():
+                record("3V3 稳压", "missing", [], f"未找到规格中的 {code[0]}")
+            else:
+                record("3V3 稳压", "review", [], "核实稳压器的输入、输出及电源路径")
+    missing = [c["name"] for c in checks if c["status"] == "missing"]
+    unverified = [c["name"] for c in checks if c["status"] == "review"]
+    return {"ok": bool(checks) and not (missing or unverified or issues), "checks": checks,
+            "missingFunctions": missing, "unverifiedFunctions": unverified, "artifactIssues": issues,
+            "assumptions": spec.get("project", {}).get("assumptions", [])}
+
+
+def audit(root: Path) -> dict:
+    snapshot = draft_files(root)
+    spec = read_json(root / "design_spec.json")
+    plans = pages(root)
+    net = root / "pre_eda.net"
+    bom = root / "pre_eda_bom.csv"
+    placement = read_json(root / "pcb_placement_plan.json")
+    model = compile_plans_to_netlist(plans)
+    exported = parse_protel2(net)
+    bom_map, _ = _parse_bom(bom)
+    sync = run_cross_audit(plans, bom, None, net)
+    issues = list(sync["issues"])
+    blocks = spec.get("functional_blocks") or []
+    if not blocks:
+        issues.append("规格中没有 functional_blocks，无法核对需求。")
+    placed = {}
+    for c in placement["placements"]:
+        ref = c["designator"]
+        if ref in placed:
+            issues.append(f"布局中位号重复 · {ref}")
+        placed[ref] = c["lcsc"]
+    parts = {d: c["lcsc"] for d, c in model["components"].items()}
+    if not parts or not model["nets"]:
+        issues.append("原理图缺少器件或网络。")
+    for ref in sorted(parts.keys() | placed.keys()):
+        if not parts.get(ref) or placed.get(ref) != parts.get(ref) or bom_map.get(ref) != parts.get(ref):
+            issues.append(f"{ref} 料号不一致 · 原理图 {parts.get(ref)} · BOM {bom_map.get(ref)} · 布局 {placed.get(ref)}")
+    for name in sorted(model["nets"].keys() | exported["nets"].keys()):
+        expected = set(model["nets"].get(name, []))
+        actual = set(exported["nets"].get(name, []))
+        if expected != actual:
+            issues.append(f"{name} 网表端点差异 · 缺少 {sorted(expected-actual)} · 多出 {sorted(actual-expected)}")
+    if render_protel2(model) != net.read_text(encoding="utf-8-sig"):
+        issues.append("pre_eda.net 与原理图重新编译的网表不同，请核对物料、端点及版本。")
+    report = check_requirements(spec, model)
+    if snapshot != draft_files(root):
+        issues.append("检查期间输入文件发生变化，请重新检查。")
+    report["artifactIssues"].extend(issues)
+    report.update(ok=report["ok"] and not issues, reviewedFiles=snapshot)
+    return report
+
+
+def markdown(report):
+    def cell(value):
+        return str(value).replace("|", r"\|").replace("\n", " ")
+    lines = ["# 需求与设计核对", "", "仅核对规格列出的功能和可识别接线。器件参数、实际封装和板上性能仍需复核。",
+             "", "| 功能 | 结果 | 位号 | 依据或缺口 |", "| --- | --- | --- | --- |"]
+    states = {"checked": "已核对", "missing": "缺失或接线不符", "review": "待核对"}
+    for check in report["checks"]:
+        lines.append("| " + " | ".join(map(cell, [check["name"], states[check["status"]],
+                                                   ", ".join(check["designators"]) or "—", check["detail"]])) + " |")
+    for key, label in (("artifactIssues", "文件差异"), ("assumptions", "生成时的假设")):
+        if report[key]:
+            lines.extend(["", "## " + label, "", *["- " + str(item) for item in report[key]]])
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--draft", type=Path, required=True)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    try:
+        report = audit(args.draft)
+        print(json.dumps(report, indent=2, ensure_ascii=False) if args.json else markdown(report))
+        return int(not report["ok"])
+    except (ValueError, OSError, TypeError, KeyError, AttributeError, IndexError) as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

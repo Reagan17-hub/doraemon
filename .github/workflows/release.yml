@@ -27,6 +27,8 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: python scripts/self_test.py
+      - name: Check repair trials and workflow decisions
+        run: python -X utf8 -m unittest discover -s tests -v
       - name: Package clean skill archive
         run: |
           TAG="${GITHUB_REF_NAME}"

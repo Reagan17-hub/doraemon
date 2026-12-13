@@ -201,9 +201,9 @@ for (const c of rawComps) {
     designator: des || '',
     primitiveId: pid || '',
     layer: Number(layer),
-    x_mm: toMm(x),
-    y_mm: toMm(y),
-    rotation: Number(rot || 0),
+    x_mm: x == null || x === '' ? null : toMm(x),
+    y_mm: y == null || y === '' ? null : toMm(y),
+    rotation: rot == null || rot === '' ? null : Number(rot),
     primitiveLock: Boolean(locked),
   });
 }

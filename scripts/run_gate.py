@@ -3,13 +3,8 @@
 run_gate.py - Unified closed-loop verification gate for both Mode A (Concept-to-Fab)
 and Mode B (Incremental ECO) in `eda-concept-to-fab`.
 
-Orchestrates up to 5 auditors in one shot, auto-wiring locked parameters from
-design_lock.json / design_spec.json, and optionally emits a pre-filled eco_report.md:
-  1. spec_budget_audit.py  (power tree, LDO thermal, crystal C_L, 5V tolerance, ECO metric delta)
-  2. jlc_stock_check.py    (live JLC SMT stock, Basic/Extended, BOM cost & ECO BOM delta)
-  3. netlist_audit.py      (0 single-pin nets, required buses, ECO before/after diff & locked-net guard)
-  4. lock_diff_guard.py    (outline, stackup, inner planes, locked component coords, locked nets, budgets)
-  5. gerber_dfm_audit.py   (Gerber layers + GKO board size + DRL min drill + BOM LCSC + PnP overlaps)
+Runs the audits supported by the supplied files and reports the remaining coverage
+alongside the results. Partial runs are useful for focused artifact reviews.
 
 Also provides `--unpack-bundle <fab_bundle.json> --out-dir <dir>` to decode the JSON
 returned by `scripts/eda/export_fab_bundle.js` directly to disk.
@@ -17,7 +12,8 @@ returned by `scripts/eda/export_fab_bundle.js` directly to disk.
 from __future__ import annotations
 
 import argparse
-import base64
+from eda_invoke import unpack_files_map
+import csv
 import datetime
 import json
 import os
@@ -28,7 +24,75 @@ from pathlib import Path
 SCRIPTS_DIR = Path(__file__).resolve().parent
 
 
-def _run_py(script_name: str, extra_args: list[str]) -> tuple[int, dict]:
+def skipped_gates(args: argparse.Namespace, gates: dict) -> dict[str, str]:
+    """Explain gaps without counting an absent check as a successful one."""
+    reasons = {
+        "jlc_stock_check": "Disabled by --skip-online-stock" if args.skip_online_stock else "Requires --bom",
+        "gerber_dfm_audit": "Requires --gerber, --bom and --pnp",
+        "gerber_layer_audit": "Requires --gerber",
+        "netlist_audit": "Requires --net",
+        "sch_part_check": "Requires --plans",
+        "erc_topology_audit": "Requires --net",
+        "dft_bringup_audit": "Requires --net",
+        "pcb_layout_audit": "Requires --pnp",
+        "visual_png_audit": "Requires --images",
+        "lock_diff_guard": "Requires --lock and --snapshot",
+        "pcb_route_audit": "Requires --snapshot with netTrackStats",
+        "spec_budget_audit": "Requires --spec",
+        "pinmux_audit": "Requires pin_allocation.pins in --spec",
+        "power_seq_audit": "Requires power_budget.rails in --spec",
+        "cross_artifact_sync": "Requires component data from two or more exports",
+    }
+    if args.mode == "eco":
+        reasons["unique_id_guard"] = "Requires --before-manifest and --after-manifest"
+    return {name: reason for name, reason in reasons.items() if name not in gates}
+
+
+def read_config(path: Path, sections: tuple[str, ...]) -> dict:
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict) or not data:
+        raise ValueError("expected a nonempty JSON object")
+    for name in sections:
+        if data.get(name) is not None and not isinstance(data[name], dict):
+            raise ValueError(f"{name} must be an object")
+    return data
+
+
+def validate_inputs(args: argparse.Namespace) -> tuple[dict, dict, list[str]]:
+    """Keep independent checks runnable when one supplied input is unusable."""
+    from render_dashboard import load_pnp_points
+
+    failures = []
+    configs = {}
+    for name in ("spec", "before_spec", "lock", "snapshot", "net", "before_net", "before_manifest",
+                 "after_manifest", "gerber", "bom", "before_bom", "pnp"):
+        path = getattr(args, name)
+        if path is None:
+            continue
+        try:
+            if not path.is_file() or not path.stat().st_size:
+                raise ValueError("expected a nonempty file")
+            if name == "lock":
+                lock = read_config(path, ("stackup", "board_outline", "budgets"))
+                nets = lock.get("locked_nets", [])
+                if not isinstance(nets, list) or not all(isinstance(n, str) and n.strip() for n in nets):
+                    raise ValueError("locked_nets must be a list of net names")
+                components = lock.get("locked_components", [])
+                if not isinstance(components, list) or not all(isinstance(c, dict) for c in components):
+                    raise ValueError("locked_components must be a list of objects")
+                configs[name] = lock
+            elif name in ("spec", "before_spec"):
+                configs[name] = read_config(path, ("mechanical_and_stackup", "cost_and_sourcing",
+                                                   "pin_allocation", "power_budget"))
+            elif name == "pnp":
+                load_pnp_points(path, validate_positions=True)
+        except (OSError, ValueError, csv.Error) as error:
+            failures.append(f"--{name.replace('_', '-')} {path}: {error}")
+            setattr(args, name, None)
+    return configs.get("lock", {}), configs.get("spec", {}), failures
+
+
+def _run_py(script_name: str, extra_args: list[str]) -> dict:
     cmd = [sys.executable, str(SCRIPTS_DIR / script_name), *extra_args, "--json"]
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
@@ -36,6 +100,10 @@ def _run_py(script_name: str, extra_args: list[str]) -> tuple[int, dict]:
         data = json.loads(proc.stdout)
     except json.JSONDecodeError:
         data = None
+    # The power sequence tool exposes its own public report schema.
+    if script_name == "power_seq_audit.py" and isinstance(data, dict) and "ok" not in data:
+        data["ok"] = data.get("passed")
+        data["failures"] = data.get("issues") or []
     if not isinstance(data, dict) or not isinstance(data.get("ok"), bool):
         detail = proc.stderr.strip().splitlines()
         reason = detail[-1] if detail else "expected a JSON report with a boolean ok field"
@@ -44,27 +112,21 @@ def _run_py(script_name: str, extra_args: list[str]) -> tuple[int, dict]:
         data["ok"] = False
         if not (data.get("failures") or data.get("violations")):
             data["failures"] = [data.get("error") or f"{script_name} reported failure (exit {proc.returncode})"]
-        return proc.returncode or 1, data
-    return 0, data
+    return data
 
 
 def unpack_bundle(bundle_path: Path, out_dir: Path) -> int:
-    raw = json.loads(bundle_path.read_text(encoding="utf-8-sig"))
-    payload = raw.get("value") if isinstance(raw, dict) and "value" in raw else raw
-    files = (payload or {}).get("files") or {}
-    if not files:
-        print(f"[FAIL] No 'files' map found in {bundle_path}")
+    try:
+        raw = json.loads(bundle_path.read_text(encoding="utf-8-sig"))
+        payload = raw.get("value", raw) if isinstance(raw, dict) else None
+        if not isinstance(payload, dict) or raw.get("ok") is False or payload.get("ok") is False:
+            raise ValueError("Export failed or returned an invalid result")
+        written = unpack_files_map(payload.get("files"), out_dir)
+    except (OSError, ValueError) as exc:
+        print(f"[FAIL] {bundle_path}: {exc}")
         return 1
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for fname, meta in files.items():
-        dest = out_dir / Path(fname).name
-        enc = (meta.get("encoding") or "utf8").lower()
-        data = meta.get("data") or ""
-        if enc == "base64":
-            dest.write_bytes(base64.b64decode(data))
-        else:
-            dest.write_text(data, encoding="utf-8")
-        print(f"Wrote {dest} ({dest.stat().st_size} B)")
+    for item in written:
+        print(f"Wrote {item}")
     if payload.get("orderUrl"):
         print(f"Order URL: {payload['orderUrl']}")
     return 0
@@ -103,7 +165,14 @@ def render_report_markdown(gate_report: dict, title: str) -> str:
         fails = gdata.get("failures") or gdata.get("violations") or []
         warns = gdata.get("warnings") or []
         note = "; ".join(fails[:2]) if fails else (f"{len(warns)} warning(s): {warns[0]}" if warns else "Clean")
+        note = note.replace("|", "\\|").replace("\n", " ")
         lines.append(f"| `{gname}` | **{status}** | {note} |")
+    for gname, reason in gate_report.get("gatesSkipped", {}).items():
+        lines.append(f"| `{gname}` | SKIPPED | {reason} |")
+    pin_warnings = gates.get("sch_part_check", {}).get("warnings", [])
+    if pin_warnings:
+        lines.extend(["", "### IC pins requiring review", ""])
+        lines.extend(f"- {warning}" for warning in pin_warnings)
 
     # Netlist summary / ECO diff
     net_g = gates.get("netlist_audit") or {}
@@ -118,7 +187,7 @@ def render_report_markdown(gate_report: dict, title: str) -> str:
             f"- **Net Changes**: Added: `{d['addedNets']}` | Removed: `{d['removedNets']}` | Modified: `{list(d['modifiedNets'].keys())}`",
             f"- **Locked Net Violations**: `{d['lockedNetViolations']}`",
         ])
-    elif net_g:
+    elif "componentCount" in net_g:
         lines.extend([
             "",
             "## 2. Netlist & Electrical Connectivity",
@@ -168,7 +237,7 @@ def render_report_markdown(gate_report: dict, title: str) -> str:
             f"- **Extended Feeder Fee**: `${bd['beforeExtendedFeeUsd']:.0f}` -> `${bd['afterExtendedFeeUsd']:.0f}` (`{bd['deltaExtendedFeeUsd']:+.0f}` USD)",
             f"- **Added LCSC Codes**: `{bd['addedCodes']}` | **Removed**: `{bd['removedCodes']}` | **Qty Changed**: `{bd['qtyChangedCodes']}`",
         ])
-    elif jlc_g:
+    elif "singleBoardBomUsd" in jlc_g:
         lines.extend([
             "",
             "## 4. BOM Cost & JLC SMT Sourcing",
@@ -178,7 +247,7 @@ def render_report_markdown(gate_report: dict, title: str) -> str:
 
     # Gerber DFM + JLC SMT Package
     gerb_g = gates.get("gerber_dfm_audit") or {}
-    if gerb_g:
+    if "gerber" in gerb_g:
         gb = (gerb_g.get("gerber") or {}).get("gkoBbox") or {}
         drl = (gerb_g.get("gerber") or {}).get("drill") or {}
         pnp = gerb_g.get("pnp") or {}
@@ -214,6 +283,7 @@ def main() -> int:
     ap.add_argument("--out-dir", type=Path, help="Output directory for --unpack-bundle")
     ap.add_argument("--mode", choices=["fab", "eco"], default="fab")
     ap.add_argument("--title", default="PCB Revision")
+    ap.add_argument("--plans", type=Path, nargs="+", help="Editable schematic sheets to check IC connections")
     ap.add_argument("--spec", type=Path)
     ap.add_argument("--before-spec", type=Path)
     ap.add_argument("--lock", type=Path)
@@ -229,7 +299,7 @@ def main() -> int:
     ap.add_argument("--bom", type=Path)
     ap.add_argument("--before-bom", type=Path)
     ap.add_argument("--pnp", type=Path)
-    ap.add_argument("--images", nargs="*", type=Path, default=[], help="Rendered schematic/PCB PNGs for visual_png_audit.py")
+    ap.add_argument("--images", nargs="+", type=Path, default=[], help="Rendered schematic/PCB PNGs for visual_png_audit.py")
     ap.add_argument("--layers", type=int, default=None)
     ap.add_argument("--boards", type=int, default=1)
     ap.add_argument("--strict-stock", action="store_true")
@@ -254,8 +324,16 @@ def main() -> int:
         if missing:
             ap.error("--emit-jlc-dir requires " + ", ".join(missing))
 
-    lock_data = json.loads(args.lock.read_text(encoding="utf-8-sig")) if args.lock and args.lock.exists() else {}
-    spec_data = json.loads(args.spec.read_text(encoding="utf-8-sig")) if args.spec and args.spec.exists() else {}
+    for name in ("net", "spec", "bom"):
+        if getattr(args, "before_" + name) and not getattr(args, name):
+            ap.error(f"--before-{name} requires --{name}")
+    if bool(args.before_manifest) != bool(args.after_manifest):
+        ap.error("Provide --before-manifest and --after-manifest together")
+    if args.require_net and not args.net:
+        ap.error("--require-net requires --net")
+    if args.strict_stock and args.skip_online_stock:
+        ap.error("--strict-stock conflicts with --skip-online-stock")
+    lock_data, spec_data, input_failures = validate_inputs(args)
 
     layers = (
         args.layers
@@ -266,11 +344,16 @@ def main() -> int:
     board_outline = lock_data.get("board_outline") or spec_data.get("mechanical_and_stackup") or {}
     width_mm = board_outline.get("width_mm")
     height_mm = board_outline.get("height_mm")
-    max_bom_cost = (lock_data.get("budgets") or {}).get("max_bom_cost_usd") or (spec_data.get("cost_and_sourcing") or {}).get("target_single_board_bom_usd")
+    max_bom_cost = (lock_data.get("budgets") or {}).get("max_bom_cost_usd")
+    if max_bom_cost is None:
+        max_bom_cost = (spec_data.get("cost_and_sourcing") or {}).get("target_single_board_bom_usd")
     locked_nets = lock_data.get("locked_nets") or []
 
     gates: dict[str, dict] = {}
-    all_ok = True
+    if input_failures:
+        gates["input_validation"] = {"ok": False, "failures": input_failures}
+    if args.plans:
+        gates["sch_part_check"] = _run_py("sch_part_check.py", ["--plans", *map(str, args.plans)])
     queried_bom_cost: float | None = None
     queried_before_bom_cost: float | None = None
 
@@ -283,10 +366,8 @@ def main() -> int:
             j_args.extend(["--max-cost", str(max_bom_cost)])
         if args.strict_stock:
             j_args.append("--strict-stock")
-        rc, rep = _run_py("jlc_stock_check.py", j_args)
+        rep = _run_py("jlc_stock_check.py", j_args)
         gates["jlc_stock_check"] = rep
-        if rc != 0:
-            all_ok = False
         if "singleBoardBomUsd" in rep:
             queried_bom_cost = float(rep["singleBoardBomUsd"])
         if "ecoBomDelta" in rep:
@@ -300,17 +381,15 @@ def main() -> int:
             g_args.extend(["--width-mm", str(width_mm), "--height-mm", str(height_mm)])
         if args.emit_jlc_dir:
             g_args.extend(["--emit-jlc-dir", str(args.emit_jlc_dir)])
-        rc, rep = _run_py("gerber_dfm_audit.py", g_args)
+        rep = _run_py("gerber_dfm_audit.py", g_args)
         gates["gerber_dfm_audit"] = rep
-        if rc != 0:
-            all_ok = False
         part_count = (rep.get("bom") or {}).get("totalQty")
 
-        gl_args = ["--gerber", str(args.gerber), "--layers", str(layers), "--pnp", str(args.pnp)]
-        rc_gl, rep_gl = _run_py("gerber_layer_audit.py", gl_args)
-        gates["gerber_layer_audit"] = rep_gl
-        if rc_gl != 0:
-            all_ok = False
+    if args.gerber:
+        gl_args = ["--gerber", str(args.gerber), "--layers", str(layers)]
+        if args.pnp:
+            gl_args.extend(["--pnp", str(args.pnp)])
+        gates["gerber_layer_audit"] = _run_py("gerber_layer_audit.py", gl_args)
 
     # 3. Netlist Audit, ECO Diff & Real Circuit-Topology ERC
     if args.net:
@@ -321,25 +400,16 @@ def main() -> int:
                 n_args.extend(["--locked-net", *locked_nets])
         if args.require_net:
             n_args.extend(["--require-net", *args.require_net])
-        rc, rep = _run_py("netlist_audit.py", n_args)
-        gates["netlist_audit"] = rep
-        if rc != 0:
-            all_ok = False
+        gates["netlist_audit"] = _run_py("netlist_audit.py", n_args)
 
-        rc_erc, rep_erc = _run_py("erc_topology_audit.py", ["--net", str(args.net)])
-        gates["erc_topology_audit"] = rep_erc
-        if rc_erc != 0:
-            all_ok = False
+        gates["erc_topology_audit"] = _run_py("erc_topology_audit.py", ["--net", str(args.net)])
 
         dft_args = ["--net", str(args.net), "--title", args.title]
         if args.spec:
             dft_args.extend(["--spec", str(args.spec)])
         if args.write_bringup:
             dft_args.extend(["--write-checklist", str(args.write_bringup)])
-        rc_dft, rep_dft = _run_py("dft_bringup_audit.py", dft_args)
-        gates["dft_bringup_audit"] = rep_dft
-        if rc_dft != 0:
-            all_ok = False
+        gates["dft_bringup_audit"] = _run_py("dft_bringup_audit.py", dft_args)
 
     # 3b. Physical PCB Layout & SI/PI/DFA Proximity Audit
     if args.pnp:
@@ -348,24 +418,15 @@ def main() -> int:
             l_args.extend(["--net", str(args.net)])
         if args.gerber:
             l_args.extend(["--gerber", str(args.gerber)])
-        rc_ly, rep_ly = _run_py("pcb_layout_audit.py", l_args)
-        gates["pcb_layout_audit"] = rep_ly
-        if rc_ly != 0:
-            all_ok = False
+        gates["pcb_layout_audit"] = _run_py("pcb_layout_audit.py", l_args)
 
     # 3c. Rendered Visual PNG Integrity & Non-Blank Audit
     if args.images:
-        rc_img, rep_img = _run_py("visual_png_audit.py", ["--images", *[str(p) for p in args.images]])
-        gates["visual_png_audit"] = rep_img
-        if rc_img != 0:
-            all_ok = False
+        gates["visual_png_audit"] = _run_py("visual_png_audit.py", ["--images", *[str(p) for p in args.images]])
 
     # 4. Locked Constraint Guard
     if args.lock and args.snapshot:
-        rc, rep = _run_py("lock_diff_guard.py", ["--lock", str(args.lock), "--snapshot", str(args.snapshot)])
-        gates["lock_diff_guard"] = rep
-        if rc != 0:
-            all_ok = False
+        gates["lock_diff_guard"] = _run_py("lock_diff_guard.py", ["--lock", str(args.lock), "--snapshot", str(args.snapshot)])
 
     # 4b. Routed Copper SI/PI Audit (runs automatically when snapshot contains netTrackStats)
     if args.snapshot and args.snapshot.exists():
@@ -375,16 +436,12 @@ def main() -> int:
                 raise ValueError("expected a snapshot JSON object")
         except (OSError, ValueError) as error:
             gates["pcb_route_audit"] = {"ok": False, "failures": [f"{args.snapshot}: {error}"]}
-            all_ok = False
             snap_preview = {}
         if snap_preview.get("netTrackStats"):
             rt_args = ["--snapshot", str(args.snapshot)]
             if args.spec:
                 rt_args.extend(["--spec", str(args.spec)])
-            rc_rt, rep_rt = _run_py("pcb_route_audit.py", rt_args)
-            gates["pcb_route_audit"] = rep_rt
-            if rc_rt != 0:
-                all_ok = False
+            gates["pcb_route_audit"] = _run_py("pcb_route_audit.py", rt_args)
 
     # 5. Schematic Unique ID Preservation Guard (ECO)
     if args.before_manifest and args.after_manifest:
@@ -393,10 +450,7 @@ def main() -> int:
             u_args.extend(["--allow-removed", *args.allow_removed])
         if args.allow_replaced:
             u_args.extend(["--allow-replaced", *args.allow_replaced])
-        rc, rep = _run_py("eco_planner.py", u_args)
-        gates["unique_id_guard"] = rep
-        if rc != 0:
-            all_ok = False
+        gates["unique_id_guard"] = _run_py("eco_planner.py", u_args)
 
     # 6. Electrical / Thermal / Crystal / Budget Spec Audit & Pin-Mux Audit
     if args.spec:
@@ -409,42 +463,25 @@ def main() -> int:
             s_args.extend(["--before-bom-cost", str(queried_before_bom_cost)])
         if part_count is not None:
             s_args.extend(["--part-count", str(part_count)])
-        rc, rep = _run_py("spec_budget_audit.py", s_args)
-        gates["spec_budget_audit"] = rep
-        if rc != 0:
-            all_ok = False
+        gates["spec_budget_audit"] = _run_py("spec_budget_audit.py", s_args)
 
-        if spec_data.get("pin_allocation"):
-            rc_pm, rep_pm = _run_py("pinmux_audit.py", ["--spec", str(args.spec)])
-            gates["pinmux_audit"] = rep_pm
-            if rc_pm != 0:
-                all_ok = False
+        if (spec_data.get("pin_allocation") or {}).get("pins"):
+            gates["pinmux_audit"] = _run_py("pinmux_audit.py", ["--spec", str(args.spec)])
 
-        if spec_data.get("power_budget"):
-            rc_sq, rep_sq = _run_py("power_seq_audit.py", ["--spec", str(args.spec)])
-            rep_sq["ok"] = bool(rep_sq.get("passed", rc_sq == 0))
-            gates["power_seq_audit"] = rep_sq
-            if rc_sq != 0:
-                all_ok = False
+        if (spec_data.get("power_budget") or {}).get("rails"):
+            gates["power_seq_audit"] = _run_py("power_seq_audit.py", ["--spec", str(args.spec)])
 
     # 7. Cross-Artifact Synchronization Guard (Netlist <-> BOM <-> PnP)
-    counts_seen: dict[str, int] = {}
-    if "netlist_audit" in gates and gates["netlist_audit"].get("componentCount") is not None:
-        counts_seen["netlist"] = int(gates["netlist_audit"]["componentCount"])
-    if "gerber_dfm_audit" in gates:
-        bom_u = (gates["gerber_dfm_audit"].get("bom") or {}).get("uniqueDesignators")
-        pnp_c = (gates["gerber_dfm_audit"].get("pnp") or {}).get("pnpCount")
-        if bom_u is not None:
-            counts_seen["bom"] = int(bom_u)
-        if pnp_c is not None:
-            counts_seen["pnp"] = int(pnp_c)
-    if len(counts_seen) >= 2:
-        sync_fails = []
-        if len(set(counts_seen.values())) > 1:
-            sync_fails.append(f"Stale/mismatched component counts across exported artifacts: {counts_seen}")
-        gates["cross_artifact_sync"] = {"ok": len(sync_fails) == 0, "counts": counts_seen, "failures": sync_fails, "warnings": []}
-        if sync_fails:
-            all_ok = False
+    if sum(path is not None for path in (args.plans, args.bom, args.pnp, args.net)) >= 2:
+        from bom_cross_audit import run_cross_audit
+        try:
+            sync = run_cross_audit(args.plans or [], args.bom, args.pnp, args.net)
+            gates["cross_artifact_sync"] = {
+                "ok": sync["passed"], "counts": sync["sources"], "diffs": sync["diffs"],
+                "failures": sync["issues"], "warnings": [], "lcscMismatches": sync["lcscMismatches"],
+            }
+        except (OSError, ValueError, csv.Error) as error:
+            gates["cross_artifact_sync"] = {"ok": False, "failures": [str(error)]}
 
     if not gates:
         ap.error("Provide at least one audit input (--spec, --lock/--snapshot, --net, --gerber/--bom/--pnp)")
@@ -452,16 +489,21 @@ def main() -> int:
     if args.strict_warnings:
         total_warns = sum(len(g.get("warnings") or []) for g in gates.values() if isinstance(g, dict))
         if total_warns > 0:
-            all_ok = False
+            gates["warning_policy"] = {
+                "ok": False,
+                "failures": [f"--strict-warnings blocks this run due to {total_warns} warning(s)"],
+            }
 
     sys.path.insert(0, str(SCRIPTS_DIR))
     from design_review_score import score_gate_report  # noqa: E402
     from remediation_advisor import advise as build_remediations  # noqa: E402
 
+    all_ok = all(gate["ok"] for gate in gates.values())
     summary_report = {
         "ok": all_ok,
         "mode": args.mode,
         "gatesExecuted": list(gates.keys()),
+        "gatesSkipped": skipped_gates(args, gates),
         "gates": gates,
     }
     summary_report["remediationActions"] = build_remediations(summary_report)
@@ -492,6 +534,8 @@ def main() -> int:
                 print(f"         [FAIL] {f}")
             for w in warns:
                 print(f"         [WARN] {w}")
+        if summary_report["gatesSkipped"]:
+            print("  [SKIPPED] " + ", ".join(summary_report["gatesSkipped"]))
         if summary_report["remediationActions"]:
             print("Recommended Remediation Actions:")
             for a in summary_report["remediationActions"]:

@@ -25,11 +25,27 @@ const POLL_MS = Number(cfg.pollMs ?? 2000);
 const MIL_PER_MM = 39.37007874;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const router = eda.pcb_AutoRouting || eda.pcb_Document;
+if (!router || typeof router.startAutoRouting !== 'function' || typeof router.getAutoJobStatus !== 'function') {
+  return { ok: false, error: 'The active client must support routing and job status queries.' };
+}
+if (![2, 4].includes(TARGET_LAYERS)) {
+  return { ok: false, error: 'Only 2 and 4 layer routing plans are supported.' };
+}
 // Step 1: If targeting 4 layers, clear inner pours/tracks & temporarily drop to 2 copper layers
 let clearedInnerPours = 0;
 let clearedInnerTracks = 0;
 if (TARGET_LAYERS >= 4) {
+  if (typeof eda.pcb_Layer?.setTheNumberOfCopperLayers !== 'function') {
+    return { ok: false, error: 'The client cannot switch copper layers for this routing plan.' };
+  }
   const pours = (await eda.pcb_PrimitivePour.getAll()) || [];
+  const lines = (await eda.pcb_PrimitiveLine.getAll()) || [];
+  const lockedInner = [...pours, ...lines].some(item => {
+    const layer = Number(item.getState_Layer?.() ?? item.layer);
+    return layer >= 15 && layer <= 46 && (item.getState_PrimitiveLock?.() ?? item.primitiveLock);
+  });
+  if (lockedInner) return { ok: false, error: 'Locked inner-layer copper prevents the layer swap.' };
   const innerPourIds = pours
     .filter((p) => {
       const lid = Number(typeof p.getState_Layer === 'function' ? p.getState_Layer() : p.layer);
@@ -42,7 +58,6 @@ if (TARGET_LAYERS >= 4) {
     clearedInnerPours = innerPourIds.length;
   }
 
-  const lines = (await eda.pcb_PrimitiveLine.getAll()) || [];
   const innerLineIds = lines
     .filter((l) => {
       const lid = Number(typeof l.getState_Layer === 'function' ? l.getState_Layer() : l.layer);
@@ -61,11 +76,6 @@ if (TARGET_LAYERS >= 4) {
 }
 
 // Step 2: Launch ULTRA_FAST autorouter strictly on L1 (H) & L4 (V)
-const router = eda.pcb_AutoRouting || eda.pcb_Document;
-if (!router || typeof router.startAutoRouting !== 'function') {
-  return { ok: false, error: 'pcb_AutoRouting.startAutoRouting API not available in active client.' };
-}
-
 const routeOpts = {
   layers: [
     { id: 1, dir: 'H' },
@@ -87,6 +97,11 @@ while (jobId && typeof router.getAutoJobStatus === 'function' && Date.now() - t0
   if (finalState === 'completed' || finalState === 'done' || finalState === 'failed' || finalState === 'error') {
     break;
   }
+}
+
+if (finalState !== 'done' && finalState !== 'completed') {
+  return { ok: false, finalState, jobId, clearedInnerPours, clearedInnerTracks,
+    error: 'Routing did not complete. Check the job and working-copy stackup before retrying.' };
 }
 
 // Step 4: Restore 4L inner planes OR pour real 2L Top/Bottom GND copper planes

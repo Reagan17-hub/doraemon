@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bom_diff import diff_boms  # noqa: E402
+from project_audit import draft_status
 
 
 def _extract_line(path: Path, pattern: str) -> str:
@@ -52,14 +53,15 @@ def build_release_notes(
     mech = spec.get("mechanical_and_stackup") or {}
     bw = mech.get("width_mm", "?")
     bh = mech.get("height_mm", "?")
-    layers = mech.get("copper_layers", 4)
-    finish = mech.get("surface_finish", "Lead-Free HASL")
-    thick = mech.get("thickness_mm", 1.6)
+    layers = mech.get("copper_layers", "TBD")
+    finish = mech.get("surface_finish", "TBD")
+    thick = mech.get("thickness_mm", "TBD")
+    review = draft_status(root)
     mcu = (spec.get("pin_allocation") or {}).get("mcu") or "MCU"
     rails = (spec.get("power_budget") or {}).get("rails") or []
 
     # Collect highlights from existing engineering reports
-    cert_line = _extract_line(root / "PROJECT_AUDIT_CERTIFICATE.md", r"Maturity Score|Overall Verdict")
+    cert_line = _extract_line(root / "PROJECT_AUDIT_CERTIFICATE.md", r"Draft completeness")
     rel_line = _extract_line(root / "RELIABILITY_REPORT.md", r"Estimated Failure Rate")
     emc_line = _extract_line(root / "EMC_ESD_AUDIT.md", r"Overall Status")
     quote_line = _extract_line(root / "PCBA_QUOTE_ESTIMATE.md", r"\|\s*5 pcs\s*\|")
@@ -80,16 +82,28 @@ def build_release_notes(
 
     date_str = dt.date.today().isoformat()
     lines = [
-        f"# Hardware Release Notes & Factory Cover Letter — {name} ({rev})",
+        f"# Hardware Review Notes — {name} ({rev})",
+        "",
+        f"**Draft connectivity — {review['state'].upper()}** · {len(review['warnings'])} warning(s). "
+        "Verify the editable project, DRC, ratlines and manufacturing exports before ordering.",
+        *[f"- {message}" for message in review["issues"] + review["warnings"]],
         "",
         f"- **Release Revision**: `{rev}` | **Date**: `{date_str}`",
         f"- **Target MCU**: `{mcu}`",
-        f"- **PCB Fabrication Spec**: `{bw} × {bh} mm`, `{layers}`-Layer FR-4 (`{thick} mm`), Surface Finish: `{finish}`, Copper: `1 oz`",
+        f"- **PCB** — `{bw} × {bh} mm`, `{layers}` copper layers, thickness (mm) `{thick}`, finish `{finish}`",
     ]
     if concept:
         lines.append(f"- **Product Summary**: {concept}")
     if summary_note:
         lines.append(f"- **Revision Notes**: {summary_note}")
+    coverage = review.get("coverage")
+    if coverage:
+        lines.extend(["", "## Requirements review", "",
+                      "See [requirements and assumptions](REQUIREMENTS_REVIEW.md)."])
+        for key in ("missingFunctions", "unverifiedFunctions", "artifactIssues"):
+            lines.extend(f"- {key} · {item}" for item in coverage[key])
+        if coverage["ok"]:
+            lines.append("- All listed checks matched the editable draft.")
 
     lines.extend(["", "## Power Architecture Summary", "", "| Rail | Nominal V | Peak Current | Regulator |", "| --- | ---: | ---: | --- |"])
     for r in rails:
@@ -97,7 +111,7 @@ def build_release_notes(
 
     lines.extend(["", "## Engineering Verification Highlights", ""])
     if cert_line:
-        lines.append(f"- **Pre-Fab Maturity Certificate**: {cert_line}")
+        lines.append(f"- {cert_line}")
     if emc_line:
         lines.append(f"- **EMC / ESD / Safety Audit**: {emc_line}")
     if rel_line:
@@ -121,14 +135,14 @@ def build_release_notes(
         "",
         "## Factory Fab & SMT Assembly Order Checklist",
         "",
-        "- [ ] Upload Gerber ZIP (`.GTL/.GBL/.G1/.G2/.GTO/.GBO/.GTS/.GBS/.GTP/.GBP/.GKO/.DRL`) and confirm exact board outline dimensions.",
-        "- [ ] Confirm `4-layer` impedance stackup (`JLC04161H-3313` if USB 90Ω / RF 50Ω controlled impedance requested).",
+        "- [ ] Verify copper layers, solder mask, silk, paste, outline and drills in the Gerber package.",
+        f"- [ ] Confirm the stackup ({layers} copper layers), material, finish, copper weight and required impedances with the fabricator.",
         "- [ ] Upload `JLC_BOM.csv` & `JLC_CPL.csv`; inspect component rotations on JLCPCB 3D/2D SMT viewer against `ibom.html` & `SMT_POLARITY_CHECKLIST.md`.",
         "- [ ] On arrival, execute Phase 1 Cold-Board Short-Circuit Check in `BRINGUP_TEST_PLAN.md` BEFORE applying power.",
         "",
         f"## Release Package Inventory ({len(deliverables)} Artifacts)",
         "",
-        *[f"- `{d}`" for d in deliverables[:40]],
+        *[f"- `{d}`" for d in deliverables],
         "",
     ])
 

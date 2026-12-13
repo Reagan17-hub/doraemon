@@ -143,17 +143,23 @@ def audit_emc_esd(spec: dict, plan_paths: list[Path], bom_path: Path | None, str
         "USB" in str(p.get("bus", "")).upper() or "USB" in str(p.get("net", "")).upper()
         for p in pins
     ) or ("TYPE-C" in corpus or "USB_DP" in corpus or "USB_DM" in corpus)
-    has_usb_esd = bool(re.search(r"USBLC6|SRV05|PRTR5V|TPD2E|ESD5Z|PESD5V|TVS", corpus))
+    data_mode = any(str(p.get("net", "")).upper() in {"USB_DP", "USB_DM"} for p in pins)
+    has_usb_esd = False
+    if plan_paths and data_mode:
+        from sch_netlist_gen import compile_plans_to_netlist
+        from erc_topology_audit import run_erc
+        design = compile_plans_to_netlist(plan_paths)
+        has_usb_esd = bool(run_erc(design)["verifiedUsbProtection"])
     if has_usb:
         if has_usb_esd:
-            add_check("ESD-USB", "ESD Protection", "PASS", "USB interface detected with TVS/ESD protection array present (e.g. USBLC6 / SRV05 / ESD diode).")
+            add_check("ESD-USB", "ESD Protection", "PASS", "Verified USBLC6 data channels and supply nets in the schematic. Check physical placement separately.")
         else:
             add_check(
                 "ESD-USB",
                 "ESD Protection",
                 "WARN",
-                "USB D+/D-/VBUS interface detected without dedicated ESD/TVS diode array.",
-                "Add USBLC6-2SC6 (LCSC C2827654) within 5 mm of the USB-C receptacle.",
+                "No verified USB data-line protection in supplied plans." if data_mode else "USB power input protection requires review.",
+                "Review connector placement, ratings and actual protection paths.",
             )
 
     # 2. Field Bus (CAN / RS485 / Ethernet) Surge & ESD
@@ -201,8 +207,8 @@ def audit_emc_esd(spec: dict, plan_paths: list[Path], bom_path: Path | None, str
             )
 
     # 5. Stackup & High-Speed Return Path Integrity
-    has_rf = bool(re.search(r"ESP32|NRF52|WIFI|BLE|BLUETOOTH|LORA|SX126|ANTENNA|RF", corpus))
-    has_hs = has_usb or has_rf or any("SPI" in str(p.get("bus", "")).upper() for p in pins)
+    has_rf = bool(re.search(r"ESP32|NRF52|WI-?FI|BLUETOOTH|LORA|SX126|ANTENNA|(?<![A-Z])(?:RF|BLE)(?![A-Z])", corpus))
+    has_hs = data_mode or has_rf or any("SPI" in str(p.get("bus", "")).upper() for p in pins)
     if has_hs and layers >= 4:
         add_check("EMI-STACKUP", "Return Path", "PASS", f"{layers}-layer stackup provides continuous internal GND reference plane for high-speed/RF signals.")
     elif has_hs and layers < 4:

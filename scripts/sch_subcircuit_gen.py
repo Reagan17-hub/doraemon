@@ -98,11 +98,15 @@ class RefCounter:
         return f"{prefix}{n}"
 
 
-def gen_usbc_power(bx: int, by: int, refs: RefCounter) -> dict:
+PPTC_PARTS = {500: "C2977522", 750: "C883111"}
+XTAL_PARTS = {8: "C2682774", 12: "C9002"}
+
+
+def gen_usbc_power(bx: int, by: int, refs: RefCounter, *, power_only=False, hold_ma=750) -> dict:
     j_usb = refs.next("J")
     r_cc1 = refs.next("R")
     r_cc2 = refs.next("R")
-    u_esd = refs.next("U")
+    u_esd = refs.next("U") if not power_only else None
     f_pptc = refs.next("F")
     c_5v = refs.next("C")
     u_ldo = refs.next("U")
@@ -112,8 +116,7 @@ def gen_usbc_power(bx: int, by: int, refs: RefCounter) -> dict:
         {"designator": j_usb,  "lcsc": "C165948",  "x": bx + 80,  "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_cc1,  "lcsc": "C25905",   "x": bx + 80,  "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_cc2,  "lcsc": "C25905",   "x": bx + 150, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": u_esd,  "lcsc": "C2827654", "x": bx + 220, "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": f_pptc, "lcsc": "C883111",  "x": bx + 240, "y": by + 350, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": f_pptc, "lcsc": PPTC_PARTS[hold_ma], "value": f"PPTC {hold_ma:g}mA", "x": bx + 240, "y": by + 350, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_5v,   "lcsc": "C96446",   "x": bx + 330, "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": u_ldo,  "lcsc": "C82942",   "x": bx + 410, "y": by + 310, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_3v3,  "lcsc": "C96446",   "x": bx + 490, "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
@@ -143,10 +146,14 @@ def gen_usbc_power(bx: int, by: int, refs: RefCounter) -> dict:
             "net": "GND",
             "axis": "H",
             "fixed": by + 70,
-            "taps": [f"{j_usb}.A1B12", f"{r_cc1}.2", f"{r_cc2}.2", f"{u_esd}.2", f"{c_5v}.2", f"{u_ldo}.2", f"{c_3v3}.2"],
+            "taps": [f"{j_usb}.A1B12", f"{r_cc1}.2", f"{r_cc2}.2", f"{c_5v}.2", f"{u_ldo}.2", f"{c_3v3}.2"],
             "flag": {"type": "Ground", "pos": bx + 280, "dir": -1, "stubLen": 30},
         },
     ]
+    if u_esd:
+        comps.insert(3, {"designator": u_esd, "lcsc": "C2827654", "x": bx + 220, "y": by + 260,
+                         "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10"})
+        buses[-1]["taps"].insert(3, f"{u_esd}.2")
     return {
         "block": {"id": "BLK_PWR", "title": "USB-C, Protection & 3V3 LDO Power Tree", "x": bx, "y": by, "width": 540, "height": 460},
         "components": comps,
@@ -268,12 +275,12 @@ def gen_buck_dcdc(bx: int, by: int, refs: RefCounter, vin: str = "5V", vout: str
     }
 
 
-def gen_xtal_hse(bx: int, by: int, refs: RefCounter) -> dict:
+def gen_xtal_hse(bx: int, by: int, refs: RefCounter, freq=12) -> dict:
     y1 = refs.next("Y")
     c1 = refs.next("C")
     c2 = refs.next("C")
     comps = [
-        {"designator": y1, "lcsc": "C9002", "x": bx + 180, "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": y1, "lcsc": XTAL_PARTS[freq], "value": f"{freq:g}MHz 20pF", "x": bx + 180, "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c1, "lcsc": "C1562", "x": bx + 110, "y": by + 150, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c2, "lcsc": "C1562", "x": bx + 250, "y": by + 150, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
@@ -470,11 +477,50 @@ def _resolve_mcu_info(spec: dict) -> tuple[str, str]:
     return mcu_name, lcsc
 
 
+# ST DS5319, figure 8 (LQFP48 only).
+F103_PINS = {name: str(i) for i, name in enumerate((
+    "VBAT PC13 PC14 PC15 PD0 PD1 NRST VSSA VDDA PA0 PA1 PA2 "
+    "PA3 PA4 PA5 PA6 PA7 PB0 PB1 PB2 PB10 PB11 VSS_1 VDD_1 "
+    "PB12 PB13 PB14 PB15 PA8 PA9 PA10 PA11 PA12 PA13 VSS_2 VDD_2 "
+    "PA14 PA15 PB3 PB4 PB5 PB6 PB7 BOOT0 PB8 PB9 VSS_3 VDD_3"
+).split(), start=1)}
+
+
+def f103_pins(pa, allocated, geom):
+    if pa.get("supply_net") != "3V3":
+        raise ValueError("The built-in C8734 profile requires 3V3")
+    assignments = {**{k: "3V3" for k in ("VDD_1", "VDD_2", "VDD_3", "VDDA")},
+                   **{k: "GND" for k in ("VSS_1", "VSS_2", "VSS_3", "VSSA")}}
+    for name, field in (("VBAT", "vbat_net"), ("BOOT0", "boot0_net")):
+        if pa.get(field):
+            assignments[name] = pa[field]
+    for k, v in allocated.items():
+        if k in assignments or k not in F103_PINS or k == "VBAT":
+            raise ValueError(f"Reserved or unrecognized C8734 signal pin {k}")
+        assignments[k] = v["net"]
+    inspected = {}
+    for pin in (geom or {}).get("pins", []):
+        number = str(pin.get("pinNumber", ""))
+        if number in inspected:
+            raise ValueError(f"Duplicate C8734 symbol pin {number}")
+        inspected[number] = pin
+    for name, net in assignments.items():
+        number = F103_PINS[name]
+        symbol_pin = inspected.get(number, {})
+        if geom is not None:
+            label = str(symbol_pin.get("pinName") or "").upper().strip()
+            prefix = re.split(r"[/ (-]", label)[0]
+            aliases = {name, name.replace("_", ""), re.sub(r"_\d$", "", name)}
+            if not symbol_pin or (label and label != number and prefix not in aliases):
+                raise ValueError(f"C8734 pin {number} must match {name}, found {label or 'no pin'}")
+        yield number, net, symbol_pin
+
+
 def gen_mcu_block(bx: int, by: int, refs: RefCounter, spec: dict, parts_geom: dict | None = None) -> dict:
     """Auto-compile the MCU block with sideStubs, staircases, power/GND buses, and NoConnects."""
     mcu_name, lcsc = _resolve_mcu_info(spec)
     if not lcsc:
-        lcsc = "C3001172"
+        raise ValueError(f"No LCSC part supplied for MCU {mcu_name!r}")
     u_mcu = refs.next("U")
 
     # Look up real symbol geometry if provided
@@ -515,7 +561,19 @@ def gen_mcu_block(bx: int, by: int, refs: RefCounter, spec: dict, parts_geom: di
     gnd_taps: list[str] = []
     no_connects: list[str] = []
 
-    if geom and geom.get("pins"):
+    pa = spec.get("pin_allocation") or {}
+    if lcsc == "C8734" and mcu_name.upper() == "STM32F103C8T6" and pa.get("supply_net"):
+        for number, net, pin in f103_pins(pa, alloc_by_key, geom):
+            if net in ("3V3", "GND"):
+                (vdd_taps if net == "3V3" else gnd_taps).append(f"{u_mcu}.{number}")
+            else:
+                dx, dy = float(pin.get("dx", 0)), float(pin.get("dy", 0))
+                if abs(dy) > abs(dx):
+                    group = stair_top if dy > 0 else stair_bot
+                else:
+                    group = side_left if dx < 0 or (not dx and int(number) <= 24) else side_right
+                group.append({"pin": number, "net": net})
+    elif geom and geom.get("pins"):
         for gp in geom["pins"]:
             pnum = str(gp.get("pinNumber") or "").strip()
             pname = str(gp.get("pinName") or "").strip()
@@ -1085,30 +1143,35 @@ def gen_rtc_battery(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> di
     }
 
 
-def gen_sensor_i2c_env(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
-    """Precision I2C environment sensor (SHT40 C2685341) + 100nF decoupling + 4-pin Qwiic header."""
+def gen_sensor_i2c_env(bx: int, by: int, refs: RefCounter, rail: str = "3V3", *, with_header=True) -> dict:
+    """SHT40-AD1B-R2 (C2909890), local decoupling and four-pin header."""
     u_sen = refs.next("U")
     c_dec = refs.next("C")
-    j_qwc = refs.next("J")
     comps = [
         {"designator": c_dec, "lcsc": "C307331", "x": bx + 80,  "y": by + 180, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": u_sen, "lcsc": "C2685341","x": bx + 180, "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": j_qwc, "lcsc": "C160404", "x": bx + 300, "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-    ]
-    conns = [
-        {"net": "I2C1_SDA", "from": f"{u_sen}.1", "to": f"{j_qwc}.3", "route": "HV"},
-        {"net": "I2C1_SCL", "from": f"{u_sen}.2", "to": f"{j_qwc}.4", "route": "HV"},
+        {"designator": u_sen, "lcsc": "C2909890","x": bx + 180, "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
     buses = [
-        {"net": rail,  "axis": "H", "fixed": by + 290, "taps": [f"{c_dec}.1", f"{u_sen}.3", f"{j_qwc}.2"], "flag": {"type": "Power", "pos": bx + 180, "dir": 1, "stubLen": 30}},
-        {"net": "GND", "axis": "H", "fixed": by + 70,  "taps": [f"{c_dec}.2", f"{u_sen}.4", f"{j_qwc}.1"], "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
+        {"net": rail,  "axis": "H", "fixed": by + 290, "taps": [f"{c_dec}.1", f"{u_sen}.3"], "flag": {"type": "Power", "pos": bx + 180, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 70,  "taps": [f"{c_dec}.2", f"{u_sen}.4"], "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
     ]
-    return {
-        "block": {"id": "I2C_ENV_SENSOR", "title": "I2C Temp/Humidity Sensor & Qwiic Port", "x": bx, "y": by, "width": 360, "height": 350},
-        "components": comps,
-        "connections": conns,
-        "buses": buses,
-    }
+    block = {"id": "I2C_ENV_SENSOR", "title": "I2C Temp/Humidity Sensor", "x": bx, "y": by, "width": 360, "height": 350}
+    part = {"block": block, "components": comps, "connections": [], "buses": buses}
+    if with_header:
+        j_qwc = refs.next("J")
+        block["title"] += " & Qwiic Port"
+        comps.append({"designator": j_qwc, "lcsc": "C160404", "x": bx + 300, "y": by + 190,
+                      "rotation": 0, "anchorParityX": "even10", "anchorParityY": "even10"})
+        buses[0]["taps"].append(f"{j_qwc}.2")
+        buses[1]["taps"].append(f"{j_qwc}.1")
+        part["connections"] = [
+            {"net": "I2C1_SDA", "from": f"{u_sen}.1", "to": f"{j_qwc}.3", "route": "HV"},
+            {"net": "I2C1_SCL", "from": f"{u_sen}.2", "to": f"{j_qwc}.4", "route": "HV"},
+        ]
+    else:
+        part["sideStubs"] = [{"comp": u_sen, "dirX": 1, "stubLen": 40, "pins": [
+            {"pin": "1", "net": "I2C1_SDA"}, {"pin": "2", "net": "I2C1_SCL"}]}]
+    return part
 
 
 def gen_eth_rmii_phy(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
@@ -1458,6 +1521,80 @@ def _build_block(bname: str, bx: int, by: int, refs: RefCounter, rail: str, dec_
     raise ValueError(f"Unknown block '{bname}'")
 
 
+def inspected_pins(geometry, code):
+    matches = [p for p in geometry.get("parts", []) if p.get("lcsc") == code]
+    if len(matches) > 1:
+        raise ValueError(f"Ambiguous geometry for {code}")
+    pins = {}
+    for item in (matches[0].get("pins") or []) if matches else []:
+        number = str(item.get("pinNumber", "")).upper().strip()
+        if not number or number in pins:
+            raise ValueError(f"Missing or duplicate {code} pin {number}")
+        pins[number] = item
+    return pins
+
+
+def wire_usb_protection(part, geometry, refs):
+    # TECH PUBLIC C2827654. The two pins of each pass-through channel must stay paired.
+    pins = inspected_pins(geometry, "C2827654")
+    if not pins:
+        return
+    order = {"1": "IO1", "2": "GND", "3": "IO2", "4": "IO2", "5": "VBUS", "6": "IO1"}
+    if set(pins) != set(order):
+        raise ValueError("C2827654 requires all six numbered pins")
+    for n, role in order.items():
+        label = re.sub(r"[/ _-]", "", str(pins[n].get("pinName") or "").upper())
+        if label and label not in {n, role}:
+            raise ValueError(f"C2827654 pin {n}: expected {role}, found {label}")
+    chip = next(c for c in part["components"] if c["lcsc"] == "C2827654")
+    chip["value"] = "USBLC6-2SC6"
+    esd = chip["designator"]
+    cap = refs.next("C")
+    part["components"].append({"designator": cap, "lcsc": "C307331", "rotation": 90,
+                               "x": chip["x"] + 40, "y": chip["y"] - 100})
+    part["connections"].extend([
+        {"net": "VBUS", "from": part["connections"][0]["from"], "to": f"{esd}.5", "route": "HV"},
+        {"net": "VBUS", "from": f"{esd}.5", "to": f"{cap}.1", "route": "VH"},
+    ])
+    next(b for b in part["buses"] if b["net"] == "GND")["taps"].append(f"{cap}.2")
+    for side, dp, dm in ((-1, "1", "3"), (1, "6", "4")):
+        part.setdefault("sideStubs", []).append({"comp": esd, "dirX": side, "stubLen": 40, "pins": [
+            {"pin": dp, "net": "USB_DP"}, {"pin": dm, "net": "USB_DM"}]})
+
+
+def connector_stubs(block, part, spec, geometry):
+    """Expose allocated interfaces only when this template identifies both endpoints."""
+    assigned = {p.get("net") for p in (spec.get("pin_allocation") or {}).get("pins", [])}
+    connector = part["components"][0]
+    pins = []
+    if block == "swd_reset_boot" and {"SWDIO", "SWCLK"} <= assigned:
+        # The skill's four-pin header convention is 3V3, SWDIO, SWCLK, GND.
+        pins = [{"pin": "2", "net": "SWDIO"}, {"pin": "3", "net": "SWCLK"}]
+    if block == "usbc_power" and {"USB_DP", "USB_DM"} <= assigned:
+        # Require both data contacts on each polarity from the actual symbol.
+        # Leave power-only/unknown connectors for the connectivity review.
+        inspected = inspected_pins(geometry, connector["lcsc"])
+        numbers = set(inspected)
+        for digit, net in (("6", "USB_DP"), ("7", "USB_DM")):
+            contacts = [f"A{digit}", f"B{digit}"]
+            if "".join(contacts) in numbers and set(contacts) & numbers:
+                raise ValueError(f"Ambiguous mixed USB contacts for {net}")
+            if set(contacts) <= numbers:
+                pins.extend({"pin": contact, "net": net} for contact in contacts)
+            elif "".join(contacts) in numbers:
+                pins.append({"pin": "".join(contacts), "net": net})
+            else:
+                return []
+        for item in pins:
+            label = str(inspected[item["pin"]].get("pinName", "")).upper().replace("USB_", "")
+            wrong = {"DM", "D-"} if item["net"] == "USB_DP" else {"DP", "D+"}
+            if label in wrong or label in {"VBUS", "GND", "NC"}:
+                raise ValueError(f"{item['pin']} symbol label {label} contradicts {item['net']}")
+    if not pins:
+        return []
+    return [{"comp": connector["designator"], "dirX": 1, "stubLen": 40, "pins": pins}]
+
+
 def compose_sheets(
     block_names: list[str],
     page_prefix: str = "P",
@@ -1523,8 +1660,32 @@ def compose_sheets(
         by = _snap10(row_top - bh)
         if bname == "mcu_core":
             part = gen_mcu_block(bx, by, refs, spec or {}, parts_geom=parts_geom)
+        elif bname == "sensor_i2c_env" and spec:
+            header = any(b.get("qwiic") is True for b in spec.get("functional_blocks", []))
+            part = gen_sensor_i2c_env(bx, by, refs, rail=rail, with_header=header)
+        elif bname == "usbc_power" and spec:
+            hold_ma = (spec.get("power_budget", {}).get("protection") or {}).get("hold_ma", 750)
+            if hold_ma not in PPTC_PARTS:
+                raise ValueError(f"No verified PPTC for {hold_ma} mA. Supply a matching power block.")
+            part = gen_usbc_power(bx, by, refs, power_only=spec.get("project", {}).get("usb_mode") == "power_only",
+                                  hold_ma=hold_ma)
+        elif bname == "xtal_hse" and spec and spec.get("crystals"):
+            crystal = spec["crystals"][0]
+            freq = crystal.get("freq_mhz")
+            if freq not in XTAL_PARTS or crystal.get("rated_cl_pf", 20) != 20:
+                raise ValueError(f"No matching HSE crystal for {freq} MHz and requested load capacitance")
+            part = gen_xtal_hse(bx, by, refs, freq=freq)
         else:
             part = _build_block(bname, bx, by, refs, rail=rail, dec_count=dec_count)
+        if spec and bname in ("swd_reset_boot", "usbc_power"):
+            stubs = connector_stubs(bname, part, spec, parts_geom or {})
+            if bname == "usbc_power" and stubs:
+                wire_usb_protection(part, parts_geom, refs)
+            cur_stubs.extend(stubs)
+        for stub in part.get("sideStubs", []):
+            if stub.get("side") in ("left", "right"):
+                stub.setdefault("dirX", -1 if stub["side"] == "left" else 1)
+        part["block"].update(template=bname, designators=[c["designator"] for c in part["components"]])
         cur_blocks.append(part["block"])
         cur_comps.extend(part["components"])
         cur_conns.extend(part["connections"])
@@ -1553,7 +1714,13 @@ def compose_blocks(block_names: list[str], page_name: str, rail: str, dec_count:
 
 def compile_spec_to_plans(spec: dict, parts_geom: dict | None = None) -> list[dict]:
     """Inspect a design_spec.json and emit a conflict-free multi-page set of sch_page_plan.json."""
-    text_blob = json.dumps(spec, ensure_ascii=False).lower()
+    functions = spec.get("functional_blocks", [])
+    templates = {b.get("template") for b in functions}
+    # Only scan selected functionality. The original request can include exclusions.
+    text_blob = " ".join(str(v) for b in functions for v in (
+        b.get("name", ""), b.get("part_model", ""), *b.get("interfaces", []))).lower()
+    text_blob += " " + str((spec.get("power_budget") or {}).get("input_source", "")).lower()
+    text_blob += " " + " ".join(str(p.get("net", "")).lower() for p in spec.get("pin_allocation", {}).get("pins", []))
     blocks: list[str] = []
 
     if (spec.get("pin_allocation") or {}).get("pins"):
@@ -1583,12 +1750,16 @@ def compile_spec_to_plans(spec: dict, parts_geom: dict | None = None) -> list[di
         blocks.append("spi_flash_sd")
     if any(k in text_blob for k in ("vbat_adc", "battery_sense", "batt_adc", "adc_sense")):
         blocks.append("adc_battery_sense")
-    if any(k in text_blob for k in ("level_shift", "bss138", "5v_i2c", "5v_uart")):
+    if (any(p.get("level_shifter") is True for p in spec.get("pin_allocation", {}).get("pins", []))
+            or any(b.get("has_level_shifter") is True for b in spec.get("bus_checks", []))
+            or any(k in text_blob for k in ("level_shift", "bss138", "5v_i2c", "5v_uart"))):
         blocks.append("level_shifter")
     if any(k in text_blob for k in ("status_led", "user_key", "user_button")):
         blocks.append("status_leds_keys")
-    if any(k in text_blob for k in ("ssd1306", "oled_i2c", "0.96 oled")):
+    if "oled_i2c_fpc" in templates or "oled" in text_blob or "ssd1306" in text_blob:
         blocks.append("oled_i2c_fpc")
+    if "sensor_i2c_env" in templates or "sht40-ad1b-r2" in text_blob:
+        blocks.append("sensor_i2c_env")
     if any(k in text_blob for k in ("drv8833", "h-bridge", "hbridge", "dc_motor")):
         blocks.append("motor_hbridge")
     if any(k in text_blob for k in ("max98357", "i2s_amp", "class-d", "speaker_amp")):
@@ -1650,9 +1821,12 @@ def main() -> int:
     from sch_module_wire_router import route_intra_module_wires
 
     if args.cmd == "spec-to-plan":
-        spec = json.loads(args.spec.read_text(encoding="utf-8"))
-        pgeom = json.loads(args.parts_geom.read_text(encoding="utf-8")) if args.parts_geom else None
-        sheets = compile_spec_to_plans(spec, parts_geom=pgeom)
+        try:
+            spec = json.loads(args.spec.read_text(encoding="utf-8-sig"))
+            pgeom = json.loads(args.parts_geom.read_text(encoding="utf-8-sig")) if args.parts_geom else None
+            sheets = compile_spec_to_plans(spec, parts_geom=pgeom)
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError) as exc:
+            ap.error(f"Cannot compile schematic: {exc}")
         args.out_dir.mkdir(parents=True, exist_ok=True)
         written = []
         for s in sheets:

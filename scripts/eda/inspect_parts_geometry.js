@@ -62,6 +62,7 @@ for (const rawId of lcscIds) {
       pins = rawPins.map((p) => ({
         pinNumber: String(p.pinNumber ?? p.number ?? ''),
         pinName: String(p.pinName ?? p.name ?? ''),
+        electricalType: String(p.electricalType ?? p.pinType ?? ''),
         dx: Number(p.x ?? p.endX ?? 0),
         dy: Number(p.y ?? p.endY ?? 0),
         side: p.side || p.direction || null,

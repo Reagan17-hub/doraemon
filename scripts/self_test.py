@@ -2,7 +2,7 @@
 """
 self_test.py - Standalone regression test harness for the `eda-concept-to-fab` skill.
 
-Runs completely offline in < 2 seconds using temporary synthetic fixtures (zero workspace clutter).
+Runs offline using temporary synthetic fixtures.
 Pass `--online` to additionally verify live JLC SMT API queries and alternative part search.
 
 Usage:
@@ -347,6 +347,8 @@ def run_offline_suite(tmp: Path) -> None:
         [
             sys.executable, str(SCRIPTS_DIR / "lock_manager.py"), "init",
             "--snapshot", str(snap_v1_p), "--spec", str(spec_tpl),
+            # The synthetic Protel comparison below exports these two rails.
+            "--lock-nets", "3V3", "GND",
             "--lock-components", "J1", "--lock-prefix", "D", "--out", str(lock_p),
         ],
         0,
@@ -408,6 +410,12 @@ def run_offline_suite(tmp: Path) -> None:
             "--before", str(net_before), "--after", str(net_after), "--locked-net", "3V3", "GND",
         ],
         0,
+    )
+    run_cmd(
+        "netlist_audit.py FAIL (locked net absent from baseline)",
+        [sys.executable, str(SCRIPTS_DIR / "netlist_audit.py"),
+         "--before", str(net_before), "--after", str(net_after), "--locked-net", "SWDIO"],
+        1,
     )
     net_broken = tmp / "broken.net"
     net_broken.write_text(net_before.read_text(encoding="utf-8").replace("R1-1 X Passive\n", ""), encoding="utf-8")
@@ -1137,7 +1145,7 @@ def run_offline_suite(tmp: Path) -> None:
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
         "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html", "pogo_jig.scad", "POGO_JIG_SPEC.md", "POWER_SEQ_AUDIT.md", "power_seq_timing.svg", "sch_viewer.html", "PCB_STACKUP_SPEC.md", "pcb_stackup.svg",
         "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md",
-        "hardware_portal.html", "PIPELINE_SUMMARY.md",
+        "hardware_portal.html", "PIPELINE_SUMMARY.md", "CONNECTIVITY_REVIEW.md", "connectivity_review.json",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
         "sch_plans/P1_plan.json", "sch_plans/P1_preview.svg",
     ):

@@ -31,6 +31,11 @@ from netlist_audit import parse_protel2  # noqa: E402
 
 # Approximate courtyard (w_mm, h_mm) by designator prefix / known LCSC family
 LCSC_SIZE_MM = {
+    "C2977522": (2.8, 1.9),
+    "C2682774": (4.0, 3.3),
+    "C8734":    (9.5, 9.5),    # provisional LQFP-48 courtyard
+    "C124378":  (10.8, 3.2),
+    "C2909890": (2.5, 2.5),
     "C2913202": (18.5, 25.5),  # ESP32-S3-WROOM-1
     "C3001172": (9.5, 9.5),    # CH32V203C8T6 LQFP-48
     "C165948":  (9.5, 7.6),    # USB-C 16P

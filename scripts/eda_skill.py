@@ -14,6 +14,7 @@ Usage:
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -93,6 +94,9 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "fab-audit":   ("fab_package_audit.py",   "Final factory release folder Gerber/BOM/CPL/SHA-256 pre-upload self-check"),
     "score":       ("design_review_score.py", "Compute 0-100 5-pillar Hardware Readiness Score"),
     "trial-netlist": ("netlist_trial.py", "Trial verified endpoint additions in a copy and re-audit"),
+    "trial-schematic": ("schematic_trial.py", "Repair editable schematic sheets, recompile and verify endpoints"),
+    "coverage":    ("draft_coverage.py", "Compare requested functions, actual circuit pins, netlist, BOM and placement"),
+    "trial-placement": ("placement_trial.py", "Repair placement conflicts in a copy and verify geometry and locks"),
     "remediate":   ("remediation_advisor.py", "Deterministic failure/warning-to-action advisor"),
     "dashboard":   ("render_dashboard.py",    "Interactive HTML5 + SVG placement review dashboard"),
     "portal":      ("project_portal.py",      "Single-file zero-CDN Interactive Hardware Engineering Portal"),
@@ -181,6 +185,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "release":     ("release_pack.py",        "Pack & SHA-256 verify factory release ZIPs"),
     "doctor":      ("skill_doctor.py",        "Verify skill AST stdlib-only, CLI/doc sync, links, UTF-8 & privacy"),
     "find":        ("skill_router.py",        "Bilingual Chinese/English smart tool finder & scenario-level audit suite"),
+    "suite":       ("skill_router.py",        "Run a power, schematic or board audit suite"),
     "live-run":    ("live_eda_orchestrator.py","Self-healing end-to-end EasyEDA Pro (lceda-pro) live orchestrator & dry-run planner"),
     "auto-swap":   ("bom_auto_swap.py",       "Pin-compatible LCSC part swapper for out-of-stock/obsolete BOM replacements"),
     "spice-sim":   ("spice_sim_runner.py",    "SPICE .cir verifier & ngspice + analytical RC/analog simulation bridge"),
@@ -212,7 +217,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     script_file = SCRIPTS_DIR / COMMANDS[sub][0]
-    proc = subprocess.run([sys.executable, str(script_file), *args[1:]])
+    forwarded = args[1:]
+    if sub == "suite" or (sub == "find" and (not forwarded or forwarded[0] not in ("suite", "find"))):
+        forwarded = [sub, *forwarded]
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    proc = subprocess.run([sys.executable, str(script_file), *forwarded], env=env)
     return proc.returncode
 
 

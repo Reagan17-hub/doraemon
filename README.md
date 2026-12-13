@@ -5,7 +5,22 @@
 [![EDA](https://img.shields.io/badge/EDA-JLCEDA%20Pro%20%2F%20EasyEDA%20Pro%20CLI-orange)](#requirements)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-从一句产品构想出发，自动拆解功能指标、引脚复用、器件选型（实时嘉立创 SMT 库存与成本）、电热与结构约束，通过 **嘉立创 EDA 专业版 / EasyEDA Pro CLI (`lceda-pro` / `easyeda-pro`)** 端到端生成可编辑的原理图、PCB、BOM 与全套可制造文件；并在用户追加或变更需求后，在原工程上精准完成**增量改版（ECO）**，完整保留已锁定约束，闭环复验 13 维电气规则、几何 DFM、可测性与受影响的关键指标。
+这个 Skill 可以从中文或英文需求生成硬件设计草案，审查已有的网表、布局和制造文件，也能在副本里试修并复验。连接嘉立创 EDA 专业版或 EasyEDA Pro 后，可在可编辑工程副本上继续绘制、改版、检查和导出。使用说明见 [SKILL.md](./SKILL.md)。
+
+## 离线快速体验
+
+在仓库根目录用 Python 3.10 或更高版本运行。每次生成草案、试修时都使用新的输出目录。
+
+```sh
+python scripts/eda_skill.py find "布局重叠"
+python scripts/eda_skill.py pipeline --concept "做5块双层板，USB-C 仅供电的 STM32F103 温湿度计，带 OLED 显示屏" --out-dir draft --require-coverage --json
+python scripts/eda_skill.py coverage --draft draft
+python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json --net draft/pre_eda.net --out-dir trial-pcb
+```
+
+1. 打开 `draft/hardware_portal.html`。先看需求核对表中的假设、实际位号、接线，再看连通性结果。`--require-coverage` 同时检查这两项。有功能缺失、接线待确认或文件不一致时，命令返回非零退出码，仍保留草案和报告。上例用 SHT40 和外接 OLED 的四针接口。需要 USB 通信时，请提供经核实的符号引脚资料。详见[需求核对与修复](./references/11-requirements.md)。
+2. 查看 `trial-pcb/trial.json`。若结果为 `keep`，可用 `changes.html` 核对位移，再检查 `candidate.json`。若为 `unchanged`，无需移动。若为 `discard`，报告会说明阻断原因。原计划保持不变。
+3. 打开 `draft/hardware_portal.html` 核对警告、器件供电和调试接口。需要保留补线或布局改动时，按[原理图试修与重建](./references/10-rebuild.md)复验后生成新版本。交付前仍需在实际工程中复核网络、DRC、飞线和生产文件。
 
 ---
 
@@ -65,7 +80,10 @@ eda-concept-to-fab/
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
 ├── scripts/
-│   ├── eda_skill.py                     # Unified single-entrypoint CLI dispatcher (166 subcommands)
+│   ├── eda_skill.py                     # Unified CLI dispatcher (use list or find)
+│   ├── placement_trial.py               # Copy, relocate eligible parts and recheck geometry
+│   ├── schematic_trial.py               # Recompile repaired sheets and verify every endpoint
+│   ├── netlist_trial.py                 # Copy, add verified endpoints and rerun audits
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW
 │   ├── eda_invoke.py                    # Cross-platform lceda-pro CLI runner & bundle unpacker
 │   ├── init_project.py                  # Standardized Mode A/B workspace scaffolder

@@ -5,7 +5,7 @@ skill_router.py - Bilingual Smart Tool Discovery (`find`) & Scenario Audit Macro
 Solves Agent tool-selection overhead across 160+ subcommands:
   - `find <query>`: Maps Chinese/English hardware symptoms & keywords (e.g. "LDO发烫", "BGA", "铺铜", "光耦", "ECO", "串扰")
                     to the top-N most relevant `eda_skill.py` subcommands with ready-to-run command hints.
-  - `suite --profile <power|sch|dfm> --spec <design_spec.json>`: Runs a curated scenario-level multi-tool audit pack
+  - `suite --profile <power|sch|board>`: Runs a curated scenario-level multi-tool audit pack
                     in one command and prints a unified PASS/FAIL scorecard.
 
 Usage:
@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -59,6 +60,29 @@ CN_SYNONYMS: dict[str, list[str]] = {
     "换料": ["auto-swap", "swap", "bom", "pinout"],
     "仿真": ["spice", "spice-sim", "ngspice", "netlist"],
     "自愈": ["live-run", "orchestrator", "remediate"],
+    "试修": ["trial-netlist", "trial-placement", "trial-schematic"],
+    "修复": ["trial-netlist", "trial-placement", "trial-schematic", "remediate"],
+    "网表": ["netlist", "trial-netlist", "erc"],
+    "补线": ["trial-netlist", "trial-schematic", "sch-wire"],
+    "布局": ["pcb-place", "layout", "trial-placement"],
+    "碰撞": ["trial-placement", "layout"],
+    "重叠": ["trial-placement", "layout"],
+    "贴片坐标": ["eco-diff", "layout", "jlc-prep"],
+    "物料清单": ["bom-diff", "bom-risk", "cross-check"],
+    "差异": ["bom-diff", "eco-diff"],
+    "锁定": ["lock-check", "lock", "eco-diff"],
+    "投板": ["gate", "fab-audit", "pcb-signoff"],
+    "打样": ["gate", "fab-audit", "jlc-prep"],
+    "原理图": ["sch-signoff", "sch-multipg", "trial-schematic"],
+    "漏接": ["sch-parts", "trial-schematic", "netlist"],
+    "电源脚": ["sch-parts", "sch-erc"],
+    "回填": ["trial-schematic", "pipeline"],
+    "重建草案": ["pipeline"],
+    "漏画": ["coverage"],
+    "需求核对": ["coverage"],
+    "功能缺失": ["coverage"],
+    "需求覆盖": ["coverage"],
+    "一键": ["pipeline"],
 }
 
 
@@ -71,7 +95,9 @@ def _load_commands() -> dict[str, tuple[str, str]]:
 def find_tools(query: str, limit: int = 6) -> list[dict]:
     cmds = _load_commands()
     q_low = query.strip().lower()
-    expanded_tokens = [tok for tok in q_low.replace("/", " ").replace("-", " ").split() if tok]
+    if not q_low:
+        return []
+    expanded_tokens = re.findall(r"[a-z0-9]+", q_low)
     for cn, syns in CN_SYNONYMS.items():
         if cn in query:
             expanded_tokens.extend(syns)
@@ -80,6 +106,10 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     for name, (script, desc) in cmds.items():
         hay = f"{name} {script} {desc}".lower()
         score = 0
+        if name == q_low:
+            score += 100
+        if name.startswith("trial-") and any(word in q_low for word in ("修复", "试修", "补线", "repair", "fix", "碰撞", "重叠")):
+            score += 18
         if q_low in name.lower():
             score += 20
         if q_low in hay:
@@ -189,6 +219,8 @@ def main() -> int:
         print(json.dumps(res, indent=2, ensure_ascii=False))
     else:
         print(f"[suite:{args.profile}] {'PASS' if res['passed'] else 'FAIL'} ({sum(1 for r in res['results'] if r['passed'])}/{len(res['results'])})")
+        if res.get("error"):
+            print(res["error"], file=sys.stderr)
         for r in res["results"]:
             print(f"  [{'PASS' if r['passed'] else 'FAIL'}] {r['check']}: {r['summary']}")
     return 0 if res["passed"] else 1

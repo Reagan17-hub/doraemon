@@ -43,6 +43,18 @@ def main() -> int:
     lock = json.loads(args.lock.read_text(encoding="utf-8-sig"))
     snap = json.loads(args.snapshot.read_text(encoding="utf-8-sig"))
 
+    report = check_lock(lock, snap)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(f"Lock Guard (v{report['lockVersion']}): checked={report['checked']}")
+        for violation in report["violations"]:
+            print(f"[VIOLATION] {violation}")
+        print(f"RESULT: {'PASS' if report['ok'] else 'FAIL'}")
+    return 0 if report["ok"] else 1
+
+
+def check_lock(lock, snap):
     violations = []
     checked = {"boardOutline": False, "stackup": False, "lockedComponents": 0, "lockedNets": 0, "budgets": 0}
 
@@ -55,7 +67,7 @@ def main() -> int:
         for key in ("width_mm", "height_mm"):
             expected = measurement(l_board, key, "Outline lock", violations)
             actual = measurement(measured, key, "PCB outline", violations)
-            if None not in (expected, actual, tol) and abs(actual - expected) > tol:
+            if None not in (expected, actual, tol) and abs(actual - expected) > tol + 1e-12:
                 violations.append(f"Board outline {key} drifted: locked {expected}, got {actual} (tol {tol}mm)")
         checked["boardOutline"] = all(key in measured for key in ("width_mm", "height_mm"))
 
@@ -88,11 +100,18 @@ def main() -> int:
         if not sc:
             violations.append(f"Locked component '{ref}' is MISSING from PCB snapshot!")
             continue
-        tol = float(lc.get("tolerance_mm", 0.05))
-        if lc.get("layer") is not None and str(sc.get("layer")) != str(lc["layer"]):
+        tol = measurement(lc, "tolerance_mm", ref, violations) if "tolerance_mm" in lc else 0.05
+        sides = {"top": "1", "toplayer": "1", "bottom": "2", "bottomlayer": "2"}
+        actual_side = str(sc.get("layer")).lower()
+        locked_side = str(lc.get("layer")).lower()
+        if lc.get("layer") is not None and sides.get(actual_side, actual_side) != sides.get(locked_side, locked_side):
             violations.append(f"Locked component '{ref}' moved layer: locked {lc['layer']}, got {sc.get('layer')}")
-        dist = math.hypot(float(sc["x_mm"]) - float(lc["x_mm"]), float(sc["y_mm"]) - float(lc["y_mm"]))
-        if dist > tol:
+        position = [measurement(sc, key, ref, violations) for key in ("x_mm", "y_mm")]
+        target = [measurement(lc, key, f"Lock {ref}", violations) for key in ("x_mm", "y_mm")]
+        if None in position or None in target or tol is None:
+            continue
+        dist = math.dist(position, target)
+        if dist > tol + 1e-12:
             violations.append(
                 f"Locked component '{ref}' drifted {dist:.3f}mm: locked ({lc['x_mm']},{lc['y_mm']}), "
                 f"got ({sc['x_mm']},{sc['y_mm']}) [tol {tol}mm]"
@@ -138,24 +157,13 @@ def main() -> int:
         if actual > limit:
             violations.append(f"{label} exceeded lock budget: {actual} > max {limit}")
 
-    report = {
+    return {
         "ok": len(violations) == 0,
         "lockVersion": lock.get("version"),
         "checked": checked,
         "violationCount": len(violations),
         "violations": violations,
     }
-
-    if args.json:
-        print(json.dumps(report, ensure_ascii=False, indent=2))
-    else:
-        print(f"Lock Guard (v{report['lockVersion']}): checked={checked}")
-        for v in violations:
-            print(f"[VIOLATION] {v}")
-        print(f"RESULT: {'PASS' if report['ok'] else 'FAIL'}")
-
-    return 0 if report["ok"] else 1
-
 
 if __name__ == "__main__":
     sys.exit(main())

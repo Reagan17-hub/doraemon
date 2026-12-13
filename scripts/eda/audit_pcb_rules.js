@@ -47,14 +47,14 @@ for (const v of vias) {
   if (d > 0 && d < minViaDiaMil) minViaDiaMil = d;
 }
 
-let ratlinesCount = 0;
+let ratlinesCount = null;
 try {
   if (eda.pcb_Drc && typeof eda.pcb_Drc.getRatlines === 'function') {
-    const r = (await eda.pcb_Drc.getRatlines()) || [];
-    ratlinesCount = Array.isArray(r) ? r.length : 0;
+    const r = await eda.pcb_Drc.getRatlines();
+    ratlinesCount = Array.isArray(r) ? r.length : null;
   }
 } catch (_) {
-  ratlinesCount = -1;
+  ratlinesCount = null;
 }
 
 const drcPass = await eda.pcb_Drc.check(true, false, false);
@@ -93,10 +93,12 @@ if (Number.isFinite(minViaHoleMil) && minViaHoleMil < MIN_VIA_HOLE_MIL) {
 if (Number.isFinite(minViaDiaMil) && minViaDiaMil < MIN_VIA_DIA_MIL) {
   failures.push(`Min via outer diameter ${minViaDiaMil.toFixed(2)}mil < ${MIN_VIA_DIA_MIL}mil`);
 }
-if (ratlinesCount > 0) {
+if (ratlinesCount === null) {
+  failures.push('Could not verify unrouted ratlines');
+} else if (ratlinesCount > 0) {
   failures.push(`${ratlinesCount} unrouted ratline(s) remain`);
 }
-if (!drcPass || (drcDet?.totalCount ?? 0) > 0) {
+if (!drcPass || drcDet?.totalCount !== 0) {
   failures.push(`PCB DRC not clean (totalCount=${drcDet?.totalCount ?? 'unknown'})`);
 }
 

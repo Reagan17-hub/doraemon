@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import base64
 import html
 import io
 import json
@@ -25,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jlc_stock_check import read_text_auto  # noqa: E402
+from project_audit import draft_status
 
 
 def _find_first(root: Path, patterns: list[str]) -> Path | None:
@@ -49,6 +51,64 @@ def _load_bom_table(root: Path) -> tuple[str, list[dict]]:
     return bom_p.relative_to(root).as_posix(), rows
 
 
+def review_panel(root):
+    review = draft_status(root)
+    state = review["state"]
+    title, color = {
+        "unverified": ("缺少匹配当前文件的复验记录", "#cbd5e1"),
+        "blocked": ("连通性复验未通过", "#fca5a5"),
+        "review": ("连通性检查通过，仍有警告", "#fcd34d"),
+        "passed": ("已执行的连通性检查通过", "#5eead4"),
+    }[state]
+    messages = [f"<li>{html.escape(m)}</li>" for m in review["issues"] + review["warnings"]]
+    changes = []
+    receipt = root / "rebuild.json"
+    if receipt.is_file() and state != "unverified":
+        try:
+            data = json.loads(receipt.read_text(encoding="utf-8-sig"))
+            for item in data.get("connections", []):
+                changes.append(f"{item['sheet']} · {item['endpoint']} → {item['net']}")
+            for move in data.get("moves", []):
+                changes.append(f"{move['des']} · 移动 {move['dist_mm']:.2f} mm · {move['after']['layer']}")
+            messages.extend(f"<li>布局提示 · {html.escape(str(w))}</li>" for w in data.get("layoutWarnings", []))
+        except (KeyError, TypeError, ValueError, OSError, AttributeError):
+            changes = ["无法读取重建记录，请核对 rebuild.json。"]
+    details = ""
+    if changes:
+        rows = "".join(f"<li>{html.escape(line)}</li>" for line in changes)
+        details = f"<details><summary>查看本次重建的 {len(changes)} 处变更</summary><ul>{rows}</ul></details>"
+    if state == "unverified":
+        messages.append("<li>重新生成草案并复验，确认报告与当前原理图、网表、布局和物料清单一致。</li>")
+    elif state == "blocked":
+        messages.append("<li>打开 CONNECTIVITY_REVIEW.md，核对失败网络和引脚，再在副本里试修。</li>")
+    return (f'<div class="card review" style="border-left:4px solid {color}">'
+            f'<h3 style="color:{color}">{title}</h3>'
+            f'<div>检查 {review["checks"]} 项　阻断 {len(review["blocking"])} 项　警告 {len(review["warnings"])} 条</div>'
+            f'<ul>{"".join(messages)}</ul>{details}'
+            '<div class="sub">离线设计草案 · 投板前仍需复核实际工程的 DRC、飞线和生产文件。</div></div>')
+
+
+def requirements_panel(root):
+    coverage = draft_status(root).get("coverage")
+    if not coverage:
+        return ""
+    states = {"checked": ("已核对", "#5eead4"), "missing": ("缺失或接线不符", "#fca5a5"),
+              "review": ("待核对", "#fcd34d")}
+    rows = []
+    for item in coverage["checks"]:
+        state, color = states[item["status"]]
+        label = html.escape(item["name"])
+        refs = html.escape(", ".join(item["designators"]) or "—")
+        rows.append(f'<tr><td>{label}</td><td style="color:{color}">{state}</td><td>{refs}</td>'
+                    f'<td>{html.escape(item["detail"])}</td></tr>')
+    notes = "".join(f'<li>{html.escape(note)}</li>' for note in coverage["artifactIssues"] + coverage["assumptions"])
+    title = "规格与草案一致" if coverage["ok"] else "有功能或文件需要核对"
+    return (f'<div class="card review"><h3>需求核对 · {title}</h3>'
+            '<table><thead><tr><th>功能</th><th>结果</th><th>位号</th><th>引脚与依据</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table><ul>{notes}</ul>'
+            '<div class="sub">核对范围限于规格文件中的功能和已知连接规则。实际器件、装配和性能仍需验证。</div></div>')
+
+
 def build_portal(project_dir: Path) -> tuple[str, dict]:
     spec_p = _find_first(project_dir, ["design_spec.json"])
     spec = json.loads(spec_p.read_text(encoding="utf-8-sig")) if spec_p else {}
@@ -69,9 +129,10 @@ def build_portal(project_dir: Path) -> tuple[str, dict]:
     svg_cards = []
     for sp in svg_files:
         rel = sp.relative_to(project_dir).as_posix()
-        raw_svg = sp.read_text(encoding="utf-8", errors="replace")
+        image = base64.b64encode(sp.read_bytes()).decode("ascii")
         svg_cards.append(
-            f'<div class="card"><h3>{html.escape(rel)}</h3><div class="svg-wrap">{raw_svg}</div></div>'
+            f'<div class="card"><h3>{html.escape(rel)}</h3><div class="svg-wrap">'
+            f'<img loading="lazy" alt="{html.escape(rel)}" src="data:image/svg+xml;base64,{image}"></div></div>'
         )
 
     # 2. Power rails & pinmux tables
@@ -152,7 +213,7 @@ def build_portal(project_dir: Path) -> tuple[str, dict]:
     }
 
     page = f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"/>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Hardware Portal — {html.escape(title)}</title>
 <style>
 *{{box-sizing:border-box}}
@@ -168,7 +229,12 @@ nav button{{background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-rad
 nav button.active{{background:#2563eb;border-color:#3b82f6;color:#fff}}
 section.tab{{display:none;padding:20px 24px}}
 section.tab.active{{display:block}}
-.grid2{{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}}
+.grid2{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:16px}}
+.card{{overflow:auto;min-width:0}}
+.review{{font-size:14px;line-height:1.65;overflow-wrap:anywhere}}
+.review summary{{cursor:pointer;color:#93c5fd}}
+.review ul:empty{{display:none}}
+@media print{{nav,.copy-btn{{display:none}}body,.card,header,.kpi,pre{{background:white!important;color:black!important}}}}
 .card{{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:16px;margin-bottom:16px}}
 .card h3{{margin:0 0 10px;font-size:15px;color:#93c5fd}}
 .card-head{{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}}
@@ -177,7 +243,7 @@ section.tab.active{{display:block}}
 .copy-btn:hover{{border-color:#38bdf8;background:#0f172a}}
 .nav-link{{background:#065f46;color:#ecfdf5;border:1px solid #10b981;border-radius:6px;padding:7px 14px;text-decoration:none;font-size:13px;font-weight:600;margin-left:auto}}
 .nav-link:hover{{background:#047857}}
-.svg-wrap svg{{width:100%;height:auto;max-height:520px;border-radius:6px;border:1px solid #334155}}
+.svg-wrap img{{width:100%;height:auto;max-height:520px;object-fit:contain;border-radius:6px;border:1px solid #334155}}
 table{{width:100%;border-collapse:collapse;font-size:13px}}
 th,td{{padding:7px 10px;border-bottom:1px solid #1e293b;text-align:left}}
 th{{background:#0f172a;color:#94a3b8}}
@@ -213,6 +279,8 @@ input.search{{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #3
   <button onclick="window.print()">Print / PDF</button>
 </nav>
 <section id="tab-overview" class="tab active">
+  {review_panel(project_dir)}
+  {requirements_panel(project_dir)}
   <div class="grid2">
     <div class="card"><h3>Power Tree &amp; Rails</h3>
       <table><thead><tr><th>Net</th><th>Voltage</th><th>Typ / Peak</th><th>Type</th><th>Regulator</th></tr></thead>
@@ -238,6 +306,7 @@ input.search{{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #3
   {''.join(fw_blocks) or '<div class="card">No firmware headers or smoke tests found.</div>'}
 </section>
 <section id="tab-reports" class="tab">
+  <input class="search" type="search" placeholder="搜索报告名称、网络或位号" aria-label="搜索工程报告" oninput="filterReports(this.value)">
   {''.join(md_blocks) or '<div class="card">No Markdown reports found.</div>'}
 </section>
 <script>
@@ -246,6 +315,10 @@ function showTab(id, btn){{
   document.querySelectorAll('nav button').forEach(function(b){{b.classList.remove('active');}});
   var t=document.getElementById('tab-'+id); if(t) t.classList.add('active');
   if(btn) btn.classList.add('active');
+}}
+function filterReports(q){{
+  const needle=q.trim().toLowerCase();
+  document.querySelectorAll('#tab-reports .card').forEach(card=>{{card.hidden=!card.textContent.toLowerCase().includes(needle);}});
 }}
 function filterBom(q){{
   q=(q||'').trim().toUpperCase();

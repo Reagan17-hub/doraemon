@@ -60,13 +60,21 @@ def lint_plan(
             code = str(p.get("lcsc") or "").upper().strip()
             if code:
                 pin_keys: set[str] = set()
+                numbers: set[str] = set()
+                aliases: dict[str, set[str]] = {}
                 for pin in (p.get("pins") or []):
                     if pin.get("pinNumber"):
-                        pin_keys.add(str(pin["pinNumber"]).upper())
+                        number = str(pin["pinNumber"]).upper()
+                        pin_keys.add(number)
+                        numbers.add(number)
+                        if pin.get("pinName"):
+                            aliases.setdefault(str(pin["pinName"]).upper(), set()).add(number)
                     if pin.get("pinName"):
                         pin_keys.add(str(pin["pinName"]).upper())
                 geom_by_lcsc[code] = {
                     "pinKeys": pin_keys,
+                    "numbers": numbers,
+                    "aliases": aliases,
                     "anchorParityX": p.get("anchorParityX", "even10"),
                     "anchorParityY": p.get("anchorParityY", "even10"),
                     "name": p.get("name", ""),
@@ -172,6 +180,15 @@ def lint_plan(
                 f"{ctx}: pin '{pin_key}' does not exist on real symbol {des} ({lcsc}); "
                 f"valid pins include {sorted(geom_by_lcsc[lcsc]['pinKeys'])[:10]}"
             )
+        # A name and a number can refer to the same physical pad. Use the same
+        # number-first lookup as the EDA bridge for short and NC checks.
+        symbol = geom_by_lcsc.get(lcsc, {})
+        if pin_key not in symbol.get("numbers", set()):
+            choices = symbol.get("aliases", {}).get(pin_key, set())
+            if len(choices) > 1:
+                failures.append(f"{ctx}: ambiguous pin name '{ref}', use a physical pin number")
+            elif choices:
+                pin_key = next(iter(choices))
         norm_ref = f"{des}.{pin_key}"
         if net_name:
             pin_nets.setdefault(norm_ref, set()).add(net_name)

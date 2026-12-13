@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.29.0] - 2026-12-13
+### Beautified (Swiss-Grid 38px Split-Pane Baseline Unity, Typographic `Aa` Font Pill, Machined Search Inset & Live Empty-State Kicker LED)
+- **Cross-Column Architectural Alignment (`scripts/jlc_workbench_bridge.py`)**: Unified `.seg-group`, `.filter-pills`, and `.queue-actions` onto an exact `38px` height (`29px` inner controls, `0.0px` top AND bottom delta across the split pane), upgraded `#btn-font` with a crisp monospace `Aa` typographic badge (`Aa 标准` / `Aa 大字`), added subtle machined inset depth on `.search-input` (with dedicated Light-theme shadow calibration), and embedded a live pulsing emerald micro-LED inside the `.empty-kicker` pill (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.28.0] - 2026-12-13
 ### Workbench performance and reliability
 - Search the full queue before paging. Batch incoming events into one render per frame, reuse visible cards and keep priority badges and counters in sync after edits and deletions.

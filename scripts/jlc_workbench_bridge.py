@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.28.0"
+WORKBENCH_VERSION = "10.29.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -656,6 +656,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .ctrl-pill:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
   .ctrl-pill.is-large {{ border-color: var(--border-strong); color: var(--accent); background: var(--accent-glow); }}
+  .font-ico {{
+    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px; font-weight: 800;
+    padding: 1px 5px; border-radius: 5px;
+    background: var(--surface-3); border: 1px solid var(--border); color: var(--accent);
+    line-height: 1.25;
+  }}
+  .ctrl-pill.is-large .font-ico {{ background: var(--accent); color: var(--accent-ink); border-color: transparent; }}
   .theme-dock {{
     display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px 0 7px;
     border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2);
@@ -1014,17 +1021,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     white-space: pre-wrap; word-break: break-word; max-height: 90px; overflow-y: auto;
   }}
 
-  /* Color-Coded Discipline Scope Selector */
+  /* Color-Coded Discipline Scope Selector (Swiss-Grid 38px Matched to Queue Bar) */
   .seg-group {{
-    flex-shrink: 0;
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
-    padding: 4px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+    flex-shrink: 0; height: 38px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; align-items: center;
+    padding: 3.5px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
     margin-bottom: 10px;
   }}
   .seg-btn {{
-    position: relative;
+    position: relative; height: 29px;
     display: inline-flex; align-items: center; justify-content: center; gap: 5.5px;
-    padding: 7.5px 5px; border-radius: 7px; border: 1px solid transparent; background: transparent;
+    padding: 0 5px; border-radius: 7px; border: 1px solid transparent; background: transparent;
     color: var(--text-2); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .15s; white-space: nowrap;
   }}
   .seg-btn svg {{ opacity: .78; transition: opacity .15s, transform .15s; }}
@@ -1185,11 +1192,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     margin-bottom: 10px; flex-wrap: wrap;
   }}
   .filter-pills {{
-    display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; height: 36px;
+    display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; height: 38px;
     padding: 3.5px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
   }}
   .fpill {{
-    display: inline-flex; align-items: center; gap: 5px; height: 27px;
+    display: inline-flex; align-items: center; gap: 5px; height: 29px;
     font-size: 12px; font-weight: 600; padding: 0 6px 0 9px; border-radius: 7px; cursor: pointer;
     border: 1px solid transparent; background: transparent; color: var(--text-2); transition: all .15s; white-space: nowrap;
   }}
@@ -1212,7 +1219,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .search-wrap {{ position: relative; flex: 1; }}
   .search-wrap svg {{ position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; transition: color .15s; }}
   .search-wrap:focus-within svg {{ color: var(--accent); }}
-  .search-input {{ padding: 7.5px 38px 7.5px 34px; font-size: 13px; border-radius: 9px; }}
+  .search-input {{
+    padding: 7.5px 38px 7.5px 34px; font-size: 13px; border-radius: 9px;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
+  }}
+  html[data-theme="light"] .search-input {{ box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06); }}
   .search-kbd {{
     position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
     pointer-events: none; opacity: .85; transition: opacity .15s;
@@ -1311,11 +1322,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .prio-btn.active[data-prio="urgent"] {{ background: var(--fail-bg); color: var(--fail); border-color: rgba(253,164,175,0.48); }}
 
   .queue-actions {{
-    display: inline-flex; align-items: center; gap: 3px; height: 36px;
+    display: inline-flex; align-items: center; gap: 3px; height: 38px;
     padding: 3.5px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
   }}
   .mini-tool-btn {{
-    display: inline-flex; align-items: center; gap: 4.5px; height: 27px; padding: 0 9px;
+    display: inline-flex; align-items: center; gap: 4.5px; height: 29px; padding: 0 9px;
     border-radius: 7px; border: 1px solid transparent; background: transparent;
     color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer; transition: all .14s; white-space: nowrap;
   }}
@@ -1326,7 +1337,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .mini-tool-btn.danger:hover {{ border-color: rgba(253,164,175,0.55); color: var(--fail); background: var(--fail-bg); }}
   .mini-tool-btn.danger:hover svg {{ color: var(--fail); }}
   .queue-actions .icon-btn {{
-    width: 27px; height: 27px; border-radius: 7px; border-color: transparent; background: transparent; box-shadow: none;
+    width: 29px; height: 29px; border-radius: 7px; border-color: transparent; background: transparent; box-shadow: none;
   }}
   .queue-actions .icon-btn:hover {{ border-color: var(--border-strong); background: var(--surface-hover); transform: none; }}
   .is-spinning svg {{ animation: spinOnce .48s cubic-bezier(.22, 1, .36, 1); }}
@@ -1404,12 +1415,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .empty-state::before {{ left: 12px; top: 12px; border-left: 1.5px solid var(--accent); border-top: 1.5px solid var(--accent); border-top-left-radius: 3px; }}
   .empty-state::after {{ right: 12px; bottom: 12px; border-right: 1.5px solid var(--accent-2); border-bottom: 1.5px solid var(--accent-2); border-bottom-right-radius: 3px; }}
   .empty-kicker {{
+    display: inline-flex; align-items: center; gap: 7px;
     font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; font-weight: 700;
     letter-spacing: 0.13em; color: var(--accent); text-transform: uppercase;
-    padding: 3px 11px; border-radius: 999px;
+    padding: 3px 11px 3px 9px; border-radius: 999px;
     background: color-mix(in srgb, var(--accent) 10%, var(--surface));
     border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
     box-shadow: inset 0 1px 0 var(--border-hi);
+  }}
+  .kicker-dot {{
+    width: 6px; height: 6px; border-radius: 50%; background: var(--ok);
+    box-shadow: 0 0 8px var(--ok); animation: pinPulse 2.4s ease-in-out infinite;
   }}
   .empty-divider {{
     width: 46px; height: 2px; border-radius: 999px;
@@ -1600,7 +1616,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         <span class="lat-badge" id="bridge-lat"></span>
       </div>
       <button class="ctrl-pill" id="btn-font" title="切换标准 / 大字模式" onclick="toggleFontSize()">
-        <span id="font-label">A 标准</span>
+        <span class="font-ico">Aa</span>
+        <span id="font-label">标准</span>
       </button>
       <div class="theme-dock" role="group" aria-label="视觉主题直选">
         <div class="theme-swatches">
@@ -2011,7 +2028,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   function applyFontMode(mode) {{
     state.fontMode = mode === 'large' ? 'large' : 'normal';
     document.documentElement.setAttribute('data-font', state.fontMode);
-    $('font-label').textContent = state.fontMode === 'large' ? 'A+ 大字' : 'A 标准';
+    $('font-label').textContent = state.fontMode === 'large' ? '大字' : '标准';
     const fb = $('btn-font');
     if (fb) fb.classList.toggle('is-large', state.fontMode === 'large');
     try {{ localStorage.setItem('eda_wb_font', state.fontMode); }} catch (_) {{}}
@@ -2501,7 +2518,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         d.className = 'empty-state';
         d.dataset.filtered = String(filtered);
         d.innerHTML = `
-          <div class="empty-kicker">SCH · PCB · ECO · BOM · SSE Δ-SYNC</div>
+          <div class="empty-kicker"><span class="kicker-dot"></span>SCH · PCB · ECO · BOM · SSE Δ-SYNC</div>
           <div class="empty-ico-wrap">
             <svg class="empty-traces" viewBox="0 0 176 102" fill="none" aria-hidden="true">
               <path d="M8 32h38l10 10M8 70h38l10-10M168 32h-38l-10 10M168 70h-38l-10-10M88 6v14M88 82v14" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity=".55"/>

@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.26.0"
+WORKBENCH_VERSION = "10.27.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -561,6 +561,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     border: 1.5px solid var(--border-strong);
     display: grid; place-items: center;
     box-shadow: 0 0 0 2px var(--accent-glow), 0 4px 14px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.28);
+    transition: box-shadow .22s ease, transform .22s ease;
+  }}
+  .brand-icon.rx-pulse {{
+    box-shadow: 0 0 0 5px var(--accent-glow), 0 0 22px var(--accent), inset 0 1px 0 rgba(255,255,255,0.45);
+    transform: scale(1.04);
   }}
   .brand-title {{ font-size: 15.5px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 7px; line-height: 1.2; }}
   .brand-name {{
@@ -655,7 +660,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 9px 0 7px;
     border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2);
     box-shadow: inset 0 1px 0 var(--border-hi);
+    transition: border-color .16s, box-shadow .16s;
   }}
+  .theme-dock:hover {{ border-color: var(--border-strong); box-shadow: 0 2px 12px var(--accent-glow), inset 0 1px 0 var(--border-hi); }}
   .theme-swatches {{ display: inline-flex; align-items: center; gap: 5px; }}
   .tsw {{
     width: 14px; height: 14px; border-radius: 50%; padding: 0; cursor: pointer;
@@ -1052,6 +1059,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     transition: border-color .15s, color .15s, background .15s, transform .12s, box-shadow .15s;
   }}
   .chip-dot {{ width: 6.5px; height: 6.5px; border-radius: 50%; flex-shrink: 0; background: var(--chip-c, var(--accent)); box-shadow: 0 0 6px var(--chip-c, var(--accent)); }}
+  .chip.scope-match {{
+    border-color: color-mix(in srgb, var(--chip-c, var(--accent)) 42%, var(--border));
+    background: color-mix(in srgb, var(--chip-c, var(--accent)) 8%, var(--surface-2));
+    color: var(--text);
+  }}
   .chip:hover {{
     border-color: var(--chip-c, var(--accent)); color: var(--text);
     background: color-mix(in srgb, var(--chip-c, var(--accent)) 14%, var(--surface-2));
@@ -1173,13 +1185,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     margin-bottom: 10px; flex-wrap: wrap;
   }}
   .filter-pills {{
-    display: inline-flex; gap: 4px; flex-wrap: wrap;
+    display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; height: 36px;
     padding: 3.5px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
   }}
   .fpill {{
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: 12px; font-weight: 600; padding: 4px 6px 4px 9px; border-radius: 7px; cursor: pointer;
-    border: 1px solid transparent; background: transparent; color: var(--text-2); transition: all .15s;
+    display: inline-flex; align-items: center; gap: 5px; height: 27px;
+    font-size: 12px; font-weight: 600; padding: 0 6px 0 9px; border-radius: 7px; cursor: pointer;
+    border: 1px solid transparent; background: transparent; color: var(--text-2); transition: all .15s; white-space: nowrap;
   }}
   .fpill:hover {{ color: var(--text); background: var(--surface-hover); }}
   .fpill.active {{ background: var(--accent-glow); color: var(--accent); border-color: var(--border-strong); }}
@@ -1260,7 +1272,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     font-size: 11.5px; font-weight: 700; padding: 2px 7.5px; border-radius: 6px;
     font-family: 'Cascadia Mono', Consolas, monospace;
   }}
-  .badge.id {{ background: rgba(148,163,184,0.20); color: var(--text); }}
+  .badge.id {{ background: rgba(148,163,184,0.16); color: var(--text); border: 1px solid var(--border); }}
   .badge.sch {{ background: rgba(56,189,248,0.18); color: var(--accent); }}
   .badge.pcb {{ background: rgba(216,180,254,0.18); color: var(--purple); }}
   .badge.eco {{ background: rgba(252,211,77,0.18); color: var(--warn); }}
@@ -1298,11 +1310,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .prio-btn.active[data-prio="urgent"] {{ background: var(--fail-bg); color: var(--fail); border-color: rgba(253,164,175,0.48); }}
 
   .queue-actions {{
-    display: inline-flex; align-items: center; gap: 3px;
+    display: inline-flex; align-items: center; gap: 3px; height: 36px;
     padding: 3.5px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
   }}
   .mini-tool-btn {{
-    display: inline-flex; align-items: center; gap: 4.5px; height: 28px; padding: 0 9px;
+    display: inline-flex; align-items: center; gap: 4.5px; height: 27px; padding: 0 9px;
     border-radius: 7px; border: 1px solid transparent; background: transparent;
     color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer; transition: all .14s; white-space: nowrap;
   }}
@@ -1313,7 +1325,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .mini-tool-btn.danger:hover {{ border-color: rgba(253,164,175,0.55); color: var(--fail); background: var(--fail-bg); }}
   .mini-tool-btn.danger:hover svg {{ color: var(--fail); }}
   .queue-actions .icon-btn {{
-    width: 28px; height: 28px; border-radius: 7px; border-color: transparent; background: transparent; box-shadow: none;
+    width: 27px; height: 27px; border-radius: 7px; border-color: transparent; background: transparent; box-shadow: none;
   }}
   .queue-actions .icon-btn:hover {{ border-color: var(--border-strong); background: var(--surface-hover); transform: none; }}
   .is-spinning svg {{ animation: spinOnce .48s cubic-bezier(.22, 1, .36, 1); }}
@@ -1556,7 +1568,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   </svg>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-icon" aria-hidden="true">
+      <div class="brand-icon" id="brand-icon" aria-hidden="true">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none">
           <rect x="6" y="6" width="12" height="12" rx="2.5" stroke="#38bdf8" stroke-width="1.9" fill="#0b1324"/>
           <circle class="pin1-led" cx="9.2" cy="9.2" r="1.3" fill="#38bdf8"/>
@@ -1749,11 +1761,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         </div>
 
         <div class="chips" aria-label="常用指令模板">
-          <button class="chip" style="--chip-c:var(--accent)" onclick="applyQuick('sch','','补齐同模块器件之间的真实物理导线并消除悬空网络标签')"><span class="chip-dot"></span>同模块导线</button>
-          <button class="chip" style="--chip-c:var(--purple)" onclick="applyQuick('pcb','DIFF','执行障碍感知关键线预布与多波峰45°差分等长调谐并补打GND回流过孔')"><span class="chip-dot"></span>绕障+差分</button>
-          <button class="chip" style="--chip-c:var(--ok)" onclick="applyQuick('pcb','In1/In2','构建2L/4L分割电源平面真实铺铜、执行RF天线净空裁切并校验铜箔审计')"><span class="chip-dot"></span>分割铺铜</button>
-          <button class="chip" style="--chip-c:var(--accent-2)" onclick="applyQuick('bom','U1','检查缺货器件并按封装与引脚兼容性自动替换为立创现货')"><span class="chip-dot"></span>缺货换料</button>
-          <button class="chip" style="--chip-c:var(--warn)" onclick="applyQuick('eco','LOCKED','在锁定外框、安装孔与接插件坐标前提下执行增量 ECO 改版')"><span class="chip-dot"></span>锁约束ECO</button>
+          <button class="chip scope-match" data-chip-scope="sch" style="--chip-c:var(--accent)" onclick="applyQuick('sch','','补齐同模块器件之间的真实物理导线并消除悬空网络标签')"><span class="chip-dot"></span>同模块导线</button>
+          <button class="chip" data-chip-scope="pcb" style="--chip-c:var(--purple)" onclick="applyQuick('pcb','DIFF','执行障碍感知关键线预布与多波峰45°差分等长调谐并补打GND回流过孔')"><span class="chip-dot"></span>绕障+差分</button>
+          <button class="chip" data-chip-scope="pcb" style="--chip-c:var(--ok)" onclick="applyQuick('pcb','In1/In2','构建2L/4L分割电源平面真实铺铜、执行RF天线净空裁切并校验铜箔审计')"><span class="chip-dot"></span>分割铺铜</button>
+          <button class="chip" data-chip-scope="bom" style="--chip-c:var(--accent-2)" onclick="applyQuick('bom','U1','检查缺货器件并按封装与引脚兼容性自动替换为立创现货')"><span class="chip-dot"></span>缺货换料</button>
+          <button class="chip" data-chip-scope="eco" style="--chip-c:var(--warn)" onclick="applyQuick('eco','LOCKED','在锁定外框、安装孔与接插件坐标前提下执行增量 ECO 改版')"><span class="chip-dot"></span>锁约束ECO</button>
         </div>
 
         <div class="field-row">
@@ -2044,6 +2056,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   function selectScope(sc) {{
     state.scope = VALID_SC.has(sc) ? sc : 'sch';
     document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.scope === state.scope));
+    document.querySelectorAll('.chip[data-chip-scope]').forEach(c => c.classList.toggle('scope-match', c.dataset.chipScope === state.scope));
     $('composer-card').style.setProperty('--scope-c', SCOPE_COLOR[state.scope] || 'var(--accent)');
     $('composer-card').style.setProperty('--scope-border', SCOPE_BORDER[state.scope] || 'var(--border)');
     $('composer-card').style.setProperty('--scope-glow', SCOPE_GLOW[state.scope] || 'transparent');
@@ -2661,6 +2674,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       state.etag = `"rev-${{data.rev}}"`;
     }}
     setBridgeBadge(true, 'SSE Δ实时', 1);
+    const bi = $('brand-icon');
+    if (bi) {{
+      bi.classList.add('rx-pulse');
+      clearTimeout(state.rxPulseTimer);
+      state.rxPulseTimer = setTimeout(() => bi.classList.remove('rx-pulse'), 420);
+    }}
     if (data.op === 'delete') {{
       patchDeleteDelta(data.id);
     }} else if (data.suggestion) {{

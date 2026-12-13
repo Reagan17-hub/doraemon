@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.27.0] - 2026-12-13
+### Beautified (Zero-Offset 36px Right Toolbar Trays, Context-Matched Quick Chips, Brand RX Pulse Ring & Rim-Framed ID Badges)
+- **Sub-Pixel Toolbar & Live Activity Polish (`scripts/jlc_workbench_bridge.py`)**: Locked `.filter-pills` and `.queue-actions` onto exact `36px` matching heights (`0.0px` vertical step, `27px` internal controls); added dynamic `.scope-match` highlighting on quick-prompt chips so presets matching the active discipline (`SCH` / `PCB` / `ECO` / `BOM`) gently illuminate automatically; added a 420ms `.rx-pulse` glow ring on `.brand-icon` whenever live SSE deltas arrive; added hover aura on `.theme-dock` and crisp `1px` border rims on card `.badge.id` tags (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.26.0] - 2026-12-13
 ### Beautified (Recessed Queue Action Tray, 3-3-3 Empty-State Symmetry, Anodized Composer Footer & Sync Spin Feedback)
 - **Full-Row Toolbar & Empty-State Symmetry (`scripts/jlc_workbench_bridge.py`)**: Enclosed `.queue-actions` (`导出 MD` / `清已办` / `↻`) inside a matching recessed `36px` toolbar tray flush with `.filter-pills` and `.seg-group`; expanded the empty-state quick-fill starters into a discipline-colored trio (`PCB 差分等长` violet, `4L 分割铺铜` cyan, `BOM 现货换料` emerald) creating balanced 3-3-3 symmetry across workflow steps, starters, and engine capability pills; added subtle anodized specular sheen on `.editor-foot` and smooth `360°` spin feedback when triggering sync or queue refresh (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

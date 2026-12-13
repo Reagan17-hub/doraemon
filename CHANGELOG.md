@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.22.0] - 2026-12-13
+### Beautified (Calibrated KPI Units, Rotating Project-Sync Icon, Symmetrical Priority Dots & Editorial Empty-State Accent Bar)
+- **Calibrated Instrument Details (`scripts/jlc_workbench_bridge.py`)**: Added calibrated Chinese hardware units beside all 5 KPI values (`页` / `颗` / `块` / `条` / `项`, subtly dimmed in standby `-` state), added a subtle rotating sync icon inside the clickable topbar project capsule, unified all 3 priority segmented buttons (`普通` / `P1 高优` / `P0 紧急`) with matching color dots, added launch micro-motion on the primary CTA send icon and accent highlight on the search magnifying glass when focused, and added a glowing `46px` cyan-to-emerald editorial divider bar beneath the empty-state heading (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.21.0] - 2026-12-13
 ### Beautified (6th Titanium Graphite Theme, 45° PCB Trace Vector Backdrop, Color-Coded Discipline Icons & Empty-State Engine Telemetry Strip)
 - **Flagship Hardware Aesthetics (`scripts/jlc_workbench_bridge.py`)**: Added **钛金岩灰 (`titanium` — Neutral Matte Space-Gray + Precision Mint)** as the 6th curated studio theme in `.theme-dock`; embedded a whisper-subtle fixed 45° PCB copper-trace & via vector SVG backdrop behind the cockpit; color-coded all 4 discipline tab icons (`原理图 SCH` cyan, `PCB 布线` violet, `锁约束 ECO` amber, `BOM 换料` emerald) even in inactive states for instant scannability; upgraded the primary CTA with a 3-stop luminous gradient; and anchored the right empty state with a 3-pill engine telemetry strip (`TCP_NODELAY` / `SSE Δ 增量推送` / `O(1) 局部渲染`) (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

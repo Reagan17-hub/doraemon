@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.21.0"
+WORKBENCH_VERSION = "10.22.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -587,6 +587,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     transition: border-color .16s, box-shadow .16s;
   }}
   .top-center:hover {{ border-color: var(--border-strong); box-shadow: 0 3px 14px var(--accent-glow); }}
+  .proj-sync-ico {{ color: var(--muted); flex-shrink: 0; opacity: .7; transition: color .16s, transform .28s ease, opacity .16s; }}
+  .top-center:hover .proj-sync-ico {{ color: var(--accent); opacity: 1; transform: rotate(120deg); }}
   .proj-dot {{
     width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg);
     background: linear-gradient(135deg, var(--accent), var(--accent-2)); flex-shrink: 0;
@@ -732,12 +734,15 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .kpi-meta {{ display: flex; flex-direction: column; gap: 2px; min-width: 0; }}
   .kpi-lbl {{ font-size: 12px; color: var(--text-2); font-weight: 600; white-space: nowrap; }}
+  .kpi-val-row {{ display: inline-flex; align-items: baseline; gap: 4px; }}
   .kpi-val {{
     font-size: 20.5px; font-weight: 700; font-family: 'Cascadia Mono', Consolas, monospace;
     font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--text); letter-spacing: -0.02em;
     transition: color .18s, transform .18s;
   }}
+  .kpi-unit {{ font-size: 11px; font-weight: 600; color: var(--muted); opacity: .78; }}
   .kpi-val.is-dash {{ color: var(--muted); opacity: .72; }}
+  .kpi-val.is-dash + .kpi-unit {{ opacity: .45; }}
   @keyframes kpiBump {{ 0% {{ transform: scale(1); }} 45% {{ transform: scale(1.12); }} 100% {{ transform: scale(1); }} }}
   .kpi-val.bump {{ animation: kpiBump .28s ease; }}
   .kpi-ico-box {{
@@ -916,6 +921,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     transform: translateX(-120%); transition: transform .55s ease; pointer-events: none;
   }}
   .btn.primary:hover::after {{ transform: translateX(120%); }}
+  .btn.primary svg {{ transition: transform .18s ease; }}
+  .btn.primary:hover svg {{ transform: translate(2px, -1.5px); }}
   .btn.primary:hover {{ filter: brightness(1.06); box-shadow: 0 6px 22px var(--accent-glow); }}
   .btn.primary.ready {{ box-shadow: 0 0 0 3px var(--accent-glow), 0 6px 20px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.45); }}
 
@@ -1139,7 +1146,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   .search-row {{ flex-shrink: 0; display: flex; gap: 7px; align-items: center; margin-bottom: 10px; }}
   .search-wrap {{ position: relative; flex: 1; }}
-  .search-wrap svg {{ position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }}
+  .search-wrap svg {{ position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; transition: color .15s; }}
+  .search-wrap:focus-within svg {{ color: var(--accent); }}
   .search-input {{ padding: 7.5px 38px 7.5px 34px; font-size: 13px; border-radius: 9px; }}
   .search-kbd {{
     position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
@@ -1318,6 +1326,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; font-weight: 700;
     letter-spacing: 0.14em; color: var(--accent); opacity: .82; text-transform: uppercase;
   }}
+  .empty-divider {{
+    width: 46px; height: 2px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    opacity: .85; box-shadow: 0 0 10px var(--accent-glow);
+  }}
   .empty-starters {{
     display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 4px;
   }}
@@ -1480,6 +1493,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       <span class="proj-name" id="proj-name">等待读取工程…</span>
       <span class="proj-sep" aria-hidden="true"></span>
       <span class="proj-mode" id="eda-mode">检测中</span>
+      <svg class="proj-sync-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
     </div>
 
     <div class="top-actions">
@@ -1535,35 +1549,35 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         <div class="kpi" style="--kpi-c:var(--accent)">
           <div class="kpi-meta">
             <span class="kpi-lbl">原理图页</span>
-            <span class="kpi-val is-dash" id="kpi-sheets">-</span>
+            <span class="kpi-val-row"><span class="kpi-val is-dash" id="kpi-sheets">-</span><span class="kpi-unit">页</span></span>
           </div>
           <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
         </div>
         <div class="kpi" style="--kpi-c:var(--purple)">
           <div class="kpi-meta">
             <span class="kpi-lbl">PCB 器件</span>
-            <span class="kpi-val is-dash" id="kpi-comps">-</span>
+            <span class="kpi-val-row"><span class="kpi-val is-dash" id="kpi-comps">-</span><span class="kpi-unit">颗</span></span>
           </div>
           <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span>
         </div>
         <div class="kpi" style="--kpi-c:var(--ok)">
           <div class="kpi-meta">
             <span class="kpi-lbl">真实铺铜</span>
-            <span class="kpi-val is-dash" id="kpi-pours">-</span>
+            <span class="kpi-val-row"><span class="kpi-val is-dash" id="kpi-pours">-</span><span class="kpi-unit">块</span></span>
           </div>
           <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
         </div>
         <div class="kpi" id="kpi-rat-card" style="--kpi-c:var(--ok)">
           <div class="kpi-meta">
             <span class="kpi-lbl">未连飞线</span>
-            <span class="kpi-val is-dash" id="kpi-ratlines">-</span>
+            <span class="kpi-val-row"><span class="kpi-val is-dash" id="kpi-ratlines">-</span><span class="kpi-unit">条</span></span>
           </div>
           <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19L19 5"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/></svg></span>
         </div>
         <div class="kpi" style="--kpi-c:var(--warn)">
           <div class="kpi-meta">
             <span class="kpi-lbl">待处理</span>
-            <span class="kpi-val" id="kpi-pending">0</span>
+            <span class="kpi-val-row"><span class="kpi-val" id="kpi-pending">0</span><span class="kpi-unit">项</span></span>
           </div>
           <span class="kpi-ico-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
         </div>
@@ -1664,7 +1678,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
             <input class="target-input" id="sug-target" placeholder="位号 / 网络名（如 U1, GND, USB_DP）" oninput="onTextInput()"/>
           </div>
           <div class="prio-group" role="radiogroup" aria-label="建议优先级">
-            <button class="prio-btn active" data-prio="normal" onclick="selectPriority('normal')">普通</button>
+            <button class="prio-btn active" data-prio="normal" onclick="selectPriority('normal')"><span class="prio-dot" style="background:var(--accent)"></span>普通</button>
             <button class="prio-btn" data-prio="high" onclick="selectPriority('high')"><span class="prio-dot" style="background:var(--warn)"></span>P1 高优</button>
             <button class="prio-btn" data-prio="urgent" onclick="selectPriority('urgent')"><span class="prio-dot" style="background:var(--fail)"></span>P0 紧急</button>
           </div>
@@ -2383,6 +2397,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
             </div>
           </div>
           <div style="font-size:15px;font-weight:700;color:var(--text)">等待您的第一条硬件修改指令</div>
+          <span class="empty-divider" aria-hidden="true"></span>
           <div style="font-size:12.5px;color:var(--muted);max-width:390px">左侧选择工程范围或点选快捷模板，AI Agent 将通过 SSE 毫秒级接收并回传实机修改回执</div>
           <div class="empty-steps">
             <button type="button" class="estep actionable" onclick="focusComposer()"><span class="estep-num">1</span>选择范围 / 模板</button>

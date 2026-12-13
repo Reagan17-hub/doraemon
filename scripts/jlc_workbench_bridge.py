@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.12.0"
+WORKBENCH_VERSION = "10.13.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -253,7 +253,7 @@ async function openWorkbench() {{
 function aboutWorkbench() {{
   if (typeof eda !== 'undefined' && eda.sys_Dialog && typeof eda.sys_Dialog.showInformationMessage === 'function') {{
     eda.sys_Dialog.showInformationMessage(
-      'eda-concept-to-fab AI 硬件工作台 v{WORKBENCH_VERSION}（横版宽屏驾驶舱）\\n高清字效 + 四套精工主题 + TCP_NODELAY + SSE 增量推送 + O(1) DOM 局部更新\\n本地桥接命令: python scripts/eda_skill.py jlc-bridge serve --port 8766',
+      'eda-concept-to-fab AI 硬件工作台 v{WORKBENCH_VERSION}（横版宽屏驾驶舱）\\n高清字效 + 五套精工主题 + TCP_NODELAY + SSE 增量推送 + O(1) DOM 局部更新\\n本地桥接命令: python scripts/eda_skill.py jlc-bridge serve --port 8766',
       'AI 硬件工作台'
     );
   }}
@@ -314,7 +314,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   /* Theme 2: ENIG Solder-Mask Gold (Authentic Hardware PCB Aesthetic) */
-  [data-theme="enig"] {{
+  html[data-theme="enig"] {{
     --bg: #05130f;
     --bg-grid: rgba(250, 204, 21, 0.05);
     --bg-dot: rgba(52, 211, 153, 0.12);
@@ -348,7 +348,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   /* Theme 3: Cyber Violet (Midnight Indigo + Electric Violet-Cyan) */
-  [data-theme="violet"] {{
+  html[data-theme="violet"] {{
     --bg: #080716;
     --bg-grid: rgba(167, 139, 250, 0.055);
     --bg-dot: rgba(56, 189, 248, 0.13);
@@ -381,8 +381,43 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     --term-bg: #050412;
   }}
 
-  /* Theme 4: Studio Blueprint Light (matches JLCEDA Pro Light) */
-  [data-theme="light"] {{
+  /* Theme 4: Matte Carbon Copper (Warm FR4 Copper & Oscilloscope Amber) */
+  html[data-theme="copper"] {{
+    color-scheme: dark;
+    --bg: #100b08;
+    --bg-grid: rgba(245, 158, 11, 0.055);
+    --bg-dot: rgba(251, 146, 60, 0.13);
+    --aurora-1: rgba(249, 115, 22, 0.16);
+    --aurora-2: rgba(234, 179, 8, 0.11);
+    --surface: #1b130e;
+    --surface-top: #140e0a;
+    --surface-2: #120c09;
+    --surface-3: #261b14;
+    --surface-hover: #33241b;
+    --border: rgba(251, 146, 60, 0.25);
+    --border-hi: rgba(255, 237, 213, 0.09);
+    --border-strong: rgba(251, 146, 60, 0.60);
+    --text: #fffaf5;
+    --text-2: #fed7aa;
+    --muted: #c9a78e;
+    --placeholder: #a4826a;
+    --accent: #fb923c;
+    --accent-2: #facc15;
+    --accent-ink: #1a0d05;
+    --accent-glow: rgba(251, 146, 60, 0.20);
+    --ok: #4ade80;
+    --ok-bg: rgba(34, 197, 94, 0.16);
+    --warn: #fde047;
+    --warn-bg: rgba(245, 158, 11, 0.18);
+    --fail: #fda4af;
+    --fail-bg: rgba(244, 63, 94, 0.16);
+    --purple: #f9a8d4;
+    --shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+    --term-bg: #0b0705;
+  }}
+
+  /* Theme 5: Studio Blueprint Light (matches JLCEDA Pro Light) */
+  html[data-theme="light"] {{
     color-scheme: light;
     --bg: #eef3f9;
     --bg-grid: rgba(2, 132, 199, 0.06);
@@ -636,19 +671,19 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     border-left: 1px solid var(--border); border-right: 1px solid var(--border);
   }}
   .prog-ring {{
-    width: 38px; height: 38px; flex-shrink: 0; position: relative; display: grid; place-items: center;
+    width: 42px; height: 42px; flex-shrink: 0; position: relative; display: grid; place-items: center;
   }}
-  .prog-ring svg {{ width: 38px; height: 38px; transform: rotate(-90deg); }}
-  .prog-ring-bg {{ fill: none; stroke: var(--surface-2); stroke-width: 3.4; }}
+  .prog-ring svg {{ width: 42px; height: 42px; transform: rotate(-90deg); }}
+  .prog-ring-bg {{ fill: none; stroke: var(--border); stroke-width: 3.2; opacity: .75; }}
   .prog-ring-fg {{
     fill: none; stroke: var(--accent); stroke-width: 3.4; stroke-linecap: round;
     stroke-dasharray: 94.25; stroke-dashoffset: 94.25;
-    filter: drop-shadow(0 0 4px var(--accent-glow));
+    filter: drop-shadow(0 0 5px var(--accent-glow));
     transition: stroke-dashoffset .4s cubic-bezier(.22, 1, .36, 1), stroke .2s;
   }}
   .prog-ring-pct {{
-    position: absolute; font-size: 10px; font-weight: 700;
-    font-family: 'Cascadia Mono', Consolas, monospace; color: var(--text);
+    position: absolute; font-size: 11px; font-weight: 700;
+    font-family: 'Cascadia Mono', Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--text);
   }}
   .prog-info {{ flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }}
   .progress-head {{ display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); font-weight: 600; white-space: nowrap; }}
@@ -833,20 +868,39 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   .editor-shell {{
     flex: 1;
-    min-height: 140px;
+    min-height: 148px;
     display: flex;
     flex-direction: column;
-    background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px;
+    background-color: var(--surface-2);
+    background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+    background-size: 18px 18px;
+    border: 1px solid var(--border); border-radius: 12px;
     overflow: hidden; transition: border-color .15s, box-shadow .15s;
   }}
   .editor-shell:focus-within {{
-    border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow);
+    border-color: var(--scope-c, var(--accent)); box-shadow: 0 0 0 3px var(--scope-glow, var(--accent-glow));
   }}
+  .editor-bar {{
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 12px; background: var(--surface-3); border-bottom: 1px solid var(--border);
+    font-size: 11.5px; color: var(--muted); font-weight: 600;
+  }}
+  .editor-ctx {{ display: inline-flex; align-items: center; gap: 6px; min-width: 0; }}
+  .editor-ctx-dot {{
+    width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+    background: var(--scope-c, var(--accent)); box-shadow: 0 0 8px var(--scope-c, var(--accent));
+  }}
+  .editor-clear {{
+    border: none; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 600;
+    cursor: pointer; padding: 1px 6px; border-radius: 5px; transition: color .14s, background .14s;
+  }}
+  .editor-clear:hover {{ color: var(--fail); background: var(--fail-bg); }}
   textarea {{
     flex: 1;
     width: 100%; background: transparent; color: var(--text); border: none; outline: none;
     padding: 11px 13px 8px; font-size: 14px; font-family: inherit;
-    min-height: 96px; resize: none; line-height: 1.6; display: block;
+    min-height: 92px; resize: none; line-height: 1.65; display: block;
   }}
   .editor-foot {{
     flex-shrink: 0;
@@ -885,7 +939,19 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .search-row {{ flex-shrink: 0; display: flex; gap: 7px; align-items: center; margin-bottom: 10px; }}
   .search-wrap {{ position: relative; flex: 1; }}
   .search-wrap svg {{ position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }}
-  .search-input {{ padding: 7.5px 12px 7.5px 34px; font-size: 13px; border-radius: 9px; }}
+  .search-input {{ padding: 7.5px 38px 7.5px 34px; font-size: 13px; border-radius: 9px; }}
+  .search-kbd {{
+    position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+    pointer-events: none; opacity: .85; transition: opacity .15s;
+  }}
+  .search-clear {{
+    position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+    width: 22px; height: 22px; border-radius: 6px; border: none; background: var(--surface-3);
+    color: var(--text-2); font-size: 13px; font-weight: 700; cursor: pointer; display: none; place-items: center;
+  }}
+  .search-clear:hover {{ color: var(--fail); background: var(--fail-bg); }}
+  .search-wrap.has-val .search-kbd {{ opacity: 0; }}
+  .search-wrap.has-val .search-clear {{ display: grid; }}
 
   /* Full-Height Dedicated Scrollable Queue List */
   .sug-list {{
@@ -1009,8 +1075,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     position: relative; width: 164px; height: 78px; display: grid; place-items: center;
   }}
   .empty-traces {{
-    position: absolute; inset: 0; width: 100%; height: 100%; opacity: .56; pointer-events: none; color: var(--accent);
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: .62; pointer-events: none; color: var(--accent);
   }}
+  .trace-pulse {{
+    stroke-dasharray: 8 44; stroke-dashoffset: 52;
+    animation: traceFlow 3.2s linear infinite;
+  }}
+  @keyframes traceFlow {{ to {{ stroke-dashoffset: 0; }} }}
   .empty-halo {{
     position: absolute; width: 72px; height: 72px; border-radius: 20px;
     border: 1px solid var(--accent); opacity: 0; pointer-events: none;
@@ -1134,6 +1205,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           <button class="tsw active" data-t="obsidian" style="background:linear-gradient(135deg,#38bdf8,#065f46)" title="深邃电路 (Obsidian Cyan)" onclick="pickTheme('obsidian')" aria-label="深邃电路"></button>
           <button class="tsw" data-t="enig" style="background:linear-gradient(135deg,#fde047,#047857)" title="焊盘黑金 (ENIG Gold)" onclick="pickTheme('enig')" aria-label="焊盘黑金"></button>
           <button class="tsw" data-t="violet" style="background:linear-gradient(135deg,#c084fc,#38bdf8)" title="极光紫晶 (Cyber Violet)" onclick="pickTheme('violet')" aria-label="极光紫晶"></button>
+          <button class="tsw" data-t="copper" style="background:linear-gradient(135deg,#fb923c,#9a3412)" title="铜箔琥珀 (Matte Copper)" onclick="pickTheme('copper')" aria-label="铜箔琥珀"></button>
           <button class="tsw" data-t="light" style="background:linear-gradient(135deg,#f8fafc,#0369a1)" title="净白图纸 (Blueprint Light)" onclick="pickTheme('light')" aria-label="净白图纸"></button>
         </div>
         <button class="theme-cycle-btn" id="btn-theme" title="点击循环切换主题" onclick="cycleTheme()">
@@ -1284,7 +1356,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         </div>
 
         <div class="editor-shell">
-          <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容（草稿自动保存），例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做 45° 多波峰蛇形等长…" oninput="onTextInput()" onkeydown="onComposerKeydown(event)"></textarea>
+          <div class="editor-bar">
+            <span class="editor-ctx"><span class="editor-ctx-dot"></span><span id="editor-ctx-label">原理图 SCH · 普通 · 草稿自动保存</span></span>
+            <button type="button" class="editor-clear" id="btn-clear-draft" onclick="clearDraft()" title="清空当前输入内容">清空</button>
+          </div>
+          <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容，例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做 45° 多波峰蛇形等长…" oninput="onTextInput()" onkeydown="onComposerKeydown(event)"></textarea>
           <div class="editor-foot">
             <span class="kbd-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> 快速发送 · 按 <kbd>/</kbd> 检索队列</span>
             <button class="btn primary" id="btn-submit" onclick="submitSuggestion()">
@@ -1332,9 +1408,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         </div>
 
         <div class="search-row">
-          <div class="search-wrap">
+          <div class="search-wrap" id="search-wrap">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input class="search-input" id="sug-search" placeholder="快速检索建议编号、位号、网络或关键词（快捷键 /）…" oninput="onSearchInput()"/>
+            <input class="search-input" id="sug-search" placeholder="快速检索建议编号、位号、网络或关键词…" oninput="onSearchInput()"/>
+            <kbd class="search-kbd">/</kbd>
+            <button type="button" class="search-clear" onclick="clearSearch()" title="清除检索 (Esc)" aria-label="清除检索">×</button>
           </div>
         </div>
 
@@ -1355,8 +1433,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     {{ id: 'obsidian', name: '深邃电路' }},
     {{ id: 'enig', name: '焊盘黑金' }},
     {{ id: 'violet', name: '极光紫晶' }},
+    {{ id: 'copper', name: '铜箔琥珀' }},
     {{ id: 'light', name: '净白图纸' }},
   ];
+  const SCOPE_NAME = {{ sch: '原理图 SCH', pcb: 'PCB 布线', eco: '锁约束 ECO', bom: 'BOM 换料' }};
+  const PRIO_NAME = {{ normal: '普通', high: 'P1 高优', urgent: 'P0 紧急' }};
   const SCOPE_COLOR = {{
     sch: 'var(--accent)',
     pcb: 'var(--purple)',
@@ -1476,19 +1557,34 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     $('settings-drawer').classList.toggle('open');
   }}
 
+  function updateEditorContext() {{
+    const el = $('editor-ctx-label');
+    if (el) el.textContent = `${{SCOPE_NAME[state.scope] || '原理图 SCH'}} · ${{PRIO_NAME[state.priority] || '普通'}} · 草稿自动保存`;
+  }}
+
   function selectScope(sc) {{
     state.scope = VALID_SC.has(sc) ? sc : 'sch';
     document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.scope === state.scope));
     $('composer-card').style.setProperty('--scope-c', SCOPE_COLOR[state.scope] || 'var(--accent)');
     $('composer-card').style.setProperty('--scope-border', SCOPE_BORDER[state.scope] || 'var(--border)');
     $('composer-card').style.setProperty('--scope-glow', SCOPE_GLOW[state.scope] || 'transparent');
+    updateEditorContext();
     saveDraft();
   }}
 
   function selectPriority(pr) {{
     state.priority = ['normal', 'high', 'urgent'].includes(pr) ? pr : 'normal';
     document.querySelectorAll('.prio-btn').forEach(b => b.classList.toggle('active', b.dataset.prio === state.priority));
+    updateEditorContext();
     saveDraft();
+  }}
+
+  function clearDraft() {{
+    $('sug-target').value = '';
+    $('sug-text').value = '';
+    onTextInput();
+    $('sug-text').focus();
+    showToast('已清空当前草稿');
   }}
 
   function saveDraft() {{
@@ -1605,10 +1701,18 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   function onSearchInput() {{
     state.search = ($('sug-search').value || '').trim().toLowerCase();
+    const sw = $('search-wrap');
+    if (sw) sw.classList.toggle('has-val', state.search.length > 0);
     requestAnimationFrame(() => {{
       syncEmptyAndMore();
       updateCounters(0);
     }});
+  }}
+
+  function clearSearch() {{
+    $('sug-search').value = '';
+    onSearchInput();
+    $('sug-search').focus();
   }}
 
   function copyCardText(id) {{
@@ -1806,6 +1910,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     $('cnt-applied').textContent = String(cApp);
     $('cnt-rejected').textContent = String(cRej);
     $('kpi-pending').textContent = String(cPend);
+    $('kpi-pending').style.color = cPend > 0 ? 'var(--warn)' : 'var(--text)';
     $('prog-text').textContent = `${{cApp}} / ${{total}}`;
     $('prog-pct').textContent = `${{pct}}%`;
     $('prog-fill').style.width = `${{pct}}%`;
@@ -1857,7 +1962,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         d.innerHTML = `
           <div class="empty-ico-wrap">
             <svg class="empty-traces" viewBox="0 0 164 78" fill="none" aria-hidden="true">
-              <path d="M6 22h34l10 10M6 56h34l10-10M158 22h-34l-10 10M158 56h-34l-10-10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <path d="M6 22h34l10 10M6 56h34l10-10M158 22h-34l-10 10M158 56h-34l-10-10" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity=".55"/>
+              <path class="trace-pulse" d="M6 22h34l10 10M6 56h34l10-10M158 22h-34l-10 10M158 56h-34l-10-10" stroke="var(--accent-2)" stroke-width="1.8" stroke-linecap="round"/>
               <circle cx="6" cy="22" r="2.6" fill="currentColor"/><circle cx="6" cy="56" r="2.6" fill="currentColor"/>
               <circle cx="158" cy="22" r="2.6" fill="currentColor"/><circle cx="158" cy="56" r="2.6" fill="currentColor"/>
             </svg>
@@ -2146,6 +2252,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   window.toggleConsole = toggleConsole;
   window.selectScope = selectScope;
   window.selectPriority = selectPriority;
+  window.clearDraft = clearDraft;
+  window.clearSearch = clearSearch;
   window.saveDraft = saveDraft;
   window.onTextInput = onTextInput;
   window.applyQuick = applyQuick;

@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.13.0] - 2026-12-13
+### Beautified (5-Theme Hardware Palette, CAD Drafting Editor Header, Animated PCB Signal Traces & Search Keycap)
+- **5th Hardware Theme & Specificity Hardening (`scripts/jlc_workbench_bridge.py`)**: Added **铜箔琥珀 (`copper` — Matte Carbon + FR4 Copper/Amber)** as the 5th direct swatch in `.theme-dock` and upgraded all theme selectors to `html[data-theme="..."]` with explicit `color-scheme` declarations for rock-solid light/dark fidelity across Electron & Chromium webviews.
+- **Studio Drafting Composer & Search Polish (`scripts/jlc_workbench_bridge.py`)**: Added a sleek live context bar inside `.editor-shell` (`原理图 SCH · 普通 · 草稿自动保存` + one-click `清空`), a subtle `18px` CAD drafting dot-grid watermark inside the editor surface, an enlarged `42×42` high-legibility SVG radial gauge ring, an inline `/` keycap hint + one-click `×` clear button inside the queue search bar, and animated luminous signal pulses travelling along the 45° PCB copper traces in the empty state (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.12.0] - 2026-12-13
 ### Beautified (Precision CAD Instrument Cockpit — Radial Progress Gauge, Flush 5-Chip Grid, Backlit Scope Tabs & Frosted Glass Toast)
 - **Architectural & Telemetry Polish (`scripts/jlc_workbench_bridge.py`)**: Upgraded the telemetry `Agent 进度` block with an inline **SVG radial ring meter (`38×38` glowing circular progress ring + centered `%`)** alongside the horizontal bar; aligned all 5 quick-prompt chips into a **flush full-width 5-column micro-grid** matching the composer column edges; added backlit luminous bottom indicators on active discipline tabs, diagonal specular hover sheen on the primary CTA button, precision PCB fiducial corner marks on main panels, pill-embedded tabular count badges (`.fcnt`) on queue filter tabs, a breathing signal halo + circular numeric step badges (`1` / `2` / `3`) in the radiating-trace empty state, and a theme-aware frosted-glass (`backdrop-filter: blur(10px)`) toast pill (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

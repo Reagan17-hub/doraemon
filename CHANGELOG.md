@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.31.0] - 2026-12-13
+### Beautified (Discipline-Tinted Editor Header Rail, Calibrated Inner Dial Progress Gauge, CAD Crosshair Empty-State Stage & Blueprint Light Elevation Polish)
+- **Avionics & Drafting Precision (`scripts/jlc_workbench_bridge.py`)**: Added a dynamic `2px` discipline-colored top rail and subtle ambient header wash to `.editor-bar` that shifts live across `SCH` / `PCB` / `ECO` / `BOM`; upgraded `.prog-ring` with an inner dashed calibration dial (`r=11.2`) and higher-contrast segmented tick track; added bottom hover accent rails and colored icon halos to all 5 KPI cards; added a top-edge status hairline (`::after`) to populated `.sug-item` cards; added centered CAD coordinate crosshair axes and a counter-rotating dashed outer calibration ring (`.empty-orbit`) in `.empty-state`; upgraded `<kbd>` keycaps to tactile 3D specular caps, added an emerald rim glow on connected `.status-pill.ok`, and refined `净白图纸` (Blueprint Light) card/tray depth (**171 Python tools / 171 CLI subcommands / 45 JS scripts / 7/7 workbench regression tests + full self-test PASS**).
+
 ## [v10.30.0] - 2026-12-13
 ### Beautified (Twin Topbar Gradient Light Rails, Machined Console Bar Module, Exact 36px Target/Priority Row & Dual-Orbit CAD Alignment Reticle)
 - **Studio Craft Milestone (`scripts/jlc_workbench_bridge.py`)**: Framed `.topbar` between twin horizontal cyan-to-emerald luminous gradient rails (top + bottom), upgraded `.console-toggle` into a recessed machined status-bar module with subtle hover surface elevation, locked `.target-input` (with machined inset shadow) and `.prio-group` (`28px` internal pills) to an exact `36px` matching height, and added an outer `106×106px` concentric CAD orbit ring framing the `88×88px` rotating reticle in `.empty-state` (**171 Python tools / 171 CLI subcommands / 45 JS scripts / 7/7 workbench regression tests + full self-test PASS**).

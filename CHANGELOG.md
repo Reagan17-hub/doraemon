@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.16.0] - 2026-12-13
+### Beautified (Zero-Offset 60px Telemetry Console, Color-Topped Action Tiles, Framed Panel Headers & PCB Silkscreen Empty State)
+- **Sub-Pixel Architectural Alignment (`scripts/jlc_workbench_bridge.py`)**: Unified all 9 telemetry bays — 5 KPI tiles, `Agent 进度` radial gauge pod, and 3 In-EDA action tiles (`同步工程` / `快速 DRC` / `重建铺铜`) — to an exact `60px` height (`0.0px` vertical step); added color-matched top hairlines and corner radial glows on each action tile; added crisp hairline header dividers inside both main panels, priority color dots (`P1 高优` / `P0 紧急`), an active readiness halo on the primary CTA when text is entered, `:focus-visible` keyboard rings, and PCB silkscreen corner brackets + tracked monospace coordinate kicker (`SCH · PCB · ECO · BOM · SSE Δ-SYNC`) in the queue empty state (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.15.0] - 2026-12-13
 ### Beautified (Flush 55px Studio Action Tiles, Dual-Stop Gradient Progress Ring, Twin Panel Hairlines & Crisp Vector Micro-Icons)
 - **Architectural Telemetry Alignment (`scripts/jlc_workbench_bridge.py`)**: Upgraded the 3 In-EDA actions (`同步工程` / `快速 DRC` / `重建铺铜`) into **flush `55px`-tall dual-line Studio Action Tiles** (`实时拉取` / `规则体检` / `全板重铺`) matching the exact height and beveled finish of the 5 KPI cards and `Agent 进度` pod; added a dual-stop `<linearGradient>` SVG progress ring and oscilloscope-tick progress bar track; made the topbar project capsule clickable to sync; added a twin luminous top hairline on the right Queue Card, crisp vector SVG icons on `导出 MD`, `清已办`, and empty-state starters (replacing emoji), active typing glow on `#char-count`, and streamlined bottom console log text (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

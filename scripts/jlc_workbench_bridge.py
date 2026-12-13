@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.15.0"
+WORKBENCH_VERSION = "10.16.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -459,6 +459,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   [data-font="large"] .kpi-val {{ font-size: 25px; }}
 
   * {{ box-sizing: border-box; }}
+  button:focus-visible, input:focus-visible, textarea:focus-visible {{
+    outline: 2px solid var(--accent); outline-offset: 1.5px;
+  }}
   html, body {{ height: 100%; }}
   body {{
     margin: 0;
@@ -642,6 +645,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .kpi-grid {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }}
   .kpi {{
+    height: 60px;
     background:
       radial-gradient(90px 56px at 100% 0%, color-mix(in srgb, var(--kpi-c, var(--accent)) 14%, transparent), transparent 72%),
       linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
@@ -673,7 +677,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   .progress-wrap {{
-    display: flex; align-items: center; gap: 10px; height: 55px;
+    display: flex; align-items: center; gap: 10px; height: 60px;
     padding: 6px 12px 6px 10px; border-radius: 11px;
     background: linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
     border: 1px solid var(--border);
@@ -711,23 +715,31 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   .btn-row {{ display: flex; gap: 7px; align-items: stretch; flex-wrap: nowrap; }}
   .act-tile {{
-    height: 55px; min-width: 92px; padding: 7px 11px; border-radius: 11px;
-    display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;
-    background: linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
+    position: relative; overflow: hidden;
+    height: 60px; min-width: 94px; padding: 8px 11px; border-radius: 11px;
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3.5px;
+    background:
+      radial-gradient(72px 46px at 100% 0%, color-mix(in srgb, var(--act-c, var(--accent)) 14%, transparent), transparent 72%),
+      linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
     border: 1px solid var(--border); color: var(--text); cursor: pointer; user-select: none;
     box-shadow: inset 0 1px 0 var(--border-hi);
     transition: border-color .16s, background .16s, transform .14s, box-shadow .16s;
   }}
+  .act-tile::before {{
+    content: ""; position: absolute; left: 10px; right: 10px; top: 0; height: 2px; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--act-c, var(--accent)), transparent);
+    opacity: .62; pointer-events: none; transition: opacity .16s;
+  }}
+  .act-tile:hover::before {{ opacity: 1; }}
   .act-tile:hover {{ transform: translateY(-1.5px); background: var(--surface-hover); }}
   .act-tile:active {{ transform: translateY(0); }}
   .act-tile-top {{ display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }}
   .act-tile-sub {{ font-size: 10.5px; color: var(--muted); font-weight: 500; white-space: nowrap; padding-left: 20px; line-height: 1.1; }}
-  .act-tile.act-sync svg {{ color: var(--accent); }}
-  .act-tile.act-drc svg {{ color: var(--ok); }}
-  .act-tile.act-pour svg {{ color: var(--purple); }}
-  .act-tile.act-sync:hover {{ border-color: var(--accent); box-shadow: 0 6px 16px var(--accent-glow); }}
-  .act-tile.act-drc:hover {{ border-color: var(--ok); box-shadow: 0 6px 16px var(--ok-bg); }}
-  .act-tile.act-pour:hover {{ border-color: var(--purple); box-shadow: 0 6px 16px rgba(192,132,252,0.18); }}
+  .act-tile.act-sync {{ --act-c: var(--accent); }}
+  .act-tile.act-drc {{ --act-c: var(--ok); }}
+  .act-tile.act-pour {{ --act-c: var(--purple); }}
+  .act-tile svg {{ color: var(--act-c, var(--accent)); }}
+  .act-tile:hover {{ border-color: var(--act-c, var(--accent)); box-shadow: 0 6px 16px color-mix(in srgb, var(--act-c, var(--accent)) 22%, transparent); }}
 
   /* Widescreen 2-Column Split Workspace */
   .split-grid {{
@@ -775,7 +787,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .card-head {{
     flex-shrink: 0;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 11px; padding-bottom: 9px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
   }}
   .card-title {{
     display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--text);
@@ -824,6 +838,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .btn.primary:hover::after {{ transform: translateX(120%); }}
   .btn.primary:hover {{ filter: brightness(1.06); box-shadow: 0 6px 22px var(--accent-glow); }}
+  .btn.primary.ready {{ box-shadow: 0 0 0 3px var(--accent-glow), 0 6px 20px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.45); }}
 
   /* Collapsible Terminal Drawer (Pinned to Left Card Footer) */
   .console-wrap {{ flex-shrink: 0; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }}
@@ -1074,9 +1089,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     background: var(--surface-2); border: 1px solid var(--border); flex-shrink: 0;
   }}
   .prio-btn {{
+    display: inline-flex; align-items: center; gap: 4.5px;
     border: 1px solid transparent; background: transparent; color: var(--muted);
-    font-size: 12px; font-weight: 600; padding: 4.5px 9px; border-radius: 6px; cursor: pointer; transition: all .14s; white-space: nowrap;
+    font-size: 12px; font-weight: 600; padding: 4.5px 8.5px; border-radius: 6px; cursor: pointer; transition: all .14s; white-space: nowrap;
   }}
+  .prio-dot {{ width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0; }}
   .prio-btn:hover {{ color: var(--text); }}
   .prio-btn.active[data-prio="normal"] {{ background: var(--surface-3); color: var(--text); border-color: var(--border); }}
   .prio-btn.active[data-prio="high"] {{ background: var(--warn-bg); color: var(--warn); border-color: rgba(252,211,77,0.45); }}
@@ -1132,14 +1149,23 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     flex: 1;
     position: relative; overflow: hidden;
     justify-content: center;
-    text-align: center; padding: 26px 20px; color: var(--text-2); font-size: 13.5px;
+    text-align: center; padding: 24px 20px; color: var(--text-2); font-size: 13.5px;
     border: 1px dashed var(--border); border-radius: 13px;
     background:
       radial-gradient(380px 190px at 50% 34%, var(--accent-glow), transparent 72%),
       radial-gradient(var(--bg-dot) 1px, transparent 1px),
       var(--surface-2);
     background-size: 100% 100%, 22px 22px, 100% 100%;
-    display: flex; flex-direction: column; align-items: center; gap: 11px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }}
+  .empty-state::before, .empty-state::after {{
+    content: ""; position: absolute; width: 12px; height: 12px; pointer-events: none; opacity: .45;
+  }}
+  .empty-state::before {{ left: 12px; top: 12px; border-left: 1.5px solid var(--accent); border-top: 1.5px solid var(--accent); border-top-left-radius: 3px; }}
+  .empty-state::after {{ right: 12px; bottom: 12px; border-right: 1.5px solid var(--accent-2); border-bottom: 1.5px solid var(--accent-2); border-bottom-right-radius: 3px; }}
+  .empty-kicker {{
+    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.14em; color: var(--accent); opacity: .82; text-transform: uppercase;
   }}
   .empty-starters {{
     display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 4px;
@@ -1450,8 +1476,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           </div>
           <div class="prio-group" role="radiogroup" aria-label="建议优先级">
             <button class="prio-btn active" data-prio="normal" onclick="selectPriority('normal')">普通</button>
-            <button class="prio-btn" data-prio="high" onclick="selectPriority('high')">P1 高优</button>
-            <button class="prio-btn" data-prio="urgent" onclick="selectPriority('urgent')">P0 紧急</button>
+            <button class="prio-btn" data-prio="high" onclick="selectPriority('high')"><span class="prio-dot" style="background:var(--warn)"></span>P1 高优</button>
+            <button class="prio-btn" data-prio="urgent" onclick="selectPriority('urgent')"><span class="prio-dot" style="background:var(--fail)"></span>P0 紧急</button>
           </div>
         </div>
 
@@ -1811,6 +1837,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     const el = $('char-count');
     el.textContent = len + ' 字';
     el.classList.toggle('active', len > 0);
+    const submitBtn = $('btn-submit');
+    if (submitBtn) submitBtn.classList.toggle('ready', len > 0);
   }}
 
   function onComposerKeydown(e) {{
@@ -2084,6 +2112,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         const d = document.createElement('div');
         d.className = 'empty-state';
         d.innerHTML = `
+          <div class="empty-kicker">SCH · PCB · ECO · BOM · SSE Δ-SYNC</div>
           <div class="empty-ico-wrap">
             <svg class="empty-traces" viewBox="0 0 164 78" fill="none" aria-hidden="true">
               <path d="M6 22h34l10 10M6 56h34l10-10M158 22h-34l-10 10M158 56h-34l-10-10" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity=".55"/>

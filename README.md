@@ -24,6 +24,19 @@ python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json
 
 ---
 
+## AI 硬件工作台
+
+在 Skill 目录中生成扩展并启动本地桥接。升级时请使用原有队列的路径，避免打开一份空队列。
+
+```sh
+python scripts/eda_skill.py jlc-bridge pack --out jlc_agent_workbench.eext
+python scripts/eda_skill.py jlc-bridge serve --port 8766 --queue eda_workbench_queue.json
+```
+
+可在浏览器访问 `http://127.0.0.1:8766/` 预览，或在嘉立创 EDA 专业版的扩展管理中导入新生成的 `.eext`。升级已有工作台时，请同时更新扩展和桥接服务。按 `/` 搜索编号、位号、建议或回执，按 `Esc` 清空搜索。筛选覆盖全部历史，每次显示 50 条，加载更多时保留现有卡片。
+
+同一帧内的连续更新会合并渲染。单条提交和回执只推送变动项，批量替换文件或客户端积压时会自动同步完整队列。队列沿用 v1 JSON 格式。首次加载和写盘仍涉及完整文件，大量历史记录会增加内存和磁盘开销。
+
 ## Core Capabilities
 
 - **Mode A — Concept-to-Fab (Phases 0–5)**

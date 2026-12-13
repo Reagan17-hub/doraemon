@@ -2,6 +2,11 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.28.0] - 2026-12-13
+### Workbench performance and reliability
+- Search the full queue before paging. Batch incoming events into one render per frame, reuse visible cards and keep priority badges and counters in sync after edits and deletions.
+- Reuse serialized suggestion rows and snapshots, compress JSON on demand and stream single CLI changes. Slow clients recover from a fresh snapshot. Failed writes leave the published queue unchanged.
+
 ## [v10.27.0] - 2026-12-13
 ### Beautified (Zero-Offset 36px Right Toolbar Trays, Context-Matched Quick Chips, Brand RX Pulse Ring & Rim-Framed ID Badges)
 - **Sub-Pixel Toolbar & Live Activity Polish (`scripts/jlc_workbench_bridge.py`)**: Locked `.filter-pills` and `.queue-actions` onto exact `36px` matching heights (`0.0px` vertical step, `27px` internal controls); added dynamic `.scope-match` highlighting on quick-prompt chips so presets matching the active discipline (`SCH` / `PCB` / `ECO` / `BOM`) gently illuminate automatically; added a 420ms `.rx-pulse` glow ring on `.brand-icon` whenever live SSE deltas arrive; added hover aura on `.theme-dock` and crisp `1px` border rims on card `.badge.id` tags (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

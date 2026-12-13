@@ -13,7 +13,7 @@ suggestions in real time to the AI Agent:
       Runs an ultra-low-latency HTTP/1.1 Keep-Alive + TCP_NODELAY CORS bridge with:
         * Thread-safe in-memory `_QueueStore` + O(1) ID index + stat-coalesced cache
         * Incremental Server-Sent Events (`event: delta` ~220 B push, shared watcher thread)
-        * Pre-gzipped HTML & JSON responses + `ETag` / `304 Not Modified` + `?since_rev` / `?limit`
+        * Cached HTML, lazy gzip for JSON, `ETag` / `304 Not Modified` + `?since_rev` / `?limit`
         * Atomic write-and-replace persistence & instant clean SSE shutdown
   - `add` / `list` / `resolve`:
       CLI/Agent interface to read pending user suggestions from JLCEDA Pro and push back
@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.27.0"
+WORKBENCH_VERSION = "10.28.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -253,7 +253,7 @@ async function openWorkbench() {{
 function aboutWorkbench() {{
   if (typeof eda !== 'undefined' && eda.sys_Dialog && typeof eda.sys_Dialog.showInformationMessage === 'function') {{
     eda.sys_Dialog.showInformationMessage(
-      'eda-concept-to-fab AI 硬件工作台 v{WORKBENCH_VERSION}（横版宽屏驾驶舱）\\n高清字效 + 六套精工主题 + TCP_NODELAY + SSE 增量推送 + O(1) DOM 局部更新\\n本地桥接命令: python scripts/eda_skill.py jlc-bridge serve --port 8766',
+      'eda-concept-to-fab AI 硬件工作台 v{WORKBENCH_VERSION}（横版宽屏驾驶舱）\\n高清字效 + 六套精工主题 + TCP_NODELAY + SSE 增量推送 + 列表按帧增量更新\\n本地桥接命令: python scripts/eda_skill.py jlc-bridge serve --port 8766',
       'AI 硬件工作台'
     );
   }}
@@ -1240,6 +1240,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     contain: layout style;
   }}
   .sug-item {{
+    flex: none;
     background: linear-gradient(180deg, rgba(255,255,255,0.02) 0%, transparent 40%), var(--surface-2);
     border: 1px solid var(--border); border-radius: 12px;
     padding: 11px 14px 11px 16px; position: relative; overflow: hidden;
@@ -1819,7 +1820,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
               <span class="console-dots"><i style="background:#f87171"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i><span style="margin-left:4px">JLCEDA IPC CONSOLE</span></span>
               <button type="button" class="console-copy" onclick="copyConsoleLog()">复制日志</button>
             </div>
-            <pre class="console" id="eda-log">[READY] 横版双栏驾驶舱 + 高清高对比字体 + SSE 增量推送 + O(1) DOM 补丁已就绪。</pre>
+            <pre class="console" id="eda-log">[READY] 横版双栏驾驶舱 + 高清高对比字体 + SSE 增量推送 + 列表按帧增量更新已就绪。</pre>
           </div>
         </div>
       </section>
@@ -1927,6 +1928,16 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     items: [],
     itemById: new Map(),
     cardMap: new Map(),
+    counts: {{pending: 0, applied: 0, rejected: 0}},
+    searchText: new WeakMap(),
+    view: null,
+    dirty: new Set(),
+    framePending: false,
+    received: false,
+    newestId: null,
+    request: null,
+    generation: 0,
+    gapRev: -1,
     renderLimit: 50,
     lastDomOps: 0,
     sse: null,
@@ -1950,10 +1961,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   function withTimeout(promise, ms) {{
+    let timer;
     return Promise.race([
       promise,
-      new Promise((_, reject) => setTimeout(() => reject(new Error('IPC timeout')), ms)),
-    ]);
+      new Promise((_, reject) => {{ timer = setTimeout(() => reject(new Error('IPC timeout')), ms); }}),
+    ]).finally(() => clearTimeout(timer));
   }}
 
   let toastTimer = null;
@@ -2141,7 +2153,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   async function clearResolved() {{
-    const doneCnt = state.items.filter(x => x.status === 'applied' || x.status === 'rejected').length;
+    const doneCnt = state.counts.applied + state.counts.rejected;
     if (!doneCnt) {{ showToast('当前没有已办条目可清理'); return; }}
     try {{
       const resp = await fetch(bridgeUrl() + '/api/clear', {{
@@ -2204,12 +2216,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     const el = $(id);
     if (!el) return;
     const changed = el.textContent !== valStr;
+    if (!changed) return;
     el.textContent = valStr;
     el.classList.toggle('is-dash', valStr === '-');
-    if (changed && valStr !== '-') {{
+    if (valStr !== '-') {{
       el.classList.remove('bump');
-      void el.offsetWidth;
       el.classList.add('bump');
+      el.onanimationend = () => el.classList.remove('bump');
     }}
   }}
 
@@ -2221,13 +2234,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   function onSearchInput() {{
-    state.search = ($('sug-search').value || '').trim().toLowerCase();
-    const sw = $('search-wrap');
-    if (sw) sw.classList.toggle('has-val', state.search.length > 0);
-    requestAnimationFrame(() => {{
-      syncEmptyAndMore();
-      updateCounters(0);
-    }});
+    const query = $('sug-search').value.trim().toLowerCase();
+    if (state.search === query) return;
+    state.search = query;
+    $('search-wrap')?.classList.toggle('has-val', query.length > 0);
+    resetView();
   }}
 
   function clearSearch() {{
@@ -2401,9 +2412,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           ${{renderTargetChips(s.target)}}
         </div>
         <div class="sug-head-r">
-          <button class="copy-mini" onclick="reuseCard('${{safeId}}')" title="载入到编辑区继续修改"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>复用</button>
-          <button class="copy-mini" onclick="copyCardText('${{safeId}}')" title="复制条目内容"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>复制</button>
-          <button class="copy-mini del" onclick="deleteCard('${{safeId}}')" title="${{st === 'pending' ? '撤回该建议' : '删除记录'}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>${{st === 'pending' ? '撤回' : '删除'}}</button>
+          <button class="copy-mini" onclick="reuseCard(this.closest('.sug-item').dataset.id)" title="载入到编辑区继续修改"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>复用</button>
+          <button class="copy-mini" onclick="copyCardText(this.closest('.sug-item').dataset.id)" title="复制条目内容"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>复制</button>
+          <button class="copy-mini del" onclick="deleteCard(this.closest('.sug-item').dataset.id)" title="${{st === 'pending' ? '撤回该建议' : '删除记录'}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>${{st === 'pending' ? '撤回' : '删除'}}</button>
           <span class="st-chip ${{st}}">${{STATUS_LABEL[st] || escHtml(st)}}</span>
         </div>
       </div>
@@ -2435,25 +2446,23 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     return card;
   }}
 
+  function setText(id, text) {{
+    const node = $(id);
+    if (node.textContent !== text) node.textContent = text;
+  }}
+
   function updateCounters(domOps) {{
-    let cPend = 0, cApp = 0, cRej = 0;
-    const all = state.items;
-    for (let i = 0; i < all.length; i++) {{
-      const st = all[i].status;
-      if (st === 'pending') cPend++;
-      else if (st === 'applied') cApp++;
-      else if (st === 'rejected') cRej++;
-    }}
-    const total = all.length;
+    const {{pending: cPend, applied: cApp, rejected: cRej}} = state.counts;
+    const total = state.items.length;
     const pct = total ? Math.round((cApp / total) * 100) : 0;
-    $('cnt-all').textContent = String(total);
-    $('cnt-pending').textContent = String(cPend);
-    $('cnt-applied').textContent = String(cApp);
-    $('cnt-rejected').textContent = String(cRej);
+    setText('cnt-all', String(total));
+    setText('cnt-pending', String(cPend));
+    setText('cnt-applied', String(cApp));
+    setText('cnt-rejected', String(cRej));
     setKpiVal('kpi-pending', String(cPend));
     $('kpi-pending').style.color = cPend > 0 ? 'var(--warn)' : 'var(--text)';
-    $('prog-text').textContent = `${{cApp}} / ${{total}}`;
-    $('prog-pct').textContent = `${{pct}}%`;
+    setText('prog-text', `${{cApp}} / ${{total}}`);
+    setText('prog-pct', `${{pct}}%`);
     $('prog-fill').style.width = `${{pct}}%`;
     const ring = $('prog-ring-fg');
     if (ring) {{
@@ -2462,8 +2471,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       ring.style.stroke = pct === 100 && total > 0 ? 'var(--ok)' : 'url(#progGrad)';
     }}
     state.lastDomOps = domOps;
+    setText('rev-badge', `rev ${{Math.max(0, state.rev)}} · DOM Δ${{domOps}}`);
     const rb = $('rev-badge');
-    rb.textContent = `rev ${{Math.max(0, state.rev)}} · DOM Δ${{domOps}}`;
     if (domOps > 0) {{
       rb.classList.add('delta-flash');
       clearTimeout(state.deltaFlashTimer);
@@ -2474,38 +2483,23 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   function matchesFilter(it) {{
     if (state.filter !== 'all' && it.status !== state.filter) return false;
     if (!state.search) return true;
-    const q = state.search;
-    return (
-      String(it.id || '').toLowerCase().includes(q) ||
-      String(it.target || '').toLowerCase().includes(q) ||
-      String(it.text || '').toLowerCase().includes(q) ||
-      String(it.reply || '').toLowerCase().includes(q)
-    );
+    let text = state.searchText.get(it);
+    if (text === undefined) {{
+      text = [it.id, it.target, it.text, it.reply].join('\\n').toLowerCase();
+      state.searchText.set(it, text);
+    }}
+    return text.includes(state.search);
   }}
 
-  function syncEmptyAndMore() {{
-    const container = $('sug-list');
+  function syncEmptyAndMore(container, matchedTotal, visibleCount) {{
     const emptyEl = container.querySelector('.empty-state');
-    let matchedTotal = 0;
-    let visibleCount = 0;
-    for (let i = state.items.length - 1; i >= 0; i--) {{
-      const it = state.items[i];
-      const node = state.cardMap.get(it.id);
-      if (matchesFilter(it)) {{
-        matchedTotal++;
-        if (node) {{
-          const show = visibleCount < state.renderLimit;
-          node.hidden = !show;
-          if (show) visibleCount++;
-        }}
-      }} else if (node) {{
-        node.hidden = true;
-      }}
-    }}
     if (matchedTotal === 0) {{
-      if (!emptyEl) {{
+      const filtered = !!state.search || state.filter !== 'all';
+      if (!emptyEl || emptyEl.dataset.filtered !== String(filtered)) {{
+        if (emptyEl) emptyEl.remove();
         const d = document.createElement('div');
         d.className = 'empty-state';
+        d.dataset.filtered = String(filtered);
         d.innerHTML = `
           <div class="empty-kicker">SCH · PCB · ECO · BOM · SSE Δ-SYNC</div>
           <div class="empty-ico-wrap">
@@ -2529,13 +2523,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
               </svg>
             </div>
           </div>
-          <div style="font-size:15px;font-weight:700;color:var(--text)">等待您的第一条硬件修改指令</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">${{filtered ? '没有符合当前条件的建议' : '等待您的第一条硬件修改指令'}}</div>
           <span class="empty-divider" aria-hidden="true"></span>
-          <div style="font-size:12.5px;color:var(--muted);max-width:390px">左侧选择工程范围或点选快捷模板，AI Agent 将通过 SSE 毫秒级接收并回传实机修改回执</div>
+          <div style="font-size:12.5px;color:var(--muted);max-width:390px">${{filtered ? '试试清空搜索或切换到全部状态。' : '在左侧提交修改建议。处理后，回执会自动出现在这里。'}}</div>
           <div class="empty-steps">
             <button type="button" class="estep actionable" onclick="focusComposer()"><span class="estep-num">1</span>选择范围 / 模板</button>
             <span class="estep-arrow" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg></span>
-            <span class="estep"><span class="estep-num">2</span>实时推送 Agent</span>
+            <span class="estep"><span class="estep-num">2</span>写入本地队列</span>
             <span class="estep-arrow" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg></span>
             <span class="estep"><span class="estep-num">3</span>接收回执 / 导出日志</span>
           </div>
@@ -2556,7 +2550,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           <div class="empty-specs" aria-hidden="true">
             <span class="espec"><i style="background:var(--ok)"></i>TCP_NODELAY</span>
             <span class="espec"><i style="background:var(--accent)"></i>SSE Δ 增量推送</span>
-            <span class="espec"><i style="background:var(--purple)"></i>O(1) 局部渲染</span>
+            <span class="espec"><i style="background:var(--purple)"></i>按帧增量渲染</span>
           </div>
         `;
         container.appendChild(d);
@@ -2574,141 +2568,210 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     }}
   }}
 
-  function hydrateQueueDom() {{
-    requestAnimationFrame(() => {{
-      const container = $('sug-list');
-      const frag = document.createDocumentFragment();
-      state.cardMap.clear();
-      let mounted = 0;
-      const startIdx = Math.max(0, state.items.length - state.renderLimit);
-      for (let i = state.items.length - 1; i >= startIdx; i--) {{
-        const s = state.items[i];
-        const card = buildCardNode(s, false);
-        state.cardMap.set(s.id, card);
-        frag.appendChild(card);
-        mounted++;
-      }}
-      container.replaceChildren(frag);
-      syncEmptyAndMore();
-      updateCounters(mounted);
-    }});
+  function resetView() {{
+    state.renderLimit = 50;
+    state.view = null;
+    $('sug-list').scrollTop = 0;
+    scheduleQueueRender();
   }}
 
-  function patchSingleDelta(op, s) {{
+  function scheduleQueueRender() {{
+    if (state.framePending) return;
+    state.framePending = true;
+    requestAnimationFrame(renderQueue);
+  }}
+
+  function renderQueue() {{
+    state.framePending = false;
+    if (state.received) {{
+      state.received = false;
+      const bi = $('brand-icon');
+      if (bi) {{
+        bi.classList.add('rx-pulse');
+        clearTimeout(state.rxPulseTimer);
+        state.rxPulseTimer = setTimeout(() => bi.classList.remove('rx-pulse'), 420);
+      }}
+    }}
+    const container = $('sug-list');
+    // Only materialize a separate result set when a filter is active.
+    const filtered = state.search || state.filter !== 'all';
+    if (filtered && !state.view) state.view = state.items.filter(matchesFilter);
+    const rows = filtered ? state.view : state.items;
+    const visible = rows.slice(-state.renderLimit).reverse();
+    const keep = new Set(visible.map(it => it.id));
+    let ops = 0;
+    for (const [id, card] of state.cardMap) {{
+      if (keep.has(id)) continue;
+      card.remove();
+      state.cardMap.delete(id);
+      ops++;
+    }}
+    let cursor = container.firstChild;
+    for (const it of visible) {{
+      let card = state.cardMap.get(it.id);
+      if (!card) {{
+        card = buildCardNode(it, it.id === state.newestId);
+        state.cardMap.set(it.id, card);
+      }} else if (state.dirty.has(it.id)) {{
+        const st = VALID_ST.has(it.status) ? it.status : 'pending';
+        card.className = cardClassName(it, false);
+        card.dataset.status = st;
+        card.innerHTML = renderCardInner(it);
+        ops++;
+      }}
+      if (card !== cursor) {{
+        container.insertBefore(card, cursor);
+        ops++;
+      }}
+      cursor = card.nextSibling;
+    }}
+    state.newestId = null;
+    state.dirty.clear();
+    syncEmptyAndMore(container, rows.length, visible.length);
+    updateCounters(ops);
+  }}
+
+  function patchSingleDelta(s) {{
     if (!s || !s.id) return;
     const existing = state.itemById.get(s.id);
     if (existing) {{
+      const matched = state.view && matchesFilter(existing);
+      if (VALID_ST.has(existing.status)) state.counts[existing.status]--;
       Object.assign(existing, s);
+      state.searchText.delete(existing);
+      if (state.view && matched !== matchesFilter(existing)) state.view = null;
+      if (state.cardMap.has(s.id)) state.dirty.add(s.id);
     }} else {{
+      state.newestId = s.id;
       state.items.push(s);
       state.itemById.set(s.id, s);
+      if (state.view && matchesFilter(s)) state.view.push(s);
     }}
-    requestAnimationFrame(() => {{
-      const container = $('sug-list');
-      const card = state.cardMap.get(s.id);
-      if (card) {{
-        const st = VALID_ST.has(s.status) ? s.status : 'pending';
-        card.className = cardClassName(s, false);
-        card.dataset.status = st;
-        card.innerHTML = renderCardInner(s);
-      }} else {{
-        const fresh = buildCardNode(s, true);
-        state.cardMap.set(s.id, fresh);
-        container.prepend(fresh);
-      }}
-      syncEmptyAndMore();
-      updateCounters(1);
-    }});
+    const status = (existing || s).status;
+    if (VALID_ST.has(status)) state.counts[status]++;
+    scheduleQueueRender();
   }}
 
   function setFilter(f) {{
+    if (state.filter === f) return;
     state.filter = f;
     document.querySelectorAll('.fpill').forEach(p => p.classList.toggle('active', p.dataset.f === f));
-    requestAnimationFrame(() => {{
-      syncEmptyAndMore();
-      updateCounters(0);
-    }});
+    resetView();
   }}
 
   function loadMore() {{
     state.renderLimit += 50;
-    hydrateQueueDom();
+    scheduleQueueRender();
   }}
 
   function applySnapshot(data, latMs, viaLabel) {{
     if (!data || !data.ok) return;
     setBridgeBadge(true, viaLabel, latMs);
-    if (data.unchanged) return;
-    const newRev = typeof data.rev === 'number' ? data.rev : state.rev;
-    if (newRev === state.rev && state.items.length === (data.suggestions || []).length) {{
-      updateCounters(0);
-      return;
+    if (data.unchanged || !Array.isArray(data.suggestions)) return;
+    state.rev = typeof data.rev === 'number' ? data.rev : state.rev;
+    state.items = data.suggestions;
+    state.view = null;
+    state.newestId = null;
+    state.counts = {{pending: 0, applied: 0, rejected: 0}};
+    const oldItems = state.itemById;
+    state.itemById = new Map();
+    for (const it of state.items) {{
+      state.itemById.set(it.id, it);
+      if (VALID_ST.has(it.status)) state.counts[it.status]++;
     }}
-    state.rev = newRev;
-    state.items = Array.isArray(data.suggestions) ? data.suggestions : [];
-    state.itemById.clear();
-    for (let i = 0; i < state.items.length; i++) state.itemById.set(state.items[i].id, state.items[i]);
-    hydrateQueueDom();
+    for (const id of state.cardMap.keys()) {{
+      const old = oldItems.get(id), next = state.itemById.get(id);
+      if (next && (!old || ['status','text','reply','target','scope','priority','created_at','resolved_at']
+          .some(key => old[key] !== next[key]))) state.dirty.add(id);
+    }}
+    scheduleQueueRender();
   }}
 
   function patchDeleteDelta(delId) {{
-    if (!delId) return;
-    state.items = state.items.filter(x => x.id !== delId);
+    const removed = state.itemById.get(delId);
+    if (!removed) {{ scheduleQueueRender(); return; }}
     state.itemById.delete(delId);
-    requestAnimationFrame(() => {{
-      const card = state.cardMap.get(delId);
-      if (card) {{ card.remove(); state.cardMap.delete(delId); }}
-      syncEmptyAndMore();
-      updateCounters(1);
-    }});
+    if (VALID_ST.has(removed.status)) state.counts[removed.status]--;
+    const index = state.items.indexOf(removed);
+    if (index >= 0) state.items.splice(index, 1);
+    if (state.view && matchesFilter(removed)) state.view = null;
+    state.dirty.delete(delId);
+    scheduleQueueRender();
   }}
 
   function applyDelta(data) {{
-    if (!data || !data.ok) return;
-    if (state.rev >= 0 && typeof data.prev_rev === 'number' && data.prev_rev !== state.rev) {{
+    if (!data || !data.ok || (data.op !== 'delete' && !data.suggestion)) return;
+    if (typeof data.rev === 'number' && data.rev <= state.rev) return;
+    if (state.rev < 0 || data.prev_rev !== state.rev) {{
+      state.gapRev = Math.max(state.gapRev, data.rev || 0);
       fetchSuggestions(true);
       return;
     }}
-    if (typeof data.rev === 'number') {{
-      state.rev = data.rev;
-      state.etag = `"rev-${{data.rev}}"`;
-    }}
-    setBridgeBadge(true, 'SSE Δ实时', 1);
-    const bi = $('brand-icon');
-    if (bi) {{
-      bi.classList.add('rx-pulse');
-      clearTimeout(state.rxPulseTimer);
-      state.rxPulseTimer = setTimeout(() => bi.classList.remove('rx-pulse'), 420);
-    }}
-    if (data.op === 'delete') {{
-      patchDeleteDelta(data.id);
-    }} else if (data.suggestion) {{
-      patchSingleDelta(data.op, data.suggestion);
-    }}
+    state.rev = data.rev;
+    if (state.rev >= state.gapRev) state.gapRev = -1;
+    state.etag = '"rev-' + data.rev + '"';
+    state.received = true;
+    if (data.op === 'delete') patchDeleteDelta(data.id);
+    else patchSingleDelta(data.suggestion);
   }}
 
-  async function fetchSuggestions(force = false) {{
+  function cancelSnapshot() {{
+    if (state.request) state.request.controller.abort();
+    state.request = null;
+    state.gapRev = -1;
+  }}
+
+  function fetchSuggestions(force = false) {{
     if (!force && document.visibilityState === 'hidden') return;
+    if (state.request) return state.request.promise;
+    const task = {{controller: new AbortController()}};
+    state.request = task;
+    task.promise = readSnapshot(task, force);
+    return task.promise;
+  }}
+
+  async function readSnapshot(task, force) {{
     const t0 = performance.now();
+    const startRev = state.rev;
+    const timeout = setTimeout(() => task.controller.abort(), 10000);
+    let retry = false;
     try {{
       const headers = {{}};
       if (!force && state.etag) headers['If-None-Match'] = state.etag;
-      const qs = (!force && state.rev >= 0) ? `?since_rev=${{state.rev}}` : '';
-      const resp = await fetch(bridgeUrl() + '/api/suggestions' + qs, {{ headers }});
+      const qs = (!force && state.rev >= 0) ? '?since_rev=' + state.rev : '';
+      const resp = await fetch(bridgeUrl() + '/api/suggestions' + qs, {{headers, signal: task.controller.signal}});
+      if (task !== state.request) return;
+      if (!resp.ok && resp.status !== 304) throw new Error('HTTP ' + resp.status);
+      const data = resp.status === 304 ? null : await resp.json();
+      if (task !== state.request) return;
       const dt = performance.now() - t0;
-      if (resp.status === 304) {{
-        setBridgeBadge(true, state.sse ? 'SSE Δ实时' : '在线(缓存)', dt);
-        return;
-      }}
-      const et = resp.headers.get('ETag');
-      if (et) state.etag = et;
-      const data = await resp.json();
       state.pollDelayMs = 2500;
-      applySnapshot(data, dt, state.sse ? 'SSE Δ实时' : '轮询在线');
-      if (force) showToast(`队列已刷新 (${{Math.max(1, Math.round(dt))}}ms)`);
+      if (!data || data.unchanged) {{
+        setBridgeBadge(true, state.sse?.readyState === 1 ? 'SSE 实时' : '在线(缓存)', dt);
+      }} else if (state.rev === startRev || data.rev > state.rev) {{
+        state.etag = resp.headers.get('ETag') || '';
+        applySnapshot(data, dt, state.sse?.readyState === 1 ? 'SSE 实时' : '轮询在线');
+        if (force && state.gapRev < 0) showToast('队列已刷新');
+      }}
+      retry = state.gapRev > state.rev;
+      if (!retry) state.gapRev = -1;
     }} catch (_) {{
+      if (task !== state.request) return;
       setBridgeBadge(false, '桥接离线');
       state.pollDelayMs = Math.min(10000, Math.round(state.pollDelayMs * 1.6));
+      retry = state.gapRev > state.rev;
+    }} finally {{
+      clearTimeout(timeout);
+      if (task === state.request) {{
+        state.request = null;
+        if (retry) {{
+          stopPolling();
+          state.pollTimer = setTimeout(() => {{
+            state.pollTimer = null;
+            if (state.gapRev > state.rev) fetchSuggestions(true);
+          }}, state.pollDelayMs);
+        }}
+      }}
     }}
   }}
 
@@ -2719,9 +2782,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   function scheduleFallbackPoll() {{
     stopPolling();
     if (state.sse && state.sse.readyState === 1) return;
+    const generation = state.generation;
     state.pollTimer = setTimeout(async () => {{
+      state.pollTimer = null;
       await fetchSuggestions(false);
-      scheduleFallbackPoll();
+      if (generation === state.generation) scheduleFallbackPoll();
     }}, state.pollDelayMs);
   }}
 
@@ -2738,44 +2803,54 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       const es = new EventSource(bridgeUrl() + '/api/events');
       state.sse = es;
       es.addEventListener('queue', (ev) => {{
+        if (state.sse !== es) return;
         try {{
           const data = JSON.parse(ev.data);
+          cancelSnapshot();
           stopPolling();
           state.etag = typeof data.rev === 'number' ? `"rev-${{data.rev}}"` : '';
-          const lat = firstEvent ? (performance.now() - t0) : 1;
+          const lat = firstEvent ? (performance.now() - t0) : undefined;
           firstEvent = false;
           applySnapshot(data, lat, 'SSE Δ实时');
         }} catch (_) {{}}
       }});
       es.addEventListener('delta', (ev) => {{
+        if (state.sse !== es) return;
         try {{
-          stopPolling();
           firstEvent = false;
           applyDelta(JSON.parse(ev.data));
         }} catch (_) {{}}
       }});
       es.onopen = () => {{
+        if (state.sse !== es) return;
         stopPolling();
         if (firstEvent) setBridgeBadge(true, 'SSE Δ实时', performance.now() - t0);
       }};
       es.onerror = () => {{
-        if (es.readyState === 2) {{
-          state.sse = null;
-          setBridgeBadge(false, '重连中');
-          scheduleFallbackPoll();
-        }}
+        if (state.sse !== es) return;
+        if (es.readyState === 2) state.sse = null;
+        setBridgeBadge(false, '重连中');
+        if (!state.pollTimer) scheduleFallbackPoll();
       }};
     }} catch (_) {{
+      fetchSuggestions(true);
       scheduleFallbackPoll();
     }}
   }}
 
   function reconnectBridge() {{
+    state.generation++;
+    stopPolling();
+    cancelSnapshot();
     state.rev = -1;
     state.etag = '';
+    state.pollDelayMs = 2500;
+    state.items = [];
+    state.itemById.clear();
+    state.counts = {{pending: 0, applied: 0, rejected: 0}};
+    resetView();
     try {{ localStorage.setItem('eda_wb_url', bridgeUrl()); }} catch (_) {{}}
     connectSSE();
-    fetchSuggestions(true);
   }}
 
   function onBridgeUrlInput() {{
@@ -2787,6 +2862,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     const text = $('sug-text').value.trim();
     if (!text) {{ showToast('请先输入修改建议内容'); $('sug-text').focus(); return; }}
     const btn = $('btn-submit');
+    if (btn.disabled) return;
+    const generation = state.generation;
     btn.disabled = true;
     const t0 = performance.now();
     try {{
@@ -2802,8 +2879,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         }}),
       }});
       const data = await resp.json();
+      if (generation !== state.generation) return;
       if (resp.ok && data.ok) {{
-        $('sug-text').value = '';
+        if ($('sug-text').value.trim() === text) $('sug-text').value = '';
         onTextInput();
         showToast(`已发送 ${{data.suggestion?.id || ''}} (${{Math.max(1, Math.round(performance.now() - t0))}}ms)`);
         if (!state.sse || state.sse.readyState !== 1) await fetchSuggestions(true);
@@ -2897,7 +2975,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         if (d.priority) selectPriority(d.priority);
         if (typeof d.target === 'string') $('sug-target').value = d.target;
         if (typeof d.text === 'string') $('sug-text').value = d.text;
-        updateCharCount();
+        onTextInput();
         restoredDraft = true;
       }}
     }}
@@ -2926,13 +3004,26 @@ def _load_queue(queue_path: Path) -> list[dict]:
         return []
 
 
-def _save_queue(queue_path: Path, items: list[dict]) -> None:
-    """Atomic write-and-replace so concurrent readers never observe partial JSON."""
+def _encode_row(item: dict) -> bytes:
+    return json.dumps(item, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def _write_rows(queue_path: Path, rows: list[bytes]) -> None:
+    """Keep the v1 JSON schema and replace the file only after a complete write."""
     queue_path.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps({"schema": "jlc-workbench-suggestions-v1", "suggestions": items}, indent=2, ensure_ascii=False) + "\n"
     tmp_path = queue_path.with_name(f".{queue_path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    tmp_path.write_text(payload, encoding="utf-8")
-    os.replace(tmp_path, queue_path)
+    try:
+        with tmp_path.open("wb") as out:
+            out.write(b'{"schema":"jlc-workbench-suggestions-v1","suggestions":[\n')
+            out.write(b",\n".join(rows))
+            out.write(b"\n]}\n")
+        os.replace(tmp_path, queue_path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def _save_queue(queue_path: Path, items: list[dict]) -> None:
+    _write_rows(queue_path, [_encode_row(item) for item in items])
 
 
 def _next_sug_id(items: list[dict]) -> str:
@@ -2989,7 +3080,7 @@ class _QueueStore:
     High-performance thread-safe in-memory queue cache:
       - O(1) ID lookup index (`_id_index`)
       - Stat-coalesced external CLI edit detection (`_stat_interval_s = 0.15`)
-      - Pre-serialized raw + gzipped JSON snapshot cache keyed by `(pending_only, limit)`
+      - Reusable encoded rows for atomic writes, cached SSE frames and lazy gzip
       - Incremental SSE `event: delta` (~220 B) broadcasting + single lazy shared file-watcher thread
     """
 
@@ -3002,6 +3093,8 @@ class _QueueStore:
         self._last_stat_at: float = time.monotonic()
         self._rev: int = 1 if self._items else 0
         self._json_cache: dict[tuple[bool, int], tuple[int, bytes, bytes]] = {}
+        self._rows: list[bytes] | None = None
+        self._full_frame: bytes | None = None
         self._subscribers: set[queue.Queue[bytes]] = set()
         self._watcher_stop = threading.Event()
         self._watcher_thread: threading.Thread | None = None
@@ -3019,6 +3112,42 @@ class _QueueStore:
     def _rebuild_index_locked(self) -> None:
         self._id_index = {str(it.get("id", "")).upper(): i for i, it in enumerate(self._items)}
 
+    def _publish_locked(self, op: str = "", entry: dict | None = None) -> None:
+        prev_rev = self._rev
+        self._rev += 1
+        self._json_cache.clear()
+        self._full_frame = None
+        if self._subscribers:
+            if op == "delete":
+                payload = _encode_row({"ok": True, "op": op, "rev": self._rev, "prev_rev": prev_rev, "id": entry["id"]})
+                self._delta_pushes += 1
+                frame = b"event: delta\ndata: " + payload + b"\n\n"
+            elif entry is None:
+                frame = self._build_full_sse_frame_locked()
+            else:
+                self._delta_pushes += 1
+                frame = self._build_delta_sse_frame_locked(op, prev_rev, entry)
+            self._push_frame_locked(frame)
+
+    def _single_edit_locked(self, items: list[dict]) -> int | None:
+        """Recognize a CLI append or in-place update. Reordering and deletions need a snapshot."""
+        size = len(self._items)
+        if len(items) == size + 1:
+            key = str(items[-1].get("id", "")).upper()
+            if key and key not in self._id_index and items[:-1] == self._items:
+                return size
+        elif len(items) == size:
+            changed = None
+            for idx, (before, after) in enumerate(zip(self._items, items)):
+                if before == after:
+                    continue
+                if (changed is not None or not after.get("id") or before.get("id") != after["id"]
+                        or not before.keys() <= after.keys()):
+                    return None
+                changed = idx
+            return changed
+        return None
+
     def _sync_external_locked(self, force: bool = False) -> bool:
         """Detect out-of-band CLI edits while coalescing stat() syscalls under burst traffic."""
         now = time.monotonic()
@@ -3028,20 +3157,30 @@ class _QueueStore:
         sig = self._stat_sig()
         if sig == self._sig:
             return False
-        self._items = _load_queue(self.queue_path)
-        self._rebuild_index_locked()
+        items = _load_queue(self.queue_path)
+        idx = self._single_edit_locked(items)
         self._sig = sig
-        self._rev += 1
-        self._json_cache.clear()
+        if idx is None:
+            self._items = items
+            self._rebuild_index_locked()
+            self._rows = None
+            self._publish_locked()
+        else:
+            entry = items[idx]
+            adding = idx == len(self._items)
+            if adding:
+                self._id_index[str(entry["id"]).upper()] = idx
+            if self._rows is not None:
+                self._rows[idx:idx+1] = [_encode_row(entry)]
+            self._items = items
+            self._publish_locked("add" if adding else "resolve", entry)
         return True
 
     def _build_full_sse_frame_locked(self) -> bytes:
-        payload = json.dumps(
-            {"ok": True, "rev": self._rev, "count": len(self._items), "suggestions": self._items},
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
-        return f"event: queue\ndata: {payload}\n\n".encode("utf-8")
+        if self._full_frame is None:
+            raw = self._snapshot_locked(False, 0, False)[1]
+            self._full_frame = b"event: queue\ndata: " + raw + b"\n\n"
+        return self._full_frame
 
     def _build_delta_sse_frame_locked(self, op: str, prev_rev: int, entry: dict) -> bytes:
         payload = json.dumps(
@@ -3054,61 +3193,88 @@ class _QueueStore:
     def _push_frame_locked(self, frame: bytes) -> None:
         if not self._subscribers:
             return
-        dead = []
-        for q in list(self._subscribers):
+        for q in self._subscribers:
             try:
-                if q.full():
+                q.put_nowait(frame)
+            except queue.Full:
+                # A missing delta invalidates the backlog. Send one current snapshot instead.
+                while True:
                     try:
                         q.get_nowait()
                     except queue.Empty:
-                        pass
-                q.put_nowait(frame)
-            except Exception:
-                dead.append(q)
-        for q in dead:
-            self._subscribers.discard(q)
+                        break
+                q.put_nowait(self._build_full_sse_frame_locked())
 
     def _ensure_watcher_locked(self) -> None:
-        if self._watcher_thread and self._watcher_thread.is_alive():
+        if self._watcher_thread and self._watcher_thread.is_alive() and not self._watcher_stop.is_set():
             return
-        self._watcher_stop.clear()
+        stop = self._watcher_stop = threading.Event()
 
         def _watch() -> None:
-            while not self._watcher_stop.wait(0.45):
+            while not stop.wait(0.45):
                 with self._lock:
-                    if not self._subscribers:
+                    if stop.is_set() or not self._subscribers:
                         return
-                    if self._sync_external_locked(force=True):
-                        self._push_frame_locked(self._build_full_sse_frame_locked())
+                    self._sync_external_locked(force=True)
 
         self._watcher_thread = threading.Thread(target=_watch, name="jlc-queue-watcher", daemon=True)
         self._watcher_thread.start()
 
-    def snapshot_payload(self, pending_only: bool = False, limit: int = 0) -> tuple[int, bytes, bytes, bool]:
-        """Return (rev, raw_json_bytes, gzip_json_bytes, cache_hit)."""
-        key = (pending_only, limit)
+    def current_revision(self) -> int:
         with self._lock:
-            changed = self._sync_external_locked(force=False)
-            if changed:
-                self._push_frame_locked(self._build_full_sse_frame_locked())
-            cached = self._json_cache.get(key)
-            if cached and cached[0] == self._rev:
-                self._cache_hits += 1
-                return self._rev, cached[1], cached[2], True
+            self._sync_external_locked()
+            return self._rev
+
+    def snapshot_payload(self, pending_only: bool = False, limit: int = 0,
+                         compress: bool = True) -> tuple[int, bytes, bytes, bool]:
+        with self._lock:
+            self._sync_external_locked()
+            return self._snapshot_locked(pending_only, limit, compress)
+
+    def _snapshot_locked(self, pending_only: bool, limit: int, compress: bool) -> tuple[int, bytes, bytes, bool]:
+        key = (pending_only, limit if 0 < limit < len(self._items) else 0)
+        cached = self._json_cache.get(key)
+        if cached:
+            self._cache_hits += 1
+            _, raw, gz = cached
+        else:
             items = [x for x in self._items if x.get("status") == "pending"] if pending_only else self._items
             total = len(items)
-            if limit > 0 and total > limit:
+            if 0 < limit < total:
                 items = items[-limit:]
-            raw = json.dumps(
-                {"ok": True, "rev": self._rev, "count": len(items), "total": total, "suggestions": items},
-                ensure_ascii=False,
-                separators=(",", ":"),
-            ).encode("utf-8")
-            gz = gzip.compress(raw, compresslevel=5) if len(raw) >= 512 else b""
-            if len(self._json_cache) > 16:
-                self._json_cache.clear()
-            self._json_cache[key] = (self._rev, raw, gz)
-            return self._rev, raw, gz, False
+            if items is self._items and self._rows is not None:
+                header = _encode_row({"ok": True, "rev": self._rev, "count": total, "total": total})
+                raw = b"".join((header[:-1], b',"suggestions":[', b",".join(self._rows), b"]}"))
+            else:
+                raw = _encode_row({"ok": True, "rev": self._rev, "count": len(items),
+                                   "total": total, "suggestions": items})
+            gz = b""
+            if len(self._json_cache) >= 16:
+                self._json_cache.pop(next(iter(self._json_cache)))
+        if compress and not gz and len(raw) >= 512:
+            gz = gzip.compress(raw, compresslevel=5)
+        self._json_cache[key] = (self._rev, raw, gz)
+        return self._rev, raw, gz if compress else b"", bool(cached)
+
+    def _commit_locked(self, idx: int, entry: dict) -> tuple[int, dict]:
+        """Encode only the changed row on warm writes. Publish after os.replace succeeds."""
+        adding = idx == len(self._items)
+        rows = self._rows.copy() if self._rows is not None else [_encode_row(it) for it in self._items]
+        if adding:
+            rows.append(_encode_row(entry))
+        else:
+            rows[idx] = _encode_row(entry)
+        _write_rows(self.queue_path, rows)
+        self._rows = rows
+        if adding:
+            self._id_index[entry["id"].upper()] = idx
+            self._items.append(entry)
+        else:
+            self._items[idx] = entry
+        self._sig = self._stat_sig()
+        self._last_stat_at = time.monotonic()
+        self._publish_locked("add" if adding else "resolve", entry)
+        return self._rev, entry
 
     def add(
         self,
@@ -3120,7 +3286,6 @@ class _QueueStore:
     ) -> tuple[int, dict]:
         with self._lock:
             self._sync_external_locked(force=True)
-            prev_rev = self._rev
             prio = priority if priority in ("normal", "high", "urgent") else "normal"
             entry = {
                 "id": _next_sug_id(self._items),
@@ -3133,86 +3298,50 @@ class _QueueStore:
                 "status": "pending",
                 "reply": "",
             }
-            self._id_index[entry["id"].upper()] = len(self._items)
-            self._items.append(entry)
-            _save_queue(self.queue_path, self._items)
-            self._sig = self._stat_sig()
-            self._last_stat_at = time.monotonic()
-            self._rev += 1
-            self._json_cache.clear()
-            if self._subscribers:
-                self._delta_pushes += 1
-                self._push_frame_locked(self._build_delta_sse_frame_locked("add", prev_rev, entry))
-            return self._rev, entry
+            return self._commit_locked(len(self._items), entry)
+
+    def _remove_locked(self, indices: set[int], deleted: dict | None = None) -> None:
+        # Stage the entire edit before changing either the published queue or its row cache.
+        items = [item for i, item in enumerate(self._items) if i not in indices]
+        if self._rows is None:
+            rows = [_encode_row(item) for item in items]
+        else:
+            rows = [row for i, row in enumerate(self._rows) if i not in indices]
+        _write_rows(self.queue_path, rows)
+        self._items, self._rows = items, rows
+        self._rebuild_index_locked()
+        self._sig = self._stat_sig()
+        self._last_stat_at = time.monotonic()
+        self._publish_locked("delete" if deleted else "", deleted)
 
     def delete(self, sug_id: str) -> tuple[int, str | None]:
         with self._lock:
             self._sync_external_locked(force=True)
-            key = sug_id.upper()
-            idx = self._id_index.get(key)
-            if idx is None or idx >= len(self._items):
+            idx = self._id_index.get(sug_id.upper())
+            if idx is None:
                 return self._rev, None
-            prev_rev = self._rev
-            removed_id = str(self._items[idx].get("id") or sug_id)
-            self._items.pop(idx)
-            self._rebuild_index_locked()
-            _save_queue(self.queue_path, self._items)
-            self._sig = self._stat_sig()
-            self._last_stat_at = time.monotonic()
-            self._rev += 1
-            self._json_cache.clear()
-            if self._subscribers:
-                self._delta_pushes += 1
-                payload = json.dumps(
-                    {"ok": True, "op": "delete", "rev": self._rev, "prev_rev": prev_rev, "id": removed_id},
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                )
-                self._push_frame_locked(f"event: delta\ndata: {payload}\n\n".encode("utf-8"))
-            return self._rev, removed_id
+            removed = self._items[idx]
+            self._remove_locked({idx}, removed)
+            return self._rev, removed["id"]
 
     def clear(self, status: str = "resolved") -> tuple[int, int]:
         with self._lock:
             self._sync_external_locked(force=True)
-            before = len(self._items)
-            if status == "all":
-                self._items = []
-            elif status == "resolved":
-                self._items = [x for x in self._items if x.get("status") not in ("applied", "rejected")]
-            else:
-                self._items = [x for x in self._items if x.get("status") != status]
-            removed = before - len(self._items)
-            if removed > 0:
-                self._rebuild_index_locked()
-                _save_queue(self.queue_path, self._items)
-                self._sig = self._stat_sig()
-                self._last_stat_at = time.monotonic()
-                self._rev += 1
-                self._json_cache.clear()
-                if self._subscribers:
-                    self._push_frame_locked(self._build_full_sse_frame_locked())
-            return self._rev, removed
+            states = {"applied", "rejected"} if status == "resolved" else {status}
+            remove = {i for i, it in enumerate(self._items) if status == "all" or it.get("status") in states}
+            if remove:
+                self._remove_locked(remove)
+            return self._rev, len(remove)
 
     def resolve(self, sug_id: str, status: str, reply: str) -> tuple[int, dict | None]:
         with self._lock:
             self._sync_external_locked(force=True)
             idx = self._id_index.get(sug_id.upper())
-            if idx is None or idx >= len(self._items):
+            if idx is None:
                 return self._rev, None
-            prev_rev = self._rev
-            it = self._items[idx]
-            it["status"] = status
-            it["reply"] = reply
-            it["resolved_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            _save_queue(self.queue_path, self._items)
-            self._sig = self._stat_sig()
-            self._last_stat_at = time.monotonic()
-            self._rev += 1
-            self._json_cache.clear()
-            if self._subscribers:
-                self._delta_pushes += 1
-                self._push_frame_locked(self._build_delta_sse_frame_locked("resolve", prev_rev, it))
-            return self._rev, it
+            entry = dict(self._items[idx], status=status, reply=reply,
+                         resolved_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            return self._commit_locked(idx, entry)
 
     def subscribe(self) -> tuple[queue.Queue[bytes], bytes]:
         with self._lock:
@@ -3231,11 +3360,13 @@ class _QueueStore:
     def close_all(self) -> None:
         with self._lock:
             self._watcher_stop.set()
-            for q in list(self._subscribers):
-                try:
-                    q.put_nowait(b"")
-                except Exception:
-                    pass
+            for q in self._subscribers:
+                while True:
+                    try:
+                        q.get_nowait()
+                    except queue.Empty:
+                        break
+                q.put_nowait(b"")
             self._subscribers.clear()
 
     def metrics(self) -> dict:
@@ -3376,19 +3507,22 @@ def make_bridge_handler(queue_path: Path, bridge_url: str):
                 pending_only = qs.get("pending", ["0"])[0] == "1"
                 lim_str = qs.get("limit", ["0"])[0]
                 limit = int(lim_str) if lim_str.isdigit() else 0
-                rev, raw, gz, hit = store.snapshot_payload(pending_only=pending_only, limit=limit)
-                etag = f'"rev-{rev}"'
-                if self.headers.get("If-None-Match") == etag:
-                    self._send_not_modified(etag)
-                    return
                 since_str = qs.get("since_rev", [""])[0]
-                if since_str.isdigit() and int(since_str) == rev:
-                    self._send_json({"ok": True, "rev": rev, "unchanged": True}, etag=etag)
-                    return
-                hdrs = {"X-Cache": "HIT" if hit else "MISS", "X-Rev": str(rev)}
+                validator = self.headers.get("If-None-Match")
+                if validator or since_str:
+                    rev = store.current_revision()
+                    etag = f'"rev-{rev}"'
+                    if validator == etag:
+                        self._send_not_modified(etag)
+                        return
+                    if since_str == str(rev):
+                        self._send_json({"ok": True, "rev": rev, "unchanged": True}, etag=etag)
+                        return
+                rev, raw, gz, hit = store.snapshot_payload(pending_only, limit, compress=wants_gzip)
+                etag = f'"rev-{rev}"'
+                hdrs = {"X-Cache": "HIT" if hit else "MISS", "X-Rev": str(rev), "Vary": "Accept-Encoding"}
                 if wants_gzip and gz:
                     hdrs["Content-Encoding"] = "gzip"
-                    hdrs["Vary"] = "Accept-Encoding"
                     self._send_bytes(gz, "application/json; charset=utf-8", etag=etag, extra_headers=hdrs)
                 else:
                     self._send_bytes(raw, "application/json; charset=utf-8", etag=etag, extra_headers=hdrs)

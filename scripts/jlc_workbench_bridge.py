@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.11.0"
+WORKBENCH_VERSION = "10.12.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -279,6 +279,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 <style>
   /* Theme 1: Obsidian Cyan (High-Contrast Studio Dark — WCAG AAA text legibility) */
   :root, [data-theme="obsidian"] {{
+    color-scheme: dark;
     --fs-base: 14px;
     --bg: #070c16;
     --bg-grid: rgba(56, 189, 248, 0.05);
@@ -382,6 +383,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   /* Theme 4: Studio Blueprint Light (matches JLCEDA Pro Light) */
   [data-theme="light"] {{
+    color-scheme: light;
     --bg: #eef3f9;
     --bg-grid: rgba(2, 132, 199, 0.06);
     --bg-dot: rgba(2, 132, 199, 0.13);
@@ -485,18 +487,22 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .brand-sub {{ font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 
   .top-center {{
-    display: flex; align-items: center; gap: 8px; min-width: 0;
-    padding: 5px 12px; border-radius: 999px;
-    background: var(--surface-2); border: 1px solid var(--border);
+    display: flex; align-items: center; gap: 9px; min-width: 0;
+    padding: 4.5px 12px 4.5px 11px; border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent), var(--surface-2);
+    border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 var(--border-hi), 0 2px 10px rgba(0,0,0,0.16);
   }}
   .proj-dot {{
     width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg);
     background: linear-gradient(135deg, var(--accent), var(--accent-2)); flex-shrink: 0;
+    box-shadow: 0 0 8px var(--accent-glow);
   }}
+  .proj-sep {{ width: 1px; height: 13px; background: var(--border); flex-shrink: 0; }}
   .proj-name {{ font-weight: 700; font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }}
   .proj-mode {{
     font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-glow);
-    border: 1px solid var(--border-strong); padding: 1px 8px; border-radius: 999px; flex-shrink: 0;
+    border: 1px solid var(--border-strong); padding: 1.5px 8.5px; border-radius: 999px; flex-shrink: 0;
   }}
 
   .top-actions {{ display: flex; align-items: center; gap: 7px; flex-shrink: 0; }}
@@ -543,6 +549,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     border: 1.5px solid rgba(255,255,255,0.28); position: relative;
     transition: transform .15s, box-shadow .15s, border-color .15s;
   }}
+  [data-theme="light"] .tsw {{ border-color: rgba(15,23,42,0.24); }}
   .tsw:hover {{ transform: scale(1.18); }}
   .tsw.active {{
     border-color: var(--text);
@@ -625,12 +632,28 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   .progress-wrap {{
-    display: flex; flex-direction: column; gap: 7px; padding: 0 10px;
+    display: flex; align-items: center; gap: 10px; padding: 0 12px;
     border-left: 1px solid var(--border); border-right: 1px solid var(--border);
   }}
+  .prog-ring {{
+    width: 38px; height: 38px; flex-shrink: 0; position: relative; display: grid; place-items: center;
+  }}
+  .prog-ring svg {{ width: 38px; height: 38px; transform: rotate(-90deg); }}
+  .prog-ring-bg {{ fill: none; stroke: var(--surface-2); stroke-width: 3.4; }}
+  .prog-ring-fg {{
+    fill: none; stroke: var(--accent); stroke-width: 3.4; stroke-linecap: round;
+    stroke-dasharray: 94.25; stroke-dashoffset: 94.25;
+    filter: drop-shadow(0 0 4px var(--accent-glow));
+    transition: stroke-dashoffset .4s cubic-bezier(.22, 1, .36, 1), stroke .2s;
+  }}
+  .prog-ring-pct {{
+    position: absolute; font-size: 10px; font-weight: 700;
+    font-family: 'Cascadia Mono', Consolas, monospace; color: var(--text);
+  }}
+  .prog-info {{ flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }}
   .progress-head {{ display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); font-weight: 600; white-space: nowrap; }}
   .progress-track {{
-    height: 8px; border-radius: 999px; background: var(--surface-2);
+    height: 6px; border-radius: 999px; background: var(--surface-2);
     border: 1px solid var(--border); overflow: hidden;
     box-shadow: inset 0 1px 3px rgba(0,0,0,0.34);
   }}
@@ -656,9 +679,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     align-items: stretch;
   }}
 
-  /* Beveled Instrument Cards with Subtle Top Sheen */
+  /* Beveled Instrument Cards with Subtle Top Sheen & Precision Corner Fiducials */
   .card {{
-    background: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 26%), var(--surface);
+    background: linear-gradient(180deg, rgba(255,255,255,0.032) 0%, transparent 24%), var(--surface);
     border: 1px solid var(--border);
     border-radius: 15px;
     padding: 15px 17px;
@@ -668,6 +691,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     flex-direction: column;
     min-height: 0;
     contain: layout style;
+  }}
+  .card::after {{
+    content: ""; position: absolute; right: 10px; bottom: 10px; width: 10px; height: 10px;
+    border-right: 1.5px solid var(--border-strong); border-bottom: 1.5px solid var(--border-strong);
+    border-bottom-right-radius: 3px; opacity: .35; pointer-events: none;
   }}
   .card.composer-card {{
     border-color: var(--scope-border, var(--border));
@@ -713,11 +741,18 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .btn:active {{ transform: translateY(0); }}
   .btn:disabled {{ opacity: .55; cursor: not-allowed; transform: none; }}
   .btn.primary {{
+    position: relative; overflow: hidden;
     background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
     color: var(--accent-ink); border: none; font-weight: 700; padding: 8.5px 18px;
-    box-shadow: 0 4px 16px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.35);
+    box-shadow: 0 4px 16px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.42);
   }}
-  .btn.primary:hover {{ filter: brightness(1.06); box-shadow: 0 6px 20px var(--accent-glow); }}
+  .btn.primary::after {{
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.34) 50%, transparent 70%);
+    transform: translateX(-120%); transition: transform .55s ease; pointer-events: none;
+  }}
+  .btn.primary:hover::after {{ transform: translateX(120%); }}
+  .btn.primary:hover {{ filter: brightness(1.06); box-shadow: 0 6px 22px var(--accent-glow); }}
 
   /* Collapsible Terminal Drawer (Pinned to Left Card Footer) */
   .console-wrap {{ flex-shrink: 0; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }}
@@ -748,27 +783,37 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     margin-bottom: 10px;
   }}
   .seg-btn {{
+    position: relative;
     display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-    padding: 7px 5px; border-radius: 7px; border: 1px solid transparent; background: transparent;
+    padding: 7.5px 5px; border-radius: 7px; border: 1px solid transparent; background: transparent;
     color: var(--text-2); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .15s; white-space: nowrap;
   }}
   .seg-btn:hover {{ color: var(--text); background: var(--surface-hover); }}
+  .seg-btn.active {{ box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 2px 10px rgba(0,0,0,0.18); }}
+  .seg-btn.active::after {{
+    content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; border-radius: 999px;
+    background: currentColor; box-shadow: 0 0 8px currentColor;
+  }}
   .seg-btn.active[data-scope="sch"] {{ background: rgba(56,189,248,0.18); color: var(--accent); border-color: rgba(56,189,248,0.48); }}
   .seg-btn.active[data-scope="pcb"] {{ background: rgba(216,180,254,0.18); color: var(--purple); border-color: rgba(216,180,254,0.48); }}
   .seg-btn.active[data-scope="eco"] {{ background: rgba(252,211,77,0.18); color: var(--warn); border-color: rgba(252,211,77,0.50); }}
   .seg-btn.active[data-scope="bom"] {{ background: rgba(74,222,128,0.18); color: var(--ok); border-color: rgba(74,222,128,0.48); }}
 
-  /* Quick Prompt Chips (Balanced Single-Row Micro-Strip) */
-  .chips {{ flex-shrink: 0; display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }}
-  .chip {{
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: 12px; font-weight: 600; padding: 4.5px 9.5px; border-radius: 999px; cursor: pointer;
-    background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
-    box-shadow: inset 0 1px 0 var(--border-hi);
-    transition: border-color .15s, color .15s, background .15s, transform .12s;
+  /* Quick Prompt Chips (Flush Full-Width 5-Column Strip) */
+  .chips {{
+    flex-shrink: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px; margin: 0 0 10px;
   }}
-  .chip-dot {{ width: 6.5px; height: 6.5px; border-radius: 50%; flex-shrink: 0; }}
-  .chip:hover {{ border-color: var(--accent); color: var(--text); background: var(--accent-glow); transform: translateY(-1px); }}
+  .chip {{
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0;
+    font-size: 12px; font-weight: 600; padding: 5px 6px; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(180deg, rgba(255,255,255,0.025), transparent), var(--surface-2);
+    border: 1px solid var(--border); color: var(--text-2); white-space: nowrap;
+    box-shadow: inset 0 1px 0 var(--border-hi);
+    transition: border-color .15s, color .15s, background .15s, transform .12s, box-shadow .15s;
+  }}
+  .chip-dot {{ width: 6.5px; height: 6.5px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 6px currentColor; }}
+  .chip:hover {{ border-color: var(--accent); color: var(--text); background: var(--accent-glow); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.18); }}
 
   /* Unified Studio Composer Box (Fills Left Pane Flexibly) */
   .field-row {{ flex-shrink: 0; display: flex; gap: 7px; align-items: center; margin-bottom: 9px; }}
@@ -824,11 +869,18 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .filter-pills {{ display: flex; gap: 5px; flex-wrap: wrap; }}
   .fpill {{
-    font-size: 12px; font-weight: 600; padding: 4.5px 10px; border-radius: 999px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 600; padding: 4px 6px 4px 10px; border-radius: 999px; cursor: pointer;
     border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); transition: all .15s;
   }}
   .fpill:hover {{ color: var(--text); border-color: var(--border-strong); }}
   .fpill.active {{ background: var(--accent-glow); color: var(--accent); border-color: var(--border-strong); }}
+  .fcnt {{
+    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11px; font-weight: 700;
+    font-variant-numeric: tabular-nums; padding: 1px 6px; border-radius: 999px;
+    background: var(--surface-3); color: var(--text-2); min-width: 20px; text-align: center;
+  }}
+  .fpill.active .fcnt {{ background: var(--accent); color: var(--accent-ink); }}
 
   .search-row {{ flex-shrink: 0; display: flex; gap: 7px; align-items: center; margin-bottom: 10px; }}
   .search-wrap {{ position: relative; flex: 1; }}
@@ -954,10 +1006,19 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     display: flex; flex-direction: column; align-items: center; gap: 11px;
   }}
   .empty-ico-wrap {{
-    position: relative; width: 148px; height: 74px; display: grid; place-items: center;
+    position: relative; width: 164px; height: 78px; display: grid; place-items: center;
   }}
   .empty-traces {{
-    position: absolute; inset: 0; width: 100%; height: 100%; opacity: .52; pointer-events: none; color: var(--accent);
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: .56; pointer-events: none; color: var(--accent);
+  }}
+  .empty-halo {{
+    position: absolute; width: 72px; height: 72px; border-radius: 20px;
+    border: 1px solid var(--accent); opacity: 0; pointer-events: none;
+    animation: chipHalo 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }}
+  @keyframes chipHalo {{
+    0% {{ transform: scale(0.86); opacity: 0.45; }}
+    100% {{ transform: scale(1.42); opacity: 0; }}
   }}
   .empty-ico {{
     position: relative; z-index: 1;
@@ -971,11 +1032,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; margin-top: 4px;
   }}
   .estep {{
+    display: inline-flex; align-items: center; gap: 6px;
     font-size: 12px; font-weight: 600; color: var(--text-2);
-    padding: 4.5px 10.5px; border-radius: 999px;
+    padding: 4.5px 11px 4.5px 6px; border-radius: 999px;
     background: var(--surface); border: 1px solid var(--border);
     box-shadow: inset 0 1px 0 var(--border-hi);
     transition: border-color .15s, color .15s, transform .14s;
+  }}
+  .estep-num {{
+    width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 11px; font-weight: 700; font-family: 'Cascadia Mono', Consolas, monospace;
+    background: var(--accent-glow); color: var(--accent); border: 1px solid var(--border-strong);
   }}
   .estep.actionable {{ cursor: pointer; }}
   .estep.actionable:hover {{ border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }}
@@ -986,14 +1053,21 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .sug-list::-webkit-scrollbar-thumb, pre.console::-webkit-scrollbar-thumb {{ background: var(--border); border-radius: 999px; }}
   .sug-list::-webkit-scrollbar-thumb:hover, pre.console::-webkit-scrollbar-thumb:hover {{ background: var(--border-strong); }}
 
-  /* Floating Toast */
+  /* Floating Frosted Glass Toast */
   .toast {{
     position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(16px);
-    background: #0b1220; color: #ffffff; border: 1.5px solid var(--border-strong);
-    padding: 9px 17px; border-radius: 999px; font-size: 13px; font-weight: 700;
-    box-shadow: 0 10px 28px rgba(0,0,0,0.52); opacity: 0; pointer-events: none;
+    display: inline-flex; align-items: center; gap: 8px;
+    background: color-mix(in srgb, var(--surface-top) 92%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    color: var(--text); border: 1.5px solid var(--border-strong);
+    padding: 8.5px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.42), inset 0 1px 0 var(--border-hi); opacity: 0; pointer-events: none;
     will-change: transform, opacity;
     transition: opacity .2s, transform .2s; z-index: 50; white-space: nowrap;
+  }}
+  .toast::before {{
+    content: ""; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 8px var(--accent); flex-shrink: 0;
   }}
   .toast.show {{ opacity: 1; transform: translateX(-50%) translateY(0); }}
 
@@ -1015,6 +1089,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   @media (max-width: 520px) {{
     .kpi-grid {{ grid-template-columns: repeat(2, 1fr); }}
     .seg-group {{ grid-template-columns: repeat(2, 1fr); }}
+    .chips {{ grid-template-columns: repeat(2, 1fr); }}
     .theme-label {{ display: none; }}
   }}
   @media (prefers-reduced-motion: reduce) {{
@@ -1041,6 +1116,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     <div class="top-center" title="当前连接的嘉立创 EDA 工程状态">
       <span class="proj-dot"></span>
       <span class="proj-name" id="proj-name">等待读取工程…</span>
+      <span class="proj-sep" aria-hidden="true"></span>
       <span class="proj-mode" id="eda-mode">检测中</span>
     </div>
 
@@ -1122,11 +1198,20 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       </div>
 
       <div class="progress-wrap">
-        <div class="progress-head">
-          <span>Agent 执行进度</span>
-          <span id="prog-text" style="font-family:'Cascadia Mono',Consolas,monospace">0 / 0 (0%)</span>
+        <div class="prog-ring" aria-hidden="true">
+          <svg viewBox="0 0 36 36">
+            <circle class="prog-ring-bg" cx="18" cy="18" r="15"/>
+            <circle class="prog-ring-fg" id="prog-ring-fg" cx="18" cy="18" r="15"/>
+          </svg>
+          <span class="prog-ring-pct" id="prog-pct">0%</span>
         </div>
-        <div class="progress-track"><div class="progress-fill" id="prog-fill"></div></div>
+        <div class="prog-info">
+          <div class="progress-head">
+            <span>Agent 进度</span>
+            <span id="prog-text" style="font-family:'Cascadia Mono',Consolas,monospace">0 / 0</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="prog-fill"></div></div>
+        </div>
       </div>
 
       <div class="btn-row">
@@ -1232,10 +1317,10 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
         <div class="queue-controls">
           <div class="filter-pills" id="filter-pills">
-            <button class="fpill active" data-f="all" onclick="setFilter('all')">全部 <span id="cnt-all">0</span></button>
-            <button class="fpill" data-f="pending" onclick="setFilter('pending')">待处理 <span id="cnt-pending">0</span></button>
-            <button class="fpill" data-f="applied" onclick="setFilter('applied')">已应用 <span id="cnt-applied">0</span></button>
-            <button class="fpill" data-f="rejected" onclick="setFilter('rejected')">已驳回 <span id="cnt-rejected">0</span></button>
+            <button class="fpill active" data-f="all" onclick="setFilter('all')">全部 <span class="fcnt" id="cnt-all">0</span></button>
+            <button class="fpill" data-f="pending" onclick="setFilter('pending')">待处理 <span class="fcnt" id="cnt-pending">0</span></button>
+            <button class="fpill" data-f="applied" onclick="setFilter('applied')">已应用 <span class="fcnt" id="cnt-applied">0</span></button>
+            <button class="fpill" data-f="rejected" onclick="setFilter('rejected')">已驳回 <span class="fcnt" id="cnt-rejected">0</span></button>
           </div>
           <div class="queue-actions">
             <button class="mini-tool-btn" title="导出 Markdown 修改日志" onclick="exportMarkdownLog()">导出 MD</button>
@@ -1721,8 +1806,15 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     $('cnt-applied').textContent = String(cApp);
     $('cnt-rejected').textContent = String(cRej);
     $('kpi-pending').textContent = String(cPend);
-    $('prog-text').textContent = `${{cApp}} / ${{total}} (${{pct}}%)`;
+    $('prog-text').textContent = `${{cApp}} / ${{total}}`;
+    $('prog-pct').textContent = `${{pct}}%`;
     $('prog-fill').style.width = `${{pct}}%`;
+    const ring = $('prog-ring-fg');
+    if (ring) {{
+      const circ = 94.25;
+      ring.style.strokeDashoffset = String((circ * (1 - pct / 100)).toFixed(2));
+      ring.style.stroke = pct === 100 && total > 0 ? 'var(--ok)' : 'var(--accent)';
+    }}
     state.lastDomOps = domOps;
     $('rev-badge').textContent = `rev ${{Math.max(0, state.rev)}} · DOM Δ${{domOps}}`;
   }}
@@ -1764,11 +1856,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         d.className = 'empty-state';
         d.innerHTML = `
           <div class="empty-ico-wrap">
-            <svg class="empty-traces" viewBox="0 0 148 74" fill="none" aria-hidden="true">
-              <path d="M6 22h28l10 10M6 52h28l10-10M142 22h-28l-10 10M142 52h-28l-10-10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-              <circle cx="6" cy="22" r="2.5" fill="currentColor"/><circle cx="6" cy="52" r="2.5" fill="currentColor"/>
-              <circle cx="142" cy="22" r="2.5" fill="currentColor"/><circle cx="142" cy="52" r="2.5" fill="currentColor"/>
+            <svg class="empty-traces" viewBox="0 0 164 78" fill="none" aria-hidden="true">
+              <path d="M6 22h34l10 10M6 56h34l10-10M158 22h-34l-10 10M158 56h-34l-10-10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <circle cx="6" cy="22" r="2.6" fill="currentColor"/><circle cx="6" cy="56" r="2.6" fill="currentColor"/>
+              <circle cx="158" cy="22" r="2.6" fill="currentColor"/><circle cx="158" cy="56" r="2.6" fill="currentColor"/>
             </svg>
+            <span class="empty-halo" aria-hidden="true"></span>
             <div class="empty-ico">
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
                 <rect x="6" y="6" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
@@ -1780,11 +1873,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           <div style="font-size:15px;font-weight:700;color:var(--text)">等待您的第一条硬件修改指令</div>
           <div style="font-size:12.5px;color:var(--muted);max-width:390px">左侧选择工程范围或点选快捷模板，AI Agent 将通过 SSE 毫秒级接收并回传实机修改回执</div>
           <div class="empty-steps">
-            <button type="button" class="estep actionable" onclick="focusComposer()">① 选择范围 / 模板</button>
+            <button type="button" class="estep actionable" onclick="focusComposer()"><span class="estep-num">1</span>选择范围 / 模板</button>
             <span class="estep-arrow">→</span>
-            <span class="estep">② 实时推送 Agent</span>
+            <span class="estep"><span class="estep-num">2</span>实时推送 Agent</span>
             <span class="estep-arrow">→</span>
-            <span class="estep">③ 接收回执 / 导出日志</span>
+            <span class="estep"><span class="estep-num">3</span>接收回执 / 导出日志</span>
           </div>
         `;
         container.appendChild(d);

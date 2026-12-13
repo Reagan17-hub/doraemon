@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.14.0"
+WORKBENCH_VERSION = "10.15.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -524,12 +524,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .brand-sub {{ font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
 
   .top-center {{
-    display: flex; align-items: center; gap: 9px; min-width: 0;
+    display: flex; align-items: center; gap: 9px; min-width: 0; cursor: pointer;
     padding: 4.5px 12px 4.5px 11px; border-radius: 999px;
     background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent), var(--surface-2);
     border: 1px solid var(--border);
     box-shadow: inset 0 1px 0 var(--border-hi), 0 2px 10px rgba(0,0,0,0.16);
+    transition: border-color .16s, box-shadow .16s;
   }}
+  .top-center:hover {{ border-color: var(--border-strong); box-shadow: 0 3px 14px var(--accent-glow); }}
   .proj-dot {{
     width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg);
     background: linear-gradient(135deg, var(--accent), var(--accent-2)); flex-shrink: 0;
@@ -671,7 +673,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   .progress-wrap {{
-    display: flex; align-items: center; gap: 10px;
+    display: flex; align-items: center; gap: 10px; height: 55px;
     padding: 6px 12px 6px 10px; border-radius: 11px;
     background: linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
     border: 1px solid var(--border);
@@ -683,7 +685,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .prog-ring svg {{ width: 42px; height: 42px; transform: rotate(-90deg); }}
   .prog-ring-bg {{ fill: none; stroke: var(--border); stroke-width: 3.2; opacity: .75; }}
   .prog-ring-fg {{
-    fill: none; stroke: var(--accent); stroke-width: 3.4; stroke-linecap: round;
+    fill: none; stroke: url(#progGrad); stroke-width: 3.4; stroke-linecap: round;
     stroke-dasharray: 94.25; stroke-dashoffset: 94.25;
     filter: drop-shadow(0 0 5px var(--accent-glow));
     transition: stroke-dashoffset .4s cubic-bezier(.22, 1, .36, 1), stroke .2s;
@@ -695,7 +697,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .prog-info {{ flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }}
   .progress-head {{ display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); font-weight: 600; white-space: nowrap; }}
   .progress-track {{
-    height: 6px; border-radius: 999px; background: var(--surface-2);
+    height: 6.5px; border-radius: 999px;
+    background: repeating-linear-gradient(90deg, var(--surface-2) 0 10px, var(--surface-3) 10px 11px);
     border: 1px solid var(--border); overflow: hidden;
     box-shadow: inset 0 1px 3px rgba(0,0,0,0.34);
   }}
@@ -706,13 +709,25 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     transition: width .35s cubic-bezier(.22, 1, .36, 1);
   }}
 
-  .btn-row {{ display: flex; gap: 7px; align-items: center; flex-wrap: nowrap; }}
-  .btn.act-sync svg {{ color: var(--accent); }}
-  .btn.act-drc svg {{ color: var(--ok); }}
-  .btn.act-pour svg {{ color: var(--purple); }}
-  .btn.act-sync:hover {{ border-color: var(--accent); color: var(--accent); box-shadow: 0 4px 14px var(--accent-glow); }}
-  .btn.act-drc:hover {{ border-color: var(--ok); color: var(--ok); box-shadow: 0 4px 14px var(--ok-bg); }}
-  .btn.act-pour:hover {{ border-color: var(--purple); color: var(--purple); box-shadow: 0 4px 14px rgba(192,132,252,0.16); }}
+  .btn-row {{ display: flex; gap: 7px; align-items: stretch; flex-wrap: nowrap; }}
+  .act-tile {{
+    height: 55px; min-width: 92px; padding: 7px 11px; border-radius: 11px;
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;
+    background: linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
+    border: 1px solid var(--border); color: var(--text); cursor: pointer; user-select: none;
+    box-shadow: inset 0 1px 0 var(--border-hi);
+    transition: border-color .16s, background .16s, transform .14s, box-shadow .16s;
+  }}
+  .act-tile:hover {{ transform: translateY(-1.5px); background: var(--surface-hover); }}
+  .act-tile:active {{ transform: translateY(0); }}
+  .act-tile-top {{ display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }}
+  .act-tile-sub {{ font-size: 10.5px; color: var(--muted); font-weight: 500; white-space: nowrap; padding-left: 20px; line-height: 1.1; }}
+  .act-tile.act-sync svg {{ color: var(--accent); }}
+  .act-tile.act-drc svg {{ color: var(--ok); }}
+  .act-tile.act-pour svg {{ color: var(--purple); }}
+  .act-tile.act-sync:hover {{ border-color: var(--accent); box-shadow: 0 6px 16px var(--accent-glow); }}
+  .act-tile.act-drc:hover {{ border-color: var(--ok); box-shadow: 0 6px 16px var(--ok-bg); }}
+  .act-tile.act-pour:hover {{ border-color: var(--purple); box-shadow: 0 6px 16px rgba(192,132,252,0.18); }}
 
   /* Widescreen 2-Column Split Workspace */
   .split-grid {{
@@ -769,9 +784,20 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
     background: var(--accent-glow); color: var(--accent); flex-shrink: 0;
   }}
+  .card.queue-card::before {{
+    content: ""; position: absolute; left: 18px; right: 18px; top: 0; height: 2px; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--accent-2), var(--accent), transparent);
+    opacity: .62; pointer-events: none;
+  }}
   .card-meta {{
     font-size: 12px; color: var(--text-2); font-family: 'Cascadia Mono', Consolas, monospace; font-weight: 600;
     padding: 3px 9px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border);
+    transition: color .16s, border-color .16s, background .16s;
+  }}
+  .card-meta.active {{
+    color: var(--scope-c, var(--accent));
+    border-color: color-mix(in srgb, var(--scope-c, var(--accent)) 45%, var(--border));
+    background: color-mix(in srgb, var(--scope-c, var(--accent)) 12%, var(--surface-2));
   }}
 
   /* Tactile Action Buttons */
@@ -1119,12 +1145,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 4px;
   }}
   .estart-btn {{
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: 11.5px; font-weight: 600; padding: 4.5px 11px; border-radius: 999px; cursor: pointer;
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    display: inline-flex; align-items: center; gap: 5.5px;
+    font-size: 11.5px; font-weight: 600; padding: 5px 11.5px; border-radius: 999px; cursor: pointer;
+    background: color-mix(in srgb, var(--accent) 9%, var(--surface));
     border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
     color: var(--text-2); transition: all .15s;
   }}
+  .estart-btn svg {{ color: var(--warn); flex-shrink: 0; }}
   .estart-btn:hover {{
     border-color: var(--accent); color: var(--accent); background: var(--accent-glow); transform: translateY(-1px);
   }}
@@ -1207,7 +1234,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     .telemetry-bar {{ grid-template-columns: 1fr; gap: 10px; }}
     .top-center {{ display: none; }}
     .btn-row {{ flex-wrap: wrap; }}
-    .btn-row .btn {{ flex: 1; }}
+    .btn-row .act-tile {{ flex: 1; }}
   }}
   @media (max-width: 860px) {{
     body {{ height: auto; }}
@@ -1241,7 +1268,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       </div>
     </div>
 
-    <div class="top-center" title="当前连接的嘉立创 EDA 工程状态">
+    <div class="top-center" title="点击同步当前嘉立创 EDA 工程状态" onclick="refreshEdaContext(true)">
       <span class="proj-dot"></span>
       <span class="proj-name" id="proj-name">等待读取工程…</span>
       <span class="proj-sep" aria-hidden="true"></span>
@@ -1330,6 +1357,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       <div class="progress-wrap">
         <div class="prog-ring" aria-hidden="true">
           <svg viewBox="0 0 36 36">
+            <defs>
+              <linearGradient id="progGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--accent)"/>
+                <stop offset="100%" stop-color="var(--accent-2)"/>
+              </linearGradient>
+            </defs>
             <circle class="prog-ring-bg" cx="18" cy="18" r="15"/>
             <circle class="prog-ring-fg" id="prog-ring-fg" cx="18" cy="18" r="15"/>
           </svg>
@@ -1345,17 +1378,26 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       </div>
 
       <div class="btn-row">
-        <button class="btn act-sync" id="btn-sync" onclick="refreshEdaContext(true)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
-          同步工程
+        <button class="act-tile act-sync" id="btn-sync" onclick="refreshEdaContext(true)">
+          <span class="act-tile-top">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+            同步工程
+          </span>
+          <span class="act-tile-sub">实时拉取</span>
         </button>
-        <button class="btn act-drc" onclick="runInEdaDrc()">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-          快速 DRC
+        <button class="act-tile act-drc" onclick="runInEdaDrc()">
+          <span class="act-tile-top">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            快速 DRC
+          </span>
+          <span class="act-tile-sub">规则体检</span>
         </button>
-        <button class="btn act-pour" onclick="rebuildInEdaPour()">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-          重建铺铜
+        <button class="act-tile act-pour" onclick="rebuildInEdaPour()">
+          <span class="act-tile-top">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            重建铺铜
+          </span>
+          <span class="act-tile-sub">全板重铺</span>
         </button>
       </div>
     </section>
@@ -1435,7 +1477,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
         <div class="console-wrap">
           <div class="console-toggle" onclick="toggleConsole()">
-            <span class="console-title"><span class="term-led"></span><span id="console-summary">▸ 执行终端日志 (横版高清引擎就绪)</span></span>
+            <span class="console-title"><span class="term-led"></span><span id="console-summary">执行终端日志 · 横版高清引擎就绪</span></span>
             <span class="console-pill" id="console-btn-lbl">展开日志 ▾</span>
           </div>
           <pre class="console" id="eda-log">[READY] 横版双栏驾驶舱 + 高清高对比字体 + SSE 增量推送 + O(1) DOM 补丁已就绪。</pre>
@@ -1443,7 +1485,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       </section>
 
       <!-- Right Pane: Full-Height Live Suggestion Queue -->
-      <section class="card">
+      <section class="card queue-card">
         <div class="card-head">
           <div class="card-title">
             <span class="title-ico">
@@ -1462,8 +1504,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
             <button class="fpill" data-f="rejected" onclick="setFilter('rejected')">已驳回 <span class="fcnt" id="cnt-rejected">0</span></button>
           </div>
           <div class="queue-actions">
-            <button class="mini-tool-btn" title="导出 Markdown 修改日志" onclick="exportMarkdownLog()">导出 MD</button>
-            <button class="mini-tool-btn danger" title="清理所有已应用/已驳回条目" onclick="clearResolved()">清已办</button>
+            <button class="mini-tool-btn" title="导出 Markdown 修改日志" onclick="exportMarkdownLog()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              导出 MD
+            </button>
+            <button class="mini-tool-btn danger" title="清理所有已应用/已驳回条目" onclick="clearResolved()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              清已办
+            </button>
             <button class="icon-btn" style="width:30px;height:30px" title="手动同步队列" onclick="fetchSuggestions(true)" aria-label="手动刷新">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
             </button>
@@ -1572,15 +1620,15 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   function setLog(msg, autoOpen = false) {{
     $('eda-log').textContent = msg;
-    $('console-summary').textContent = (state.consoleOpen ? '▾ ' : '▸ ') + msg.split('\\n')[0].slice(0, 48);
+    $('console-summary').textContent = msg.split('\\n')[0].slice(0, 54);
     if (autoOpen && !state.consoleOpen) toggleConsole(true);
   }}
 
   function toggleConsole(forceOpen) {{
     state.consoleOpen = typeof forceOpen === 'boolean' ? forceOpen : !state.consoleOpen;
     $('eda-log').classList.toggle('open', state.consoleOpen);
-    const first = $('eda-log').textContent.split('\\n')[0].slice(0, 48);
-    $('console-summary').textContent = (state.consoleOpen ? '▾ ' : '▸ ') + first;
+    const first = $('eda-log').textContent.split('\\n')[0].slice(0, 54);
+    $('console-summary').textContent = first;
     const lbl = $('console-btn-lbl');
     if (lbl) lbl.textContent = state.consoleOpen ? '收起日志 ▴' : '展开日志 ▾';
   }}
@@ -1759,7 +1807,10 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   function updateCharCount() {{
-    $('char-count').textContent = $('sug-text').value.trim().length + ' 字';
+    const len = $('sug-text').value.trim().length;
+    const el = $('char-count');
+    el.textContent = len + ' 字';
+    el.classList.toggle('active', len > 0);
   }}
 
   function onComposerKeydown(e) {{
@@ -1991,7 +2042,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     if (ring) {{
       const circ = 94.25;
       ring.style.strokeDashoffset = String((circ * (1 - pct / 100)).toFixed(2));
-      ring.style.stroke = pct === 100 && total > 0 ? 'var(--ok)' : 'var(--accent)';
+      ring.style.stroke = pct === 100 && total > 0 ? 'var(--ok)' : 'url(#progGrad)';
     }}
     state.lastDomOps = domOps;
     $('rev-badge').textContent = `rev ${{Math.max(0, state.rev)}} · DOM Δ${{domOps}}`;
@@ -2059,8 +2110,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
             <span class="estep"><span class="estep-num">3</span>接收回执 / 导出日志</span>
           </div>
           <div class="empty-starters">
-            <button type="button" class="estart-btn" onclick="applyQuick('pcb','USB_DP, USB_DM','执行障碍感知关键线预布与多波峰 45° 差分等长调谐并补打 GND 回流过孔')">⚡ 试填：PCB 差分等长</button>
-            <button type="button" class="estart-btn" onclick="applyQuick('pcb','In1_GND, In2_PWR','构建 4L 分割电源平面真实铺铜、执行 RF 天线净空裁切并校验铜箔审计')">⚡ 试填：4L 分割铺铜</button>
+            <button type="button" class="estart-btn" onclick="applyQuick('pcb','USB_DP, USB_DM','执行障碍感知关键线预布与多波峰 45° 差分等长调谐并补打 GND 回流过孔')">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              试填：PCB 差分等长
+            </button>
+            <button type="button" class="estart-btn" onclick="applyQuick('pcb','In1_GND, In2_PWR','构建 4L 分割电源平面真实铺铜、执行 RF 天线净空裁切并校验铜箔审计')">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              试填：4L 分割铺铜
+            </button>
           </div>
         `;
         container.appendChild(d);

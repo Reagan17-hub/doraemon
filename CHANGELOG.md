@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.15.0] - 2026-12-13
+### Beautified (Flush 55px Studio Action Tiles, Dual-Stop Gradient Progress Ring, Twin Panel Hairlines & Crisp Vector Micro-Icons)
+- **Architectural Telemetry Alignment (`scripts/jlc_workbench_bridge.py`)**: Upgraded the 3 In-EDA actions (`同步工程` / `快速 DRC` / `重建铺铜`) into **flush `55px`-tall dual-line Studio Action Tiles** (`实时拉取` / `规则体检` / `全板重铺`) matching the exact height and beveled finish of the 5 KPI cards and `Agent 进度` pod; added a dual-stop `<linearGradient>` SVG progress ring and oscilloscope-tick progress bar track; made the topbar project capsule clickable to sync; added a twin luminous top hairline on the right Queue Card, crisp vector SVG icons on `导出 MD`, `清已办`, and empty-state starters (replacing emoji), active typing glow on `#char-count`, and streamlined bottom console log text (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.14.0] - 2026-12-13
 ### Beautified (Frosted Topbar, Unified Telemetry Progress Pod, Color-Matched Action Icons & Interactive Empty-State Starters)
 - **Unified Studio Aesthetics (`scripts/jlc_workbench_bridge.py`)**: Upgraded `.topbar` with translucent frosted glass (`backdrop-filter: blur(12px)`) and jewel-cut theme swatches separated by a hairline divider; enclosed the `42×42` SVG radial progress gauge in a matching beveled `.progress-wrap` instrument pod; color-coded the 3 In-EDA action button icons (`同步工程` cyan / `快速 DRC` emerald / `重建铺铜` violet) and per-chip hover glows (`--chip-c`); upgraded `.editor-bar` with live discipline & priority status pills; added a pill-styled `展开日志 ▾` / `收起日志 ▴` terminal toggle, status-dot `.st-chip` & clock-icon `.sug-time` on queue cards, and subtle CAD dot-grid depth + 2 one-click quick-fill starter pills (`⚡ 试填：PCB 差分等长` / `⚡ 试填：4L 分割铺铜`) in the empty state (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

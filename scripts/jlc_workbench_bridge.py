@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.19.0"
+WORKBENCH_VERSION = "10.20.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -473,10 +473,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     background-image:
       radial-gradient(660px 260px at 14% 0%, var(--aurora-1), transparent 72%),
       radial-gradient(540px 240px at 88% 6%, var(--aurora-2), transparent 70%),
+      radial-gradient(720px 240px at 50% 100%, color-mix(in srgb, var(--aurora-1) 55%, transparent), transparent 75%),
       linear-gradient(var(--bg-grid) 1px, transparent 1px),
       linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px),
       radial-gradient(var(--bg-dot) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px, 20px 20px;
+    background-size: 100% 100%, 100% 100%, 100% 100%, 40px 40px, 40px 40px, 20px 20px;
     background-attachment: fixed;
     color: var(--text);
     /* Windows DirectWrite ClearType-optimized CJK font stack */
@@ -936,6 +937,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     color: var(--text-2); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .15s; white-space: nowrap;
   }}
   .seg-btn:hover {{ color: var(--text); background: var(--surface-hover); }}
+  .seg-btn:active, .chip:active, .fpill:active, .estart-btn:active {{ transform: scale(0.97); }}
   .seg-btn.active {{ box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 2px 10px rgba(0,0,0,0.18); }}
   .seg-btn.active::after {{
     content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; border-radius: 999px;
@@ -1141,8 +1143,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .sug-item.applied::before {{ background: linear-gradient(180deg, var(--ok), rgba(16,185,129,0.4)); }}
   .sug-item.rejected::before {{ background: linear-gradient(180deg, var(--fail), rgba(244,63,94,0.4)); }}
 
-  .sug-head {{ display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }}
-  .sug-tags {{ display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }}
+  .sug-head {{ display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }}
+  .sug-tags {{ display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; flex: 1; }}
   .badge {{
     font-size: 11.5px; font-weight: 700; padding: 2px 7.5px; border-radius: 6px;
     font-family: 'Cascadia Mono', Consolas, monospace;
@@ -1193,9 +1195,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .mini-tool-btn:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
   .mini-tool-btn.danger:hover {{ border-color: rgba(253,164,175,0.55); color: var(--fail); background: var(--fail-bg); }}
 
-  .sug-head-r {{ display: flex; align-items: center; gap: 5px; }}
+  .sug-head-r {{ display: flex; align-items: center; gap: 5px; flex-shrink: 0; }}
   .copy-mini {{
-    display: inline-flex; align-items: center; gap: 3.5px;
+    display: inline-flex; align-items: center; gap: 3.5px; white-space: nowrap; flex-shrink: 0;
     background: var(--surface-3); border: 1px solid var(--border); color: var(--text-2);
     border-radius: 6px; padding: 2.5px 7.5px; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all .14s;
   }}
@@ -1203,7 +1205,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .copy-mini.del:hover {{ border-color: rgba(253,164,175,0.55); color: var(--fail); background: var(--fail-bg); }}
 
   .st-chip {{
-    display: inline-flex; align-items: center; gap: 5px;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0;
     font-size: 12px; font-weight: 700; padding: 2.5px 9px; border-radius: 999px;
   }}
   .st-chip::before {{ content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }}
@@ -1211,19 +1213,30 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .st-chip.applied {{ background: var(--ok-bg); color: var(--ok); }}
   .st-chip.rejected {{ background: var(--fail-bg); color: var(--fail); }}
 
-  .sug-body {{ color: var(--text); font-size: 14px; word-break: break-word; line-height: 1.55; }}
+  .sug-body {{ color: var(--text); font-size: 14px; word-break: break-word; line-height: 1.58; }}
+  .sug-foot {{
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 8px; padding-top: 6px;
+    border-top: 1px dashed color-mix(in srgb, var(--border) 60%, transparent);
+  }}
   .sug-time {{
     display: inline-flex; align-items: center; gap: 5px;
-    font-size: 11.5px; color: var(--muted); margin-top: 6px; font-family: 'Cascadia Mono', Consolas, monospace;
+    font-size: 11.5px; color: var(--muted); font-family: 'Cascadia Mono', Consolas, monospace;
+  }}
+  .sug-meta-tag {{
+    font-size: 10.5px; font-weight: 600; color: var(--muted);
+    font-family: 'Cascadia Mono', Consolas, monospace; letter-spacing: 0.04em;
   }}
   .sug-reply {{
-    margin-top: 9px; padding: 8.5px 11px; border-radius: 9px;
-    background: var(--ok-bg); border: 1px solid rgba(74, 222, 128, 0.34);
+    margin-top: 9px; padding: 9px 11.5px; border-radius: 9px;
+    background: linear-gradient(90deg, var(--ok-bg), color-mix(in srgb, var(--ok-bg) 55%, transparent));
+    border: 1px solid rgba(74, 222, 128, 0.34);
     border-left: 3px solid var(--ok);
     color: var(--ok); font-size: 13px; line-height: 1.5; display: flex; gap: 8px; align-items: flex-start;
   }}
   .sug-item.rejected .sug-reply {{
-    background: var(--fail-bg); border-color: rgba(253, 164, 175, 0.34); border-left-color: var(--fail); color: var(--fail);
+    background: linear-gradient(90deg, var(--fail-bg), color-mix(in srgb, var(--fail-bg) 55%, transparent));
+    border-color: rgba(253, 164, 175, 0.34); border-left-color: var(--fail); color: var(--fail);
   }}
   .reply-ico {{
     width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; margin-top: 1px;
@@ -2181,9 +2194,12 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         </div>
       </div>
       <div class="sug-body">${{escHtml(s.text)}}</div>
-      <div class="sug-time">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-        <span>${{escHtml(fmtTime(s.created_at))}}${{s.resolved_at ? ' → ' + escHtml(fmtTime(s.resolved_at)) : ''}}</span>
+      <div class="sug-foot">
+        <div class="sug-time">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>${{escHtml(fmtTime(s.created_at))}}${{s.resolved_at ? ' → ' + escHtml(fmtTime(s.resolved_at)) : ''}}</span>
+        </div>
+        <span class="sug-meta-tag">${{st === 'applied' ? 'AGENT APPLIED' : (st === 'rejected' ? 'AGENT REJECTED' : 'SSE LIVE QUEUE')}}</span>
       </div>
       ${{s.reply ? `<div class="sug-reply"><span class="reply-ico">${{st === 'rejected' ? '!' : '✓'}}</span><span><b>Agent 回执：</b>${{escHtml(s.reply)}}</span></div>` : ''}}
     `;

@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.20.0] - 2026-12-13
+### Beautified (Studio Milestone Edition — Structured Card Footer Rail, Dual-End Studio Lighting, Gradient Agent Reply & Tactile Press Physics)
+- **Studio Milestone Finish (`scripts/jlc_workbench_bridge.py`)**: Upgraded populated queue cards with a dashed `.sug-foot` telemetry footer bar pairing the clock timestamp with a tracked monospace channel tag (`SSE LIVE QUEUE` / `AGENT APPLIED` / `AGENT REJECTED`), directional gradient `.sug-reply` callouts, subtle bottom-edge studio rim lighting harmonizing with the top aurora, and tactile `scale(0.97)` active push-button physics across scope tabs, quick chips, filter pills, and empty-state starters (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.19.0] - 2026-12-13
 ### Beautified (Zero-Flash Atomic 5-Theme Switching, Vector Workflow Chevrons, Pulsing Pin-1/P0 LEDs & Tactile Hover Micro-Interactions)
 - **Synchronized Visual Polish (`scripts/jlc_workbench_bridge.py`)**: Implemented single-frame atomic theme switching (`html.theme-instant`) so switching across all 5 studio themes (`深邃电路` / `焊盘黑金` / `极光紫晶` / `铜箔琥珀` / `净白图纸`) repaints every surface and button in unison with zero staggered contrast flash; added subtle Pin-1 breathing LED inside the brand IC icon, pulsing rose alert dot inside `P0 紧急` badges, tactile scale/glow hover micro-interactions on KPI squircles and action tile icons, editor highlight flash when applying quick templates, crisp vector chevron arrows between the 3 empty-state workflow steps, and specular `.ver-tag` gradient (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

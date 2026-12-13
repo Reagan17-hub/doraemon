@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.24.0"
+WORKBENCH_VERSION = "10.25.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -639,6 +639,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     transition: border-color .15s, color .15s, background .15s, transform .12s;
   }}
   .icon-btn:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); transform: translateY(-1px); }}
+  .icon-btn svg {{ transition: transform .22s ease; }}
+  .icon-btn.active {{ border-color: var(--border-strong); color: var(--accent); background: var(--accent-glow); box-shadow: 0 0 12px var(--accent-glow); }}
+  .icon-btn.active svg {{ transform: rotate(45deg); }}
   .ctrl-pill {{
     display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px;
     border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2);
@@ -769,12 +772,22 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   .progress-wrap {{
+    position: relative; overflow: hidden;
     display: flex; align-items: center; gap: 10px; height: 60px;
     padding: 6px 12px 6px 10px; border-radius: 11px;
-    background: linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
+    background:
+      radial-gradient(64px 52px at 26px 50%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%),
+      linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
     border: 1px solid var(--border);
     box-shadow: inset 0 1px 0 var(--border-hi);
+    transition: border-color .16s;
   }}
+  .progress-wrap::before {{
+    content: ""; position: absolute; left: 12px; right: 12px; top: 0; height: 2px; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
+    opacity: .65; pointer-events: none;
+  }}
+  .progress-wrap:hover {{ border-color: var(--border-strong); }}
   .prog-ring {{
     width: 42px; height: 42px; flex-shrink: 0; position: relative; display: grid; place-items: center;
   }}
@@ -897,11 +910,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
     color: var(--accent); flex-shrink: 0;
   }}
+  .card.queue-card {{ transition: border-color .2s; }}
+  .card.queue-card:hover {{ border-color: color-mix(in srgb, var(--border-strong) 65%, var(--border)); }}
   .card.queue-card::before {{
     content: ""; position: absolute; left: 18px; right: 18px; top: 0; height: 2px; border-radius: 999px;
     background: linear-gradient(90deg, transparent, var(--accent-2), var(--accent), transparent);
-    opacity: .62; pointer-events: none;
+    opacity: .62; pointer-events: none; transition: opacity .2s;
   }}
+  .card.queue-card:hover::before {{ opacity: .9; }}
   .card-meta {{
     font-size: 12px; color: var(--text-2); font-family: 'Cascadia Mono', Consolas, monospace; font-weight: 600;
     padding: 3px 9px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border);
@@ -1154,13 +1170,16 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     margin-bottom: 10px; flex-wrap: wrap;
   }}
-  .filter-pills {{ display: flex; gap: 5px; flex-wrap: wrap; }}
+  .filter-pills {{
+    display: inline-flex; gap: 4px; flex-wrap: wrap;
+    padding: 3.5px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+  }}
   .fpill {{
     display: inline-flex; align-items: center; gap: 5px;
-    font-size: 12px; font-weight: 600; padding: 4px 6px 4px 10px; border-radius: 999px; cursor: pointer;
-    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); transition: all .15s;
+    font-size: 12px; font-weight: 600; padding: 4px 6px 4px 9px; border-radius: 7px; cursor: pointer;
+    border: 1px solid transparent; background: transparent; color: var(--text-2); transition: all .15s;
   }}
-  .fpill:hover {{ color: var(--text); border-color: var(--border-strong); }}
+  .fpill:hover {{ color: var(--text); background: var(--surface-hover); }}
   .fpill.active {{ background: var(--accent-glow); color: var(--accent); border-color: var(--border-strong); }}
   .fpill.active[data-f="pending"] {{ background: var(--warn-bg); color: var(--warn); border-color: rgba(252,211,77,0.48); }}
   .fpill.active[data-f="applied"] {{ background: var(--ok-bg); color: var(--ok); border-color: rgba(74,222,128,0.48); }}
@@ -1429,12 +1448,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     100% {{ transform: scale(1.42); opacity: 0; }}
   }}
   .empty-ico {{
-    position: relative; z-index: 1;
+    position: relative; z-index: 1; cursor: pointer;
     width: 58px; height: 58px; border-radius: 16px;
     background: linear-gradient(145deg, var(--surface-3), var(--surface));
     border: 1.5px solid var(--border-strong);
     color: var(--accent); display: grid; place-items: center;
     box-shadow: 0 0 0 6px var(--accent-glow), 0 10px 26px var(--accent-glow), inset 0 1px 0 var(--border-hi);
+    transition: transform .18s ease, box-shadow .18s ease;
+  }}
+  .empty-ico:hover {{
+    transform: scale(1.06);
+    box-shadow: 0 0 0 8px var(--accent-glow), 0 12px 30px var(--accent-glow), inset 0 1px 0 var(--border-hi);
   }}
   .empty-steps {{
     display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; margin-top: 4px;
@@ -1566,7 +1590,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           <span class="theme-label" id="theme-label">深邃电路</span>
         </button>
       </div>
-      <button class="icon-btn" title="桥接地址设置" onclick="toggleSettings()" aria-label="设置">
+      <button class="icon-btn" id="btn-settings" title="桥接地址设置" onclick="toggleSettings()" aria-label="设置">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
@@ -1987,7 +2011,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
 
   function toggleSettings() {{
-    $('settings-drawer').classList.toggle('open');
+    const open = $('settings-drawer').classList.toggle('open');
+    const sb = $('btn-settings');
+    if (sb) sb.classList.toggle('active', open);
   }}
 
   function updateEditorContext() {{
@@ -2455,7 +2481,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
               <path d="M44 1v6M44 81v6M1 44h6M81 44h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
             </svg>
             <span class="empty-halo" aria-hidden="true"></span>
-            <div class="empty-ico">
+            <div class="empty-ico" onclick="focusComposer()" title="点击开始输入硬件修改指令">
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
                 <rect x="6" y="6" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
                 <circle class="pin1-led" cx="9.2" cy="9.2" r="1.3" fill="currentColor"/>
@@ -2787,6 +2813,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       $('sug-search').focus();
     }} else if (e.key === 'Escape') {{
       $('settings-drawer').classList.remove('open');
+      const sb = $('btn-settings');
+      if (sb) sb.classList.remove('active');
       if (document.activeElement === $('sug-search') && $('sug-search').value) {{
         $('sug-search').value = '';
         onSearchInput();

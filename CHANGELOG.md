@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.25.0] - 2026-12-13
+### Beautified (Symmetrical Recessed Filter Tray, Luminous Progress Pod Hairline, Active Rotating Settings Gear & Interactive Hero Chip)
+- **Split-Pane Architectural Symmetry (`scripts/jlc_workbench_bridge.py`)**: Enclosed `.filter-pills` (`全部` / `待处理` / `已应用` / `已驳回`) inside a matching recessed segmented tray mirroring `.seg-group` on the left panel; added a `2px` cyan-to-emerald luminous top hairline and ring ambient glow to the `Agent 进度` pod so all 9 `60px` telemetry bays share identical industrial-design DNA; added active accent highlight + `45°` smooth gear rotation on `#btn-settings` when the settings drawer is open (resetting cleanly on `Esc`), hover illumination on `.queue-card`, and click-to-focus interactive glow on the empty-state PCB chip emblem (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.24.0] - 2026-12-13
 ### Beautified (Discipline-Unified Focus Glow, Matched Twin Header Emblems, Framed Kicker Pill & Live Delta Pulse Badge)
 - **Cohesive Visual Unity (`scripts/jlc_workbench_bridge.py`)**: Unified `.title-ico` framing across both main panels with matching tinted `1px` borders, synchronized `.target-input` focus ring & crosshair icon with the active discipline color (`--scope-c`), framed the empty-state coordinate kicker (`SCH · PCB · ECO · BOM · SSE Δ-SYNC`) as a crisp micro-pill alongside a breathing Pin-1 LED inside the empty-state IC emblem, tinted the `导出 MD` / `清已办` action icons, added hover highlights on `.espec` capability pills, and added a 650ms emerald `.delta-flash` pulse on `#rev-badge` whenever real `O(1)` DOM delta updates arrive (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.20.0"
+WORKBENCH_VERSION = "10.21.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -253,7 +253,7 @@ async function openWorkbench() {{
 function aboutWorkbench() {{
   if (typeof eda !== 'undefined' && eda.sys_Dialog && typeof eda.sys_Dialog.showInformationMessage === 'function') {{
     eda.sys_Dialog.showInformationMessage(
-      'eda-concept-to-fab AI 硬件工作台 v{WORKBENCH_VERSION}（横版宽屏驾驶舱）\\n高清字效 + 五套精工主题 + TCP_NODELAY + SSE 增量推送 + O(1) DOM 局部更新\\n本地桥接命令: python scripts/eda_skill.py jlc-bridge serve --port 8766',
+      'eda-concept-to-fab AI 硬件工作台 v{WORKBENCH_VERSION}（横版宽屏驾驶舱）\\n高清字效 + 六套精工主题 + TCP_NODELAY + SSE 增量推送 + O(1) DOM 局部更新\\n本地桥接命令: python scripts/eda_skill.py jlc-bridge serve --port 8766',
       'AI 硬件工作台'
     );
   }}
@@ -416,7 +416,42 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     --term-bg: #0b0705;
   }}
 
-  /* Theme 5: Studio Blueprint Light (matches JLCEDA Pro Light) */
+  /* Theme 5: Titanium Graphite (Neutral Matte Space-Gray + Precision Mint) */
+  html[data-theme="titanium"] {{
+    color-scheme: dark;
+    --bg: #0c0e11;
+    --bg-grid: rgba(148, 163, 184, 0.05);
+    --bg-dot: rgba(203, 213, 225, 0.11);
+    --aurora-1: rgba(94, 234, 212, 0.11);
+    --aurora-2: rgba(148, 163, 184, 0.10);
+    --surface: #15181d;
+    --surface-top: #101317;
+    --surface-2: #111419;
+    --surface-3: #1d2229;
+    --surface-hover: #262c36;
+    --border: rgba(203, 213, 225, 0.18);
+    --border-hi: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(94, 234, 212, 0.50);
+    --text: #f8fafc;
+    --text-2: #cbd5e1;
+    --muted: #94a3b8;
+    --placeholder: #7b8798;
+    --accent: #5eead4;
+    --accent-2: #38bdf8;
+    --accent-ink: #041917;
+    --accent-glow: rgba(94, 234, 212, 0.16);
+    --ok: #4ade80;
+    --ok-bg: rgba(34, 197, 94, 0.15);
+    --warn: #fcd34d;
+    --warn-bg: rgba(245, 158, 11, 0.16);
+    --fail: #fda4af;
+    --fail-bg: rgba(244, 63, 94, 0.16);
+    --purple: #c4b5fd;
+    --shadow: 0 12px 30px rgba(0, 0, 0, 0.46);
+    --term-bg: #080a0c;
+  }}
+
+  /* Theme 6: Studio Blueprint Light (matches JLCEDA Pro Light) */
   html[data-theme="light"] {{
     color-scheme: light;
     --bg: #eef3f9;
@@ -486,7 +521,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     line-height: 1.5;
     -webkit-font-smoothing: auto;
     text-rendering: optimizeLegibility;
+    position: relative;
   }}
+  .pcb-backdrop {{
+    position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0;
+    color: var(--accent); opacity: .075;
+  }}
+  html[data-theme="light"] .pcb-backdrop {{ opacity: .09; }}
+  .topbar, .wrap {{ position: relative; z-index: 1; }}
 
   /* Precision Top Studio Bar (Frosted Glass + Luminous Hairline) */
   .topbar {{
@@ -864,9 +906,9 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .btn:disabled {{ opacity: .55; cursor: not-allowed; transform: none; }}
   .btn.primary {{
     position: relative; overflow: hidden;
-    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+    background: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 45%, var(--accent-2)) 54%, var(--accent-2) 100%);
     color: var(--accent-ink); border: none; font-weight: 700; padding: 8.5px 18px;
-    box-shadow: 0 4px 16px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.42);
+    box-shadow: 0 4px 16px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.45);
   }}
   .btn.primary::after {{
     content: ""; position: absolute; inset: 0;
@@ -932,10 +974,16 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .seg-btn {{
     position: relative;
-    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5.5px;
     padding: 7.5px 5px; border-radius: 7px; border: 1px solid transparent; background: transparent;
     color: var(--text-2); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .15s; white-space: nowrap;
   }}
+  .seg-btn svg {{ opacity: .78; transition: opacity .15s, transform .15s; }}
+  .seg-btn[data-scope="sch"] svg {{ color: var(--accent); }}
+  .seg-btn[data-scope="pcb"] svg {{ color: var(--purple); }}
+  .seg-btn[data-scope="eco"] svg {{ color: var(--warn); }}
+  .seg-btn[data-scope="bom"] svg {{ color: var(--ok); }}
+  .seg-btn:hover svg, .seg-btn.active svg {{ opacity: 1; transform: scale(1.06); }}
   .seg-btn:hover {{ color: var(--text); background: var(--surface-hover); }}
   .seg-btn:active, .chip:active, .fpill:active, .estart-btn:active {{ transform: scale(0.97); }}
   .seg-btn.active {{ box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 2px 10px rgba(0,0,0,0.18); }}
@@ -1284,6 +1332,20 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .estart-btn:hover {{
     border-color: var(--accent); color: var(--accent); background: var(--accent-glow); transform: translateY(-1px);
   }}
+  .empty-specs {{
+    display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+    margin-top: 8px; padding-top: 10px;
+    border-top: 1px dashed color-mix(in srgb, var(--border) 62%, transparent);
+    width: min(440px, 92%);
+  }}
+  .espec {{
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; font-weight: 600;
+    color: var(--muted); padding: 2.5px 8px; border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  }}
+  .espec i {{ width: 5.5px; height: 5.5px; border-radius: 50%; display: block; }}
   .empty-ico-wrap {{
     position: relative; width: 176px; height: 92px; display: grid; place-items: center;
   }}
@@ -1388,6 +1450,16 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 </style>
 </head>
 <body>
+  <svg class="pcb-backdrop" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+    <g stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-20 150 H120 L185 215 H310 M-20 175 H108 L173 240 H260 M1460 120 H1300 L1235 185 H1110 M1460 148 H1312 L1247 213 H1160"/>
+      <path d="M-20 760 H140 L215 685 H330 M-20 790 H155 L230 715 H370 M1460 740 H1290 L1215 665 H1090 M1460 770 H1275 L1200 695 H1120"/>
+      <circle cx="310" cy="215" r="4.5"/><circle cx="260" cy="240" r="3.5"/>
+      <circle cx="1110" cy="185" r="4.5"/><circle cx="1160" cy="213" r="3.5"/>
+      <circle cx="330" cy="685" r="4.5"/><circle cx="370" cy="715" r="3.5"/>
+      <circle cx="1090" cy="665" r="4.5"/><circle cx="1120" cy="695" r="3.5"/>
+    </g>
+  </svg>
   <header class="topbar">
     <div class="brand">
       <div class="brand-icon" aria-hidden="true">
@@ -1425,6 +1497,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
           <button class="tsw" data-t="enig" style="background:linear-gradient(135deg,#fde047,#047857)" title="焊盘黑金 (ENIG Gold)" onclick="pickTheme('enig')" aria-label="焊盘黑金"></button>
           <button class="tsw" data-t="violet" style="background:linear-gradient(135deg,#c084fc,#38bdf8)" title="极光紫晶 (Cyber Violet)" onclick="pickTheme('violet')" aria-label="极光紫晶"></button>
           <button class="tsw" data-t="copper" style="background:linear-gradient(135deg,#fb923c,#9a3412)" title="铜箔琥珀 (Matte Copper)" onclick="pickTheme('copper')" aria-label="铜箔琥珀"></button>
+          <button class="tsw" data-t="titanium" style="background:linear-gradient(135deg,#5eead4,#334155)" title="钛金岩灰 (Titanium Graphite)" onclick="pickTheme('titanium')" aria-label="钛金岩灰"></button>
           <button class="tsw" data-t="light" style="background:linear-gradient(135deg,#f8fafc,#0369a1)" title="净白图纸 (Blueprint Light)" onclick="pickTheme('light')" aria-label="净白图纸"></button>
         </div>
         <span class="theme-sep" aria-hidden="true"></span>
@@ -1697,6 +1770,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     {{ id: 'enig', name: '焊盘黑金' }},
     {{ id: 'violet', name: '极光紫晶' }},
     {{ id: 'copper', name: '铜箔琥珀' }},
+    {{ id: 'titanium', name: '钛金岩灰' }},
     {{ id: 'light', name: '净白图纸' }},
   ];
   const SCOPE_NAME = {{ sch: '原理图 SCH', pcb: 'PCB 布线', eco: '锁约束 ECO', bom: 'BOM 换料' }};
@@ -2326,6 +2400,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               试填：4L 分割铺铜
             </button>
+          </div>
+          <div class="empty-specs" aria-hidden="true">
+            <span class="espec"><i style="background:var(--ok)"></i>TCP_NODELAY</span>
+            <span class="espec"><i style="background:var(--accent)"></i>SSE Δ 增量推送</span>
+            <span class="espec"><i style="background:var(--purple)"></i>O(1) 局部渲染</span>
           </div>
         `;
         container.appendChild(d);

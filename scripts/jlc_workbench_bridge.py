@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.17.0"
+WORKBENCH_VERSION = "10.18.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -459,6 +459,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   [data-font="large"] .kpi-val {{ font-size: 25px; }}
 
   * {{ box-sizing: border-box; }}
+  ::selection {{ background: var(--accent-glow); color: var(--text); }}
   button:focus-visible, input:focus-visible, textarea:focus-visible {{
     outline: 2px solid var(--accent); outline-offset: 1.5px;
   }}
@@ -512,13 +513,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .brand {{ display: flex; align-items: center; gap: 11px; min-width: 0; }}
   .brand-icon {{
-    width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
     background: linear-gradient(145deg, #065f46 0%, #0f172a 100%);
     border: 1.5px solid var(--border-strong);
     display: grid; place-items: center;
-    box-shadow: 0 3px 12px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.2);
+    box-shadow: 0 0 0 2px var(--accent-glow), 0 4px 14px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.28);
   }}
   .brand-title {{ font-size: 15.5px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 7px; line-height: 1.2; }}
+  .brand-name {{
+    background: linear-gradient(180deg, var(--text) 35%, color-mix(in srgb, var(--accent) 44%, var(--text)) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }}
   .ver-tag {{
     font-size: 11px; font-weight: 700; padding: 1.5px 7px; border-radius: 999px;
     background: var(--accent-glow); color: var(--accent); border: 1px solid var(--border-strong);
@@ -629,12 +634,21 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   /* Collapsible Settings Drawer */
   .settings-drawer {{
-    display: none; flex-shrink: 0; background: var(--surface); border: 1.5px solid var(--border-strong);
-    border-radius: 12px; padding: 10px 14px; box-shadow: var(--shadow);
+    display: none; flex-shrink: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent 45%), var(--surface);
+    border: 1.5px solid var(--border-strong);
+    border-radius: 13px; padding: 11px 15px;
+    box-shadow: var(--shadow), 0 0 0 3px var(--accent-glow), inset 0 1px 0 var(--border-hi);
   }}
   .settings-drawer.open {{ display: block; animation: fadeIn .16s ease; }}
-  .settings-row {{ display: flex; gap: 8px; align-items: center; margin-top: 6px; }}
-  .settings-label {{ font-size: 12.5px; color: var(--text-2); font-weight: 600; }}
+  .settings-head {{ display: flex; align-items: center; justify-content: space-between; gap: 10px; }}
+  .settings-row {{ display: flex; gap: 8px; align-items: center; margin-top: 8px; }}
+  .settings-label {{ display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text); font-weight: 700; }}
+  .settings-tag {{
+    font-size: 11px; font-family: 'Cascadia Mono', Consolas, monospace; font-weight: 600;
+    color: var(--accent); background: var(--accent-glow); border: 1px solid var(--border-strong);
+    padding: 1.5px 8px; border-radius: 999px;
+  }}
 
   /* Horizontal Telemetry Strip (Single-Row KPI + Progress + In-EDA Actions) */
   .telemetry-bar {{
@@ -781,6 +795,10 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     border-bottom-right-radius: 3px; opacity: .35; pointer-events: none;
   }}
   .card.composer-card {{
+    background:
+      radial-gradient(420px 160px at 18% 0%, color-mix(in srgb, var(--scope-c, var(--accent)) 9%, transparent), transparent 72%),
+      linear-gradient(180deg, rgba(255,255,255,0.032) 0%, transparent 24%),
+      var(--surface);
     border-color: var(--scope-border, var(--border));
     box-shadow: var(--shadow), 0 0 0 1px var(--scope-glow, transparent), inset 0 1px 0 var(--border-hi);
     transition: border-color .22s, box-shadow .22s;
@@ -854,29 +872,48 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   /* Collapsible Terminal Drawer (Pinned to Left Card Footer) */
   .console-wrap {{ flex-shrink: 0; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); }}
   .console-toggle {{
-    display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
     font-size: 12px; color: var(--muted); font-weight: 600; padding: 2px; user-select: none;
   }}
   .console-toggle:hover {{ color: var(--text); }}
   .console-toggle:hover .console-pill {{ border-color: var(--border-strong); color: var(--accent); }}
   .console-pill {{
+    flex-shrink: 0; white-space: nowrap;
     font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
     background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
     transition: border-color .15s, color .15s;
   }}
-  .console-title {{ display: inline-flex; align-items: center; gap: 7px; min-width: 0; }}
+  .console-title {{ display: inline-flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }}
+  #console-summary {{ white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
   .term-led {{
     width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex-shrink: 0;
     box-shadow: 0 0 8px var(--ok);
   }}
-  pre.console {{
-    margin: 7px 0 0; padding: 9px 11px; border-radius: 9px;
-    background: var(--term-bg); color: #86efac; border: 1px solid var(--border);
-    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12px; line-height: 1.5;
-    white-space: pre-wrap; word-break: break-word; max-height: 92px; overflow-y: auto;
-    display: none;
+  .console-drawer {{
+    display: none; margin-top: 8px; border-radius: 10px; overflow: hidden;
+    background: var(--term-bg); border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
   }}
-  pre.console.open {{ display: block; animation: fadeIn .15s ease; }}
+  .console-drawer.open {{ display: block; animation: fadeIn .15s ease; }}
+  .console-bar {{
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 10px; background: rgba(255,255,255,0.04); border-bottom: 1px solid rgba(148,163,184,0.16);
+    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 10.5px; color: #94a3b8;
+  }}
+  .console-dots {{ display: inline-flex; align-items: center; gap: 5px; }}
+  .console-dots i {{ width: 7px; height: 7px; border-radius: 50%; display: block; }}
+  .console-copy {{
+    border: 1px solid rgba(148,163,184,0.25); background: transparent; color: #cbd5e1;
+    border-radius: 5px; padding: 1.5px 7px; font-size: 10.5px; font-weight: 600; cursor: pointer;
+    transition: border-color .14s, color .14s;
+  }}
+  .console-copy:hover {{ border-color: var(--accent); color: var(--accent); }}
+  pre.console {{
+    margin: 0; padding: 8px 11px;
+    background: transparent; color: #86efac; border: none;
+    font-family: 'Cascadia Mono', Consolas, monospace; font-size: 12px; line-height: 1.5;
+    white-space: pre-wrap; word-break: break-word; max-height: 90px; overflow-y: auto;
+  }}
 
   /* Color-Coded Discipline Scope Selector */
   .seg-group {{
@@ -953,10 +990,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     border-color: var(--scope-c, var(--accent)); box-shadow: 0 0 0 3px var(--scope-glow, var(--accent-glow));
   }}
   .editor-bar {{
+    position: relative;
     flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 6px 12px; background: var(--surface-3); border-bottom: 1px solid var(--border);
     font-size: 11.5px; color: var(--muted); font-weight: 600;
+  }}
+  .editor-progress {{
+    position: absolute; left: 0; bottom: -1px; height: 2px; width: 0%;
+    background: linear-gradient(90deg, var(--scope-c, var(--accent)), var(--accent-2));
+    box-shadow: 0 0 8px var(--scope-c, var(--accent));
+    transition: width .2s ease; pointer-events: none;
   }}
   .editor-ctx {{ display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }}
   .editor-ctx-dot {{
@@ -1071,7 +1115,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .sug-item.enter {{ animation: cardIn .22s cubic-bezier(.22, 1, .36, 1); }}
   .sug-item[hidden] {{ display: none !important; }}
-  .sug-item:hover {{ border-color: var(--border-strong); background: var(--surface-3); transform: translateY(-1px); }}
+  .sug-item:hover {{ border-color: var(--border-strong); background: var(--surface-3); transform: translateY(-1px); box-shadow: 0 8px 22px rgba(0,0,0,0.22), inset 0 1px 0 var(--border-hi); }}
   .sug-item.prio-urgent {{
     background: radial-gradient(240px 80px at 0% 0%, rgba(244,63,94,0.12), transparent 72%), var(--surface-2);
   }}
@@ -1207,8 +1251,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     border-color: var(--accent); color: var(--accent); background: var(--accent-glow); transform: translateY(-1px);
   }}
   .empty-ico-wrap {{
-    position: relative; width: 164px; height: 78px; display: grid; place-items: center;
+    position: relative; width: 176px; height: 92px; display: grid; place-items: center;
   }}
+  .empty-reticle {{
+    position: absolute; width: 88px; height: 88px; pointer-events: none; opacity: .34; color: var(--accent);
+    animation: reticleSpin 28s linear infinite;
+  }}
+  @keyframes reticleSpin {{ to {{ transform: rotate(360deg); }} }}
   .empty-traces {{
     position: absolute; inset: 0; width: 100%; height: 100%; opacity: .62; pointer-events: none; color: var(--accent);
   }}
@@ -1314,7 +1363,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
         </svg>
       </div>
       <div style="min-width:0">
-        <div class="brand-title">AI 硬件工作台 <span class="ver-tag">v{WORKBENCH_VERSION}</span></div>
+        <div class="brand-title"><span class="brand-name">AI 硬件工作台</span> <span class="ver-tag">v{WORKBENCH_VERSION}</span></div>
         <div class="brand-sub">JLCEDA Pro 横版宽屏驾驶舱 · 实时协同</div>
       </div>
     </div>
@@ -1358,10 +1407,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   <main class="wrap">
     <section class="settings-drawer" id="settings-drawer">
-      <div class="settings-label">本地实时桥接服务地址 (TCP_NODELAY + SSE 增量推送 + gzip)</div>
+      <div class="settings-head">
+        <div class="settings-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+          本地实时桥接服务设置
+        </div>
+        <span class="settings-tag">TCP_NODELAY · SSE Δ · gzip</span>
+      </div>
       <div class="settings-row">
         <input id="bridge-url" value="{safe_url}" style="font-family:'Cascadia Mono',Consolas,monospace;font-size:13px" oninput="onBridgeUrlInput()"/>
-        <button class="btn" onclick="reconnectBridge()">重连</button>
+        <button class="btn" onclick="resetBridgeUrl()">默认</button>
+        <button class="btn primary" style="padding:8px 14px" onclick="reconnectBridge()">重连</button>
       </div>
     </section>
 
@@ -1518,6 +1574,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
               清空
             </button>
+            <span class="editor-progress" id="editor-progress" aria-hidden="true"></span>
           </div>
           <textarea id="sug-text" placeholder="描述希望 AI Agent 实时修改的内容，例如：把 U1 LDO 换成 RT9193，或对 RS-485 差分对做 45° 多波峰蛇形等长…" oninput="onTextInput()" onkeydown="onComposerKeydown(event)"></textarea>
           <div class="editor-foot">
@@ -1534,7 +1591,13 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
             <span class="console-title"><span class="term-led"></span><span id="console-summary">执行终端日志 · 横版高清引擎就绪</span></span>
             <span class="console-pill" id="console-btn-lbl">展开日志 ▾</span>
           </div>
-          <pre class="console" id="eda-log">[READY] 横版双栏驾驶舱 + 高清高对比字体 + SSE 增量推送 + O(1) DOM 补丁已就绪。</pre>
+          <div class="console-drawer" id="console-drawer">
+            <div class="console-bar">
+              <span class="console-dots"><i style="background:#f87171"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i><span style="margin-left:4px">JLCEDA IPC CONSOLE</span></span>
+              <button type="button" class="console-copy" onclick="copyConsoleLog()">复制日志</button>
+            </div>
+            <pre class="console" id="eda-log">[READY] 横版双栏驾驶舱 + 高清高对比字体 + SSE 增量推送 + O(1) DOM 补丁已就绪。</pre>
+          </div>
         </div>
       </section>
 
@@ -1680,11 +1743,27 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
 
   function toggleConsole(forceOpen) {{
     state.consoleOpen = typeof forceOpen === 'boolean' ? forceOpen : !state.consoleOpen;
-    $('eda-log').classList.toggle('open', state.consoleOpen);
+    const dr = $('console-drawer');
+    if (dr) dr.classList.toggle('open', state.consoleOpen);
     const first = $('eda-log').textContent.split('\\n')[0].slice(0, 54);
     $('console-summary').textContent = first;
     const lbl = $('console-btn-lbl');
     if (lbl) lbl.textContent = state.consoleOpen ? '收起日志 ▴' : '展开日志 ▾';
+  }}
+
+  function copyConsoleLog() {{
+    const txt = $('eda-log').textContent || '';
+    if (navigator.clipboard && navigator.clipboard.writeText) {{
+      navigator.clipboard.writeText(txt).then(() => showToast('已复制终端日志')).catch(() => showToast('复制失败'));
+    }} else {{
+      showToast('已就绪');
+    }}
+  }}
+
+  function resetBridgeUrl() {{
+    $('bridge-url').value = '{safe_url}';
+    reconnectBridge();
+    showToast('已恢复默认桥接地址');
   }}
 
   function applyFontMode(mode) {{
@@ -1872,6 +1951,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     if (submitBtn) submitBtn.classList.toggle('ready', len > 0);
     const clrBtn = $('btn-clear-draft');
     if (clrBtn) clrBtn.classList.toggle('has-content', len > 0 || tgtLen > 0);
+    const ep = $('editor-progress');
+    if (ep) ep.style.width = len > 0 ? Math.min(100, Math.max(8, Math.round((len / 120) * 100))) + '%' : '0%';
   }}
 
   function setKpiVal(id, valStr) {{
@@ -2166,6 +2247,10 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
               <circle cx="6" cy="22" r="2.6" fill="currentColor"/><circle cx="6" cy="56" r="2.6" fill="currentColor"/>
               <circle cx="158" cy="22" r="2.6" fill="currentColor"/><circle cx="158" cy="56" r="2.6" fill="currentColor"/>
             </svg>
+            <svg class="empty-reticle" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+              <circle cx="44" cy="44" r="41" stroke="currentColor" stroke-width="1" stroke-dasharray="4 6"/>
+              <path d="M44 1v6M44 81v6M1 44h6M81 44h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
             <span class="empty-halo" aria-hidden="true"></span>
             <div class="empty-ico">
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
@@ -2459,6 +2544,8 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   window.toggleFontSize = toggleFontSize;
   window.toggleSettings = toggleSettings;
   window.toggleConsole = toggleConsole;
+  window.copyConsoleLog = copyConsoleLog;
+  window.resetBridgeUrl = resetBridgeUrl;
   window.selectScope = selectScope;
   window.selectPriority = selectPriority;
   window.clearDraft = clearDraft;

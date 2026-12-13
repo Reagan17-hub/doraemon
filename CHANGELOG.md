@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.18.0] - 2026-12-13
+### Beautified (Rotating CAD Precision Reticle, Metallic Brand Sheen, Studio Settings/Terminal Drawers & Live Typing Hairline)
+- **Complete Surface Craft (`scripts/jlc_workbench_bridge.py`)**: Upgraded `.brand-icon` (`36×36` double-ring bevel) and brand title with metallic specular text gradient, added dynamic discipline-tinted ambient spotlight inside `.composer-card`, a live `2px` discipline-colored typing progress hairline along `.editor-bar`, a slowly rotating `88×88` dashed CAD reticle ring around the empty-state PCB emblem, elevated `.settings-drawer` (beveled header, protocol pill & one-click `默认` reset), upgraded `.console-drawer` with a studio terminal titlebar (`JLCEDA IPC CONSOLE` LED dots + `复制日志` button), theme-matched `::selection` highlight, and deeper card hover elevation (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).
+
 ## [v10.17.0] - 2026-12-13
 ### Beautified (Semantic Filter Pill States, Full 4-Corner PCB Silkscreen Frame, Vector Card Actions & KPI Value Hierarchy)
 - **Micro-Craft & Visual Hierarchy Polish (`scripts/jlc_workbench_bridge.py`)**: Added semantic active states to queue filter tabs (`待处理` amber, `已应用` emerald, `已驳回` rose with matching `.fcnt` badges), completed all 4 symmetric PCB silkscreen corner brackets (`┌ ┐ └ ┘`) on the empty-state test bench, added crisp 11px vector SVG icons to every queue card action (`复用` / `复制` / `撤回·删除`) and `.editor-clear` (smartly dimmed when empty and highlighted when content is present), distinguished standby `-` KPI dashes (`.is-dash`) from live numeric values with subtle `.bump` update transitions, added a hairline separator inside the SSE live latency pill, and highlighted `A+ 大字` when active (**171 Python tools / 171 CLI subcommands / 45 JS scripts / PASS**).

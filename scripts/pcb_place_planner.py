@@ -117,6 +117,17 @@ def mechanical_issues(spec: dict, plan: dict) -> list[str]:
     if plan.get("mounting_holes", []) != mech.get("mounting_holes", []):
         issues.append("安装孔位置或禁布区与规格不一致")
     placed = {p["designator"]: p for p in plan["placements"]}
+    side = mech.get("assembly_side")
+    if side is not None:
+        if side not in ("Top", "Bottom"):
+            issues.append("assembly_side 必须是 Top 或 Bottom")
+        elif wrong := sorted(ref for ref, part in placed.items() if part.get("layer") != side):
+            issues.append(f"要求仅在 {side} 面装配，板面不符 · {', '.join(wrong)}")
+    stats = plan.get("stats", {})
+    for layer in ("Top", "Bottom"):
+        key = layer.lower() + "Count"
+        if key in stats and stats[key] != sum(p.get("layer") == layer for p in placed.values()):
+            issues.append(f"布局统计 {key} 与实际位号数量不符")
     seen = set()
     for conn in mech.get("edge_connectors") or []:
         ref = conn["designator"]
@@ -212,6 +223,11 @@ def plan_placement(
     bh = float(mech.get("height_mm") or 50.0)
     edge_conns = mech.get("edge_connectors") or []
     mounting_holes = mech.get("mounting_holes") or []
+    side = mech.get("assembly_side")
+    if side is not None:
+        if side not in ("Top", "Bottom"):
+            raise ValueError("assembly_side must be Top or Bottom")
+        default_layer = side
 
     occupied: dict[str, list[tuple[float, float, float, float]]] = {"Top": [], "Bottom": []}
     # Reserve mounting hole keepouts (r = 3.0mm on both sides)
@@ -258,6 +274,8 @@ def plan_placement(
                 cy = round(ty + rad * math.sin(ang), 1)
                 if _can_place(cx, cy, w, h, layer, edge_margin):
                     return (cx, cy, layer)
+        if side is not None:
+            return None
         # Fallback to opposite layer if primary side saturated
         other = "Bottom" if layer == "Top" else "Top"
         for rad_i in range(0, int(max(bw, bh)) + 10):
@@ -280,6 +298,8 @@ def plan_placement(
         w, h = _courtyard_mm(des, parts[des]["lcsc"])
         x, y, rot = edge_pose(ec, bw, bh, (w, h))
         layer = ec.get("layer", default_layer)
+        if side is not None and layer != side:
+            raise ValueError(f"{des} on {layer} conflicts with assembly_side={side}")
         if layer not in occupied or des in placements:
             raise ValueError(f"Invalid layer or duplicate edge connector: {des}")
         _commit(des, x, y, w, h, layer, rot, "EDGE_CONNECTOR", lock=ec.get("lock", True) is not False)

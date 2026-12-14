@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>$label · 草案试修记录</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f4;color:#173836;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+main{width:min(100%,1000px);margin:auto;padding:32px}
+header,article,section,details{background:#fff;border:1px solid #cfded9;margin-bottom:14px}
+header{border-top:5px solid #08645a;padding:24px 26px;background:linear-gradient(112deg,#fff 52%,#e5f3ec)}
+.discard header{border-top-color:#a54028;background:#fff8f5}.discard h1{color:#94321d}
+h1{font-size:clamp(26px,4vw,35px);margin:6px 0 0;color:#0a564c;line-height:1.3}h2{margin:0 0 8px;font-size:18px}
+p{margin:5px 0 10px;max-width:85ch}small{font-size:13px;color:#476863;font-weight:650}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+a{display:inline-block;padding:8px 13px;background:#e5f1eb;text-decoration:none;color:#0a5c53;font-weight:600}
+a:first-child{background:#124f48;color:#fff}a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #db952f;outline-offset:3px}
+article{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#d6e2de}
+article div{display:flex;flex-direction:column;gap:2px;padding:14px 22px;background:#fff}
+b{font-size:24px;line-height:1.4;font-variant-numeric:tabular-nums}section,details{padding:16px 22px}
+.block{border-left:4px solid #aa5b25}.block h2{color:#834411}.notes{color:#435e5a}
+.passed{border-left-color:#08645a}.passed h2{color:#07584e}
+.failed{border-left-color:#ae452c}.failed h2{color:#94321d}
+ul{margin:8px 0;padding-left:20px}li{margin:4px 0}ul:empty{display:none}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{text-align:left;padding:8px 5px;border-bottom:1px solid #dce6e3}th{font-size:13px;color:#46625f}
+td:last-child,th:last-child{text-align:right}td:nth-child(3){color:#07584e;font-weight:650}
+summary{cursor:pointer;color:#184f47;font-weight:600}
+code,.files li{font:14px/1.65 Consolas,monospace}.files{column-count:2;column-gap:35px}.files li{break-inside:avoid}
+code{display:block;user-select:all;background:#eef4f1;padding:9px 12px}footer{padding:6px 0;color:#4e645e;font-size:14px}
+@media(max-width:650px){
+main{padding:14px}header,section,details{padding:14px}article{grid-template-columns:repeat(2,1fr)}
+article div{padding:10px 15px}b{font-size:21px}.files{column-count:1}nav{gap:6px}a{font-size:14px;padding:7px 9px}
+th,td{font-size:13px;padding:7px 2px}h2{font-size:17px}code{font-size:12px}
+}
+@media print{main{padding:0}nav{display:none}article,section,details{break-inside:avoid}}
+</style>
+</head>
+<body class="$state">
+<main>
+<header>
+  <small>草案试修　/　$stage</small>
+  <h1>$label</h1><p>$reason</p><small>$controls</small><nav aria-label="文件">$links</nav>
+</header>
+<article aria-label="复验统计">$numbers</article>
+<section class="block $status"><h2>$review</h2><ul>$pending</ul>
+  <p class="notes">离线复验未连接 EDA，仍需核对实际符号、封装和布线，运行 DRC 并检查飞线。未编译或烧录固件。</p>
+</section>
+<section $move_state><h2>布局移动 · $move_count 个器件$attempted</h2>
+  <p class="notes">坐标和距离以毫米计，表格最多显示 40 项。完整位移记录见 trial.json。</p>
+  <table><thead><tr><th>位号</th><th>原坐标</th><th>试修坐标</th><th>距离</th></tr></thead>
+  <tbody>$move_rows</tbody></table>
+</section>
+<section $wire_state><h2>原理图补线$attempted</h2><ul>$wires</ul></section>
+<section $file_state><h2>重建或更新 · $file_count 份文件</h2><ul class="files">$files</ul></section>
+<details $changes_state><summary>全部受检文件变化</summary><p>包含因路径或审核记录刷新而变化的文件。</p><ul class="files">$output_files</ul></details>
+<section $manual_state><h2>需要手工核对的文件</h2>
+  <p>请在${manual_location}核对以下文件。不要直接覆盖候选引脚定义或把旧实测结果当作本次测试。</p>
+  <ul class="files">$manual</ul>
+</section>
+<details $details><summary>源文件与诊断记录 · $total 项$clipped</summary><ul>$prior</ul></details>
+<section $hash_state><h2>复验依据</h2><ul>$verified</ul>
+  <small>$check_folder / draft_manifest.json · SHA-256</small>
+  <code>$digest</code><p class="notes">保存此摘要。重开草案时使用 draft-check --expected-sha256 核对文件完整性。</p>
+</section>
+<footer>原工程保留在原位置。涉及手工修改时，请先核对版本与交接范围。</footer>
+</main>
+</body>
+</html>

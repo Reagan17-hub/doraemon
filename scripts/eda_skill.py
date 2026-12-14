@@ -96,6 +96,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "trial-netlist": ("netlist_trial.py", "Trial verified endpoint additions in a copy and re-audit"),
     "trial-schematic": ("schematic_trial.py", "Repair editable schematic sheets, recompile and verify endpoints"),
     "coverage":    ("draft_coverage.py", "Recheck functions, pins, netlist, BOM, geometry, wiring and firmware files"),
+    "draft-check": ("draft_inventory.py", "Check a saved draft against its file manifest or older review record"),
+    "trial-draft": ("draft_trial.py", "Repair a draft in a copy, recover exports, replay edits and verify the full rebuild"),
     "trial-placement": ("placement_trial.py", "Repair placement conflicts in a copy and verify geometry and locks"),
     "trial-handoff": ("handoff_trial.py", "Rebuild stale wiring and firmware in a copy, recheck and keep only verified changes"),
     "trial-release": ("release_trial.py", "Rebuild and independently recheck an offline Gerber, BOM and CPL release ZIP"),

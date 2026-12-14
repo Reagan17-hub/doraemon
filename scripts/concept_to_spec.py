@@ -308,6 +308,20 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
     if not m_lay:
         assumptions.append("未指定铜层数，草案暂用四层。")
 
+    # An assembly side constrains placement, independently of copper layer count.
+    sides = []
+    for side, label, english in (("Top", "顶面|顶层|正面", "top"), ("Bottom", "底面|底层|背面", "bottom")):
+        pattern = (rf"(?:仅|只|全部|全板|一律)(?:允许|在|用|做|采用)?(?:{label})(?:贴装|贴片|装配|放置)"
+                   rf"|(?:所有器件|全部器件|元器件全部)(?:都)?(?:放在|装在|放|贴在)(?:{label})"
+                   rf"|(?:{label})(?:单面贴装|单面贴片)|\b{english}[- ](?:side[- ])?only (?:assembly|smt|placement)\b")
+        if re.search(pattern, concept, re.I):
+            sides.append(side)
+    if len(sides) > 1:
+        raise ValueError("同时要求仅顶面和仅底面装配，请核对装配面要求。")
+    if not sides and re.search(r"单面(?:贴装|贴片|装配)|\bsingle[- ]sided (?:assembly|smt|placement)\b", concept, re.I):
+        sides.append("Top")
+        assumptions.append("单面装配未指定板面，草案按仅顶面贴装，请确认。")
+
     # 3. Extract target BOM cost in USD (or convert RMB/元 roughly at 7.2)
     target_bom = 15.0
     m_usd = re.search(r"(?:\$|USD\s*)(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:美元|美金|USD)", concept, re.I)
@@ -555,8 +569,9 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
             "height_mm": height_mm,
             "copper_layers": layers,
             "stackup_description": "L1 Signal / In1 GND / In2 5V / L4 Signal" if layers == 4 else f"{layers}-Layer Standard Stackup",
-            "top_face_allocation": ["User-facing Display / LEDs / Sensors"],
-            "bottom_face_allocation": ["MCU", "Power", "USB-C", "Debug Header", "Passives"],
+            **({"assembly_side": sides[0]} if sides else {}),
+            "top_face_allocation": [],
+            "bottom_face_allocation": [],
             "edge_connectors": [{"designator": "J1", "type": "USB-C", "edge": "top",
                                  "x_mm": usb_x, "y_mm": usb_y, "lock": True}],
             "mounting_holes": [],

@@ -1163,10 +1163,21 @@ def run_offline_suite(tmp: Path) -> None:
         "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html", "pogo_jig.scad", "POGO_JIG_SPEC.md", "POWER_SEQ_AUDIT.md", "power_seq_timing.svg", "sch_viewer.html", "PCB_STACKUP_SPEC.md", "pcb_stackup.svg",
         "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md",
         "hardware_portal.html", "PIPELINE_SUMMARY.md", "CONNECTIVITY_REVIEW.md", "connectivity_review.json",
+        "draft_manifest.json",
         "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
         "sch_plans/P1_plan.json", "sch_plans/P1_preview.svg",
     ):
         assert (pipe_dir / rel).exists(), f"Pipeline missing expected artifact: {rel}"
+    check_draft = [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "draft-check",
+                   "--draft", str(pipe_dir), "--require-manifest"]
+    run_cmd("draft-check PASS (full offline inventory)", check_draft, 0)
+    preview = pipe_dir / "sch_plans/P1_preview.svg"
+    original = preview.read_bytes()
+    try:
+        preview.write_bytes(original + b" ")
+        run_cmd("draft-check detects a modified preview", check_draft, 1)
+    finally:
+        preview.write_bytes(original)
 
     # 9e. pcb_route_audit.py (PASS on clean 4L snapshot + FAIL on thin rail, USB diff skew, long XTAL & inner tracks)
     route_ok_snap = tmp / "route_ok_snap.json"

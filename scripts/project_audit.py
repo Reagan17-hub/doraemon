@@ -25,15 +25,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-SCRIPTS_DIR = Path(__file__).resolve().parent
+from draft_inventory import HANDOFF_FILES, completed, inspect_draft, read_record
 
-# Only generated design inputs and outputs. Editable bench logs and build caches stay independent.
-HANDOFF_FILES = (
-    "board_mech.dxf", "pcb_plan_preview.svg",
-    "HARNESS_SPEC.md", "harness_pinout.svg", "BUS_ADDRESS_MAP.md", "BRINGUP_TEST_PLAN.md", "EMC_ESD_AUDIT.md",
-    "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino",
-    "firmware/platformio.ini", "firmware/pins_map.json", "firmware/src/main.cpp",
-)
+SCRIPTS_DIR = Path(__file__).resolve().parent
 
 
 def draft_files(root):
@@ -50,7 +44,9 @@ def draft_status(root):
     if not path.exists():
         return status
     try:
-        review = json.loads(path.read_text(encoding="utf-8-sig"))
+        if completed(root) and not inspect_draft(root)["ok"]:
+            return status
+        review = read_record(path)
         gates = review["gates"]
         expected = {"netlist_audit", "erc_topology_audit", "dft_bringup_audit", "cross_artifact_sync", "sch_part_check"}
         if not expected.issubset(gates) or review.get("reviewedFiles") != draft_files(root):
@@ -133,7 +129,13 @@ def audit_project(project_dir: Path, min_score: int = 80) -> dict:
     grade = "A+" if total_score >= 95 else ("A" if total_score >= 90 else ("B" if total_score >= 80 else ("C" if total_score >= 70 else "F")))
 
     all_gates_ok = all(g["ok"] for g in gates)
-    passed = all_gates_ok and total_score >= min_score
+    inventory = None
+    try:
+        if completed(root):
+            inventory = inspect_draft(root)
+    except (OSError, ValueError) as exc:
+        inventory = {"ok": False, "failures": [str(exc)]}
+    passed = all_gates_ok and total_score >= min_score and (not inventory or inventory["ok"])
 
     proj_name = root.name
     if spec_p.exists():
@@ -145,6 +147,7 @@ def audit_project(project_dir: Path, min_score: int = 80) -> dict:
     return {
         "ok": passed,
         "connectivity": draft_status(root),
+        "inventory": inventory,
         "project": proj_name,
         "projectDir": str(root),
         "score": total_score,
@@ -181,6 +184,10 @@ def render_markdown(res: dict) -> str:
     for g in res["gates"]:
         lines.append(f"| {g['gate']} | `{g['script']}` | **{'PASS' if g['ok'] else 'FAIL'}** | {g['summary']} |")
 
+    if res.get("inventory"):
+        lines.extend(["", "## Draft file integrity", ""])
+        failures = res["inventory"]["failures"]
+        lines.extend(f"- {m}" for m in failures or ["All inventoried files match."])
     if coverage:
         lines.extend(["", "## Generated file review", "",
                       f"- {len(coverage.get('matchedDeliverables', []))} files matched the editable design."])
@@ -219,6 +226,8 @@ def main() -> int:
         )
         for g in res["gates"]:
             print(f"  [{'PASS' if g['ok'] else 'FAIL'}] {g['gate']:34s} {g['summary']}")
+        for failure in (res.get("inventory") or {}).get("failures", []):
+            print(f"  [FAIL] Draft inventory: {failure}")
         if res["missingArtifacts"]:
             print(f"  [MISSING] {', '.join(res['missingArtifacts'])}")
 

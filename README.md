@@ -14,6 +14,7 @@
 ```sh
 python scripts/eda_skill.py find "布局重叠"
 python scripts/eda_skill.py pipeline --concept "做5块双层板，USB-C 仅供电的 STM32F103 温湿度计，带 OLED 显示屏" --out-dir draft --require-coverage --json
+python scripts/eda_skill.py draft-check --draft draft --require-manifest
 python scripts/eda_skill.py coverage --draft draft
 python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json --net draft/pre_eda.net --out-dir trial-pcb
 ```
@@ -21,6 +22,18 @@ python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json
 1. 打开 `draft/hardware_portal.html`。先看需求核对表中的假设、实际位号、接线，再看连通性结果。`--require-coverage` 同时检查这两项。有功能缺失、接线待确认或文件不一致时，命令返回非零退出码，仍保留草案和报告。上例用 SHT40 和外接 OLED 的四针接口。需要 USB 通信时，请提供经核实的符号引脚资料。详见[需求核对与修复](./references/11-requirements.md)。
 2. 查看 `trial-pcb/trial.json`。若结果为 `keep`，可用 `changes.html` 核对位移，再检查 `candidate.json`。若为 `unchanged`，无需移动。若为 `discard`，报告会说明阻断原因。原计划保持不变。
 3. 在工程首页展开“查看原理图接口脚序与 I²C 地址”。上例未指定 OLED 控制器和地址，`reviewItems` 会列出待确认项。检查 `handoffPassed` 判断离线交接是否通过。实际工程仍需复核网络、DRC、飞线和生产文件。
+
+## 拿到一份有问题的草案
+
+保留原目录。在新目录试修，打开 `repair/changes.html` 看问题、改动、复验结果和剩余事项。
+
+```sh
+python scripts/eda_skill.py trial-draft --draft draft --out-dir repair --no-move --json
+```
+
+仅允许移动 R1 时，用 `--only R1` 替换 `--no-move`。命令先核对旧记录，尝试从可编辑页恢复网表、BOM 和预览，再回放允许的改动并独立重建。`keep` 时取用 `repair/candidate/`，核实 `repair/preserved/` 中另存的手工文件。`unchanged` 表示原稿通过复验且无需改动。`discard` 只保留诊断。离线交接还要看 `handoffPassed`。详见[草案试修与复验](./references/13-draft-repair.md)。
+
+收到完整试修目录时，先运行 `python scripts/eda_skill.py draft-check --trial repair --json`。核对 `trialSha256` 与发送方另行给出的摘要。只收到草案时，改用 `--draft repair/candidate --require-manifest` 并核对 `manifestSha256`。
 
 ## 贴片资料交付与收件复验
 
@@ -121,6 +134,8 @@ eda-concept-to-fab/
 ├── scripts/
 │   ├── eda_skill.py                     # Unified CLI dispatcher (use list or find)
 │   ├── placement_trial.py               # Copy, relocate eligible parts and recheck geometry
+│   ├── draft_inventory.py               # Verify draft and accepted-trial file inventories
+│   ├── draft_trial.py                   # Recover mixed failures and verify a full offline rebuild
 │   ├── schematic_trial.py               # Recompile repaired sheets and verify every endpoint
 │   ├── netlist_trial.py                 # Copy, add verified endpoints and rerun audits
 │   ├── concept_pipeline.py              # One-shot Concept -> Spec, Sch Plans, Pre-BOM, Review Pack, PCB Plan & FW

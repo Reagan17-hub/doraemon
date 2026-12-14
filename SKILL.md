@@ -2,7 +2,7 @@
 name: eda-concept-to-fab
 description: >-
   嘉立创 EDA 专业版 / EasyEDA Pro 硬件设计与审查。用于从需求生成电路板方案、绘制原理图和 PCB、
-  在副本中试修原理图、网表、布局或交付文件，复验线束脚序、I²C 地址、固件引脚、BOM、贴片坐标和 Gerber，
+  核验草案清单，在副本中恢复网表和 BOM、试修原理图与布局，复验线束脚序、I²C 地址、固件引脚、贴片坐标和 Gerber，
   执行增量改版（ECO），生成或核对 PCB 贴片交付包。
   Use for EasyEDA Pro / JLCEDA Pro board design, focused file audits, verified repair trials and manufacturing ZIP review.
 ---
@@ -41,6 +41,8 @@ description: >-
 | 核对 BOM 的料号、数量、替换与增删位号 | `bom-diff diff --before old.csv --after new.csv --out-md BOM_DIFF.md --json` |
 | 对比贴片位置、角度和翻面 | `eco-diff --before-pnp old.csv --after-pnp new.csv --out-html placement.html --json` |
 | 检查 Protel 网表、拓扑与测试接口 | `gate --net board.net --write-report connectivity.md --json` |
+| 检查整份草案是否缺文件、混版或被改动 | `draft-check --draft draft --require-manifest --json` |
+| 复核收到的试修结果、报告和手工文件 | `draft-check --trial repair --json`，有独立的 `trial.json` 摘要时加 `--expected-trial-sha256 摘要` |
 | 复查草案中的需求、引脚、网表、BOM、机械锁、线束和固件 | `coverage --draft draft --json` |
 | 检查原理图中芯片供电缺口、极性和引脚范围 | `gate --plans P1_plan.json P2_plan.json --strict-warnings --json` |
 | 检查 PCB 快照是否违反设计锁 | `lock-check --lock design_lock.json --snapshot pcb_snapshot.json --json` |
@@ -54,6 +56,7 @@ description: >-
 
 先用原文件复现故障并保存失败项、锁定项和校验参数。每次试修使用独立目录，原件留作基线。仅允许原样重打包时，给 `trial-release` 同时加 `--baseline old.zip --require-same`。优先使用以下可复验命令。
 
+- **整份草案损坏或有多处问题**　已有 `design_spec.json`、`sch_plans` 和布局计划时，用 `python scripts/eda_skill.py trial-draft --draft draft --out-dir repair --no-move --json` 在副本中恢复网表、BOM 和交付文件。允许移动指定器件时用 `--only R1 C1` 替换 `--no-move`。先确认原始规格和图页，再按[草案试修与复验](./references/13-draft-repair.md)处理证据不足、补线和锁定项。打开 `repair/changes.html`，只采纳 `keep` 的 `candidate/`。核对 `manualReview` 中的手工固件和实测记录，单独报告 `handoffPassed`。
 - **生成文件过期或缺失**　若 `coverage` 列出 `mismatchedDeliverables`，运行 `python scripts/eda_skill.py trial-handoff --draft draft --out-dir trial-delivery --json`。核对 `trial.json` 中的源文件指纹、前后差异和剩余事项。仅在 `keep` 时查看 `changes.html` 和 `candidate/hardware_portal.html`。保留原工程里的实测记录和用户代码，合并自定义内容后重新验证。[交接复验说明](./references/11-requirements.md)列出了阻断条件。
 - **贴片包损坏或需要重新生成**　确认板名、修订号、层数与装配变体。运行 `python scripts/eda_skill.py trial-release --name board --rev V1 --layers 4 --gerber V1_Gerber.zip --bom V1_BOM.csv --pnp V1_PickAndPlace.csv --out-dir trial-fab --json`。有原始导出 JSON 时优先用 `--fab-bundle fab_bundle.json` 替代三份文件，保留 DRC 和飞线记录。补齐已有的网表、快照和设计锁。修复同版旧包时加 `--baseline old.zip`，只在 `keep` 时取用 `candidate/release.zip`。说明警告、跳过项和投板前待确认事项。
 - **可编辑原理图页**　有流水线草案且须保留修改时优先使用 `trial-schematic`。用已核实的物理引脚编号和符号几何在副本补线，重编译后逐端点对比。具体命令、拒绝条件与重建方法见[原理图试修与重建](./references/10-rebuild.md)。

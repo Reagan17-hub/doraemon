@@ -13,8 +13,11 @@ python scripts/eda_skill.py pipeline --from-draft draft --out-dir rechecked --re
 
 | 观察结果 | 处理方法 |
 | --- | --- |
+| 草案文件丢失、混版或同时有布局冲突 | 用 `draft-check --draft draft --require-manifest` 确认差异，再按[草案试修与复验](./13-draft-repair.md)尝试恢复，保留原版本。 |
 | 连通性通过，`missingFunctions` 有内容 | 找到缺少的器件或接错的引脚。例如指定 BME280，不能用 SHT40 顶替。补齐对应型号的符号、封装和接线后复查。 |
 | `unverifiedFunctions` 有内容 | 只有料号或部分网络的证据。对照实际符号和数据手册，不要删掉需求以消除提示。 |
+| 单面装配或板面分配 | 明确写“仅顶面贴装”或“仅底面贴装”，也可在 `mechanical_and_stackup.assembly_side` 指定 `Top` 或 `Bottom`。单面贴装与铜层数独立。没有空间时保留未放置器件，不自动翻面。旧规格里按器件类别描述的分配需按实际位号复核。 |
+| 有 `design_lock.json` | 检查锁定位置、板框、铜层数和锁定网络，复查预算上限。内层走线需看 PCB 快照。估算值不能替代实测和采购记录。 |
 | `artifactIssues` 有内容 | 核对位号、料号和网络端点。导出的 `pre_eda.net` 必须可从这些页逐字重建，手工改过的网表应先与源页对账。第三方网表用 `gate --net board.net` 检查。 |
 | 新旧文件混用 | 报告以输入文件的 SHA-256 绑定版本。改过输入后重新运行，避免沿用旧报告。 |
 | `mismatchedDeliverables` 有内容 | 对照生成文件与现有文件。原理图与实物定义可信时，用下方的 `trial-handoff` 在副本里重建。 |

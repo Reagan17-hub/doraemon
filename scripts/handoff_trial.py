@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 from draft_coverage import audit
+from draft_inventory import policy, relocate_summary
 from project_audit import HANDOFF_FILES, draft_files, draft_status
 
 
@@ -90,12 +91,18 @@ pre{{overflow:auto;font:13px/1.55 ui-monospace,monospace;margin-bottom:0;max-hei
 
 def trial(args, report, work, stage):
     source = args.draft.resolve()
+    rules = policy(source)
+    args.require_handoff |= rules.get("requireHandoff", False)
+    args.strict_warnings |= args.require_handoff or rules.get("strictWarnings", False)
+    report.update(strictWarnings=args.strict_warnings, requireHandoff=args.require_handoff,
+                  requireNet=rules.get("requireNet", []))
     baseline = audit(source)
     original = report["sourceFiles"] = baseline["reviewedFiles"]
     report["before"] = outcome(baseline)
     if not baseline["mismatchedDeliverables"] and not baseline["ok"]:
-        raise ValueError("No generated-file repair can resolve these design issues")
-    if not baseline["mismatchedDeliverables"] and not (args.require_handoff or args.strict_warnings):
+        raise ValueError("No generated-file repair can resolve these design issues. "
+                         "Try trial-draft --no-move to recover and recheck a complete draft.")
+    if not baseline["mismatchedDeliverables"] and not (args.strict_warnings or report["requireNet"]):
         report.update(ok=True, decision="unchanged", reason="Generated files already match the design")
         return
 
@@ -129,10 +136,8 @@ def trial(args, report, work, stage):
         return
 
     # Only the usage example refers to the staging path. Repoint it before publication.
-    summary = candidate / "PIPELINE_SUMMARY.md"
-    text = summary.read_text(encoding="utf-8")
     final = args.out_dir.resolve() / "candidate"
-    summary.write_text(text.replace(str(candidate).replace("'", "''"), str(final).replace("'", "''")), encoding="utf-8")
+    report["manifestSha256"] = relocate_summary(candidate, final)
     preview = change_page(source, candidate, baseline, after, report["recheck"])
     if after["reviewedFiles"] != draft_files(candidate) or draft_files(source) != original:
         raise ValueError("Inputs or candidate changed after verification")

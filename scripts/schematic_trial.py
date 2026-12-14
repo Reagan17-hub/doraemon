@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 from netlist_audit import parse_protel2
@@ -119,12 +120,14 @@ def trial(args, report, scratch):
     report["lockSha256"] = digest(lock_path.read_bytes()) if lock_path.exists() else None
     report["geometrySha256"] = digest(args.parts_geom.read_bytes())
     report["beforeSheets"] = check_pages(pages(source), spec, geom)
+    baseline = report["beforeRequirements"] = check_requirements(spec, original)
     # First derive a reference netlist using the independent endpoint-only trial.
     expected = scratch / "expected.net"
     reference = {}
     try:
         before = report["beforeSheets"]
-        run_trial(args, expected, reference, check_sheet_issue=bool(before["warnings"] or before["failures"]))
+        finding = before["warnings"] or before["failures"] or baseline["missingFunctions"]
+        run_trial(args, expected, reference, check_sheet_issue=bool(finding))
     finally:
         for key in ("before", "connections", "diff"):
             if key in reference:
@@ -153,12 +156,15 @@ def trial(args, report, scratch):
             parse_protel2(net) != expected_data or generated["nets"] != expected_data["nets"]):
         raise ValueError("Recompiled schematic does not match the verified netlist")
     report["after"] = reference["after"]
-    baseline = check_requirements(spec, original)
     revised = check_requirements(spec, generated)
-    report["beforeRequirements"] = baseline
     report["afterRequirements"] = revised
-    lost = [old["name"] for old, new in zip(baseline["checks"], revised["checks"])
-            if old["status"] == "checked" and new["status"] != "checked"]
+
+    def checked(requirements):
+        return Counter(item["name"] for item in requirements["checks"] if item["status"] == "checked")
+
+    old, new = checked(baseline), checked(revised)
+    lost = sorted(old - new)
+    report["restoredFunctions"] = sorted(set(baseline["missingFunctions"]) & (new - old).keys())
     conflicts = sorted(set(revised["artifactIssues"]) - set(baseline["artifactIssues"]))
     if lost or conflicts:
         raise ValueError("Schematic requirement regression: " + "; ".join(lost + conflicts))
@@ -169,7 +175,7 @@ def trial(args, report, scratch):
     report["newSheetWarnings"] = sorted(set(after["warnings"]) - set(before["warnings"]))
     if report["newSheetWarnings"]:
         raise ValueError("New schematic warnings: " + "; ".join(report["newSheetWarnings"]))
-    if reference["before"]["allPassed"] and not report["resolvedSheetFindings"]:
+    if reference["before"]["allPassed"] and not (report["resolvedSheetFindings"] or report["restoredFunctions"]):
         raise ValueError("No baseline finding was resolved by the proposed additions")
     if inputs(source) != report["sourceFiles"] or digest(args.parts_geom.read_bytes()) != report["geometrySha256"]:
         raise ValueError("Draft or symbol data changed during trial")

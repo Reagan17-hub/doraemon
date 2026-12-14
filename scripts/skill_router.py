@@ -60,6 +60,12 @@ CN_SYNONYMS: dict[str, list[str]] = {
     "换料": ["auto-swap", "swap", "bom", "pinout"],
     "仿真": ["spice", "spice-sim", "ngspice", "netlist"],
     "自愈": ["live-run", "orchestrator", "remediate"],
+    "草案": ["draft-check", "trial-draft", "coverage", "pipeline"],
+    "草案完整性": ["draft-check"],
+    "草案验收": ["draft-check", "coverage"],
+    "草案清单": ["draft-check"],
+    "draft integrity": ["draft-check"],
+    "draft manifest": ["draft-check"],
     "试修": ["trial-netlist", "trial-placement", "trial-schematic", "trial-handoff"],
     "修复": ["trial-netlist", "trial-placement", "trial-schematic", "trial-handoff", "remediate"],
     "交付文件": ["trial-handoff", "coverage"],
@@ -127,6 +133,14 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
         action = " compare"
     elif "验包" in q_low or (package_query and any(term in q_low for term in ("验收", "收件", "验真", "verify"))):
         action = " verify"
+    compact = re.sub(r"\s+", "", q_low)
+    draft_query = "草案" in q_low or "draft" in q_low
+    recover_exports = any(term in compact for term in (
+        "恢复网表", "网表丢失", "网表损坏", "恢复bom", "bom丢失", "bom损坏", "recovernetlist", "recoverbom",
+    ))
+    repair_draft = recover_exports or (draft_query and any(term in q_low for term in (
+        "试修", "修复", "恢复", "抢救", "丢失", "损坏", "repair", "recover", "fix",
+    )))
     expanded_tokens = re.findall(r"[a-z0-9]+", q_low)
     for cn, syns in CN_SYNONYMS.items():
         if cn in q_low:
@@ -140,7 +154,12 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
             score += 100
         if name == "release" and action:
             score += 45
-        if name.startswith("trial-") and any(word in q_low for word in ("修复", "试修", "补线", "repair", "fix", "碰撞", "重叠")):
+        if name == "trial-draft" and repair_draft:
+            score += 55
+        if name == "draft-check" and draft_query and not repair_draft and any(
+                word in q_low for word in ("验收", "校验", "核对", "混版", "检查", "verify", "check")):
+            score += 30
+        if name.startswith("trial-") and name in expanded_tokens and any(word in q_low for word in ("修复", "试修", "补线", "repair", "fix", "碰撞", "重叠")):
             score += 18
         if q_low in name.lower():
             score += 20

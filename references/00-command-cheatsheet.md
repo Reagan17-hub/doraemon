@@ -8,6 +8,8 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 0** | Preflight client, mode & sessions | `python "$S/eda_invoke.py" preflight --save-evidence evidence/preflight.json` |
 | **Phase 0** | Query authoritative client API doc | `python "$S/eda_invoke.py" doc --class-name SCH_SourcePrimitiveComponent --method-name replace` |
 | **Phase 1–4** | **One-Shot Concept → Full Pre-EDA Pack** | `python "$S/eda_skill.py" pipeline --concept "<one-sentence idea>" --out-dir ./my_board [--online-stock]` |
+| **Review** | Verify the draft inventory | `python "$S/eda_skill.py" draft-check --draft ./my_board --require-manifest --json` |
+| **Repair** | [Recover a draft in a new directory](13-draft-repair.md) | `python "$S/eda_skill.py" trial-draft --draft ./my_board --out-dir ./repair --no-move --json` |
 | **Phase 1** | Scaffold project workspace & contracts | `python "$S/init_project.py" --out-dir <dir> --name "<Name>" --width-mm 70 --height-mm 50 --layers 4 --max-bom-usd 15` |
 | **Phase 1** | Compile one-sentence idea into `design_spec.json` | `python "$S/concept_to_spec.py" --concept "<one-sentence idea>" --out design_spec.json --markdown` |
 | **Phase 1** | Trace/XTAL/LiPo/RC/ADC/Shunt/I2C/DC-DC/OpAmp/FET | `python "$S/eda_skill.py" dcdc buck --vin-max 12 --vout 3.3 --iout-a 1.5`, `opamp non-inv --gain 5`, `mosfet --vbus 12 --iload-a 2.5 --rdson-mohm 30` |

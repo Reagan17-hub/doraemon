@@ -215,6 +215,20 @@ class DraftCoverage(unittest.TestCase):
         self.assertIn("0x3D", requirements_panel(output))
         self.assertIn("ENABLE_CDC", (output / "firmware/platformio.ini").read_text(encoding="utf8"))
         self.assertEqual(audit(output), draft_status(output)["coverage"])
+        # A later repair must inherit this strict handoff without repeating the switch.
+        (output / "pre_eda.net").unlink()
+        (output / "harness_pinout.svg").unlink()
+        repaired = run_cli("trial-draft", "--draft", output, "--out-dir", self.base / "strict-repair", "--no-move")
+        self.assertTrue(repaired["policy"]["requireHandoff"] and repaired["handoffPassed"])
+        self.assertEqual(repaired["decision"], "keep")
+        self.assertTrue(run_cli("draft-check", "--trial", self.base / "strict-repair")["ok"])
+        log = output / "bench_test_log.csv"
+        log.write_bytes(b"recorded by operator")
+        blocked = run_cli("trial-draft", "--draft", output, "--out-dir", self.base / "strict-custom", expected=1)
+        self.assertTrue(blocked["recheck"]["handoffPassed"])
+        self.assertFalse(blocked["handoffPassed"])
+        self.assertNotIn("candidate", blocked)
+        self.assertEqual(log.read_bytes(), b"recorded by operator")
 
     def test_mechanical_locks_drift_and_collisions_block_independent_coverage(self):
         root = self.copy_draft()

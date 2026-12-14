@@ -31,8 +31,9 @@ from pathlib import Path
 import placement_trial
 import draft_coverage
 import schematic_trial
+from draft_inventory import MANIFEST, draft_assignment, net_rules, policy, recorded, regular, seal, snapshot
 from pcb_place_planner import mechanical_issues, render_pcb_plan_svg
-from project_audit import HANDOFF_FILES, draft_files
+from project_audit import draft_files
 from sch_netlist_gen import compile_plans_to_netlist, render_protel2
 from schematic_trial import digest, inputs, pages, read_json
 
@@ -70,6 +71,10 @@ def rebuild(args, out_dir):
     geom = args.parts_geom or (source / "parts_geom.json" if (source / "parts_geom.json").exists() else None)
     lock_hash = digest(lock.read_bytes()) if lock else None
     geom_hash = digest(geom.read_bytes()) if geom else None
+    _, history = recorded(source)
+    for name, fingerprint in (("design_lock.json", lock_hash), ("parts_geom.json", geom_hash)):
+        if name in history and history[name] != fingerprint:
+            raise ValueError(f"Missing or modified {name}. Restore the previously reviewed constraint before replay.")
     evidence = {"sourceFiles": original, "geometrySha256": geom_hash, "lockSha256": lock_hash,
                 "schematicTrial": False, "placementTrial": False}
     with tempfile.TemporaryDirectory(dir=out_dir.parent) as tmp:
@@ -110,7 +115,7 @@ def rebuild(args, out_dir):
             if not (0.5 <= replay.max_move_mm <= 50 and 0 <= replay.clearance_mm < float("inf")):
                 raise ValueError("Invalid placement search parameters")
             result = {}
-            placement_trial.trial(replay, result, work)
+            placement_trial.trial(replay, result, work, history=history if previous.get("restoredFromPreview") else None)
             plan_path = work / "candidate.json"
             if (result.get("decision") != "keep" or previous["candidateSha256"] != result["candidateSha256"]
                     or digest((args.placement_trial / "candidate.json").read_bytes()) != result["candidateSha256"]):
@@ -133,6 +138,11 @@ def rebuild(args, out_dir):
         gap = max(0, (previous["clearanceMm"] if args.placement_trial else 0.6) - 1e-9)
         locks = read_json(lock) if lock else {}
         nets = placement_trial.parse_protel2(net_path)
+        if locks.get("locked_nets"):
+            start = placement_trial.parse_protel2(source / "pre_eda.net")["nets"]
+            for net in locks["locked_nets"]:
+                if not start.get(net) or set(nets["nets"].get(net, [])) != set(start[net]):
+                    raise ValueError(f"Missing or changed locked net: {net}")
         check = placement_trial.audit(plan, locks, nets, gap)
         baseline = placement_trial.audit(read_json(layout), locks, nets, gap)
         if not check["ok"] or placement_trial.regressions(baseline["layout"], check["layout"]):
@@ -167,6 +177,7 @@ def main() -> int:
     ap.add_argument("--parts-geom", type=Path, help="Optional parts_geom.json for geometry-aware MCU fanout & pin linting")
     ap.add_argument("--online-stock", action="store_true", help="Run live JLC SMT stock & cost check on extracted pre_eda_bom.csv")
     ap.add_argument("--boards", type=int, help="Batch size for stock check (default: design quantity or 5)")
+    ap.add_argument("--portable", action="store_true", help="Use a relative draft path in the shared PowerShell example")
     ap.add_argument("--json", action="store_true", help="Print structured JSON summary")
     ap.add_argument("--require-connectivity", action="store_true",
                     help="Keep draft and reports, but exit 1 when connectivity checks fail")
@@ -175,10 +186,8 @@ def main() -> int:
     ap.add_argument("--require-handoff", action="store_true",
                     help="Also require clean connectivity, bus, EMC and firmware reviews. Does not certify hardware.")
     ap.add_argument("--strict-warnings", action="store_true", help="Require connectivity and block on connectivity warnings")
+    ap.add_argument("--require-net", nargs="+", default=[], help="Require NET[:MIN_PINS] in the compiled draft")
     args = ap.parse_args()
-    args.require_coverage |= args.require_handoff
-    args.strict_warnings |= args.require_handoff
-    args.require_connectivity |= args.strict_warnings or args.require_coverage
 
     out_dir = args.out_dir.resolve()
     sch_dir = out_dir / "sch_plans"
@@ -198,6 +207,14 @@ def main() -> int:
 
     evidence = None
     try:
+        prior = policy(args.from_draft) if args.from_draft else {}
+        args.require_net = net_rules(prior.get("requireNet", []), args.require_net)
+        args.require_handoff |= prior.get("requireHandoff", False)
+        args.require_coverage |= args.require_handoff or prior.get("requireCoverage", False)
+        args.strict_warnings |= args.require_handoff or prior.get("strictWarnings", False)
+        args.require_connectivity |= args.strict_warnings or args.require_coverage or bool(args.require_net)
+        if args.boards is None:
+            args.boards = prior.get("boards")
         if (args.schematic_trial or args.placement_trial or args.lock) and not args.from_draft:
             return failed("Workspace", "Trial and lock options require --from-draft")
         if args.from_draft:
@@ -209,12 +226,13 @@ def main() -> int:
                 return failed("Workspace", "Rebuild requires an empty output directory")
         if args.parts_geom and not args.parts_geom.is_file():
             return failed("Workspace", f"Missing symbol geometry: {args.parts_geom}")
-        protected = ("PIPELINE_SUMMARY.md", "bench_test_log.csv", "pre_eda.net", "pre_eda_bom.csv",
-                     "pcb_placement_plan.json", "design_lock.json", *HANDOFF_FILES)
-        if (any((out_dir / name).exists() for name in protected) or any(sch_dir.glob("*_plan.json"))
-                or (args.concept and spec_path.exists())
-                or (args.spec and spec_path.exists() and args.spec.resolve() != spec_path.resolve())):
-            return failed("Workspace", "Existing design found. Use a fresh --out-dir to keep revisions separate.")
+        if regular(args.out_dir, directory=True):
+            protected = set(snapshot(out_dir))
+            for name, path in (("design_spec.json", args.spec), ("parts_geom.json", args.parts_geom)):
+                if path and path.resolve() == out_dir / name:
+                    protected.discard(name)
+            if protected or any(regular(out_dir / n) for n in (MANIFEST, "bench_test_log.csv", "jlc_stock_report.json")):
+                return failed("Workspace", "Existing design found. Use a fresh --out-dir to keep revisions separate.")
         sch_dir.mkdir(parents=True, exist_ok=True)
         fw_dir.mkdir(parents=True, exist_ok=True)
         if args.from_draft:
@@ -223,7 +241,8 @@ def main() -> int:
             geometry = read_json(args.parts_geom)
             if geometry.get("ok") is False or not geometry.get("parts"):
                 return failed("Workspace", "No usable parts geometry")
-            (out_dir / "parts_geom.json").write_bytes(args.parts_geom.read_bytes())
+            if args.parts_geom.resolve() != out_dir / "parts_geom.json":
+                (out_dir / "parts_geom.json").write_bytes(args.parts_geom.read_bytes())
             args.parts_geom = out_dir / "parts_geom.json"
     except (ValueError, KeyError, AttributeError, TypeError, IndexError, OverflowError) as error:
         return failed("Rebuild" if args.from_draft else "Workspace", str(error))
@@ -558,6 +577,7 @@ def main() -> int:
          "--net", str(pre_net_p), "--bom", str(pre_bom_csv), "--skip-online-stock",
          "--plans", *map(str, plan_files),
          "--write-report", str(review_md), "--title", "Pre-EDA connectivity", "--json",
+         *(["--require-net", *args.require_net] if args.require_net else []),
          *(["--strict-warnings"] if args.strict_warnings else [])],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
@@ -571,6 +591,10 @@ def main() -> int:
     if reviewed != draft_files(out_dir):
         return failed("Pre-EDA connectivity", "Draft changed during review. Check the new revision.")
     checks["reviewedFiles"] = reviewed
+    checks["draftPolicy"] = {
+        "requireHandoff": args.require_handoff, "requireCoverage": args.require_coverage,
+        "strictWarnings": args.strict_warnings, "requireNet": args.require_net, "boards": boards,
+    }
     try:
         coverage = draft_coverage.audit(out_dir)
         if coverage["reviewedFiles"] != reviewed:
@@ -615,6 +639,7 @@ def main() -> int:
         "",
         "## Generated Artifacts",
         "",
+        "- `draft_manifest.json` — File digests and review settings. Recheck with `draft-check --draft <path> --require-manifest`.",
         "- `hardware_portal.html` — Single-file zero-CDN interactive hardware engineering portal",
         "- `design_spec.json` — Design inputs, calculated estimates and assumptions",
         "- `sch_plans/*_plan.json` & `*_preview.svg` — Linted declarative schematic blueprints + visual previews",
@@ -635,7 +660,7 @@ def main() -> int:
         "Run trial-placement on a copy to check geometry. Use the skill directory for the commands below.",
         "",
         "```powershell",
-        "$draft = '" + str(out_dir).replace("'", "''") + "'",
+        draft_assignment(Path(out_dir.name) if args.portable else out_dir, portable=args.portable),
         "# Preview each sheet build without changing the desktop project",
         *[
             f'python scripts/eda_skill.py invoke run --dry-run --script scripts/eda/build_sch_sheet.js --config-var __SCH_PLAN__ --config-file "$draft/sch_plans/{pf.name}"'
@@ -676,7 +701,13 @@ def main() -> int:
     summary_md.write_text("\n".join(summary_lines), encoding="utf-8")
     if reviewed != draft_files(out_dir):
         return failed("Final handoff", "Design files changed while preparing reports. Review the current revision.")
+    try:
+        manifest_sha = seal(out_dir, reviewed=reviewed, rules=checks["draftPolicy"])
+    except (OSError, ValueError) as exc:
+        return failed("Draft inventory", str(exc))
     result = {
+        "manifestSha256": manifest_sha,
+        "manifestFile": str(out_dir / MANIFEST),
         "ok": ((not args.require_connectivity or checks["ok"]) and (not args.require_coverage or coverage["ok"])
                and (not args.require_handoff or handoff_passed)),
         "handoffPassed": handoff_passed,
@@ -764,6 +795,7 @@ def main() -> int:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         print(f"Pre-EDA draft generated in {len(stages)} stages -> {summary_md}")
+        print(f"{MANIFEST} SHA-256 · {manifest_sha}")
         print(f"Connectivity: {connectivity} -> {review_md}")
         print(f"Requirements: {coverage_state} -> {coverage_md}")
         print(f"Handoff: {'passed offline checks' if handoff_passed else 'review required'} "

@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import json
 import math
+import re
 import tempfile
 from copy import deepcopy
 from pathlib import Path
@@ -13,7 +15,7 @@ from eco_visual_diff import compute_eco_diff, render_diff_html
 from lock_diff_guard import check_lock
 from netlist_audit import parse_protel2
 from pcb_layout_audit import audit_layout
-from pcb_place_planner import _rects_overlap
+from pcb_place_planner import _rects_overlap, render_pcb_plan_svg
 
 
 def number(obj, key, *, positive=False):
@@ -111,20 +113,65 @@ def regressions(before, after):
     return sorted(key for key, value in after["warningExcessMm"].items() if value > prior.get(key, 0) + 1e-9)
 
 
-def audit(plan, lock, nets, gap):
-    parts, holes, size = geometry(plan)
-    layout = layout_check(parts, nets, size)
+def mechanical_lock_check(plan, parts, lock):
     # Design locks use absolute coordinates. The planner stores board-relative positions.
     absolute = [dict(p, x_mm=p["x_mm"] + plan.get("origin_x_mm", 0),
                      y_mm=p["y_mm"] + plan.get("origin_y_mm", 0)) for p in parts.values()]
     mechanical = {key: lock[key] for key in ("board_outline", "locked_components") if key in lock}
-    guard = check_lock(mechanical, {"board_outline": plan["board"], "components": absolute})
+    return check_lock(mechanical, {"board_outline": plan["board"], "components": absolute})
+
+
+def audit(plan, lock, nets, gap):
+    parts, holes, size = geometry(plan)
+    layout = layout_check(parts, nets, size)
+    guard = mechanical_lock_check(plan, parts, lock)
     issues = conflicts(parts, holes, size, gap)
     return {"ok": not issues and guard["ok"] and layout["ok"], "conflicts": issues,
             "layout": layout, "mechanicalLocks": guard}
 
 
-def trial(args, report, stage):
+def recover_position(args, plan, allowed, conflicts, history):
+    """Treat SVG label positions as hints only. Require the exact original planner bytes."""
+    preview = args.plan.parent / "pcb_plan_preview.svg"
+    expected = history.get("pcb_placement_plan.json")
+    if not expected or not history.get(preview.name) or not preview.is_file():
+        return None
+    svg = preview.read_bytes()
+    if hashlib.sha256(svg).hexdigest() != history[preview.name]:
+        return None
+    # Only read labels in our own preview format. Never load or execute SVG resources.
+    pattern = r'<text x="(-?\d+\.\d)" y="(-?\d+\.\d)" text-anchor="middle" [^>]*>([^<]+)</text>'
+    text = svg.decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
+    proposal = deepcopy(plan)
+    parts, _, (_, height) = geometry(proposal)
+    affected = allowed & {ref for issue in conflicts for ref in issue[1:]}
+    restored = set()
+    for x, y, label in re.findall(pattern, text):
+        ref = html.unescape(label).upper()
+        if ref not in affected:
+            continue
+        # Inverse of the preview scale (12 px/mm), padding (40 px) and label offset (4 px).
+        xx = round((float(x) - 40) / 12, 2)
+        yy = round(height - (float(y) - 44) / 12, 2)
+        part = parts[ref]
+        distance = math.hypot(xx - part["x_mm"], yy - part["y_mm"])
+        if distance > args.max_move_mm + 1e-9 or ref in restored:
+            return None
+        if distance:
+            part.update(x_mm=xx, y_mm=yy)
+            restored.add(ref)
+    if not restored or render_pcb_plan_svg(proposal) != text:
+        return None
+    body = json.dumps(proposal, ensure_ascii=False, indent=2, allow_nan=False)
+    for newline in ("\n", "\r\n"):
+        for end in ("", "\n"):
+            payload = (body + end).replace("\n", newline).encode()
+            if hashlib.sha256(payload).hexdigest() == expected:
+                return proposal, restored, payload
+    return None
+
+
+def trial(args, report, stage, *, history=None):
     original = args.plan.read_bytes()
     report["sourceSha256"] = hashlib.sha256(original).hexdigest()
     report["kind"] = "placement"
@@ -154,18 +201,23 @@ def trial(args, report, stage):
         report.update(ok=True, decision="unchanged", reason="No placement conflicts detected")
         return
 
-    candidate = deepcopy(plan)
+    exact = recover_position(args, plan, allowed, before["conflicts"], history) if history else None
+    if exact:
+        check = audit(exact[0], lock, nets, gap)
+        if not check["ok"] or regressions(before["layout"], check["layout"]):
+            exact = None
+    candidate = exact[0] if exact else deepcopy(plan)
     revised, _, _ = geometry(candidate)
     # Search a bounded half-millimetre grid, starting at the nearest free location.
     radius = int(args.max_move_mm * 2)
     offsets = [(i / 2, j / 2) for i in range(-radius, radius + 1) for j in range(-radius, radius + 1)
                if 0 < i*i + j*j <= (args.max_move_mm * 2) ** 2]
     offsets.sort(key=lambda pair: math.hypot(*pair))
-    moved = set()
+    moved = exact[1] if exact else set()
     def acceptable():
         return not regressions(before["layout"], layout_check(revised, nets, size))
 
-    for issue in before["conflicts"]:
+    for issue in ([] if exact else before["conflicts"]):
         if moved.intersection(issue[1:]):
             continue
         choices = allowed.intersection(issue[1:])
@@ -175,7 +227,9 @@ def trial(args, report, stage):
                 break
 
     # Reparse the exact serialized artifact that will be published.
-    payload = json.dumps(candidate, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+    payload = exact[2] if exact else json.dumps(candidate, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+    if exact:
+        report["restoredFromPreview"] = history["pcb_plan_preview.svg"]
     candidate = json.loads(payload)
     after = report["after"] = audit(candidate, lock, nets, gap)
     diff = compute_eco_diff(points(parts), points(geometry(candidate)[0]), locked, tol_mm=0)

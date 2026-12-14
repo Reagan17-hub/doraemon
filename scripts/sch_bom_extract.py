@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import re
 import sys
@@ -124,6 +125,14 @@ def extract_and_audit(plans: list[tuple[str, dict]]) -> tuple[dict, list[dict]]:
     return report, rows
 
 
+def render_bom(rows: list[dict]) -> bytes:
+    stream = io.StringIO(newline="")
+    writer = csv.DictWriter(stream, fieldnames=["Designator", "Comment", "Footprint", "LCSC Part #", "Quantity", "Sheets"])
+    writer.writeheader()
+    writer.writerows(rows)
+    return stream.getvalue().encode("utf-8-sig")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Pre-EDA schematic BOM extractor & refdes hygiene auditor")
     ap.add_argument("--plans", nargs="+", type=Path, required=True, help="One or more sch_page_plan.json files")
@@ -132,7 +141,7 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    loaded = [(p.name, json.loads(p.read_text(encoding="utf-8"))) for p in args.plans]
+    loaded = [(p.name, json.loads(p.read_text(encoding="utf-8-sig"))) for p in args.plans]
     report, rows = extract_and_audit(loaded)
     if args.strict_warnings and report["warnings"]:
         report["failures"].extend([f"[STRICT] {w}" for w in report["warnings"]])
@@ -140,13 +149,7 @@ def main() -> int:
 
     if args.out_bom:
         args.out_bom.parent.mkdir(parents=True, exist_ok=True)
-        with args.out_bom.open("w", encoding="utf-8-sig", newline="") as f:
-            writer = csv.DictWriter(
-                f,
-                fieldnames=["Designator", "Comment", "Footprint", "LCSC Part #", "Quantity", "Sheets"],
-            )
-            writer.writeheader()
-            writer.writerows(rows)
+        args.out_bom.write_bytes(render_bom(rows))
 
     if args.json:
         print(json.dumps({**report, "bomRows": rows}, ensure_ascii=False, indent=2))

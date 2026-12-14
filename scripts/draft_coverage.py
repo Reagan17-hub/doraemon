@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -15,14 +16,16 @@ import fw_scaffold_gen
 import gen_board_header
 import harness_gen
 from bom_cross_audit import _parse_bom, run_cross_audit
+from draft_inventory import completed, inspect_draft, preview_name, regular
 from erc_topology_audit import run_erc
 from netlist_audit import parse_protel2
 from netlist_trial import unique_connections
 from pcb_dxf_export import build_dxf
 from pcb_place_planner import mechanical_issues, render_pcb_plan_svg
-from placement_trial import conflicts, geometry
+from placement_trial import conflicts, geometry, mechanical_lock_check
 from project_audit import HANDOFF_FILES, draft_files
-from sch_netlist_gen import compile_plans_to_netlist, render_protel2
+from sch_netlist_gen import compile_plans_to_netlist, render_protel2, render_spice
+from sch_plan_lint import render_preview_svg
 from sch_subcircuit_gen import F103_PINS, PPTC_PARTS, XTAL_PARTS
 
 
@@ -187,6 +190,51 @@ def check_requirements(spec, model):
             "assumptions": spec.get("project", {}).get("assumptions", [])}
 
 
+def review_lock(root, spec, model, placement, issues, items):
+    """Check constraints that the draft actually represents. Keep PCB-only evidence pending."""
+    path = root / "design_lock.json"
+    if not regular(path):
+        return
+    lock = read_json(path)
+    if not isinstance(lock, dict):
+        raise ValueError("Expected a design_lock object")
+    guard = mechanical_lock_check(placement, geometry(placement)[0], lock)
+    issues.extend(guard["violations"])
+    names = lock.get("locked_nets", [])
+    if not isinstance(names, list) or not all(isinstance(name, str) and name for name in names):
+        raise ValueError("设计锁中的 locked_nets 必须是网络名列表")
+    for name in names:
+        if not model["nets"].get(name):
+            issues.append(f"锁定网络缺失 · {name}")
+    stack = lock.get("stackup") or {}
+    mech = spec.get("mechanical_and_stackup") or {}
+    layers = placement["board"].get("copper_layers", mech.get("copper_layers"))
+    if "copper_layers" in stack and stack["copper_layers"] != layers:
+        issues.append(f"设计锁要求 {stack['copper_layers']} 层，草案为 {layers} 层。")
+    locked_layers = stack.get("copper_layers", layers)
+    if stack.get("inner_planes") or (stack and stack.get("forbid_inner_signal_tracks", True) and (locked_layers or 0) > 2):
+        items.append("设计锁 · 需从 PCB 快照核实内层平面网络与内层走线。")
+    budgets = lock.get("budgets") or {}
+    if budgets:
+        rails = (spec.get("power_budget") or {}).get("rails", [])
+        peaks = {rail.get("net"): rail.get("peak_ma") for rail in rails}
+        costs = spec.get("cost_and_sourcing") or {}
+        evidence = {"max_5v_ma": peaks.get("5V"), "max_3v3_ma": peaks.get("3V3"),
+                    "max_bom_cost_usd": costs.get("actual_single_board_bom_usd")}
+        for key, limit in budgets.items():
+            if limit is None:
+                continue
+            value = evidence.get(key)
+            if type(limit) not in (int, float) or not math.isfinite(limit) or limit < 0:
+                issues.append(f"设计锁预算无效 · {key}")
+            elif value is not None and (type(value) not in (int, float) or not math.isfinite(value) or value < 0):
+                issues.append(f"设计规格预算值无效 · {key}")
+            elif value is not None and value > limit:
+                issues.append(f"设计锁预算超限 · {key} · 规格值 {value}，上限 {limit}")
+            else:
+                items.append(f"设计锁 · {key} 上限 {limit}，需按实测电流或实际采购成本复核。")
+
+
 def review_handoff(root: Path, spec: dict, plans: list[Path], model: dict, placement: dict, snapshot: dict) -> dict:
     """Regenerate in memory. Never patch a firmware project or a populated bench log."""
     buses = bus_addr_audit.audit_buses(spec)
@@ -194,6 +242,24 @@ def review_handoff(root: Path, spec: dict, plans: list[Path], model: dict, place
     emc = emc_esd_audit.audit_emc_esd(spec, plans, root / "pre_eda_bom.csv")
     issues = [error for check in (buses, pins, emc) for error in check["errors"]]
     items = [warn for check in (buses, pins, emc) for warn in check["warnings"]]
+    review_lock(root, spec, model, placement, issues, items)
+    mech = spec.get("mechanical_and_stackup") or {}
+    for layer, label in (("Top", "顶面"), ("Bottom", "底面")):
+        allocation = mech.get(layer.lower() + "_face_allocation") or []
+        if allocation:
+            count = sum(p.get("layer") == layer for p in placement["placements"])
+            items.append(f"{label}分配 · 当前 {count} 个器件，请按规格逐项核实 {', '.join(map(str, allocation))}。")
+    for path in plans:
+        sheet = read_json(path)
+        for block in sheet.get("blocks") or []:
+            if block.get("id") != "BLK_XTAL":
+                continue
+            title = re.search(r"(\d+(?:\.\d+)?)\s*MHz", str(block.get("title")), re.I)
+            for crystal in spec.get("crystals") or []:
+                freq = crystal.get("freq_mhz")
+                if (title and isinstance(freq, (float, int)) and float(title[1]) != freq
+                        and crystal.get("name") in (block.get("designators") or [])):
+                    items.append(f"{path.name} · {crystal['name']} 图块标题为 {title[1]} MHz，规格为 {freq:g} MHz，请核对标注。")
     if (spec.get("mechanical_and_stackup") or {}).get("copper_layers") and "copper_layers" not in placement["board"]:
         items.append("pcb_placement_plan.json · 旧布局没有铜层数记录，请对照叠层复核。")
     connectors = harness_gen._extract_connectors(spec, plans, model)
@@ -258,7 +324,7 @@ def review_handoff(root: Path, spec: dict, plans: list[Path], model: dict, place
             "reviewItems": items, "artifactIssues": issues}
 
 
-def audit(root: Path) -> dict:
+def audit(root: Path, *, check_inventory: bool = True) -> dict:
     snapshot = draft_files(root)
     spec = read_json(root / "design_spec.json")
     plans = pages(root)
@@ -299,10 +365,29 @@ def audit(root: Path) -> dict:
             issues.append(f"{name} 网表端点差异 · 缺少 {sorted(expected-actual)} · 多出 {sorted(actual-expected)}")
     if render_protel2(model) != net.read_text(encoding="utf-8-sig"):
         issues.append("pre_eda.net 与原理图重新编译的网表不同，请核对物料、端点及版本。")
+    finished = completed(root)
+    spice = root / "pre_eda.cir"
+    if regular(spice):
+        if spice.read_text(encoding="utf-8-sig") != render_spice(model):
+            issues.append("pre_eda.cir 与原理图重新编译的 SPICE 不同。")
+    elif finished:
+        issues.append("pre_eda.cir · 缺少 SPICE 导出。")
+    for path in plans:
+        svg = root / preview_name(path.name)
+        if regular(svg):
+            if svg.read_text(encoding="utf-8-sig") != render_preview_svg(read_json(path)):
+                issues.append(f"{svg.name} · 预览与可编辑页不一致。")
+        elif finished:
+            issues.append(f"{svg.name} · 缺少原理图预览。")
     report = check_requirements(spec, model)
     handoff = review_handoff(root, spec, plans, model, placement, snapshot)
     issues.extend(handoff.pop("artifactIssues"))
     report.update(handoff)
+    if check_inventory and finished:
+        inventory = inspect_draft(root)
+        if not inventory["ok"]:
+            report["inventory"] = inventory
+            issues.extend("草案清单 · " + msg for msg in inventory["failures"])
     if snapshot != draft_files(root):
         issues.append("检查期间输入文件发生变化，请重新检查。")
     report["artifactIssues"].extend(issues)
@@ -341,7 +426,12 @@ def main():
         print(json.dumps(report, indent=2, ensure_ascii=False) if args.json else markdown(report))
         return int(not report["ok"])
     except (ValueError, OSError, TypeError, KeyError, AttributeError, IndexError) as exc:
-        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        report = {"ok": False, "error": str(exc)}
+        try:
+            report["inventory"] = inspect_draft(args.draft)
+        except (OSError, ValueError) as error:
+            report["inventory"] = {"ok": False, "failures": [str(error)]}
+        print(json.dumps(report, ensure_ascii=False))
         return 2
 
 

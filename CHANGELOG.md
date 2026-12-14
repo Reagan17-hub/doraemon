@@ -2,6 +2,14 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.34.0] - 2026-12-14
+### Offline draft recovery
+- Added `trial-draft` to restore exports on a private copy, replay verified schematic and placement edits, rebuild and independently check the saved files. Its offline review page shows decisions, conflicts, evidence and pending checks. User firmware and bench readings are set aside for review.
+- Added `draft-check` and a versioned SHA-256 inventory of design files, exports, previews, reports and handoff files. Older reviews retain their narrower scope. Coverage and project audits report inventory drift.
+- Pipeline rebuilds retain board quantity, required network pin counts and strict review settings. Use `--require-net` to add or tighten pin-count checks.
+- Reuse prior coordinates only when the original preview and the entire restored placement match their recorded digests. `draft-check --trial` checks the received candidate, reports, bench log and separately preserved files.
+- Count recovery of a missing specified function in schematic trials. Honor explicit single-side assembly, use the specified crystal frequency in sheet titles, and flag older inconsistent labels and face assignments for review.
+
 ## [v10.33.0] - 2026-12-14
 ### Offline assembly handoff
 - Added `trial-release`. It snapshots inputs, checks the board exports, reads back converted parts and placements, and reruns the offline audits on the actual ZIP before keeping a candidate. The local review page can compare a received file to the original archive digest.

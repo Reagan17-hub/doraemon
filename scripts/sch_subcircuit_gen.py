@@ -7,7 +7,7 @@ building blocks (consuming verified JLC SMT Golden Parts from `references/05-cir
   1. `usbc_power`      USB-C + dual 5.1k CC1/CC2 + USBLC6 ESD + PPTC + 10uF + ME6211 3V3 LDO
   2. `lipo_charger`    TP4056 1S LiPo charger + JST-PH + R_prog + AO3401A/SS34 USB power-path ORing
   3. `buck_dcdc`       SY8089AAAC synchronous buck + 2.2uH inductor + 10uF/22uF + FB resistor divider
-  4. `xtal_hse`        12MHz SMD3225 crystal + dual 33pF C0G load capacitors + merged GND bus
+  4. `xtal_hse`        Spec-selected HSE crystal + dual load capacitors + merged GND bus
   5. `decoupling_bank` N x 100nF + 10uF bulk bank with merged Power/GND rails (1 upright flag each)
   6. `swd_reset_boot`  1x4 SWD header + RESET/BOOT tactile buttons + 10k pulls + 100nF NRST RC
   7. `i2c_pullups`     Dual I2C SCL/SDA pull-up resistors (4.7k or 2.2k) tied to 3V3/5V rail
@@ -298,7 +298,7 @@ def gen_xtal_hse(bx: int, by: int, refs: RefCounter, freq=12) -> dict:
         }
     ]
     return {
-        "block": {"id": "BLK_XTAL", "title": "12MHz HSE Crystal & Load Caps", "x": bx, "y": by, "width": 360, "height": 360},
+        "block": {"id": "BLK_XTAL", "title": f"{freq:g}MHz HSE Crystal & Load Caps", "x": bx, "y": by, "width": 360, "height": 360},
         "components": comps,
         "connections": conns,
         "buses": buses,

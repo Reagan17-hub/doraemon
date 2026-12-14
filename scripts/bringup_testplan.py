@@ -2,11 +2,11 @@
 """
 bringup_testplan.py - First-Power-On Lab Bench & Factory QC Test Plan Generator (`eda_skill.py testplan`).
 
-Reads `design_spec.json` (plus optional `pcb_placement_plan.json`) and generates a tailored,
-sign-off-ready hardware bring-up and production QC test procedure:
+Generates a draft bench checklist from `design_spec.json`. Review thresholds, supply limits
+and actual load profiles before applying power.
   - Phase 0: Pre-Power Visual, Polarity & Mechanical Inspection
   - Phase 1: Cold-Board Rail-to-GND Short-Circuit Gate (Power OFF)
-  - Phase 2: Current-Limited First Power-On & Rail Voltage Windows (exact PSU V/I limit + V_min..V_max)
+  - Phase 2: Estimated input demand and nominal rail windows to review before use
   - Phase 3: Reset, USB/Serial, I2C Expected 7-Bit Address Scan & SPI CS Idle-High Verification
   - Phase 4: Peripheral Functional & 10-Minute Thermal Soak Acceptance
   - Optional CSV (`bench_test_log.csv`) ready for production batch QC logging.
@@ -20,27 +20,9 @@ import argparse
 import csv
 import json
 import math
-import re
 from pathlib import Path
 
-KNOWN_I2C_DEVICES = [
-    ("SHT30", "0x44 / 0x45", "Temperature & Humidity Sensor"),
-    ("SHT40", "0x44", "Temperature & Humidity Sensor"),
-    ("AHT20", "0x38", "Temperature & Humidity Sensor"),
-    ("BME280", "0x76 / 0x77", "Temp/Hum/Pressure Sensor"),
-    ("BMP280", "0x76 / 0x77", "Barometric Pressure Sensor"),
-    ("INA219", "0x40", "Current/Power Monitor"),
-    ("INA226", "0x40", "Current/Power Monitor"),
-    ("SSD1306", "0x3C / 0x3D", "OLED Display"),
-    ("OLED", "0x3C", "OLED Display"),
-    ("MPU6050", "0x68 / 0x69", "6-Axis IMU"),
-    ("BMI270", "0x68 / 0x69", "6-Axis IMU"),
-    ("PCF8563", "0x51", "Real-Time Clock (RTC)"),
-    ("DS3231", "0x68", "Real-Time Clock (RTC)"),
-    ("AT24C", "0x50", "I2C EEPROM"),
-    ("BH1750", "0x23", "Ambient Light Sensor"),
-    ("VL53L0X", "0x29", "Time-of-Flight Ranging Sensor"),
-]
+from bus_addr_audit import audit_buses
 
 
 def _round_up_50(val: float) -> int:
@@ -58,7 +40,7 @@ def generate_testplan(spec: dict) -> dict:
     mcu_vdd = float((spec.get("pin_allocation") or {}).get("mcu_vdd_v", 3.3))
     blocks = spec.get("functional_blocks") or []
 
-    # Compute safe bench PSU voltage & current limit
+    # Planning estimates, not approved bench limits.
     input_v = 5.0
     if rails:
         root_rails = [r for r in rails if str(r.get("source_rail", "INPUT")).upper() == "INPUT"]
@@ -101,10 +83,10 @@ def generate_testplan(spec: dict) -> dict:
         add_row(
             "1-ColdCheck",
             f"Resistance-to-GND on rail {net} (Power OFF)",
-            "100",
-            "INF",
+            "REVIEW",
+            "REVIEW",
             "Ohm",
-            f"Measure with DMM resistance/diode mode (red on {net}, black on GND). Abort if < 50 Ohm.",
+            f"Compare {net} with the verified unpowered load and reference board. Resolve unexpected readings before power.",
         )
 
     # Phase 2: Current-Limited Power-On
@@ -114,7 +96,7 @@ def generate_testplan(spec: dict) -> dict:
         "1",
         str(int(round(max(20.0, sum_typ_ma * 1.35)))),
         "mA",
-        f"Set bench PSU to {input_v:.1f}V / {psu_limit_ma} mA current limit before switching output ON.",
+        "Confirm input voltage, allowable current and startup requirements from the actual design first.",
     )
     for r in rails:
         net = str(r.get("net", "RAIL"))
@@ -146,7 +128,7 @@ def generate_testplan(spec: dict) -> dict:
         )
 
     usb_pins = [p for p in pins if "USB" in str(p.get("bus", "")).upper()]
-    if usb_pins:
+    if usb_pins and proj.get("usb_mode") != "power_only":
         add_row(
             "3-Digital",
             f"USB Enumeration ({mcu} CDC/JTAG or Bootloader)",
@@ -157,19 +139,26 @@ def generate_testplan(spec: dict) -> dict:
         )
 
     i2c_buses = sorted({str(p.get("bus")) for p in pins if "I2C" in str(p.get("bus", "")).upper()})
-    corpus = json.dumps(blocks, ensure_ascii=False).upper()
-    detected_i2c = [d for d in KNOWN_I2C_DEVICES if d[0] in corpus]
+    bus_map = audit_buses(spec)
+    detected_i2c = [
+        {"bus": d["bus"], "part": d["part"], "address7Bit": d["addr7Hex"], "function": d["model"],
+         "source": d["source"], "alternatives": d["altAddrs"]} for d in bus_map["i2cDevices"]
+    ] + [
+        {"bus": d["bus"], "part": d["part"], "address7Bit": "REVIEW", "function": d["reason"],
+         "source": "unverified", "alternatives": []} for d in bus_map["unverifiedDevices"]
+    ]
     for bus in i2c_buses:
         bus_pins = [p for p in pins if str(p.get("bus")) == bus]
         pin_desc = ", ".join(f"{p.get('role')}={p.get('mcu_pin')}" for p in bus_pins)
-        exp_addrs = ", ".join(f"{d[0]}({d[1]})" for d in detected_i2c) or "all attached I2C slaves"
+        exp_addrs = ", ".join(f"{d['part']} ({d['address7Bit']})" for d in detected_i2c
+                              if d["bus"] == bus.upper()) or "confirm attached devices"
         add_row(
             "3-Digital",
             f"{bus} Idle Pull-Up & Device Scan ({pin_desc})",
             f"{mcu_vdd * 0.85:.2f}",
             f"{mcu_vdd * 1.05:.2f}",
             "V / ACK",
-            f"Run firmware/bringup_smoke.py or .ino; expect ACK from: {exp_addrs}.",
+            f"Compare scan with {exp_addrs}. Verify module strapping and all REVIEW entries first.",
         )
 
     spi_cs_pins = [p for p in pins if "SPI" in str(p.get("bus", "")).upper() and "CS" in str(p.get("role", "")).upper()]
@@ -200,14 +189,14 @@ def generate_testplan(spec: dict) -> dict:
     add_row(
         "4-Thermal",
         f"10-Min Peak Load Thermal Soak (PSU I_lim = {psu_peak_limit_ma} mA)",
-        "20",
-        "70",
+        "REVIEW",
+        "REVIEW",
         "degC",
-        "Verify no regulator, charger, or inductor exceeds 70 C case temp at 25 C ambient.",
+        "Use component-specific limits, ambient temperature and thermal design to set acceptance criteria.",
     )
 
     return {
-        "ok": True,
+        "ok": bus_map["ok"],
         "project": proj_name,
         "mcu": mcu,
         "benchPsu": {
@@ -215,9 +204,8 @@ def generate_testplan(spec: dict) -> dict:
             "initialCurrentLimitMa": psu_limit_ma,
             "peakTestCurrentLimitMa": psu_peak_limit_ma,
         },
-        "detectedI2cDevices": [
-            {"part": d[0], "address7Bit": d[1], "function": d[2]} for d in detected_i2c
-        ],
+        "detectedI2cDevices": detected_i2c,
+        "busFindings": bus_map["errors"] + bus_map["warnings"],
         "totalSteps": len(rows),
         "steps": rows,
     }
@@ -229,7 +217,8 @@ def render_markdown(plan: dict) -> str:
         f"# First-Power-On Bring-Up & Factory QC Test Plan — {plan['project']}",
         "",
         f"- **Target MCU**: `{plan['mcu']}`",
-        f"- **Recommended Bench PSU Setup**: `{psu['voltageV']:.1f} V` | Initial Current Limit: **`{psu['initialCurrentLimitMa']} mA`** (Peak Load Limit: `{psu['peakTestCurrentLimitMa']} mA`)",
+        "Draft checklist. Review all limits against actual parts and the load profile before applying power.",
+        f"- **Estimated supply settings for review** · `{psu['voltageV']:.1f} V` · initial `{psu['initialCurrentLimitMa']} mA` · peak `{psu['peakTestCurrentLimitMa']} mA`",
         f"- **Total Verification Gates**: `{plan['totalSteps']}` (Complete Phase 1 Cold Check BEFORE applying power!)",
         "",
     ]
@@ -238,12 +227,15 @@ def render_markdown(plan: dict) -> str:
         lines.extend([
             "## Expected I2C 7-Bit Device Map",
             "",
-            "| Device | Expected 7-Bit Address | Function |",
-            "| --- | --- | --- |",
+            "| Bus | Device | 7-Bit Address | Source | Alternatives | Function |",
+            "| --- | --- | --- | --- | --- | --- |",
         ])
         for d in plan["detectedI2cDevices"]:
-            lines.append(f"| `{d['part']}` | `{d['address7Bit']}` | {d['function']} |")
+            lines.append(f"| {d['bus']} | `{d['part']}` | `{d['address7Bit']}` | {d['source']} | "
+                         f"{', '.join(d['alternatives']) or '—'} | {d['function']} |")
         lines.append("")
+    if plan["busFindings"]:
+        lines.extend(["## Review before testing", ""] + [f"- {s}" for s in plan["busFindings"]] + [""])
 
     lines.extend([
         "## Sequential Lab Bench Verification Checklist",
@@ -289,6 +281,8 @@ def main() -> int:
     if args.json:
         print(json.dumps(plan, indent=2, ensure_ascii=False))
     else:
+        for finding in plan["busFindings"]:
+            print(f"[REVIEW] {finding}")
         psu = plan["benchPsu"]
         print(
             f"[TESTPLAN] Generated {plan['totalSteps']} verification steps for '{plan['project']}' "
@@ -298,7 +292,7 @@ def main() -> int:
             print(f"  -> Markdown: {args.out_md}")
         if args.out_csv:
             print(f"  -> QC CSV  : {args.out_csv}")
-    return 0
+    return 0 if plan["ok"] else 1
 
 
 if __name__ == "__main__":

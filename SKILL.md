@@ -2,7 +2,7 @@
 name: eda-concept-to-fab
 description: >-
   嘉立创 EDA 专业版 / EasyEDA Pro 硬件设计与审查。用于从需求生成电路板方案、绘制原理图和 PCB、
-  在副本中试修原理图、网表或布局并重建草案、执行增量改版（ECO）、核对 BOM 与贴片坐标、审核 Gerber 和生产交付文件。
+  在副本中试修原理图、网表、布局或交付文件，复验线束脚序、I²C 地址、固件引脚、BOM、贴片坐标和 Gerber，执行增量改版（ECO）。
   Use for EasyEDA Pro / JLCEDA Pro board design, focused file audits, verified repair trials and fabrication checks.
 ---
 
@@ -21,7 +21,7 @@ description: >-
 
 每个版本使用独立目录。生成后先对照用户原话和 `design_spec.json`，列出漏识别的需求和默认假设。再读 `REQUIREMENTS_REVIEW.md`、`CONNECTIVITY_REVIEW.md` 和 `PIPELINE_SUMMARY.md`，或打开 `hardware_portal.html`。根据[需求核对与修复](./references/11-requirements.md)区分缺少器件、引脚接错、缺少依据和文件版本不一致。
 
-自动验收用 `pipeline --require-coverage` 同时要求需求核对和连通性通过。若只验连通性，用 `--require-connectivity`。`--strict-warnings` 额外阻断连通性警告。分别报告 `draftGenerated`、`coveragePassed`、`connectivityPassed` 和未解决事项。复验失败仍保留报告。
+自动验收用 `pipeline --require-coverage` 同时要求需求、文件一致性与连通性通过。只验连通性用 `--require-connectivity`。`--strict-warnings` 额外阻断连通性警告。交接前用 `--require-handoff` 同时要求上述检查通过且总线、固件和 EMC 检查无待确认项。分别说明草案生成、连通性、需求核对与离线交接结果。把 `reviewItems` 和 `assumptions` 逐项交代清楚。
 
 投板前逐项核对 `SCH_PINOUT_AUDIT.md` 中的 `REVIEW` 和 `UNVERIFIED`。主控电源或地线缺失、保护芯片只接一脚等问题需要核对真实符号与数据手册。仅凭草案完整度分数或网表检查通过，不能推断这些接线已验证。
 
@@ -39,7 +39,7 @@ description: >-
 | 核对 BOM 的料号、数量、替换与增删位号 | `bom-diff diff --before old.csv --after new.csv --out-md BOM_DIFF.md --json` |
 | 对比贴片位置、角度和翻面 | `eco-diff --before-pnp old.csv --after-pnp new.csv --out-html placement.html --json` |
 | 检查 Protel 网表、拓扑与测试接口 | `gate --net board.net --write-report connectivity.md --json` |
-| 复查现有草案中的需求、引脚、网表、BOM 和布局 | `coverage --draft draft --json` |
+| 复查草案中的需求、引脚、网表、BOM、机械锁、线束和固件 | `coverage --draft draft --json` |
 | 检查原理图中芯片供电缺口、极性和引脚范围 | `gate --plans P1_plan.json P2_plan.json --strict-warnings --json` |
 | 检查 PCB 快照是否违反设计锁 | `lock-check --lock design_lock.json --snapshot pcb_snapshot.json --json` |
 | 对比 Gerber 铜层、板框及钻孔 | `gerber-diff --before V1.zip --after V2.zip --out-html gerber.html --json` |
@@ -50,6 +50,7 @@ description: >-
 
 先用原文件复现故障并保存失败项、锁定项和校验参数。每次试修使用独立目录，原件留作基线。优先使用以下可复验命令。
 
+- **生成文件过期或缺失**　若 `coverage` 列出 `mismatchedDeliverables`，运行 `python scripts/eda_skill.py trial-handoff --draft draft --out-dir trial-delivery --json`。核对 `trial.json` 中的源文件指纹、前后差异和剩余事项。仅在 `keep` 时查看 `changes.html` 和 `candidate/hardware_portal.html`。保留原工程里的实测记录和用户代码，合并自定义内容后重新验证。[交接复验说明](./references/11-requirements.md)列出了阻断条件。
 - **可编辑原理图页**　有流水线草案且须保留修改时优先使用 `trial-schematic`。用已核实的物理引脚编号和符号几何在副本补线，重编译后逐端点对比。具体命令、拒绝条件与重建方法见[原理图试修与重建](./references/10-rebuild.md)。
 - **网表端点**　用原理图或已核实的引脚表生成 `additions.json`，例如 `{"SDA":["J1-3"]}`。运行 `python scripts/eda_skill.py trial-netlist --net board.net --connections additions.json --out-dir trial-net`。保留基线的 `--require-net` 要求。对照网表、ERC 和 DFT 前后结果，核对新增端点。`--strict-warnings` 将警告也计为阻断项。通过后得到 `candidate.net`。
 - **布局冲突**　运行 `python scripts/eda_skill.py trial-placement --plan pcb_placement_plan.json --out-dir trial-pcb`。有设计锁、网表或限定范围时分别加 `--lock design_lock.json`、`--net pre_eda.net`、`--only R1 C1`。检查同层包围盒重叠、越界及安装孔禁布区，移动允许调整的未锁定器件。通过后得到可编辑的 `candidate.json`。

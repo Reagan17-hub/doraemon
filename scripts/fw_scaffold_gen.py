@@ -8,8 +8,8 @@ Closes the hardware-to-firmware Day-1 handoff loop from `design_spec.json`:
        - ESP32   : forbids GPIO6-11 (Flash), forbids output roles on input-only GPIO34-39, warns GPIO0/2/12/15
        - STM32   : warns if PA13/PA14 (SWDIO/SWCLK) are repurposed to non-SWD buses
        - RP2040  : warns on QSPI flash pins
-  2. Emits a ready-to-compile `platformio.ini` (auto-selecting board/framework/monitor speed & build flags
-     matching every declared I2C/SPI/USB peripheral) and machine-readable `pins_map.json`.
+  2. Emits a PlatformIO starter configuration for supported MCUs and a machine-readable pin map.
+     Unmatched targets are left for review instead of selecting unrelated silicon.
 
 Usage:
   python scripts/fw_scaffold_gen.py --spec design_spec.json --out-dir firmware/
@@ -19,8 +19,10 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import sys
 from pathlib import Path
+
+# PlatformIO scans src/ for library dependencies before following this external sketch.
+PLATFORMIO_ENTRY = '#include <Arduino.h>\n#include <Wire.h>\n#include "../bringup_smoke.ino"\n'
 
 
 def audit_mcu_strapping(spec: dict) -> dict:
@@ -68,56 +70,70 @@ def audit_mcu_strapping(spec: dict) -> dict:
     }
 
 
+def platformio_target(spec: dict) -> tuple[str, str] | None:
+    """Match supported silicon. A generic board is a starting point, not a module definition."""
+    mcu = str((spec.get("pin_allocation") or {}).get("mcu") or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9_. -]+", mcu):
+        return None
+    if mcu in {"STM32F103C8", "STM32F103C8T6"}:
+        return "ststm32", "genericSTM32F103C8"
+    if mcu in {"STM32F401CC", "STM32F401CCU6"}:
+        return "ststm32", "genericSTM32F401CC"
+    if re.match(r"^ESP32-?S3(?:$|[- ])", mcu):
+        return "espressif32", "esp32-s3-devkitc-1"
+    if re.match(r"^ESP32-?C3(?:$|[- ])", mcu):
+        return "espressif32", "esp32-c3-devkitm-1"
+    if mcu == "RP2040":
+        return "raspberrypi", "pico"
+    return None
+
+
 def render_platformio_ini(spec: dict) -> str:
     proj = spec.get("project") or {}
     pname = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(proj.get("project_name") or "hw_board")).strip("_") or "hw_board"
     pa = spec.get("pin_allocation") or {}
-    mcu = str(pa.get("mcu") or "ESP32-S3")
-    u_mcu = mcu.upper()
+    mcu = str(pa.get("mcu") or "unspecified").strip().upper()
+    target = platformio_target(spec)
+    if not target:
+        return ("; REVIEW · No verified PlatformIO target for " + " ".join(mcu.splitlines()) + "\n"
+                "; Select a platform, board, framework and pin mapping for the actual hardware.\n")
+    platform, board = target
     pins = pa.get("pins") or []
+    usb = {p.get("net") for p in pins} >= {"USB_DP", "USB_DM"} and proj.get("usb_mode") != "power_only"
+    flags = []
+    board_options = []
+    if platform == "espressif32":
+        if usb:
+            flags.append("-DARDUINO_USB_CDC_ON_BOOT=1")
+            if "S3" in mcu:
+                flags.append("-DARDUINO_USB_MODE=1")
+        # The generic DevKitC-1 board definition defaults to N8 without PSRAM.
+        # Pin the tested platform and partition scheme only for this exact module.
+        if mcu == "ESP32-S3-WROOM-1-N16R8":
+            board_options.extend(["board_build.arduino.memory_type = qio_opi",
+                                  "board_upload.flash_size = 16MB",
+                                  "board_build.partitions = default_16MB.csv"])
+            flags.append("-DBOARD_HAS_PSRAM")
+    elif platform == "ststm32" and usb:
+        flags.append("-DPIO_FRAMEWORK_ARDUINO_ENABLE_CDC")
 
-    if "ESP32-S3" in u_mcu or "ESP32S3" in u_mcu:
-        platform, board, fw = "espressif32", "esp32-s3-devkitc-1", "arduino"
-        extra_flags = ["-DARDUINO_USB_CDC_ON_BOOT=1", "-DARDUINO_USB_MODE=1"]
-        if "R8" in u_mcu:
-            extra_flags.append("-DBOARD_HAS_PSRAM")
-    elif "ESP32-C3" in u_mcu:
-        platform, board, fw = "espressif32", "esp32-c3-devkitm-1", "arduino"
-        extra_flags = ["-DARDUINO_USB_CDC_ON_BOOT=1"]
-    elif "RP2040" in u_mcu:
-        platform, board, fw = "raspberrypi", "pico", "arduino"
-        extra_flags = []
-    elif "STM32" in u_mcu:
-        platform, board, fw = "ststm32", "genericSTM32F401CC", "arduino"
-        extra_flags = ["-DPIO_FRAMEWORK_ARDUINO_ENABLE_CDC"]
-    elif "NRF52" in u_mcu:
-        platform, board, fw = "nordicnrf52", "nrf52840_dk", "arduino"
-        extra_flags = []
-    else:
-        platform, board, fw = "espressif32", "esp32dev", "arduino"
-        extra_flags = []
-
-    pin_macros = []
     for p in pins:
         net = re.sub(r"[^A-Za-z0-9_]", "_", str(p.get("net") or "")).upper()
-        mp = str(p.get("mcu_pin") or "")
-        m = re.search(r"(\d+)$", mp)
-        if net and m and ("ESP32" in u_mcu or "RP2040" in u_mcu):
-            pin_macros.append(f"  -DPIN_{net}={m.group(1)}")
-
+        m = re.fullmatch(r"(?:GPIO|GP|IO)(\d+)", str(p.get("mcu_pin") or "").upper())
+        if net and m and platform in ("espressif32", "raspberrypi"):
+            flags.append(f"-DPIN_{net}={m.group(1)}")
     lines = [
-        f"; Auto-generated by eda-concept-to-fab (fw_scaffold_gen.py) for {mcu}",
+        f"; Generated for {mcu}. Verify oscillator, memory and serial routing before upload.",
         f"[env:{pname}]",
-        f"platform = {platform}",
+        f"platform = {platform}" + ("@6.12.0" if board_options else ""),
         f"board = {board}",
-        f"framework = {fw}",
+        "framework = arduino",
+        *board_options,
         "monitor_speed = 115200",
-        "build_flags =",
-        *[f"  {fl}" for fl in extra_flags],
-        *pin_macros,
-        "",
     ]
-    return "\n".join(lines)
+    if flags:
+        lines.extend(["build_flags =", *(f"  {fl}" for fl in flags)])
+    return "\n".join(lines) + "\n"
 
 
 def main() -> int:
@@ -129,6 +145,8 @@ def main() -> int:
 
     spec = json.loads(args.spec.read_text(encoding="utf-8-sig"))
     audit = audit_mcu_strapping(spec)
+    if not platformio_target(spec):
+        audit["warnings"].append("No matching PlatformIO board. Choose the target and review pin assignments.")
 
     written: list[str] = []
     if args.out_dir:
@@ -139,13 +157,19 @@ def main() -> int:
         pmap_p = args.out_dir / "pins_map.json"
         pmap_p.write_text(json.dumps(spec.get("pin_allocation") or {}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         written.append(str(pmap_p))
+        if (args.out_dir / "bringup_smoke.ino").is_file() and platformio_target(spec):
+            main_cpp = args.out_dir / "src" / "main.cpp"
+            main_cpp.parent.mkdir(parents=True, exist_ok=True)
+            if not main_cpp.exists():
+                main_cpp.write_text(PLATFORMIO_ENTRY, encoding="utf-8")
+                written.append(str(main_cpp))
 
     res = {**audit, "writtenFiles": written}
     if args.json:
         print(json.dumps(res, indent=2, ensure_ascii=False))
     else:
         print(
-            f"[FW-SCAFFOLD] {'PASS' if res['ok'] else 'FAIL'} | MCU={res['mcu']} "
+            f"[FW-SCAFFOLD] {'FAIL' if not res['ok'] else 'REVIEW' if res['warnings'] else 'PASS'} | MCU={res['mcu']} "
             f"| Checked={res['pinsChecked']} pins | Errors={len(res['errors'])} | Warnings={len(res['warnings'])}"
         )
         for w in res["warnings"]:

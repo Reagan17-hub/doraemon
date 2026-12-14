@@ -27,11 +27,19 @@ from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 
+# Only generated design inputs and outputs. Editable bench logs and build caches stay independent.
+HANDOFF_FILES = (
+    "board_mech.dxf", "pcb_plan_preview.svg",
+    "HARNESS_SPEC.md", "harness_pinout.svg", "BUS_ADDRESS_MAP.md", "BRINGUP_TEST_PLAN.md", "EMC_ESD_AUDIT.md",
+    "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino",
+    "firmware/platformio.ini", "firmware/pins_map.json", "firmware/src/main.cpp",
+)
+
 
 def draft_files(root):
     paths = [root / f for f in ("design_spec.json", "pre_eda.net", "pre_eda_bom.csv", "pcb_placement_plan.json")]
     paths += sorted((root / "sch_plans").glob("*_plan.json"))
-    paths += [root / f for f in ("parts_geom.json", "design_lock.json") if (root / f).exists()]
+    paths += [root / f for f in ("parts_geom.json", "design_lock.json", *HANDOFF_FILES) if (root / f).is_file()]
     return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 
@@ -154,6 +162,7 @@ def audit_project(project_dir: Path, min_score: int = 80) -> dict:
 
 
 def render_markdown(res: dict) -> str:
+    coverage = res["connectivity"].get("coverage")
     lines = [
         f"# Pre-EDA Project Completeness — {res['project']}",
         "",
@@ -172,6 +181,11 @@ def render_markdown(res: dict) -> str:
     for g in res["gates"]:
         lines.append(f"| {g['gate']} | `{g['script']}` | **{'PASS' if g['ok'] else 'FAIL'}** | {g['summary']} |")
 
+    if coverage:
+        lines.extend(["", "## Generated file review", "",
+                      f"- {len(coverage.get('matchedDeliverables', []))} files matched the editable design."])
+        lines.extend(f"- File or design issue · {item}" for item in coverage.get("artifactIssues", []))
+        lines.extend(f"- Review before handoff · {item}" for item in coverage.get("reviewItems", []))
     if res["missingArtifacts"]:
         lines.extend(["", "## Missing Deliverables", ""])
         lines.extend(f"- `{m}`" for m in res["missingArtifacts"])

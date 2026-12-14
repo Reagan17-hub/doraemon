@@ -3,9 +3,9 @@
 harness_gen.py - External Connector Pinout, Wire-Color & Harness Spec Generator (`eda_skill.py harness`).
 
 Extracts external connectors (`J*`, `CON*`, `CN*`, `H*`) from schematic plan JSONs (`--plans`)
-and/or `design_spec.json` (`--spec`), maps every pin to its net and standard harness wire color,
+and/or `design_spec.json` (`--spec`), maps documented pins to nets and illustrative wire colors,
 flags critical polarity hazards (e.g. JST-PH 2.0mm LiPo +/- reversal), and emits:
-  - `HARNESS_SPEC.md` (connector-by-connector pinout tables, wire gauge/color guide & polarity checks)
+  - `HARNESS_SPEC.md` (connector pinout tables, color suggestions & polarity checks)
   - `harness_pinout.svg` (clean, color-coded connector pinout reference card for lab bench & Portal)
 
 Usage:
@@ -18,6 +18,8 @@ import html
 import json
 import re
 from pathlib import Path
+
+from sch_netlist_gen import compile_plans_to_netlist
 
 
 def _wire_color(net: str) -> tuple[str, str]:
@@ -44,124 +46,99 @@ def _wire_color(net: str) -> tuple[str, str]:
     return ("White", "#cbd5e1")
 
 
-def _extract_connectors(spec: dict, plan_paths: list[Path]) -> list[dict]:
-    connectors: list[dict] = []
-    seen_des: set[str] = set()
+def project_title(spec: dict) -> str:
+    project = spec.get("project") or {}
+    return project.get("friendly_name") or project.get("project_name") or "Hardware Board"
 
-    for pp in plan_paths:
-        if not pp.exists():
-            continue
-        plan = json.loads(pp.read_text(encoding="utf-8-sig"))
-        # Build pin->net lookup from wires/labels/bus/parts
-        part_pin_nets: dict[str, dict[str, str]] = {}
-        for p in plan.get("parts") or []:
-            des = str(p.get("designator") or "")
-            if not des:
+
+def _extract_connectors(spec: dict, plan_paths: list[Path], model: dict | None = None) -> list[dict]:
+    """Read wired pins, never infer a physical pin order from MCU bus roles."""
+    declared = {c["designator"]: c for c in (spec.get("mechanical_and_stackup") or {}).get("edge_connectors", [])}
+    parts = {}
+    nets: dict[str, dict[str, str]] = {}
+    sources = {}
+    block_names = {}
+
+    def connect(ref, number, name):
+        ref, number, name = (str(x).strip() if x is not None else "" for x in (ref, number, name))
+        if not ref or not number or not name:
+            return
+        pins = nets.setdefault(ref, {})
+        if number in pins and pins[number] != name:
+            raise ValueError(f"{ref}.{number} assigned to both {pins[number]} and {name}")
+        pins[number] = name
+
+    for path in plan_paths:
+        plan = json.loads(path.read_text(encoding="utf-8-sig"))
+        for block in plan.get("blocks") or []:
+            label = {"swd_reset_boot": "SWD Debug", "oled_i2c_fpc": "I2C OLED Display Header"}.get(block.get("template"))
+            if label:
+                for ref in block.get("designators") or []:
+                    block_names[ref] = label
+        for part in [*(plan.get("components") or []), *(plan.get("parts") or [])]:
+            ref = str(part.get("designator") or "").strip()
+            if not ref or not (ref in declared or re.match(r"^(?:J|CON|CN|HDR|H)(?:\d|_)", ref, re.I)):
                 continue
-            pins_map = p.get("pins") or p.get("pinNets") or {}
-            if isinstance(pins_map, dict):
-                part_pin_nets.setdefault(des, {}).update({str(k): str(v) for k, v in pins_map.items()})
-        for st in plan.get("sideStubs") or []:
-            des = str(st.get("ref") or st.get("designator") or "")
-            for item in st.get("pins") or []:
-                pin = str(item.get("pin") or "")
-                net = str(item.get("net") or "")
-                if des and pin and net:
-                    part_pin_nets.setdefault(des, {})[pin] = net
-        for net_entry in plan.get("nets") or []:
-            nname = str(net_entry.get("name") or "")
-            for conn in net_entry.get("connections") or net_entry.get("pins") or []:
-                if isinstance(conn, str) and "." in conn:
-                    d, pn = conn.split(".", 1)
-                    part_pin_nets.setdefault(d.strip(), {})[pn.strip()] = nname
-                elif isinstance(conn, dict):
-                    d = str(conn.get("ref") or conn.get("designator") or "")
-                    pn = str(conn.get("pin") or "")
-                    if d and pn and nname:
-                        part_pin_nets.setdefault(d, {})[pn] = nname
+            if ref in parts and sources[ref] != path.name:
+                raise ValueError(f"Duplicate connector {ref} in {sources[ref]} and {path.name}")
+            parts[ref] = part
+            sources[ref] = path.name
+            pinmap = part.get("pinNets") or part.get("pins")
+            if isinstance(pinmap, dict):
+                for number, name in pinmap.items():
+                    if isinstance(name, str):
+                        connect(ref, number, name)
 
-        for p in plan.get("parts") or []:
-            des = str(p.get("designator") or "")
-            if not re.match(r"^(J|CON|CN|H)\d+", des.upper()) or des in seen_des:
-                continue
-            seen_des.add(des)
-            name = str(p.get("name") or p.get("value") or p.get("comment") or p.get("lcsc") or "Connector")
-            lcsc = str(p.get("lcsc") or "")
-            pmap = part_pin_nets.get(des, {})
-            pins_list = []
-            for pin_k in sorted(pmap.keys(), key=lambda s: (int(re.sub(r"\D+", "", s) or 999), s)):
-                net = pmap[pin_k]
-                cname, chex = _wire_color(net)
-                pins_list.append({"pin": pin_k, "net": net, "color": cname, "hex": chex})
+        # Older plan files used designator in stubs and a separate list of named nets.
+        for stub in plan.get("sideStubs") or []:
+            if not stub.get("comp") and not stub.get("ref"):
+                for pin in stub.get("pins") or []:
+                    connect(stub.get("designator"), pin.get("pin"), pin.get("net"))
+        for net in plan.get("nets") or []:
+            for endpoint in net.get("connections") or net.get("pins") or []:
+                if isinstance(endpoint, str) and "." in endpoint:
+                    connect(*endpoint.split(".", 1), net.get("name"))
+                elif isinstance(endpoint, dict):
+                    connect(endpoint.get("ref") or endpoint.get("designator"), endpoint.get("pin"), net.get("name"))
 
-            # Infer sensible default pinout if schematic plan uses implicit symbol pins (e.g. TYPE-C-31-M-12)
-            if not pins_list:
-                up = (name + " " + lcsc).upper()
-                if "C165948" in up or "TYPE-C" in up or "USB" in up:
-                    for pk, nt in [("A4/B9", "VBUS"), ("A6/B6", "USB_DP"), ("A7/B7", "USB_DM"), ("A5", "USB_CC1"), ("B5", "USB_CC2"), ("A1/B12", "GND")]:
-                        cname, chex = _wire_color(nt)
-                        pins_list.append({"pin": pk, "net": nt, "color": cname, "hex": chex})
-                elif "BAT" in up or "LIPO" in up or "PH" in up:
-                    for pk, nt in [("1", "VBAT"), ("2", "GND")]:
-                        cname, chex = _wire_color(nt)
-                        pins_list.append({"pin": pk, "net": nt, "color": cname, "hex": chex})
-                else:
-                    pins_list.append({"pin": "1", "net": "SIGNAL_1", "color": "White", "hex": "#cbd5e1"})
+    if plan_paths:
+        # Reuse the compiler that produced pre_eda.net, including buses, stubs and staircases.
+        if model is None:
+            model = compile_plans_to_netlist(plan_paths)
+        for net, tokens in model["nets"].items():
+            for token in tokens:
+                ref, number = token.split("-", 1)
+                if ref in parts:
+                    connect(ref, number, net)
+    else:
+        for ref, part in declared.items():
+            parts[ref] = part
+            sources[ref] = "design_spec.json"
+            if isinstance(part.get("pins"), dict):
+                for number, name in part["pins"].items():
+                    connect(ref, number, name)
 
-            connectors.append({
-                "designator": des,
-                "name": name,
-                "lcsc": lcsc,
-                "source": pp.name,
-                "pins": pins_list,
-                "hazards": _detect_hazards(des, name, pins_list),
-            })
+    def natural(value):
+        return [int(chunk) if chunk.isdigit() else chunk for chunk in re.split(r"(\d+)", value)]
 
-    # Also synthesize virtual interface headers from design_spec.json pin_allocation (DBG/UART/SWD, I2C, FPC) if not already listed
-    pin_alloc = (spec.get("pin_allocation") or {}).get("pins") or []
-    by_bus: dict[str, list[dict]] = {}
-    for p in pin_alloc:
-        bus = str(p.get("bus") or "").upper()
-        if bus in ("DBG", "UART", "SWD", "I2C", "I2C1", "SPI1"):
-            by_bus.setdefault(bus, []).append(p)
-    for bus, plist in sorted(by_bus.items()):
-        vdes = f"HDR_{bus}"
-        if any(bus in c["name"].upper() for c in connectors):
-            continue
-        pins_list = []
-        idx = 1
-        cname, chex = _wire_color("3V3")
-        pins_list.append({"pin": str(idx), "net": "3V3", "color": cname, "hex": chex}); idx += 1
-        for p in plist:
-            nt = str(p.get("net") or p.get("role") or "")
-            cname, chex = _wire_color(nt)
-            pins_list.append({"pin": str(idx), "net": f"{nt} ({p.get('mcu_pin', '')})", "color": cname, "hex": chex}); idx += 1
-        cname, chex = _wire_color("GND")
-        pins_list.append({"pin": str(idx), "net": "GND", "color": cname, "hex": chex})
-        connectors.append({
-            "designator": vdes,
-            "name": f"{bus} Interface Header (from design_spec)",
-            "lcsc": "-",
-            "source": "design_spec.json",
-            "pins": pins_list,
-            "hazards": [],
-        })
-
-    # Check if LiPo battery block exists in spec and add JST-PH polarity warning
-    corpus = json.dumps(spec.get("functional_blocks") or [], ensure_ascii=False).upper()
-    if ("LIPO" in corpus or "TP4056" in corpus or "BATTERY" in corpus) and not any("BAT" in c["name"].upper() for c in connectors):
-        connectors.append({
-            "designator": "J_BAT",
-            "name": "1S LiPo Battery JST-PH 2.0mm (2-Pin)",
-            "lcsc": "C131337",
-            "source": "design_spec.json",
-            "pins": [
-                {"pin": "1", "net": "VBAT (+3.0..4.2V)", "color": "Red", "hex": "#ef4444"},
-                {"pin": "2", "net": "GND (-)", "color": "Black", "hex": "#1e293b"},
-            ],
-            "hazards": ["CRITICAL: Verify JST-PH 2.0mm Red(+)/Black(-) polarity with DMM before plugging LiPo! Off-the-shelf battery packs vary by vendor."],
-        })
-
+    connectors = []
+    for ref in sorted(parts, key=natural):
+        part = parts[ref]
+        lcsc = str(part.get("lcsc") or "")
+        name = str(part.get("name") or part.get("value") or part.get("comment")
+                   or declared.get(ref, {}).get("type") or block_names.get(ref) or "Connector")
+        pins = []
+        for number in sorted(nets.get(ref, {}), key=natural):
+            net = nets[ref][number]
+            color, code = _wire_color(net)
+            pins.append({"pin": number, "net": net, "color": color, "hex": code})
+        hazards = _detect_hazards(ref, name, pins)
+        if not pins:
+            hazards.insert(0, "No wired pins documented. Confirm the pinout before use.")
+        if not plan_paths:
+            hazards.append("Spec only. Check the schematic before connecting.")
+        connectors.append({"designator": ref, "name": name, "lcsc": lcsc, "source": sources[ref],
+                           "pins": pins, "hazards": hazards})
     return connectors
 
 
@@ -169,19 +146,20 @@ def _detect_hazards(des: str, name: str, pins: list[dict]) -> list[str]:
     hazards: list[str] = []
     up = (des + " " + name + " " + " ".join(p["net"] for p in pins)).upper()
     if "VBAT" in up or "LIPO" in up or "JST-PH" in up:
-        hazards.append("CRITICAL: Verify Red(+)/Black(-) LiPo JST-PH polarity before mating — reverse polarity destroys charger IC instantly.")
-    if "VBUS" in up and "5V" in up:
-        hazards.append("Ensure USB-C receptacle shell is grounded and CC1/CC2 have independent 5.1k pulldowns.")
+        hazards.append("Confirm battery polarity and mating orientation.")
+    if "VBUS" in up:
+        hazards.append("Check USB symbol contacts and pad mapping.")
     return hazards
 
 
 def render_svg(proj_name: str, connectors: list[dict]) -> str:
     cols = 2
-    card_w = 340
+    max_name = max((len(p["net"]) for c in connectors for p in c["pins"]), default=0)
+    card_w = max(360, 175 + 8 * max_name)
     gap = 20
     pad = 24
     rows_h: list[int] = []
-    card_heights = [56 + len(c["pins"]) * 24 + (22 if c["hazards"] else 8) for c in connectors] or [120]
+    card_heights = [64 + len(c["pins"]) * 24 + 16 * len(c["hazards"]) for c in connectors] or [120]
     for i in range(0, len(card_heights), cols):
         rows_h.append(max(card_heights[i:i + cols]))
 
@@ -191,7 +169,7 @@ def render_svg(proj_name: str, connectors: list[dict]) -> str:
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svg_w} {svg_h}" width="{svg_w}" height="{svg_h}" style="background:#0f172a;font-family:Segoe UI,Arial,sans-serif;border-radius:10px">',
         f'<text x="{pad}" y="30" fill="#f8fafc" font-size="16" font-weight="700">Connector Pinout &amp; Wire-Harness Reference — {html.escape(proj_name)}</text>',
-        f'<text x="{pad}" y="49" fill="#94a3b8" font-size="11">Total Connectors/Headers: {len(connectors)} | Color-coded standard harness convention (Red=PWR, Black=GND, Blue=SDA/DM, Yellow=SCL/DP)</text>',
+        f'<text x="{pad}" y="49" fill="#94a3b8" font-size="11">Connectors: {len(connectors)} | Documented pins only. Verify symbol, pad numbers and mating orientation. Colors are illustrative.</text>',
     ]
 
     y_cur = 66
@@ -213,11 +191,12 @@ def render_svg(proj_name: str, connectors: list[dict]) -> str:
                 parts.append(f'<rect x="{x+14}" y="{py-11}" width="42" height="16" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1" />')
                 parts.append(f'<text x="{x+35}" y="{py+1}" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="700">{html.escape(pin["pin"])}</text>')
                 parts.append(f'<circle cx="{x+70}" cy="{py-3}" r="5.5" fill="{pin["hex"]}" stroke="#f8fafc" stroke-width="0.9" />')
-                parts.append(f'<text x="{x+84}" y="{py+1}" fill="#f1f5f9" font-size="11">{html.escape(pin["net"][:26])}</text>')
+                parts.append(f'<text x="{x+84}" y="{py+1}" fill="#f1f5f9" font-size="11">{html.escape(pin["net"])}</text>')
                 parts.append(f'<text x="{x+card_w-14}" y="{py+1}" text-anchor="end" fill="#94a3b8" font-size="10">{html.escape(pin["color"])}</text>')
                 py += 24
-            if conn["hazards"]:
-                parts.append(f'<text x="{x+14}" y="{py+4}" fill="#fbbf24" font-size="9.5">! {html.escape(conn["hazards"][0][:54])}</text>')
+            for hazard in conn["hazards"]:
+                parts.append(f'<text x="{x+14}" y="{py+4}" fill="#fbbf24" font-size="9.5">! {html.escape(hazard)}</text>')
+                py += 16
         y_cur += rh + gap
 
     parts.append("</svg>")
@@ -229,14 +208,16 @@ def render_markdown(proj_name: str, connectors: list[dict]) -> str:
         f"# Connector Pinout & Wire-Harness Specification — {proj_name}",
         "",
         f"- **Total Connectors / Headers**: `{len(connectors)}`",
-        "- **Wire Gauge Guidance**: `22–24 AWG` for power rails (`VBUS`/`VBAT`/`5V`/`GND`), `26–28 AWG` for signal buses (`I2C`/`SPI`/`UART`).",
+        "Only documented connections are listed. Verify physical pad numbers and mating orientation. Wire colors are illustrative.",
         "",
     ]
     for c in connectors:
         lines.extend([
             f"## `{c['designator']}` — {c['name']} (`LCSC: {c['lcsc'] or '-'}`)",
             "",
-            "| Pin | Net / Signal | Recommended Wire Color |",
+            f"Source · `{c['source']}`",
+            "",
+            "| Pin | Net / Signal | Illustrative Wire Color |",
             "| --- | --- | --- |",
         ])
         for p in c["pins"]:
@@ -257,8 +238,14 @@ def main() -> int:
     args = ap.parse_args()
 
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8-sig"))
-    proj_name = (spec.get("project") or {}).get("friendly_name") or Path(args.spec).parent.name
-    connectors = _extract_connectors(spec, [Path(p) for p in args.plans])
+    proj_name = project_title(spec)
+    try:
+        connectors = _extract_connectors(spec, [Path(p) for p in args.plans])
+    except (ValueError, OSError, TypeError, AttributeError, KeyError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+            return 2
+        ap.error(str(exc))
 
     if args.out_md:
         p = Path(args.out_md)

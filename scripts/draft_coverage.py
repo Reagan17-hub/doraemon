@@ -7,11 +7,21 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+import bringup_fw_gen
+import bringup_testplan
+import bus_addr_audit
+import emc_esd_audit
+import fw_scaffold_gen
+import gen_board_header
+import harness_gen
 from bom_cross_audit import _parse_bom, run_cross_audit
 from erc_topology_audit import run_erc
 from netlist_audit import parse_protel2
 from netlist_trial import unique_connections
-from project_audit import draft_files
+from pcb_dxf_export import build_dxf
+from pcb_place_planner import mechanical_issues, render_pcb_plan_svg
+from placement_trial import conflicts, geometry
+from project_audit import HANDOFF_FILES, draft_files
 from sch_netlist_gen import compile_plans_to_netlist, render_protel2
 from sch_subcircuit_gen import F103_PINS, PPTC_PARTS, XTAL_PARTS
 
@@ -177,6 +187,77 @@ def check_requirements(spec, model):
             "assumptions": spec.get("project", {}).get("assumptions", [])}
 
 
+def review_handoff(root: Path, spec: dict, plans: list[Path], model: dict, placement: dict, snapshot: dict) -> dict:
+    """Regenerate in memory. Never patch a firmware project or a populated bench log."""
+    buses = bus_addr_audit.audit_buses(spec)
+    pins = fw_scaffold_gen.audit_mcu_strapping(spec)
+    emc = emc_esd_audit.audit_emc_esd(spec, plans, root / "pre_eda_bom.csv")
+    issues = [error for check in (buses, pins, emc) for error in check["errors"]]
+    items = [warn for check in (buses, pins, emc) for warn in check["warnings"]]
+    if (spec.get("mechanical_and_stackup") or {}).get("copper_layers") and "copper_layers" not in placement["board"]:
+        items.append("pcb_placement_plan.json · 旧布局没有铜层数记录，请对照叠层复核。")
+    connectors = harness_gen._extract_connectors(spec, plans, model)
+    for connector in connectors:
+        if not connector["pins"]:
+            items.append(f"{connector['designator']} · 未找到接线端点，请复核接口定义。")
+    title = harness_gen.project_title(spec)
+    sha = snapshot["design_spec.json"][:8]
+    py = bringup_fw_gen.generate_micropython(spec)
+    ino = bringup_fw_gen.generate_arduino(spec)
+    expected = {
+        "board_mech.dxf": build_dxf(spec, placement)[0],
+        "pcb_plan_preview.svg": render_pcb_plan_svg(placement),
+        "HARNESS_SPEC.md": harness_gen.render_markdown(title, connectors),
+        "harness_pinout.svg": harness_gen.render_svg(title, connectors),
+        "BUS_ADDRESS_MAP.md": bus_addr_audit.render_markdown(buses),
+        "BRINGUP_TEST_PLAN.md": bringup_testplan.render_markdown(bringup_testplan.generate_testplan(spec)),
+        "EMC_ESD_AUDIT.md": emc_esd_audit.render_markdown(emc),
+        "firmware/board_pins.h": gen_board_header.generate_c_header(spec, sha),
+        "firmware/board_pins.py": gen_board_header.generate_py_pins(spec, sha),
+        "firmware/bringup_smoke.py": py,
+        "firmware/bringup_smoke.ino": ino,
+        "firmware/platformio.ini": fw_scaffold_gen.render_platformio_ini(spec),
+        "firmware/pins_map.json": spec.get("pin_allocation") or {},
+    }
+    if fw_scaffold_gen.platformio_target(spec):
+        expected["firmware/src/main.cpp"] = fw_scaffold_gen.PLATFORMIO_ENTRY
+    else:
+        items.append("firmware/platformio.ini · 请为实际 MCU 选择开发板和框架。")
+        if "firmware/src/main.cpp" in snapshot:
+            issues.append("firmware/src/main.cpp · 未匹配到编译目标，请核对已有入口。")
+    if py.startswith("# REVIEW"):
+        items.append("firmware/bringup_smoke.py · " + py.splitlines()[-1])
+    if ino.startswith("#error"):
+        items.append("firmware/bringup_smoke.ino · " + ino.strip())
+
+    matched = []
+    # Only generated drafts supply a full handoff. A bare editable source is still reviewable.
+    full = bool(set(snapshot).intersection(HANDOFF_FILES)) or any(
+        (root / name).is_file() for name in ("PIPELINE_SUMMARY.md", "connectivity_review.json"))
+    if not full:
+        items.append("只有设计源文件，尚未核对线束图、上电计划和固件。请在新目录重建并复查。")
+    else:
+        for name, value in expected.items():
+            if name not in snapshot:
+                issues.append(f"{name} · 缺少交付文件，请在新目录重建。")
+                continue
+            try:
+                actual = (root / name).read_text(encoding="utf-8-sig")
+                if isinstance(value, dict):
+                    actual = json.loads(actual, object_pairs_hook=unique_connections)
+                if actual == value:
+                    matched.append(name)
+                else:
+                    issues.append(f"{name} · 与当前规格或原理图的生成结果不一致，请在新目录重建后比较，保留手工修改。")
+            except (OSError, ValueError) as exc:
+                issues.append(f"{name} · 读取失败 · {exc}")
+    mismatches = sorted((set(expected) | (set(snapshot) & set(HANDOFF_FILES))) - set(matched))
+    return {"matchedDeliverables": matched, "mismatchedDeliverables": mismatches,
+            "wiredConnectors": connectors, "i2cDevices": buses["i2cDevices"],
+            "unverifiedDevices": buses["unverifiedDevices"],
+            "reviewItems": items, "artifactIssues": issues}
+
+
 def audit(root: Path) -> dict:
     snapshot = draft_files(root)
     spec = read_json(root / "design_spec.json")
@@ -189,6 +270,13 @@ def audit(root: Path) -> dict:
     bom_map, _ = _parse_bom(bom)
     sync = run_cross_audit(plans, bom, None, net)
     issues = list(sync["issues"])
+    issues.extend(mechanical_issues(spec, placement))
+    try:
+        for kind, *refs in conflicts(*geometry(placement), gap=0):
+            reason = {"outside": "超出板框", "mounting-hole": "侵入安装孔禁布区", "clearance": "同面器件重叠"}[kind]
+            issues.append(f"{reason} · {', '.join(refs)}")
+    except ValueError as error:
+        issues.append(f"布局数据无效 · {error}")
     blocks = spec.get("functional_blocks") or []
     if not blocks:
         issues.append("规格中没有 functional_blocks，无法核对需求。")
@@ -212,6 +300,9 @@ def audit(root: Path) -> dict:
     if render_protel2(model) != net.read_text(encoding="utf-8-sig"):
         issues.append("pre_eda.net 与原理图重新编译的网表不同，请核对物料、端点及版本。")
     report = check_requirements(spec, model)
+    handoff = review_handoff(root, spec, plans, model, placement, snapshot)
+    issues.extend(handoff.pop("artifactIssues"))
+    report.update(handoff)
     if snapshot != draft_files(root):
         issues.append("检查期间输入文件发生变化，请重新检查。")
     report["artifactIssues"].extend(issues)
@@ -228,8 +319,14 @@ def markdown(report):
     for check in report["checks"]:
         lines.append("| " + " | ".join(map(cell, [check["name"], states[check["status"]],
                                                    ", ".join(check["designators"]) or "—", check["detail"]])) + " |")
-    for key, label in (("artifactIssues", "文件差异"), ("assumptions", "生成时的假设")):
-        if report[key]:
+    matched = report.get("matchedDeliverables", [])
+    if matched:
+        lines.extend(["", f"## 已比对 {len(matched)} 份交付文件", "",
+                      "按当前规格和原理图重新生成后逐项比对。此检查不包含编译、烧录或实物测试。", "",
+                      "、".join(f"`{name}`" for name in matched)])
+    for key, label in (("artifactIssues", "文件差异与错误"), ("reviewItems", "交接前待确认"),
+                       ("assumptions", "生成时的假设")):
+        if report.get(key):
             lines.extend(["", "## " + label, "", *["- " + str(item) for item in report[key]]])
     return "\n".join(lines) + "\n"
 

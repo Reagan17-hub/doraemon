@@ -4,14 +4,14 @@ concept_to_spec.py - Deterministic one-sentence hardware concept decomposer &
 `design_spec.json` compiler (supports both Chinese and English product descriptions).
 
 Parses a natural-language product concept to automatically synthesize:
-  - Mechanical outline (width_mm x height_mm), copper layer count (2L/4L), and BOM target (USD)
-  - MCU archetype (CH32V203, ESP32-S3, STM32F103, RP2040, nRF52840) with VDD, crystal, and baseline pin-mux
+  - Mechanical outline (width_mm x height_mm), copper layer count (2L/4L/6L), and BOM target (USD)
+  - MCU profile (CH32V203, ESP32-S3, STM32F103, RP2040) with VDD, crystal, and baseline pin-mux
   - Power tree (USB-C 5V, PPTC sizing with >=25% headroom, LDO/Buck thermal parameters, optional TP4056 LiPo)
   - Detected peripheral blocks (LED matrix, IMU, e-paper/OLED, temp/humidity, buzzer, WS2812, buttons, SD)
-    with realistic typical/peak current budgets and verified starter LCSC C-numbers
+    with estimated current budgets and provisional LCSC part numbers
 
-The emitted `design_spec.json` immediately passes `spec_budget_audit.py`, `pinmux_audit.py`,
-and `sch_layout_planner.py`.
+Check the resulting design_spec.json against the original request and run the pipeline
+to audit power, pin assignments, actual schematic connections and generated files.
 
 Usage:
   python scripts/concept_to_spec.py --concept "做一块USB-C供电的ESP32-S3温湿度墨水屏桌搭，带锂电池充电和蜂鸣器，尺寸70x50mm，4层板，BOM控制在15美元内" --out design_spec.json --markdown
@@ -24,6 +24,8 @@ import math
 import re
 import sys
 from pathlib import Path
+
+from pcb_place_planner import LCSC_SIZE_MM, edge_pose
 
 MCU_PROFILES = {
     "ESP32-S3": {
@@ -241,16 +243,59 @@ def requested_features(concept: str) -> str:
     )
 
 
+def _board_size(concept: str):
+    """Prefer dimensions with units. Exclude hex addresses and pixel resolutions."""
+    pattern = r"(?<![\d.])(\d+(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:\.\d+)?)(?![\d.])\s*(mm|毫米)?"
+    candidates = []
+    for size in re.finditer(pattern, concept, re.I):
+        if size[3]:
+            return size
+        prefix, suffix = concept[:size.start()], concept[size.end():]
+        if re.match(r"0x[0-9a-f]+", size[0], re.I):
+            continue
+        if re.match(r"px\b|像素|pixels?|分辨率", suffix, re.I) or re.search(r"(?:resolution|分辨率)\s*[:：]?\s*$", prefix, re.I):
+            continue
+        if (size[1], size[2]) in {("128", "64"), ("128", "32")} and re.search(r"oled|ssd1306|sh1106", concept, re.I):
+            if not re.search(r"(?:板框|板子|板尺寸|pcb|board)\s*[:：]?\s*$", prefix, re.I):
+                continue
+        candidates.append(size)
+    return candidates[0] if candidates else None
+
+
+def _oled_address(concept: str) -> list[dict]:
+    pattern = (
+        r"(?:oled|ssd1306|sh1106)\s*(?:显示屏|模块|module|display)?\s*[(（]?\s*"
+        r"(?:i[2²]c\s*)?(?:7[- ]?bit|7\s*位)?\s*(?:地址|address|addr|at)?\s*"
+        r"(?:为|是|[:：=@])?\s*(0x[0-9a-f]+)(?![a-z0-9])"
+    )
+    values = set()
+    for match in re.finditer(pattern, concept, re.I):
+        addr = int(match[1], 16)
+        if not 0x08 <= addr <= 0x77:
+            raise ValueError("请提供与扫描范围一致的 OLED 7 位地址，或在 --spec 中明确设置 i2c_devices。")
+        if re.match(r"\s*(?:或|/|or|、)\s*0x", concept[match.end():], re.I):
+            raise ValueError("存在多个候选 OLED 地址，请在 --spec 中明确地址和备选地址。")
+        values.add(addr)
+    if len(values) > 1:
+        raise ValueError("存在多个 OLED 地址，请在 --spec 中分别列出器件和总线。")
+    if not values:
+        return []
+    name = re.search(r"ssd1306|sh1106", concept, re.I)
+    return [{"bus": "I2C1", "part": name[0].upper() if name else "OLED", "block": "OLED Display",
+             "addr7": f"0x{values.pop():02X}", "hint": "Specified in the product concept. Verify module straps."}]
+
+
 def compile_spec(concept: str, project_name: str | None = None) -> dict:
     original_concept = concept
     concept = requested_features(concept)
     assumptions = []
     # 1. Extract board dimensions (e.g. 70x50mm, 96.5 × 49.5 mm)
-    m_dim = re.search(r"(\d+(?:\.\d+)?)\s*[xX×\*]\s*(\d+(?:\.\d+)?)\s*(?:mm|毫米)?", concept)
+    m_dim = _board_size(concept)
     width_mm = float(m_dim.group(1)) if m_dim else 65.0
     height_mm = float(m_dim.group(2)) if m_dim else 45.0
     if min(width_mm, height_mm) <= 0:
         raise ValueError("Board dimensions must be positive")
+    usb_x, usb_y, _ = edge_pose({"edge": "top"}, width_mm, height_mm, LCSC_SIZE_MM["C165948"])
     if not m_dim:
         assumptions.append("未指定板框尺寸，草案暂用 65 × 45 mm。")
 
@@ -276,7 +321,7 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
     quantity = re.search(r"(?:打样|制作|生产|做|数量|首批)\s*([1-9]\d*)\s*(?:块|片|套)", concept)
 
     # 4. Detect MCU archetype (default CH32V203)
-    for token in re.findall(r"(?:stm32[a-z0-9]*|ch32[a-z0-9]*|rp2\d{3}|esp32(?:[-_ ]?[scph]\d)?)(?![a-z0-9])", concept, re.I):
+    for token in re.findall(r"(?:stm32[a-z0-9]*|ch32[a-z0-9]*|rp2\d{3}|nrf5\d{4}|esp32(?:[-_ ]?[scph]\d+)?)(?![a-z0-9])", concept, re.I):
         if not any(re.fullmatch(profile["pattern"], token, re.I) for profile in MCU_PROFILES.values()):
             raise ValueError(f"Unsupported MCU '{token}'. Supply a matching --spec and verified pin map. "
                              "内置模板无法匹配指定主控，未替换型号。")
@@ -290,6 +335,13 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
     if len([p for p in MCU_PROFILES.values() if re.search(p["pattern"], concept, re.I)]) > 1:
         raise ValueError("Multiple MCU profiles requested. Supply an explicit --spec for the selected design.")
     mcu = MCU_PROFILES[mcu_key]
+    if mcu_key == "ESP32-S3":
+        variants = re.findall(r"esp32[-_ ]?s3[-_ ]((?:wroom|mini)[a-z0-9_-]+|n\d+[a-z0-9]*)", concept, re.I)
+        for variant in variants:
+            if variant.replace("_", "-").upper() not in {"WROOM-1", "WROOM-1-N16R8", "N16R8"}:
+                raise ValueError(f"ESP32-S3-{variant} 缺少匹配的模组模板。请用 --spec 指定实际型号、料号和引脚。")
+        if not re.search(r"n16r8(?![a-z0-9])", concept, re.I):
+            assumptions.append("未指定模组容量，暂按 ESP32-S3-WROOM-1-N16R8（C2913202）生成，请核对内存与引脚。")
     if mcu_key == "STM32F103":
         assumptions.append("采用 STM32F103C8T6 的 48 脚封装，3V3 单电源，未设置独立后备电源。")
         if re.search(r"后备电源|后备电池|纽扣电池|备用电池|backup battery|独立\s*VBAT", concept, re.I):
@@ -321,6 +373,7 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
     need_spi = False
     gpio_needed: list[str] = []
     bus_checks = []
+    i2c_devices = []
 
     for per in PERIPHERAL_CATALOG:
         if re.search(per["pattern"], concept, re.I):
@@ -332,6 +385,7 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
                 elif not re.search(r"sht40", concept, re.I):
                     assumptions.append("未指定温湿度传感器型号，草案暂用 SHT40-AD1B-R2。")
             if per.get("template") == "oled_i2c_fpc":
+                i2c_devices = _oled_address(concept)
                 oled = re.search(r"ssd1306|sh1106", concept, re.I)
                 if oled:
                     per["part_model"] = oled[0].upper() + " I2C OLED module header"
@@ -447,6 +501,7 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
             "eda_project_uuid": "",
         },
         "functional_blocks": blocks,
+        **({"i2c_devices": i2c_devices} if i2c_devices else {}),
         "power_budget": {
             "input_source": "USB-C 5V (TYPE-C-31-M-12 C165948 + dual 5.1k CC C25905)",
             "protection": {"type": "PPTC", "hold_ma": pptc_hold, "trip_ma": pptc_hold * 2},
@@ -502,7 +557,8 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
             "stackup_description": "L1 Signal / In1 GND / In2 5V / L4 Signal" if layers == 4 else f"{layers}-Layer Standard Stackup",
             "top_face_allocation": ["User-facing Display / LEDs / Sensors"],
             "bottom_face_allocation": ["MCU", "Power", "USB-C", "Debug Header", "Passives"],
-            "edge_connectors": [{"designator": "J1", "type": "USB-C", "edge": "top", "x_mm": round(width_mm / 2, 2), "y_mm": round(height_mm - 3.5, 2)}],
+            "edge_connectors": [{"designator": "J1", "type": "USB-C", "edge": "top",
+                                 "x_mm": usb_x, "y_mm": usb_y, "lock": True}],
             "mounting_holes": [],
         },
     }
@@ -530,7 +586,7 @@ def render_summary_md(spec: dict) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Compile a one-sentence hardware concept into a verified design_spec.json")
+    ap = argparse.ArgumentParser(description="Compile a hardware concept into a draft design_spec.json for review")
     ap.add_argument("--concept", required=True, help="One-sentence hardware product idea (Chinese or English)")
     ap.add_argument("--name", default=None, help="Optional friendly project name")
     ap.add_argument("--out", type=Path, default=None, help="Write compiled design_spec.json to path")

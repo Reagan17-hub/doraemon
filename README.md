@@ -20,7 +20,15 @@ python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json
 
 1. 打开 `draft/hardware_portal.html`。先看需求核对表中的假设、实际位号、接线，再看连通性结果。`--require-coverage` 同时检查这两项。有功能缺失、接线待确认或文件不一致时，命令返回非零退出码，仍保留草案和报告。上例用 SHT40 和外接 OLED 的四针接口。需要 USB 通信时，请提供经核实的符号引脚资料。详见[需求核对与修复](./references/11-requirements.md)。
 2. 查看 `trial-pcb/trial.json`。若结果为 `keep`，可用 `changes.html` 核对位移，再检查 `candidate.json`。若为 `unchanged`，无需移动。若为 `discard`，报告会说明阻断原因。原计划保持不变。
-3. 打开 `draft/hardware_portal.html` 核对警告、器件供电和调试接口。需要保留补线或布局改动时，按[原理图试修与重建](./references/10-rebuild.md)复验后生成新版本。交付前仍需在实际工程中复核网络、DRC、飞线和生产文件。
+3. 在工程首页展开“查看原理图接口脚序与 I²C 地址”。上例未指定 OLED 控制器和地址，`reviewItems` 会列出待确认项。检查 `handoffPassed` 判断离线交接是否通过。实际工程仍需复核网络、DRC、飞线和生产文件。
+
+## 线束、图纸或固件与设计不一致时
+
+```sh
+python scripts/eda_skill.py trial-handoff --draft draft --out-dir trial-delivery --json
+```
+
+命令在新目录重建交付文件，核对原稿、连通性和生成结果，再从磁盘重新读回。`keep` 时打开 `trial-delivery/changes.html`，查看文件差异、剩余事项和候选工程。`discard` 只留下失败记录，`unchanged` 表示没有需要重建的差异。需要阻断全部离线交接待确认项时加 `--require-handoff`。原目录的自定义固件和实测日志保持原样。补线或移动器件另见[原理图试修与重建](./references/10-rebuild.md)。
 
 ---
 

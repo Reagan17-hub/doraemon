@@ -263,10 +263,11 @@ def audit_emc_esd(spec: dict, plan_paths: list[Path], bom_path: Path | None, str
 
 def render_markdown(report: dict) -> str:
     s = report["summary"]
+    status = "FAIL" if not report["ok"] else "REVIEW" if report["warnings"] else "PASS"
     lines = [
         "# EMC, ESD Protection & Safety Clearance Audit Report",
         "",
-        f"- **Overall Status**: **{'PASS' if report['ok'] else 'FAIL'}** (Passed: {s['passed']}/{s['totalChecks']}, Warnings: {s['warnings']}, Errors: {s['errors']})",
+        f"- **Overall Status**: **{status}** (Passed: {s['passed']}/{s['totalChecks']}, Warnings: {s['warnings']}, Errors: {s['errors']})",
         f"- **Max Declared Voltage**: `{s['maxRailVoltageV']} V` -> IPC-2221B Min Clearance: `{s['ipcMinClearanceMm']} mm`, IEC-60664 PD2 Creepage: `{s['iecMinCreepageMm']} mm`",
         "",
         "## Audit Checklist",
@@ -330,7 +331,7 @@ def main() -> int:
     else:
         s = report["summary"]
         print(
-            f"[EMC-ESD] {'PASS' if report['ok'] else 'FAIL'} | "
+            f"[EMC-ESD] {'FAIL' if not report['ok'] else 'REVIEW' if report['warnings'] else 'PASS'} | "
             f"Passed={s['passed']}/{s['totalChecks']} | Warnings={s['warnings']} | Errors={s['errors']}"
         )
         for c in report["checks"]:

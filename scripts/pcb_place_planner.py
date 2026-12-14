@@ -84,6 +84,64 @@ def _courtyard_mm(des: str, lcsc: str) -> tuple[float, float]:
     return PREFIX_DEFAULT_MM.get(_prefix(des), (2.5, 2.0))
 
 
+def edge_pose(connector: dict, width: float, height: float, size: tuple[float, float]) -> tuple[float, float, int]:
+    """Fill unspecified edge coordinates from the rotated courtyard. Never move a specified center."""
+    edge = str(connector.get("edge", "top")).lower()
+    angles = {"top": 180, "bottom": 0, "left": 270, "right": 90}
+    if edge not in angles:
+        raise ValueError(f"Unknown connector edge {edge!r}")
+    angle = float(connector.get("rotation", angles[edge]))
+    if not math.isfinite(angle) or angle % 90:
+        raise ValueError("Edge connector rotation must be a multiple of 90 degrees")
+    w, h = size[::-1] if angle % 180 else size
+    dx = {"left": w / 2 + 0.5, "right": width - w / 2 - 0.5}.get(edge, width / 2)
+    dy = {"bottom": h / 2 + 0.5, "top": height - h / 2 - 0.5}.get(edge, height / 2)
+    x, y = float(connector.get("x_mm", dx)), float(connector.get("y_mm", dy))
+    if not all(math.isfinite(n) for n in (x, y)):
+        raise ValueError("Edge connector coordinates must be finite")
+    return round(x, 2), round(y, 2), int(angle) % 360
+
+
+def mechanical_issues(spec: dict, plan: dict) -> list[str]:
+    """Use the same mechanical constraints for independent review and trial replay."""
+    mech = spec.get("mechanical_and_stackup") or {}
+    board = plan.get("board") or {}
+    issues = []
+    for key in ("width_mm", "height_mm", "copper_layers"):
+        expected = mech.get(key)
+        actual = board.get(key)
+        if key == "copper_layers" and key not in board:
+            continue  # Older placement plans do not store the layer count.
+        if expected is not None and actual != expected:
+            issues.append(f"板框 {key} · 规格 {expected}，布局 {actual}")
+    if plan.get("mounting_holes", []) != mech.get("mounting_holes", []):
+        issues.append("安装孔位置或禁布区与规格不一致")
+    placed = {p["designator"]: p for p in plan["placements"]}
+    seen = set()
+    for conn in mech.get("edge_connectors") or []:
+        ref = conn["designator"]
+        if ref in seen:
+            issues.append(f"{ref} · 重复定义板边接口")
+        seen.add(ref)
+        part = placed.get(ref)
+        if part is None:
+            issues.append(f"{ref} · 未找到规格中的板边接口")
+            continue
+        if conn.get("lock", True) is False:
+            continue
+        if part.get("lock") is not True:
+            issues.append(f"{ref} · 规格要求锁定板边接口")
+        size = _courtyard_mm(ref, part["lcsc"])
+        x, y, angle = edge_pose(conn, float(board["width_mm"]), float(board["height_mm"]), size)
+        for key, expected in (("x_mm", x), ("y_mm", y), ("rotation", angle), ("layer", conn.get("layer"))):
+            actual = part.get(key)
+            if key == "rotation" and isinstance(actual, (int, float)):
+                actual %= 360
+            if expected is not None and actual != expected:
+                issues.append(f"{ref} · 锁定的 {key} 应为 {expected}，布局为 {actual}")
+    return issues
+
+
 def _load_parts_and_nets(plans: list[Path], net_path: Path | None) -> tuple[dict[str, dict], dict[str, set[str]]]:
     parts: dict[str, dict] = {}
     comp_nets: dict[str, set[str]] = {}
@@ -174,7 +232,8 @@ def plan_placement(
         return not any(_rects_overlap(rect, o) for o in occupied[layer])
 
     def _commit(des: str, x: float, y: float, w: float, h: float, layer: str, rot: int, zone: str, lock: bool) -> None:
-        occupied[layer].append((x - w / 2, y - h / 2, x + w / 2, y + h / 2))
+        rw, rh = (h, w) if rot % 180 else (w, h)
+        occupied[layer].append((x - rw / 2, y - rh / 2, x + rw / 2, y + rh / 2))
         placements[des] = {
             "designator": des,
             "lcsc": parts[des].get("lcsc", ""),
@@ -219,14 +278,11 @@ def plan_placement(
         if des not in parts:
             continue
         w, h = _courtyard_mm(des, parts[des]["lcsc"])
-        edge = str(ec.get("edge") or "top").lower()
-        x = float(ec.get("x_mm", bw / 2))
-        y = float(ec.get("y_mm", bh - h / 2 - 0.5))
-        # Clamp within board outline
-        x = min(max(x, w / 2 + 0.5), bw - w / 2 - 0.5)
-        y = min(max(y, h / 2 + 0.5), bh - h / 2 - 0.5)
-        rot = {"top": 180, "bottom": 0, "left": 270, "right": 90}.get(edge, 0)
-        _commit(des, x, y, w, h, default_layer, rot, "EDGE_CONNECTOR", lock=True)
+        x, y, rot = edge_pose(ec, bw, bh, (w, h))
+        layer = ec.get("layer", default_layer)
+        if layer not in occupied or des in placements:
+            raise ValueError(f"Invalid layer or duplicate edge connector: {des}")
+        _commit(des, x, y, w, h, layer, rot, "EDGE_CONNECTOR", lock=ec.get("lock", True) is not False)
         edge_placed.append(des)
 
     # 2. Primary MCU (largest U* or U1)
@@ -307,7 +363,7 @@ def plan_placement(
     return {
         "schema_version": "1.0",
         "project": (spec.get("project") or {}).get("friendly_name", ""),
-        "board": {"width_mm": bw, "height_mm": bh},
+        "board": {"width_mm": bw, "height_mm": bh, "copper_layers": mech.get("copper_layers")},
         "mounting_holes": mounting_holes,
         "placements": ordered,
         "unplaced": unplaced,
@@ -335,12 +391,14 @@ def render_pcb_plan_svg(plan: dict) -> str:
     elems = [
         f'<rect x="0" y="0" width="{vw:.1f}" height="{vh:.1f}" fill="#0f172a"/>',
         f'<rect x="{pad}" y="{pad}" width="{bw * scale:.1f}" height="{bh * scale:.1f}" fill="#14532d" stroke="#facc15" stroke-width="3" rx="6"/>',
-        f'<text x="{pad}" y="{pad - 12}" font-family="sans-serif" font-size="16" font-weight="bold" fill="#f8fafc">PCB Placement Plan ({bw}x{bh} mm, {plan["stats"]["placedCount"]} parts)</text>',
+        f'<text x="{pad}" y="{pad - 12}" font-family="sans-serif" font-size="16" font-weight="bold" fill="#f8fafc">PCB Placement Plan ({bw}x{bh} mm, {len(plan["placements"])} parts)</text>',
     ]
     for mh in (plan.get("mounting_holes") or []):
         mx, my = sx(float(mh.get("x_mm", 0))), sy(float(mh.get("y_mm", 0)))
-        elems.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="{3.0 * scale:.1f}" fill="none" stroke="#ef4444" stroke-dasharray="4,3" stroke-width="1.5"/>')
-        elems.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="{1.5 * scale:.1f}" fill="#0f172a" stroke="#f8fafc" stroke-width="1.5"/>')
+        keepout = float(mh.get("keepout_mm", 3.0))
+        radius = float(mh.get("diameter_mm", 3.2)) / 2.0
+        elems.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="{keepout * scale:.1f}" fill="none" stroke="#ef4444" stroke-dasharray="4,3" stroke-width="1.5"/>')
+        elems.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="{radius * scale:.1f}" fill="#0f172a" stroke="#f8fafc" stroke-width="1.5"/>')
 
     zone_colors = {
         "EDGE_CONNECTOR": "#f59e0b",
@@ -353,11 +411,12 @@ def render_pcb_plan_svg(plan: dict) -> str:
     for p in plan["placements"]:
         cx, cy = sx(p["x_mm"]), sy(p["y_mm"])
         rw, rh = p["w_mm"] * scale, p["h_mm"] * scale
-        col = zone_colors.get(p["zone"], "#cbd5e1")
+        col = zone_colors.get(p.get("zone"), "#cbd5e1")
         dash = ' stroke-dasharray="4,2"' if p["layer"] == "Bottom" else ""
         elems.append(
             f'<rect x="{cx - rw/2:.1f}" y="{cy - rh/2:.1f}" width="{rw:.1f}" height="{rh:.1f}" '
-            f'fill="{col}" fill-opacity="0.32" stroke="{col}" stroke-width="2"{dash} rx="3"/>'
+            f'fill="{col}" fill-opacity="0.32" stroke="{col}" stroke-width="2"{dash} rx="3" '
+            f'transform="rotate({-float(p.get("rotation", 0)):g} {cx:.1f} {cy:.1f})"/>'
         )
         elems.append(
             f'<text x="{cx:.1f}" y="{cy + 4:.1f}" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#f8fafc">{html.escape(p["designator"])}</text>'
@@ -383,7 +442,10 @@ def main() -> int:
 
     spec = json.loads(args.spec.read_text(encoding="utf-8-sig"))
     parts, comp_nets = _load_parts_and_nets(args.plans, args.net)
-    plan = plan_placement(spec, parts, comp_nets, default_layer=args.default_layer)
+    try:
+        plan = plan_placement(spec, parts, comp_nets, default_layer=args.default_layer)
+    except (TypeError, ValueError, KeyError) as error:
+        ap.error(str(error))
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

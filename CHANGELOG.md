@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.32.0] - 2026-12-14
+### Verified handoff repair
+- Added `trial-handoff` with before/after evidence, a local change preview, and an independently rechecked draft. Failed candidates are discarded. Source files, custom code and bench readings remain in place.
+- Reconcile generated drawings, cable tables, bus addresses, bench plans and firmware with the editable design. Surface unresolved items in JSON, reports and the portal. Enforce them with `--require-handoff`.
+- Preserve port letters in STM32 smoke tests and select a compatible PlatformIO target. Verify locked connector poses, board outline and mounting holes during coverage and replay. Record raw and normalized netlist hashes separately.
+- Match ESP32-S3-WROOM-1-N16R8 flash, partition and PSRAM settings to the module. Flag unmatched variants before generating a substitute design.
+
 ## [v10.31.0] - 2026-12-13
 ### Beautified (Discipline-Tinted Editor Header Rail, Calibrated Inner Dial Progress Gauge, CAD Crosshair Empty-State Stage & Blueprint Light Elevation Polish)
 - **Avionics & Drafting Precision (`scripts/jlc_workbench_bridge.py`)**: Added a dynamic `2px` discipline-colored top rail and subtle ambient header wash to `.editor-bar` that shifts live across `SCH` / `PCB` / `ECO` / `BOM`; upgraded `.prog-ring` with an inner dashed calibration dial (`r=11.2`) and higher-contrast segmented tick track; added bottom hover accent rails and colored icon halos to all 5 KPI cards; added a top-edge status hairline (`::after`) to populated `.sug-item` cards; added centered CAD coordinate crosshair axes and a counter-rotating dashed outer calibration ring (`.empty-orbit`) in `.empty-state`; upgraded `<kbd>` keycaps to tactile 3D specular caps, added an emerald rim glow on connected `.status-pill.ok`, and refined `净白图纸` (Blueprint Light) card/tray depth (**171 Python tools / 171 CLI subcommands / 45 JS scripts / 7/7 workbench regression tests + full self-test PASS**).

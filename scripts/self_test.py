@@ -1618,7 +1618,9 @@ def run_offline_suite(tmp: Path) -> None:
         ],
         0,
     )
-    assert h_md.exists() and "J_BAT" in h_md.read_text(encoding="utf-8") and "<svg" in h_svg.read_text(encoding="utf-8")
+    h_text = h_md.read_text(encoding="utf-8")
+    assert "## `J2`" in h_text and "| `1` | `VBAT`" in h_text and "| `2` | `GND`" in h_text
+    assert "J_BAT" not in h_text and "HDR_" not in h_text and "<svg" in h_svg.read_text(encoding="utf-8")
 
     rel_md = tmp / "RELIABILITY_REPORT.md"
     run_cmd(
@@ -2014,11 +2016,12 @@ def run_offline_suite(tmp: Path) -> None:
     # 9zb. v4.4: bus_addr_audit.py (I2C map PASS, strappable WARN, fixed-address hard collision FAIL) & opamp_filter_calc.py
     bus_md = tmp / "BUS_ADDRESS_MAP.md"
     run_cmd(
-        "bus_addr_audit.py PASS on examples/esp32-s3-epaper (+ firmware BUS_ADDRESS_MAP.md)",
+        "bus_addr_audit.py flags unresolved sensor options in examples/esp32-s3-epaper",
         [sys.executable, str(SCRIPTS_DIR / "bus_addr_audit.py"), "--spec", str(ex_spec), "--out-md", str(bus_md)],
         0,
     )
-    assert bus_md.exists() and "0x44" in bus_md.read_text(encoding="utf-8")
+    bus_text = bus_md.read_text(encoding="utf-8")
+    assert "REVIEW" in bus_text and "SHT30 / AHT20" in bus_text and "0x44" not in bus_text
     run_cmd(
         "bus_addr_audit.py FAIL (two fixed-address 0x38 AHT20 sensors collide on I2C1)",
         [sys.executable, str(SCRIPTS_DIR / "bus_addr_audit.py"), "--devices", "AHT20", "AHT20"],

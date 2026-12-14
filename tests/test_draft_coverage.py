@@ -6,12 +6,15 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 from concept_to_spec import compile_spec
 from draft_coverage import audit
-from project_audit import draft_status
+from harness_gen import _extract_connectors
+from project_audit import HANDOFF_FILES, draft_files, draft_status
+from project_portal import requirements_panel
 from sch_netlist_gen import compile_plans_to_netlist, render_protel2
 from sch_subcircuit_gen import compile_spec_to_plans
 from schematic_trial import pages, read_json
@@ -101,6 +104,141 @@ class DraftCoverage(unittest.TestCase):
         path.write_text(path.read_text(encoding="utf8").replace("C2909890", "C1234567"), encoding="utf8")
         report = run_cli("coverage", "--draft", root, expected=1)
         self.assertIn("C1234567", str(report["artifactIssues"]))
+
+    def test_generated_handoff_and_report_scope(self):
+        result = self.result
+        self.assertEqual(set(result["matchedDeliverables"]), set(HANDOFF_FILES))
+        self.assertFalse(result["handoffPassed"])
+        self.assertTrue(any("OLED" in note for note in result["reviewItems"]))
+        self.assertIn("交接前待确认", requirements_panel(self.src))
+        self.assertIn("SWD Debug", requirements_panel(self.src))
+        self.assertIn("I2C OLED Display Header", requirements_panel(self.src))
+        self.assertIn("Review before handoff", (self.src / "HW_RELEASE_NOTES.md").read_text(encoding="utf-8"))
+        spec = read_json(self.src / "design_spec.json")
+        connectors = _extract_connectors(spec, pages(self.src))
+        self.assertEqual([c["designator"] for c in connectors], ["J1", "J2", "J3"])
+        self.assertEqual([(p["pin"], p["net"]) for p in connectors[-1]["pins"]],
+                         [("1", "GND"), ("2", "3V3"), ("3", "I2C1_SCL"), ("4", "I2C1_SDA")])
+        self.assertNotIn("HDR_I2C", (self.src / "HARNESS_SPEC.md").read_text(encoding="utf-8"))
+        ET.parse(self.src / "harness_pinout.svg")
+
+    def test_document_drift_invalidates_old_evidence_but_not_bench_measurements(self):
+        root = self.copy_draft()
+        (root / "bench_test_log.csv").write_text("measured,3.31\n", encoding="utf-8")
+        self.assertTrue(draft_status(root)["coverage"]["ok"])
+        for name in HANDOFF_FILES:
+            with self.subTest(file=name):
+                path = root / name
+                original = path.read_bytes()
+                path.write_bytes(original + b"x")
+                self.assertEqual(draft_status(root)["state"], "unverified")
+                self.assertEqual(requirements_panel(root), "")
+                report = audit(root)
+                self.assertFalse(report["ok"])
+                self.assertEqual(report["mismatchedDeliverables"], [name])
+                path.write_bytes(original)
+        (root / "firmware/pins_map.json").unlink()
+        self.assertEqual(audit(root)["mismatchedDeliverables"], ["firmware/pins_map.json"])
+        self.assertEqual(draft_status(root)["state"], "unverified")
+
+    def test_handoff_trial_keeps_verified_copy_and_never_overwrites_source(self):
+        root = self.copy_draft()
+        (root / "HARNESS_SPEC.md").write_text("mixed revisions\n", encoding="utf-8")
+        firmware = root / "firmware/bringup_smoke.ino"
+        firmware.write_text("// <script>marker</script>\nWire.begin(7, 6);\n", encoding="utf-8")
+        (root / "firmware/board_pins.h").unlink()
+        log = root / "bench_test_log.csv"
+        log.write_bytes(b"my measurements")
+        before = draft_files(root)
+        out = self.base / "试修 输出"
+        report = run_cli("trial-handoff", "--draft", root, "--out-dir", out, "--strict-warnings")
+        self.assertEqual(report["decision"], "keep")
+        self.assertEqual(report, read_json(out / "trial.json"))
+        changes = (out / "changes.html").read_text(encoding="utf-8")
+        self.assertIn("candidate/hardware_portal.html", changes)
+        self.assertIn("&lt;script&gt;marker&lt;/script&gt;", changes)
+        self.assertNotIn("<script>marker</script>", changes)
+        self.assertEqual(set(report["correctedFiles"]),
+                         {"HARNESS_SPEC.md", "firmware/bringup_smoke.ino", "firmware/board_pins.h"})
+        copy = out / "candidate"
+        self.assertEqual(draft_files(copy), report["candidateFiles"])
+        self.assertTrue(audit(copy)["ok"])
+        self.assertTrue(report["recheck"]["coveragePassed"])
+        self.assertFalse(report["recheck"]["handoffPassed"])
+        self.assertIn("Wire.setSCL(PB6)", (copy / "firmware/bringup_smoke.ino").read_text(encoding="utf8"))
+        self.assertIn(str(copy), (copy / "PIPELINE_SUMMARY.md").read_text(encoding="utf8"))
+        self.assertEqual(log.read_bytes(), b"my measurements")
+        self.assertEqual(draft_files(root), before)
+        same = self.base / "unchanged"
+        self.assertEqual(run_cli("trial-handoff", "--draft", copy, "--out-dir", same)["decision"], "unchanged")
+        self.assertFalse((same / "candidate").exists())
+        for bad in (root, root / "nested", out):
+            refuse = run_cli("trial-handoff", "--draft", root, "--out-dir", bad, expected=2)
+            self.assertEqual(refuse["decision"], "discard")
+        self.assertEqual(draft_files(root), before)
+
+    def test_handoff_policy_rejects_pending_items_and_publishes_only_report(self):
+        root = self.copy_draft()
+        (root / "BUS_ADDRESS_MAP.md").unlink()
+        out = self.base / "strict"
+        result = run_cli("trial-handoff", "--draft", root, "--out-dir", out, "--require-handoff", expected=1)
+        self.assertEqual(result["decision"], "discard")
+        self.assertEqual(result["recheck"]["failedStage"], "Draft handoff")
+        self.assertIn("OLED", str(result["recheck"]["reviewItems"]))
+        self.assertEqual([p.name for p in out.iterdir()], ["trial.json"])
+
+    def test_initial_generation_protects_bench_logs_and_user_firmware(self):
+        for index, name in enumerate(("bench_test_log.csv", "firmware/src/main.cpp")):
+            root = self.base / f"existing-{index}"
+            path = root / name
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"my data")
+            result = run_cli("pipeline", "--concept", "STM32F103", "--out-dir", root, expected=1)
+            self.assertEqual(result["failedStage"], "Workspace")
+            self.assertEqual(path.read_bytes(), b"my data")
+            self.assertFalse((root / "design_spec.json").exists())
+
+    def test_confirmed_data_fixture_passes_strict_handoff(self):
+        output = self.base / "confirmed"
+        result = run_cli("pipeline", "--concept",
+                         "做5块 60x40 mm 四层板，USB-C 供电并传输数据的 STM32F103C8T6 温湿度计，SHT40 和 SSD1306 OLED 地址 0x3D",
+                         "--parts-geom", self.base / "geom.json", "--out-dir", output, "--require-handoff")
+        self.assertTrue(result["handoffPassed"] and result["coveragePassed"] and result["connectivityPassed"])
+        self.assertEqual(result["reviewItems"], [])
+        self.assertIn("0x3D", requirements_panel(output))
+        self.assertIn("ENABLE_CDC", (output / "firmware/platformio.ini").read_text(encoding="utf8"))
+        self.assertEqual(audit(output), draft_status(output)["coverage"])
+
+    def test_mechanical_locks_drift_and_collisions_block_independent_coverage(self):
+        root = self.copy_draft()
+        path = root / "pcb_placement_plan.json"
+        plan = read_json(path)
+        anchor = next(c for c in plan["placements"] if c["designator"] == "J1")
+        for key, value in (("rotation", 90), ("lock", False), ("x_mm", 42.5), ("y_mm", 80)):
+            old = anchor[key]
+            anchor[key] = value
+            path.write_text(json.dumps(plan), encoding="utf8")
+            review = audit(root)
+            self.assertFalse(review["ok"])
+            self.assertIn("J1", str(review["artifactIssues"]))
+            anchor[key] = old
+        report = run_cli("pipeline", "--from-draft", root, "--out-dir", self.base / "unsafe-replay",
+                         "--require-coverage", expected=1)
+        self.assertIn("J1", report["error"])
+        out = self.base / "rejected"
+        result = run_cli("trial-handoff", "--draft", root, "--out-dir", out, expected=1)
+        self.assertEqual(result["decision"], "discard")
+        self.assertFalse((out / "candidate").exists())
+        part = next(p for p in plan["placements"] if not p["lock"])
+        part.update(x_mm=anchor["x_mm"], y_mm=anchor["y_mm"], layer=anchor["layer"])
+        path.write_text(json.dumps(plan), encoding="utf8")
+        self.assertIn("同面器件重叠", str(audit(root)["artifactIssues"]))
+        plan["board"]["width_mm"] += 1
+        plan["mounting_holes"] = [{"x_mm": 9, "y_mm": 9}]
+        path.write_text(json.dumps(plan), encoding="utf8")
+        issues = str(audit(root)["artifactIssues"])
+        self.assertIn("width_mm", issues)
+        self.assertIn("安装孔", issues)
 
     def test_same_count_wrong_export(self):
         path = self.copy_draft() / "pre_eda.net"

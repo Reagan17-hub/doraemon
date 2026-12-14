@@ -1,4 +1,5 @@
 """Editable trial and full rebuild, starting with a generated two-page draft."""
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -89,6 +90,10 @@ class SchematicTrial(unittest.TestCase):
                              ("pre_eda.net", "try/candidate/pre_eda.net")):
             self.assertEqual((output / dest).read_bytes(), (self.root / source).read_bytes())
         receipt = json.loads((output / "rebuild.json").read_text(encoding="utf-8"))
+        net = output / "pre_eda.net"
+        self.assertEqual(receipt["netlistSha256"], hashlib.sha256(net.read_bytes()).hexdigest())
+        normalized = net.read_text(encoding="utf-8-sig").encode("utf-8")
+        self.assertEqual(receipt["canonicalNetlistSha256"], hashlib.sha256(normalized).hexdigest())
         self.assertEqual(len(receipt["moves"]), 1)
         self.assertEqual(len(receipt["connections"]), 4)
         portal = (output / "hardware_portal.html").read_text(encoding="utf-8")

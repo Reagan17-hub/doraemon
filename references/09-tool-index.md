@@ -183,6 +183,7 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 | [`trial-schematic` · schematic_trial.py](../scripts/schematic_trial.py) | Patch editable draft sheets using verified pin numbers and compare the regenerated netlist with the expected change |
 | [`coverage` · draft_coverage.py](../scripts/draft_coverage.py) | Trace requirements to wired pins and check the draft files for mix-ups |
 | [`trial-placement` · placement_trial.py](../scripts/placement_trial.py) | Trial same-side moves in a layout plan, check locks and inspect the before/after map |
+| [`trial-handoff` · handoff_trial.py](../scripts/handoff_trial.py) | Regenerate stale wiring, mechanical and firmware files in a copy, then reopen and verify them before keeping the copy |
 | [`lock` · lock_manager.py](../scripts/lock_manager.py) | Bootstraps `design_lock.json` from `pcb_snapshot.json` (`init`) and logs audited ECO overrides (`override`) |
 | [`eco-plan` · eco_planner.py](../scripts/eco_planner.py) | Computes ECO blast radius, flags lock conflicts, emits `__ECO_UNLOCK__`, and guards schematic `Unique ID`s |
 | [`eco-run` · eco_pipeline.py](../scripts/eco_pipeline.py) | One-shot Mode B ECO orchestrator (`plan`: `sch_eco.json` + `pcb_unlock.json` + freezones; `verify`: full regression & sign-off report) |

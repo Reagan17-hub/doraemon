@@ -27,7 +27,7 @@ from pathlib import Path
 I2C_DB: dict[str, tuple[str, int, list[int], str]] = {
     "SHT30":    ("SHT30 Temp/Hum",         0x44, [0x45], "Pull ADDR pin HIGH for 0x45"),
     "SHT31":    ("SHT31 Temp/Hum",         0x44, [0x45], "Pull ADDR pin HIGH for 0x45"),
-    "SHT40":    ("SHT40 Temp/Hum",         0x44, [],     "Fixed 0x44 (order SHT40-BD1B for 0x45 or use TCA9548A)"),
+    "SHT40":    ("SHT40 Temp/Hum",         0x44, [],     "Verify the exact SHT40 ordering code and address"),
     "AHT20":    ("AHT20 Temp/Hum",         0x38, [],     "Fixed 0x38 (requires TCA9548A I2C mux for multiple)"),
     "AHT21":    ("AHT21 Temp/Hum",         0x38, [],     "Fixed 0x38 (requires TCA9548A I2C mux for multiple)"),
     "BME280":   ("BME280 Env Sensor",      0x76, [0x77], "Pull SDO HIGH for 0x77"),
@@ -60,80 +60,164 @@ I2C_DB: dict[str, tuple[str, int, list[int], str]] = {
 }
 
 
+# Sensirion SHT4x datasheet v7.3, section 10. These are distinct, fixed-address order codes.
+SHT40_VARIANTS = {
+    "AD1B-R2": 0x44, "AD1B-R3": 0x44, "AD1F-R2": 0x44, "AD1P-R2": 0x44,
+    "BD1B-R2": 0x45, "BD1F-R2": 0x45, "BD1B-R3": 0x45, "CD1B-R3": 0x46,
+}
+
+
+def _sht40_order_codes(text: str) -> set[str]:
+    return set(re.findall(r"(?<![A-Z0-9])SHT40-([A-Z0-9-]+)", text.upper().replace("_", "-")))
+
+
+def _address(value) -> int:
+    # The existing JSON format uses hexadecimal strings or integer addresses.
+    if isinstance(value, str) and re.fullmatch(r"(?:0[xX])?[0-9A-Fa-f]{1,2}", value.strip()):
+        value = int(value, 16)
+    if type(value) is not int or not 0 <= value <= 0x7F:
+        raise ValueError("expected a 7-bit address (integer or hexadecimal string)")
+    return value
+
+
+def _bus_assignment_possible(devices: list[dict]) -> bool:
+    """Find a distinct listed address for every device, including existing bus occupants."""
+    assigned = {}
+
+    def allocate(index, seen):
+        dev = devices[index]
+        for addr in [dev["addr7"], *dev["alts"]]:
+            if addr in seen:
+                continue
+            seen.add(addr)
+            if addr not in assigned or allocate(assigned[addr], seen):
+                assigned[addr] = index
+                return True
+        return False
+
+    return all(allocate(i, set()) for i in range(len(devices)))
+
+
 def audit_buses(spec: dict | None = None, cli_devices: list[str] | None = None) -> dict:
     errors: list[str] = []
     warnings: list[str] = []
     discovered: list[dict] = []
+    unknown: list[dict] = []
+    spec = spec or {}
+    pins = (spec.get("pin_allocation") or {}).get("pins") or []
+    pin_buses = {str(p.get("bus", "")).strip().upper() for p in pins
+                 if str(p.get("bus", "")).strip().upper().startswith("I2C")}
+    explicit = []
 
-    if cli_devices:
-        for raw in cli_devices:
-            u = raw.strip().upper()
-            matched = False
-            for key, (label, def_addr, alts, hint) in I2C_DB.items():
-                if key in u:
-                    discovered.append({
-                        "bus": "I2C1",
-                        "part": raw.strip(),
-                        "model": label,
-                        "addr7": def_addr,
-                        "alts": list(alts),
-                        "hint": hint,
-                    })
-                    matched = True
-                    break
-            if not matched:
-                warnings.append(f"Unknown I2C device '{raw}' — add explicit hex address to verify collision.")
+    def pending(bus, part, reason):
+        unknown.append({"bus": bus, "part": part, "reason": reason})
+        warnings.append(f"{bus} · {part} · {reason}")
 
-    if spec:
-        # 1. Explicit i2c_devices list if provided
-        for item in spec.get("i2c_devices") or []:
-            addr_raw = item.get("addr7") or item.get("address")
-            addr = int(addr_raw, 16) if isinstance(addr_raw, str) else int(addr_raw)
-            discovered.append({
-                "bus": str(item.get("bus") or "I2C1").upper(),
-                "part": str(item.get("part") or item.get("name") or "I2C_DEV"),
-                "model": str(item.get("name") or item.get("part") or "I2C_DEV"),
-                "addr7": addr,
-                "alts": [int(a, 16) if isinstance(a, str) else int(a) for a in (item.get("alts") or [])],
-                "hint": str(item.get("hint") or "Check datasheet address strapping pin"),
-            })
-        # 2. Auto-detect from functional_blocks
-        if not discovered:
-            for blk in spec.get("functional_blocks") or []:
-                blob = f"{blk.get('name','')} {blk.get('part_model','')} {blk.get('notes','')}".upper()
-                # Take the first matching canonical I2C device per functional block (e.g. "SHT30 / AHT20" -> SHT30 primary)
-                for key, (label, def_addr, alts, hint) in I2C_DB.items():
-                    if re.search(rf"\b{key}", blob):
-                        discovered.append({
-                            "bus": "I2C1",
-                            "part": key,
-                            "model": label,
-                            "addr7": def_addr,
-                            "alts": list(alts),
-                            "hint": hint,
-                        })
-                        break
+    def verify_order_code(text, addr, alts):
+        codes = _sht40_order_codes(text)
+        if len(codes) == 1:
+            code = next(iter(codes))
+            fixed = SHT40_VARIANTS.get(code)
+            if fixed is not None and set([addr, *alts]) != {fixed}:
+                message = f"SHT40-{code} · Fixed 7-bit address 0x{fixed:02X} conflicts with explicit addresses"
+                if message not in errors:
+                    errors.append(message)
 
-    # Detect I2C address collisions per bus
+    devices = spec.get("i2c_devices", [])
+    if not isinstance(devices, list):
+        errors.append("i2c_devices must be an array of device records")
+        devices = []
+    for index, dev in enumerate(devices):
+        if not isinstance(dev, dict):
+            errors.append(f"Invalid i2c_devices[{index}] record")
+            continue
+        bus = str(dev.get("bus") or (next(iter(pin_buses)) if len(pin_buses) == 1 else "I2C1")).strip().upper()
+        part = str(dev.get("part") or dev.get("name") or "I2C_DEV").strip()
+        if len(pin_buses) > 1 and not dev.get("bus"):
+            errors.append(f"{part} · Specify the bus for this address")
+            continue
+        if pin_buses and bus not in pin_buses:
+            errors.append(f"{part} · No pins declared for {bus}")
+            continue
+        try:
+            addr = _address(dev.get("addr7", dev.get("address")))
+            if not isinstance(dev.get("alts", []), list):
+                raise ValueError("alts must be an array of 7-bit addresses")
+            alts = [_address(a) for a in dev.get("alts", [])]
+        except (TypeError, ValueError) as error:
+            errors.append(f"{bus} · {part} · {error}")
+            continue
+        verify_order_code(part, addr, alts)
+        explicit.append((bus, str(dev.get("block") or part).strip().upper(), addr, alts))
+        discovered.append({"bus": bus, "part": part, "model": dev.get("name") or part, "addr7": addr,
+                           "alts": alts, "source": "spec", "hint": dev.get("hint") or "Specified in i2c_devices"})
+
+    def infer(bus, text, label):
+        matches = [key for key in I2C_DB if re.search(rf"\b{re.escape(key)}", text.upper())]
+        if bus == "?":
+            pending(bus, label, "Confirm the bus assignment")
+        elif len(matches) != 1:
+            pending(bus, label, "Confirm module, address and strapping")
+        else:
+            key = matches[0]
+            model, addr, alts, hint = I2C_DB[key]
+            if key == "SHT40":
+                codes = _sht40_order_codes(text)
+                if len(codes) != 1 or not codes.issubset(SHT40_VARIANTS):
+                    pending(bus, label, "Confirm the exact SHT40 ordering code and fixed address")
+                    return
+                code = next(iter(codes))
+                model, addr, hint = "SHT40-" + code, SHT40_VARIANTS[code], "Fixed by the sensor ordering code"
+            discovered.append({"bus": bus, "part": key, "model": model, "addr7": addr,
+                               "alts": list(alts), "source": "catalog", "hint": hint})
+
+    for raw in cli_devices or []:
+        infer("I2C1", raw, raw)
+    for block in spec.get("functional_blocks") or []:
+        name, model = str(block.get("name") or ""), str(block.get("part_model") or "")
+        text = f"{name} {model}".upper()
+        if re.search(r"\b(MCU|CONTROL)\b", name.upper()):
+            continue
+        interfaces = [str(s).upper() for s in block.get("interfaces") or []]
+        buses = [b for b in interfaces if b.startswith("I2C")]
+        if str(block.get("bus") or "").upper().startswith("I2C"):
+            buses = [str(block["bus"]).upper()]
+        if not buses and (interfaces or not any(re.search(rf"\b{key}", text) for key in I2C_DB)):
+            continue
+        bus = buses[0] if len(buses) == 1 else ("?" if buses else "I2C")
+        if bus == "I2C":
+            bus = next(iter(pin_buses)) if len(pin_buses) == 1 else ("?" if pin_buses else "I2C1")
+        # Explicit entries override only the corresponding block, never unrelated devices.
+        match = next((item for item in explicit if (item[0] == bus or bus == "?")
+                      and item[1] and re.search(rf"(?<![A-Z0-9]){re.escape(item[1])}(?![A-Z0-9])", text)), None)
+        if match:
+            verify_order_code(text, match[2], match[3])
+            explicit.remove(match)
+            continue
+        if bus != "?" and pin_buses and bus not in pin_buses:
+            errors.append(f"{model or name} · No pins declared for {bus}")
+        infer(bus, text, model or name)
+
     by_bus_addr: dict[tuple[str, int], list[dict]] = defaultdict(list)
+    by_bus: dict[str, list[dict]] = defaultdict(list)
     for d in discovered:
         by_bus_addr[(d["bus"], d["addr7"])].append(d)
+        by_bus[d["bus"]].append(d)
 
-    collisions: list[dict] = []
+    collisions = []
     for (bus, addr), devs in sorted(by_bus_addr.items()):
         if len(devs) < 2:
             continue
-        strappable = [d for d in devs if d["alts"]]
-        if len(strappable) >= len(devs) - 1 and strappable:
-            # Resolvable via hardware ADDR pin strapping!
-            remedy = "; ".join(f"{d['part']}: {d['hint']}" for d in strappable)
-            msg = f"I2C address collision on {bus} at 0x{addr:02X} between {[d['part'] for d in devs]} — resolvable via ADDR strap ({remedy})."
-            warnings.append(msg)
-            collisions.append({"bus": bus, "addr7": f"0x{addr:02X}", "devices": [d["part"] for d in devs], "severity": "WARN", "fix": remedy})
+        names = [d["part"] for d in devs]
+        possible = _bus_assignment_possible(by_bus[bus])
+        if possible:
+            remedy = "Check alternate address straps for " + ", ".join(d["part"] for d in by_bus[bus] if d["alts"])
         else:
-            msg = f"HARD I2C address collision on {bus} at 0x{addr:02X} between fixed-address devices {[d['part'] for d in devs]} — requires TCA9548A I2C mux or separate MCU I2C bus!"
-            errors.append(msg)
-            collisions.append({"bus": bus, "addr7": f"0x{addr:02X}", "devices": [d["part"] for d in devs], "severity": "ERROR", "fix": "Add TCA9548A I2C mux (0x70) or move one device to I2C2."})
+            remedy = "No distinct assignment among listed addresses. Review the device variants or use separate buses."
+        (warnings if possible else errors).append(
+            f"I2C address collision on {bus} at 0x{addr:02X} between {names}. {remedy}")
+        collisions.append({"bus": bus, "addr7": f"0x{addr:02X}", "devices": names,
+                           "severity": "WARN" if possible else "ERROR", "fix": remedy})
 
     # Audit SPI bus CS lines from spec pin_allocation
     spi_summary: dict[str, dict] = {}
@@ -156,11 +240,13 @@ def audit_buses(spec: dict | None = None, cli_devices: list[str] | None = None) 
 
     return {
         "ok": len(errors) == 0,
+        "unverifiedDevices": unknown,
         "i2cDevices": [
             {
                 "bus": d["bus"],
                 "part": d["part"],
                 "model": d["model"],
+                "source": d["source"],
                 "addr7Hex": f"0x{d['addr7']:02X}",
                 "addr8WriteHex": f"0x{(d['addr7'] << 1):02X}",
                 "addr8ReadHex": f"0x{((d['addr7'] << 1) | 1):02X}",
@@ -177,23 +263,30 @@ def audit_buses(spec: dict | None = None, cli_devices: list[str] | None = None) 
 
 
 def render_markdown(res: dict) -> str:
+    status = "FAIL" if not res["ok"] else "REVIEW" if res["warnings"] else "PASS"
     lines = [
         "# I2C 7-Bit Address Map & Serial Bus Allocation Audit",
         "",
-        f"- **Audit Status**: **{'PASS' if res['ok'] else 'FAIL'}** (I2C Devices: `{len(res['i2cDevices'])}`, Collisions: `{len(res['collisions'])}`, SPI Buses: `{len(res['spiBuses'])}`)",
+        f"**{status}** · {len(res['i2cDevices'])} mapped · {len(res['unverifiedDevices'])} unverified · {len(res['collisions'])} collisions",
         "",
-        "## I2C Address Map (Firmware-Ready)",
+        "## I2C address map",
+        "",
+        "Catalog values are defaults. Check the actual module and address straps before using them.",
         "",
         "| Bus | Device | 7-Bit Addr | 8-Bit Write | 8-Bit Read | Alternate Addrs | Strapping Note |",
         "| --- | --- | :---: | :---: | :---: | --- | --- |",
     ]
     for d in res["i2cDevices"]:
-        alts = ", ".join(d["altAddrs"]) or "Fixed"
+        alts = ", ".join(d["altAddrs"]) or "—"
         lines.append(
             f"| `{d['bus']}` | **{d['part']}** ({d['model']}) | `{d['addr7Hex']}` | `{d['addr8WriteHex']}` | `{d['addr8ReadHex']}` | {alts} | {d['hint']} |"
         )
-    if not res["i2cDevices"]:
+    for d in res["unverifiedDevices"]:
+        lines.append(f"| `{d['bus']}` | **{d['part']}** | REVIEW | — | — | — | {d['reason']} |")
+    if not res["i2cDevices"] and not res["unverifiedDevices"]:
         lines.append("| - | *(No I2C devices declared)* | - | - | - | - | - |")
+    if res["warnings"] or res["errors"]:
+        lines.extend(["", "## Findings", ""] + [f"- {m}" for m in res["errors"] + res["warnings"]])
 
     if res["collisions"]:
         lines.extend(["", "## Detected Address Collisions", ""])
@@ -212,12 +305,20 @@ def main() -> int:
     ap.add_argument("--spec", type=Path, help="Path to design_spec.json")
     ap.add_argument("--devices", nargs="*", help="Explicit I2C part names (e.g. SHT30 MPU6050 DS3231)")
     ap.add_argument("--out-md", type=Path, help="Optional BUS_ADDRESS_MAP.md output path")
-    ap.add_argument("--strict", action="store_true", help="Fail on resolvable default collisions too")
+    ap.add_argument("--strict", action="store_true", help="Fail on all warnings, including unknown devices")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    spec = json.loads(args.spec.read_text(encoding="utf-8-sig")) if (args.spec and args.spec.exists()) else None
-    res = audit_buses(spec=spec, cli_devices=args.devices)
+    try:
+        if not args.spec and not args.devices:
+            raise ValueError("Provide --spec or --devices")
+        spec = json.loads(args.spec.read_text(encoding="utf-8-sig")) if args.spec else {}
+        if not isinstance(spec, dict):
+            raise ValueError("Expected a design specification object")
+        res = audit_buses(spec=spec, cli_devices=args.devices)
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False) if args.json else f"[FAIL] {exc}")
+        return 2
     ok = res["ok"] and (not args.strict or len(res["warnings"]) == 0)
     res["ok"] = ok
 
@@ -229,7 +330,7 @@ def main() -> int:
         print(json.dumps(res, indent=2, ensure_ascii=False))
     else:
         print(
-            f"[BUS-AUDIT] {'PASS' if ok else 'FAIL'} | I2C={len(res['i2cDevices'])} | "
+            f"[BUS-AUDIT] {'FAIL' if not ok else 'REVIEW' if res['warnings'] else 'PASS'} | I2C={len(res['i2cDevices'])} | "
             f"Collisions={len(res['collisions'])} | SPI={len(res['spiBuses'])} | "
             f"Errors={len(res['errors'])} | Warnings={len(res['warnings'])}"
         )

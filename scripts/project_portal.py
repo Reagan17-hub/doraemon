@@ -21,6 +21,7 @@ import base64
 import html
 import io
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -51,8 +52,9 @@ def _load_bom_table(root: Path) -> tuple[str, list[dict]]:
     return bom_p.relative_to(root).as_posix(), rows
 
 
-def review_panel(root):
-    review = draft_status(root)
+def review_panel(root, review=None):
+    if review is None:
+        review = draft_status(root)
     state = review["state"]
     title, color = {
         "unverified": ("缺少匹配当前文件的复验记录", "#cbd5e1"),
@@ -88,8 +90,8 @@ def review_panel(root):
             '<div class="sub">离线设计草案 · 投板前仍需复核实际工程的 DRC、飞线和生产文件。</div></div>')
 
 
-def requirements_panel(root):
-    coverage = draft_status(root).get("coverage")
+def requirements_panel(root, review=None):
+    coverage = (draft_status(root) if review is None else review).get("coverage")
     if not coverage:
         return ""
     states = {"checked": ("已核对", "#5eead4"), "missing": ("缺失或接线不符", "#fca5a5"),
@@ -101,12 +103,57 @@ def requirements_panel(root):
         refs = html.escape(", ".join(item["designators"]) or "—")
         rows.append(f'<tr><td>{label}</td><td style="color:{color}">{state}</td><td>{refs}</td>'
                     f'<td>{html.escape(item["detail"])}</td></tr>')
-    notes = "".join(f'<li>{html.escape(note)}</li>' for note in coverage["artifactIssues"] + coverage["assumptions"])
+    pending = coverage.get("reviewItems", [])
+    matched = len(coverage.get("matchedDeliverables", []))
+    notes = "".join(f'<li>{html.escape(str(note))}</li>' for note in coverage["artifactIssues"] + coverage["assumptions"])
+    reviews = "".join(f'<li>{html.escape(str(note))}</li>' for note in pending)
+    handoff = f'<p>已比对 {matched} 份交付文件 · 交接前待确认 {len(pending)} 项</p><ul>{reviews}</ul>' if matched or pending else ""
+    if matched:
+        handoff += wiring_panel(coverage)
     title = "规格与草案一致" if coverage["ok"] else "有功能或文件需要核对"
     return (f'<div class="card review"><h3>需求核对 · {title}</h3>'
             '<table><thead><tr><th>功能</th><th>结果</th><th>位号</th><th>引脚与依据</th></tr></thead>'
-            f'<tbody>{"".join(rows)}</tbody></table><ul>{notes}</ul>'
+            f'<tbody>{"".join(rows)}</tbody></table>{handoff}<ul>{notes}</ul>'
             '<div class="sub">核对范围限于规格文件中的功能和已知连接规则。实际器件、装配和性能仍需验证。</div></div>')
+
+
+def wiring_panel(coverage):
+    """Show only evidence that belongs to this revision."""
+    def esc(value):
+        return html.escape(str(value))
+
+    cards = []
+    for connector in coverage.get("wiredConnectors", []):
+        rows = "".join(f'<tr><td>{esc(pin["pin"])}</td><td>{esc(pin["net"])}</td></tr>'
+                       for pin in connector["pins"])
+        cards.append(f'<div><b>{esc(connector["designator"])} · {esc(connector["name"])}</b>'
+                     '<table><thead><tr><th>脚号</th><th>网络</th></tr></thead>'
+                     f'<tbody>{rows}</tbody></table></div>')
+    addresses = [f'<tr><td>{esc(d["bus"])}</td><td>{esc(d["part"])}</td>'
+                 f'<td>{esc(d["addr7Hex"])}</td><td>{"规格指定" if d["source"] == "spec" else "资料默认值"}</td></tr>'
+                 for d in coverage.get("i2cDevices", [])]
+    addresses.extend(f'<tr><td>{esc(d["bus"])}</td><td>{esc(d["part"])}</td>'
+                     '<td style="color:#fcd34d">待确认</td><td>核对模块与地址配置</td></tr>'
+                     for d in coverage.get("unverifiedDevices", []))
+    lines = ['<details class="wiring"><summary>查看原理图接口脚序与 I²C 地址</summary>']
+    if cards:
+        lines.extend(['<p>以下仅列出已连接的引脚。接线前核对实物脚序、极性和插接方向。</p>',
+                      '<div class="pin-grid">', *cards, '</div>'])
+    if addresses:
+        lines.extend(['<table><thead><tr><th>总线</th><th>器件</th><th>7 位地址</th><th>依据</th></tr></thead>',
+                      '<tbody>', *addresses, '</tbody></table>'])
+    lines.append('</details>')
+    return "".join(lines) if cards or addresses else ""
+
+
+def blueprints(root):
+    for directory, subdirs, files in os.walk(root):
+        subdirs[:] = [s for s in subdirs if s not in {".pio", ".git", "node_modules", "__pycache__", ".venv"}]
+        for name in files:
+            if name.lower().endswith(".svg"):
+                path = Path(directory) / name
+                if not path.is_symlink() and path.is_file() and path.stat().st_size < 1_500_000:
+                    yield path
 
 
 def build_portal(project_dir: Path) -> tuple[str, dict]:
@@ -117,15 +164,11 @@ def build_portal(project_dir: Path) -> tuple[str, dict]:
     mech = spec.get("mechanical_and_stackup") or {}
     title = proj.get("friendly_name") or project_dir.name
     concept = proj.get("concept_summary") or ""
-    board_w = mech.get("width_mm", "-")
-    board_h = mech.get("height_mm", "-")
-    layers = mech.get("copper_layers", "-")
+    board_w, board_h, layers = (html.escape(str(mech.get(key, "-"))) for key in ("width_mm", "height_mm", "copper_layers"))
+    review = draft_status(project_dir)
 
     # 1. Discover SVGs
-    svg_files = sorted(
-        p for p in project_dir.rglob("*.svg")
-        if p.is_file() and p.stat().st_size < 1_500_000
-    )
+    svg_files = sorted(blueprints(project_dir))
     svg_cards = []
     for sp in svg_files:
         rel = sp.relative_to(project_dir).as_posix()
@@ -140,8 +183,8 @@ def build_portal(project_dir: Path) -> tuple[str, dict]:
     for r in ((spec.get("power_budget") or {}).get("rails") or []):
         rail_rows.append(
             f"<tr><td><b>{html.escape(str(r.get('net','')))}</b></td>"
-            f"<td>{r.get('voltage_v','-')} V</td>"
-            f"<td>{r.get('typical_ma','-')} / {r.get('peak_ma','-')} mA</td>"
+            f"<td>{html.escape(str(r.get('voltage_v','-')))} V</td>"
+            f"<td>{html.escape(str(r.get('typical_ma','-')))} / {html.escape(str(r.get('peak_ma','-')))} mA</td>"
             f"<td>{html.escape(str(r.get('regulator_type','')))}</td>"
             f"<td>{html.escape(str(r.get('regulator','')))}</td></tr>"
         )
@@ -170,7 +213,7 @@ def build_portal(project_dir: Path) -> tuple[str, dict]:
     fw_candidates = []
     for pat in ("board_pins.h", "board_pins.py", "bringup_smoke.py", "bringup_smoke.ino", "platformio.ini",
                 "firmware/board_pins.h", "firmware/board_pins.py", "firmware/bringup_smoke.py", "firmware/bringup_smoke.ino", "firmware/platformio.ini",
-                "enclosure.scad", "pogo_jig.scad", "bench_test_log.csv"):
+                "firmware/src/main.cpp", "firmware/pins_map.json", "enclosure.scad", "pogo_jig.scad", "bench_test_log.csv"):
         fp = project_dir / pat
         if fp.exists() and fp.is_file():
             fw_candidates.append(fp)
@@ -233,6 +276,9 @@ section.tab.active{{display:block}}
 .card{{overflow:auto;min-width:0}}
 .review{{font-size:14px;line-height:1.65;overflow-wrap:anywhere}}
 .review summary{{cursor:pointer;color:#93c5fd}}
+.wiring{{border-top:1px solid #334155;padding-top:12px}}
+.pin-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin:16px 0}}
+.pin-grid b{{color:#5eead4}}
 .review ul:empty{{display:none}}
 @media print{{nav,.copy-btn{{display:none}}body,.card,header,.kpi,pre{{background:white!important;color:black!important}}}}
 .card{{background:#111827;border:1px solid #1f2937;border-radius:10px;padding:16px;margin-bottom:16px}}
@@ -249,7 +295,8 @@ th,td{{padding:7px 10px;border-bottom:1px solid #1e293b;text-align:left}}
 th{{background:#0f172a;color:#94a3b8}}
 pre{{background:#090d16;border:1px solid #1e293b;border-radius:6px;padding:12px;overflow:auto;max-height:420px;font-size:12px;line-height:1.45;color:#e2e8f0}}
 pre.doc{{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace}}
-input.search{{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;margin-bottom:12px}}
+input.search{{padding:7px 12px;width:min(300px,100%);border-radius:6px;border:1px solid #334155;background:#0f172a;color:#f8fafc;margin-bottom:12px}}
+@media(max-width:540px){{header,nav,section.tab{{padding:13px}}.card{{padding:12px}}h1,.sub,.card h3{{overflow-wrap:anywhere}}.card-head{{gap:8px}}.nav-link{{margin-left:0}}}}
 </style></head><body>
 <header>
   <div>
@@ -279,8 +326,8 @@ input.search{{padding:7px 12px;width:300px;border-radius:6px;border:1px solid #3
   <button onclick="window.print()">Print / PDF</button>
 </nav>
 <section id="tab-overview" class="tab active">
-  {review_panel(project_dir)}
-  {requirements_panel(project_dir)}
+  {review_panel(project_dir, review)}
+  {requirements_panel(project_dir, review)}
   <div class="grid2">
     <div class="card"><h3>Power Tree &amp; Rails</h3>
       <table><thead><tr><th>Net</th><th>Voltage</th><th>Typ / Peak</th><th>Type</th><th>Regulator</th></tr></thead>
@@ -326,13 +373,18 @@ function filterBom(q){{
     r.style.display=(!q || r.dataset.s.indexOf(q)>=0)?'':'none';
   }});
 }}
-function copyCode(btn){{
+async function copyCode(btn){{
   var pre = btn.closest('.card').querySelector('pre');
   if (!pre) return;
-  navigator.clipboard.writeText(pre.innerText).then(function(){{
+  try {{
+    await navigator.clipboard.writeText(pre.innerText);
     btn.textContent = 'Copied!';
-    setTimeout(function(){{ btn.textContent = 'Copy'; }}, 1400);
-  }});
+  }} catch (_) {{
+    const selection=window.getSelection(), range=document.createRange();
+    range.selectNodeContents(pre);selection.removeAllRanges();selection.addRange(range);
+    btn.textContent = '请手动复制';
+  }}
+  setTimeout(function(){{ btn.textContent = 'Copy'; }}, 1800);
 }}
 </script>
 </body></html>

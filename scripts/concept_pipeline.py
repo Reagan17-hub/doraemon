@@ -31,8 +31,8 @@ from pathlib import Path
 import placement_trial
 import draft_coverage
 import schematic_trial
-from pcb_place_planner import render_pcb_plan_svg
-from project_audit import draft_files
+from pcb_place_planner import mechanical_issues, render_pcb_plan_svg
+from project_audit import HANDOFF_FILES, draft_files
 from sch_netlist_gen import compile_plans_to_netlist, render_protel2
 from schematic_trial import digest, inputs, pages, read_json
 
@@ -120,10 +120,9 @@ def rebuild(args, out_dir):
         plan = read_json(plan_path)
         parts, _, _ = placement_trial.geometry(plan)
         spec = read_json(source / "design_spec.json")
-        mech = spec["mechanical_and_stackup"]
-        if (any(plan["board"][k] != mech[k] for k in ("width_mm", "height_mm"))
-                or plan.get("mounting_holes", []) != mech.get("mounting_holes", [])):
-            raise ValueError("Placement board outline or holes disagree with the spec")
+        mismatches = mechanical_issues(spec, plan)
+        if mismatches:
+            raise ValueError("Placement disagrees with the spec: " + "; ".join(mismatches))
         if ({p["designator"]: p["lcsc"] for p in parts.values()} !=
                 {ref: c["lcsc"] for ref, c in data["components"].items()}):
             raise ValueError("Placement and schematic designators or LCSC codes disagree")
@@ -150,7 +149,7 @@ def rebuild(args, out_dir):
             args.parts_geom = out_dir / "parts_geom.json"
         if any(digest((source / name).read_bytes()) != sha for name, sha in original.items()):
             raise ValueError("Source changed while rebuilding")
-        evidence["netlistSha256"] = digest(render_protel2(data).encode("utf-8"))
+        evidence["canonicalNetlistSha256"] = digest(render_protel2(data).encode("utf-8"))
         evidence["placementSha256"] = digest(plan_path.read_bytes())
     return evidence
 
@@ -173,8 +172,12 @@ def main() -> int:
                     help="Keep draft and reports, but exit 1 when connectivity checks fail")
     ap.add_argument("--require-coverage", action="store_true",
                     help="Require connectivity, requested functions and consistent draft files")
+    ap.add_argument("--require-handoff", action="store_true",
+                    help="Also require clean connectivity, bus, EMC and firmware reviews. Does not certify hardware.")
     ap.add_argument("--strict-warnings", action="store_true", help="Require connectivity and block on connectivity warnings")
     args = ap.parse_args()
+    args.require_coverage |= args.require_handoff
+    args.strict_warnings |= args.require_handoff
     args.require_connectivity |= args.strict_warnings or args.require_coverage
 
     out_dir = args.out_dir.resolve()
@@ -206,7 +209,9 @@ def main() -> int:
                 return failed("Workspace", "Rebuild requires an empty output directory")
         if args.parts_geom and not args.parts_geom.is_file():
             return failed("Workspace", f"Missing symbol geometry: {args.parts_geom}")
-        if ((out_dir / "PIPELINE_SUMMARY.md").exists() or any(sch_dir.glob("*_plan.json"))
+        protected = ("PIPELINE_SUMMARY.md", "bench_test_log.csv", "pre_eda.net", "pre_eda_bom.csv",
+                     "pcb_placement_plan.json", "design_lock.json", *HANDOFF_FILES)
+        if (any((out_dir / name).exists() for name in protected) or any(sch_dir.glob("*_plan.json"))
                 or (args.concept and spec_path.exists())
                 or (args.spec and spec_path.exists() and args.spec.resolve() != spec_path.resolve())):
             return failed("Workspace", "Existing design found. Use a fresh --out-dir to keep revisions separate.")
@@ -248,8 +253,8 @@ def main() -> int:
 
     try:
         source_spec = args.spec or spec_path
-        raw_spec = source_spec.read_text(encoding="utf-8-sig")
-        spec_obj = json.loads(raw_spec)
+        raw_spec = source_spec.read_bytes()
+        spec_obj = json.loads(raw_spec.decode("utf-8-sig"))
         if not isinstance(spec_obj, dict) or not spec_obj:
             raise ValueError("Expected a nonempty design specification object")
         quantity = (spec_obj.get("cost_and_sourcing") or {}).get("board_quantity", 5)
@@ -257,7 +262,7 @@ def main() -> int:
         if type(boards) is not int or boards < 1:
             raise ValueError("Board quantity must be a positive integer")
         if source_spec.resolve() != spec_path:
-            spec_path.write_text(raw_spec, encoding="utf-8")
+            spec_path.write_bytes(raw_spec)
     except (ValueError, OSError, AttributeError) as error:
         stages[-1]["ok"] = False
         return failed(stages[-1]["stage"], str(error))
@@ -364,8 +369,10 @@ def main() -> int:
     pcb_plan_json = out_dir / "pcb_placement_plan.json"
     pcb_svg = out_dir / "pcb_plan_preview.svg"
     if evidence:
-        if digest(pre_net_p.read_text(encoding="utf-8").encode("utf-8")) != evidence["netlistSha256"]:
+        net_bytes = pre_net_p.read_bytes()
+        if digest(net_bytes.replace(b"\r\n", b"\n")) != evidence["canonicalNetlistSha256"]:
             return failed("Rebuild", "Final netlist differs from the verified sheets")
+        evidence["netlistSha256"] = digest(net_bytes)
         stages.append({"stage": "7. Recheck retained layout", "ok": True, "summary": "Verified layout & preview"})
     elif not record(
         "7. Collision-Free PCB Placement Planner",
@@ -576,12 +583,16 @@ def main() -> int:
     coverage_state = "Matched" if coverage["ok"] else "Review required"
     review_json.write_text(json.dumps(checks, ensure_ascii=False, indent=2), encoding="utf-8")
     warnings = [w for gate in checks["gates"].values() for w in (gate.get("warnings") or [])]
+    pending = coverage["reviewItems"]
+    handoff_passed = bool(checks["ok"] and coverage["ok"] and not warnings and not pending)
     connectivity = "Review required: " + ", ".join(blocked) if blocked else "Passed available checks"
     if warnings:
         connectivity += f" ({len(warnings)} warning(s))"
     if evidence:
         evidence["connectivityPassed"] = checks["ok"]
         evidence["coveragePassed"] = coverage["ok"]
+        evidence["handoffPassed"] = handoff_passed
+        evidence["reviewItems"] = pending
         (out_dir / "rebuild.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # Stage 9: Executive PIPELINE_SUMMARY.md
@@ -598,11 +609,14 @@ def main() -> int:
         "- **Scope**: Offline design draft. Verify the editable project, DRC, routing and manufacturing exports separately.",
         f"- **Connectivity**: {connectivity}. [Review findings](CONNECTIVITY_REVIEW.md)",
         f"- **Requirements** — {coverage_state}. [See actual pins, missing functions and assumptions](REQUIREMENTS_REVIEW.md)",
+        f"- **Handoff** — {len(coverage['matchedDeliverables'])} generated files matched. "
+        + ("Review required." if not handoff_passed else "Passed offline checks. Hardware verification still required."),
+        *(f"  - {note}" for note in pending),
         "",
         "## Generated Artifacts",
         "",
         "- `hardware_portal.html` — Single-file zero-CDN interactive hardware engineering portal",
-        "- `design_spec.json` — Verified power/thermal/crystal/pin-mux specification",
+        "- `design_spec.json` — Design inputs, calculated estimates and assumptions",
         "- `sch_plans/*_plan.json` & `*_preview.svg` — Linted declarative schematic blueprints + visual previews",
         "- `sch_net_index.md`, `sch_review_pack.md`, `SCH_ERC_MATRIX_REPORT.md`, `SCH_NET_CLASSES.md`, `pre_eda.net` & `sch_explorer.html` — Full schematic review, net classes, Protel2/SPICE netlist & signal explorer",
         "- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification",
@@ -660,8 +674,15 @@ def main() -> int:
         summary_lines.insert(7, f"- **Rebuilt from editable plans**: {len(evidence.get('connections', []))} added endpoints, "
                                 f"{len(evidence.get('moves', []))} moved parts. [Evidence](rebuild.json)")
     summary_md.write_text("\n".join(summary_lines), encoding="utf-8")
+    if reviewed != draft_files(out_dir):
+        return failed("Final handoff", "Design files changed while preparing reports. Review the current revision.")
     result = {
-        "ok": (not args.require_connectivity or checks["ok"]) and (not args.require_coverage or coverage["ok"]),
+        "ok": ((not args.require_connectivity or checks["ok"]) and (not args.require_coverage or coverage["ok"])
+               and (not args.require_handoff or handoff_passed)),
+        "handoffPassed": handoff_passed,
+        "reviewItems": pending,
+        "matchedDeliverables": coverage["matchedDeliverables"],
+        "mismatchedDeliverables": coverage["mismatchedDeliverables"],
         "coveragePassed": coverage["ok"],
         "missingFunctions": coverage["missingFunctions"],
         "unverifiedFunctions": coverage["unverifiedFunctions"],
@@ -735,14 +756,20 @@ def main() -> int:
     }
     if args.require_connectivity and not checks["ok"]:
         result.update(failedStage="Pre-EDA connectivity", error=connectivity)
-    elif not result["ok"]:
+    elif args.require_coverage and not coverage["ok"]:
         result.update(failedStage="Draft coverage", error="Review missing functions or mismatched files in REQUIREMENTS_REVIEW.md")
+    elif not result["ok"]:
+        result.update(failedStage="Draft handoff", error="Resolve outstanding reviews in REQUIREMENTS_REVIEW.md and CONNECTIVITY_REVIEW.md")
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         print(f"Pre-EDA draft generated in {len(stages)} stages -> {summary_md}")
         print(f"Connectivity: {connectivity} -> {review_md}")
         print(f"Requirements: {coverage_state} -> {coverage_md}")
+        print(f"Handoff: {'passed offline checks' if handoff_passed else 'review required'} "
+              f"({len(coverage['matchedDeliverables'])} files matched)")
+        for note in pending:
+            print(f"  [REVIEW] {note}")
     return int(not result["ok"])
 
 

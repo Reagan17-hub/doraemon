@@ -103,7 +103,10 @@ def build_release_notes(
         for key in ("missingFunctions", "unverifiedFunctions", "artifactIssues"):
             lines.extend(f"- {key} · {item}" for item in coverage[key])
         if coverage["ok"]:
-            lines.append("- All listed checks matched the editable draft.")
+            lines.append("- Listed circuit requirements matched the editable draft.")
+        if coverage.get("matchedDeliverables"):
+            lines.append(f"- {len(coverage['matchedDeliverables'])} generated files matched. Verify the target hardware separately.")
+        lines.extend(f"- Review before handoff · {item}" for item in coverage.get("reviewItems", []))
 
     lines.extend(["", "## Power Architecture Summary", "", "| Rail | Nominal V | Peak Current | Regulator |", "| --- | ---: | ---: | --- |"])
     for r in rails:

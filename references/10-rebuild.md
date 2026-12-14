@@ -30,7 +30,7 @@ python scripts/eda_skill.py pipeline --from-draft draft --schematic-trial trial-
 
 若同时采用布局试修，先在同一基线上运行 `trial-placement`，再给上面的重建命令追加 `--placement-trial trial-pcb`。仅采用布局改动时保留 `--from-draft` 与 `--placement-trial`，省略原理图试修参数。只接受 `keep` 结果，`unchanged` 无须传入。原件、锁文件、引脚资料或候选发生变化时，先在正确版本上重做试修。
 
-重建会重新执行试修、核对文件、联合复查布局和网表，并刷新原理图预览、BOM、贴片计划、固件引脚定义与报告。查看 `rebuild.json`、`connectivity_review.json` 和 `hardware_portal.html`。若 `ok` 为假，保留诊断，停止交付。即使通过也要列明剩余警告。
+重建会重新执行试修、核对文件、联合复查布局和网表，并刷新原理图预览、BOM、贴片计划、固件引脚定义与报告。查看 `rebuild.json`、`connectivity_review.json` 和 `hardware_portal.html`。`netlistSha256` 记录磁盘文件的实际字节，`canonicalNetlistSha256` 记录统一为 LF 换行的网表内容。若 `ok` 为假，保留诊断，停止交付。即使通过也要列明剩余警告。只需重建过期的线束、固件或图纸时，使用[交付文件试修](./11-requirements.md)。
 
 下一轮沿用已验证的编辑页和器件位置。
 

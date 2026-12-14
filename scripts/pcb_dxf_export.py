@@ -20,6 +20,8 @@ import json
 import sys
 from pathlib import Path
 
+from pcb_place_planner import LCSC_SIZE_MM, edge_pose
+
 
 def _dxf_line(layer: str, x1: float, y1: float, x2: float, y2: float) -> list[str]:
     return [
@@ -100,6 +102,8 @@ def build_dxf(spec: dict, placement: dict | None = None, corner_chamfer_mm: floa
             cy = float(p.get("y_mm", 0))
             cw = float(p.get("w_mm", 2.0))
             ch = float(p.get("h_mm", 2.0))
+            if float(p.get("rotation", 0)) % 180 == 90:
+                cw, ch = ch, cw
             zone = str(p.get("zone") or "")
             layer = "EDGE_CONNECTORS" if zone == "EDGE_CONNECTOR" else (
                 "COMPONENTS_BOT" if str(p.get("layer", "")).lower() == "bottom" else "COMPONENTS_TOP"
@@ -112,9 +116,9 @@ def build_dxf(spec: dict, placement: dict | None = None, corner_chamfer_mm: floa
     else:
         for ec in (mech.get("edge_connectors") or []):
             des = str(ec.get("designator") or "J1")
-            ex = float(ec.get("x_mm", w / 2.0))
-            ey = float(ec.get("y_mm", h - 3.5))
-            entities.extend(_dxf_rect("EDGE_CONNECTORS", ex, ey, 9.5, 7.5))
+            size = LCSC_SIZE_MM.get(ec.get("lcsc"), LCSC_SIZE_MM["C165948"])
+            ex, ey, angle = edge_pose(ec, w, h, size)
+            entities.extend(_dxf_rect("EDGE_CONNECTORS", ex, ey, *(size[::-1] if angle % 180 else size)))
             entities.extend(_dxf_text("EDGE_CONNECTORS", ex - 4.0, ey, des, height=1.5))
             counts["edgeConnectors"] += 1
 
@@ -137,7 +141,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Export CAD-ready AutoCAD R12 ASCII DXF mechanical outline & cutouts")
     ap.add_argument("--spec", type=Path, required=True, help="Input design_spec.json")
     ap.add_argument("--placement", type=Path, help="Optional pcb_placement_plan.json for component & connector courtyards")
-    ap.add_argument("--corner-chamfer-mm", type=float, default=1.5, help="Optional corner chamfer radius in mm (default 1.5)")
+    ap.add_argument("--corner-chamfer-mm", type=float, default=0.0, help="Optional corner chamfer in mm (default 0)")
     ap.add_argument("--out", type=Path, required=True, help="Output .dxf file path")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()

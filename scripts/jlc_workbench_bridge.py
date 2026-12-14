@@ -47,7 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 EXTENSION_UUID = "d0a7e8b24c1f4a8e9b3d6f1a2c4e8b01"
-WORKBENCH_VERSION = "10.35.0"
+WORKBENCH_VERSION = "10.36.0"
 
 
 @functools.lru_cache(maxsize=4)
@@ -752,6 +752,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent-2) 70%, transparent);
     opacity: .52; pointer-events: none;
   }}
+  .telemetry-bar::after {{
+    content: ""; position: absolute; left: 32px; right: 32px; bottom: 0; height: 1px; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent-2) 55%, var(--accent)) 50%, transparent);
+    opacity: .34; pointer-events: none;
+  }}
   .kpi-grid {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }}
   .kpi {{
     height: 60px;
@@ -809,14 +814,24 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
       linear-gradient(160deg, var(--surface-3) 0%, var(--surface-2) 100%);
     border: 1px solid var(--border);
     box-shadow: inset 0 1px 0 var(--border-hi);
-    transition: border-color .16s;
+    transition: border-color .16s, transform .14s, box-shadow .16s;
   }}
   .progress-wrap::before {{
     content: ""; position: absolute; left: 12px; right: 12px; top: 0; height: 2px; border-radius: 999px;
     background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
-    opacity: .65; pointer-events: none;
+    opacity: .65; pointer-events: none; transition: opacity .16s;
   }}
-  .progress-wrap:hover {{ border-color: var(--border-strong); }}
+  .progress-wrap::after {{
+    content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1.5px; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
+    opacity: 0; pointer-events: none; transition: opacity .18s ease;
+  }}
+  .progress-wrap:hover {{
+    border-color: var(--border-strong); transform: translateY(-1.5px);
+    box-shadow: 0 7px 18px rgba(0,0,0,0.24), inset 0 1px 0 var(--border-hi);
+  }}
+  .progress-wrap:hover::before {{ opacity: 1; }}
+  .progress-wrap:hover::after {{ opacity: .78; }}
   .prog-ring {{
     width: 42px; height: 42px; flex-shrink: 0; position: relative; display: grid; place-items: center;
   }}
@@ -928,10 +943,22 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     transition: color .2s, background .2s, border-color .2s;
   }}
   .card-head {{
+    position: relative;
     flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     margin-bottom: 11px; padding-bottom: 9px;
     border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+  }}
+  .card-head::after {{
+    content: ""; position: absolute; left: 0; bottom: -1px; width: 42%; height: 1.5px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    opacity: .56; pointer-events: none; transition: background .2s ease, opacity .2s ease;
+  }}
+  .composer-card .card-head::after {{
+    background: linear-gradient(90deg, var(--scope-c, var(--accent)), transparent);
+  }}
+  .queue-card .card-head::after {{
+    background: linear-gradient(90deg, var(--accent-2), transparent);
   }}
   .card-title {{
     display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: var(--text);
@@ -957,9 +984,17 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .card.queue-card:hover::before {{ opacity: .9; }}
   .card-meta {{
+    display: inline-flex; align-items: center; gap: 6px;
     font-size: 12px; color: var(--text-2); font-family: 'Cascadia Mono', Consolas, monospace; font-weight: 600;
-    padding: 3px 9px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border);
+    padding: 3px 9.5px; border-radius: 7px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent), var(--surface-2);
+    border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 var(--border-hi), 0 1px 4px rgba(0,0,0,0.16);
     transition: color .16s, border-color .16s, background .16s, box-shadow .16s;
+  }}
+  #rev-badge::before {{
+    content: ""; width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0;
+    background: var(--accent-2); box-shadow: 0 0 7px var(--accent-2);
   }}
   .card-meta.delta-flash {{
     color: var(--ok); border-color: rgba(74,222,128,0.52); background: var(--ok-bg);
@@ -1415,9 +1450,11 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   .copy-mini {{
     display: inline-flex; align-items: center; gap: 3.5px; white-space: nowrap; flex-shrink: 0;
     background: var(--surface-3); border: 1px solid var(--border); color: var(--text-2);
-    border-radius: 6px; padding: 2.5px 7.5px; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all .14s;
+    border-radius: 6px; padding: 2.5px 7.5px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    box-shadow: inset 0 1px 0 var(--border-hi);
+    transition: all .14s;
   }}
-  .copy-mini:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); }}
+  .copy-mini:hover {{ border-color: var(--border-strong); color: var(--accent); background: var(--surface-hover); transform: translateY(-0.5px); }}
   .copy-mini.del:hover {{ border-color: rgba(253,164,175,0.55); color: var(--fail); background: var(--fail-bg); }}
 
   .st-chip {{
@@ -1448,6 +1485,7 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     background: linear-gradient(90deg, var(--ok-bg), color-mix(in srgb, var(--ok-bg) 55%, transparent));
     border: 1px solid rgba(74, 222, 128, 0.34);
     border-left: 3px solid var(--ok);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
     color: var(--ok); font-size: 13px; line-height: 1.5; display: flex; gap: 8px; align-items: flex-start;
   }}
   .sug-item.rejected .sug-reply {{
@@ -1522,12 +1560,14 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
     font-size: 11.5px; font-weight: 600; padding: 4.5px 10.5px; border-radius: 999px; cursor: pointer;
     background: color-mix(in srgb, var(--st-c, var(--accent)) 9%, var(--surface));
     border: 1px solid color-mix(in srgb, var(--st-c, var(--accent)) 30%, var(--border));
+    box-shadow: inset 0 1px 0 var(--border-hi);
     color: var(--text-2); transition: all .15s; white-space: nowrap;
   }}
   .estart-btn svg {{ color: var(--st-c, var(--warn)); flex-shrink: 0; }}
   .estart-btn:hover {{
     border-color: var(--st-c, var(--accent)); color: var(--text);
     background: color-mix(in srgb, var(--st-c, var(--accent)) 18%, var(--surface));
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--st-c, var(--accent)) 22%, transparent), inset 0 1px 0 var(--border-hi);
     transform: translateY(-1px);
   }}
   .empty-specs {{
@@ -1608,10 +1648,20 @@ def build_iframe_html(default_bridge_url: str = "http://127.0.0.1:8766") -> str:
   }}
   .estep.actionable {{ cursor: pointer; }}
   .estep.actionable:hover {{ border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }}
-  .estep-arrow {{ color: var(--muted); display: inline-flex; align-items: center; opacity: .75; }}
+  .estep-arrow {{
+    color: var(--accent); display: inline-flex; align-items: center; opacity: .55;
+    animation: arrowFlow 2.8s ease-in-out infinite;
+  }}
+  .estep-arrow:nth-of-type(2) {{ animation-delay: .45s; }}
+  @keyframes arrowFlow {{
+    0%, 100% {{ opacity: .4; transform: translateX(0); }}
+    50% {{ opacity: .95; transform: translateX(2px); }}
+  }}
   html.theme-instant *, html.theme-instant *::before, html.theme-instant *::after {{ transition: none !important; }}
   html[data-theme="light"] .topbar {{ box-shadow: 0 3px 14px rgba(15, 23, 42, 0.06); }}
+  html[data-theme="light"] .card-meta {{ box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 1px 2px rgba(15,23,42,0.06); }}
   html[data-theme="light"] .kpi:hover,
+  html[data-theme="light"] .progress-wrap:hover,
   html[data-theme="light"] .sug-item:hover {{ box-shadow: 0 6px 18px rgba(15, 23, 42, 0.09); }}
   html[data-theme="light"] .empty-state {{ box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85); }}
   html[data-theme="light"] .progress-track {{ box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12); }}

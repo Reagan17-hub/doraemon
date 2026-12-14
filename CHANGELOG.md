@@ -2,6 +2,10 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.35.0] - 2026-12-14
+### Beautified (Mirrored Split-Pane Studio Lighting, CNC-Recessed Control Trays, 36px Focus-Rail Search Bar, Active Console Rail & Silkscreen CAD Coordinates)
+- **Architectural Balance & Tactile Depth (`scripts/jlc_workbench_bridge.py`)**: Added a mirrored top-right emerald aurora wash on `.queue-card` balancing `.composer-card`'s top-left discipline glow; upgraded all 4 segmented trays (`.seg-group`, `.filter-pills`, `.queue-actions`, `.prio-group`) with CNC-recessed inset depth (calibrated for Blueprint Light); locked `.search-input` to an exact `36px` height with an expanding cyan-to-emerald bottom focus rail (`.search-wrap::after`); added an emerald left status rail and breathing LED pulse on `.console-toggle`; elevated `.chip.scope-match` and active `.tsw.active` theme swatches with tinted halos; and finished `.empty-state` with a metallic studio-gradient `.empty-title` plus whisper-subtle PCB silkscreen corner markers (`ORIGIN · 0,0` / `JLCEDA · READY`) (**workbench regression suite + `doctor --strict` + full `self_test.py` PASS**).
+
 ## [v10.34.0] - 2026-12-14
 ### Offline draft recovery
 - Added `trial-draft` to restore exports on a private copy, replay verified schematic and placement edits, rebuild and independently check the saved files. Its offline review page shows decisions, conflicts, evidence and pending checks. User firmware and bench readings are set aside for review.

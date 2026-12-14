@@ -1,154 +1,149 @@
 #!/usr/bin/env python3
-"""
-fab_package_audit.py - Final Factory Release Package Pre-Upload Self-Check Gate (`eda_skill.py fab-audit`).
-
-Audits an entire factory handover directory (`--dir outputs/`) right before uploading to JLCPCB/PCBWay:
-  1. Gerber Archive / Layer Completeness: verifies `.GTL`, `.GBL`, `.GTS`, `.GBS`, `.GTO`, `.GKO`, `.DRL`
-     (plus `.G1` / `.G2` when `--layers 4`) inside any `*_Gerber*.zip` or directory.
-  2. Zero-Byte / Corrupt / Stray Temp Files: rejects empty (`0 B`) manufacturing files or `.tmp`/`.bak` leftovers.
-  3. BOM & CPL Header Sanity: verifies BOM CSV has `Designator` + `LCSC` column and CPL/PnP CSV has
-     `Designator` + `Mid X`/`Mid Y` + `Layer` + `Rotation`.
-  4. Optional `RELEASE_MANIFEST.json` SHA-256 Checksum Verification.
-  5. Emits `FAB_PACKAGE_AUDIT.md` + JSON verdict (returns exit code 1 on any blocker).
-
-Usage:
-  python scripts/fab_package_audit.py --dir outputs/ --layers 4 --out-md FAB_PACKAGE_AUDIT.md
-"""
+"""Check one exported 2/4/6-layer folder, its BOM, placements and optional release inventory."""
 from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
+import re
 import zipfile
 from pathlib import Path
 
+from bom_cross_audit import run_cross_audit
+from gerber_dfm_audit import audit_bom, audit_pnp
+from release_pack import (ARCHIVE_ERRORS, MANIFEST, check_names, collect_files, fingerprint,
+                          inspect_manifest, read_object)
+
 REQUIRED_2L = {".GTL", ".GBL", ".GTS", ".GBS", ".GTO", ".GKO", ".DRL"}
 REQUIRED_4L = REQUIRED_2L | {".G1", ".G2"}
+REQUIRED_6L = REQUIRED_4L | {".G3", ".G4"}
+GERBER_EXTS = REQUIRED_6L | {".GBO", ".GTP", ".GBP"}
 
 
-def _sha256(p: Path) -> str:
-    h = hashlib.sha256()
-    with p.open("rb") as f:
-        for chunk in iter(lambda: f.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def _check_gerber_exts(files: list[Path]) -> tuple[set[str], list[str]]:
-    exts: set[str] = set()
+def _check_gerber_exts(files: list[Path], layers: int) -> tuple[set[str], list[str]]:
+    """Check each export independently. A missing layer cannot be borrowed from another revision."""
+    groups: dict[Path, list[str]] = {}
     issues: list[str] = []
-    for f in files:
-        suf = f.suffix.upper()
-        if suf == ".ZIP" and "GERBER" in f.name.upper():
+    required = {2: REQUIRED_2L, 4: REQUIRED_4L, 6: REQUIRED_6L}[layers]
+    for path in files:
+        suffix = path.suffix.upper()
+        if suffix == ".ZIP":
             try:
-                with zipfile.ZipFile(f, "r") as zf:
-                    for info in zf.infolist():
-                        if info.is_dir():
-                            continue
-                        if info.file_size == 0:
-                            issues.append(f"Zero-byte file inside {f.name}: {info.filename}")
-                        exts.add(Path(info.filename).suffix.upper())
-            except zipfile.BadZipFile:
-                issues.append(f"Corrupt Gerber ZIP archive: {f.name}")
-        else:
-            exts.add(suf)
-    return exts, issues
+                with zipfile.ZipFile(path) as zf:
+                    members = [info for info in zf.infolist() if not info.is_dir()]
+                    check_names([info.filename for info in members])
+                    damaged = zf.testzip()
+                    if damaged:
+                        issues.append(f"CRC mismatch in {path.name}: {damaged}")
+                    groups[path] = [Path(i.filename).suffix.upper() for i in members]
+                    for info in members:
+                        if not info.file_size:
+                            issues.append(f"Zero-byte file inside {path.name}: {info.filename}")
+            except ARCHIVE_ERRORS as exc:
+                issues.append(f"Invalid Gerber ZIP {path.name}: {exc}")
+        elif suffix in GERBER_EXTS or re.fullmatch(r"\.G[0-9]+", suffix):
+            groups.setdefault(path.parent, []).append(suffix)
+    if len(groups) != 1:
+        issues.append(f"Expected one Gerber set, found {len(groups)}. Separate revisions before review")
+    found = set()
+    for group, exts in groups.items():
+        found.update(exts)
+        missing = sorted(required.difference(exts))
+        if missing:
+            issues.append(f"{group.name} missing required {layers}-layer Gerber/Drill files: {missing}")
+        for ext in sorted(set(exts)):
+            if ext in GERBER_EXTS and ext != ".DRL" and exts.count(ext) > 1:
+                issues.append(f"{group.name} contains multiple {ext} layers")
+            if re.fullmatch(r"\.G[0-9]+", ext) and ext not in required:
+                issues.append(f"{group.name} unexpected inner layer {ext} for {layers}L")
+    return found, issues
 
 
-def _check_csv_headers(csv_path: Path, kind: str) -> list[str]:
-    issues: list[str] = []
-    try:
-        with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
-            reader = csv.reader(f)
-            headers = [h.strip().lower() for h in next(reader, [])]
-    except Exception as exc:
-        return [f"Unreadable {kind} CSV '{csv_path.name}': {exc}"]
-
-    if not any("designator" in h or "ref" in h for h in headers):
-        issues.append(f"{kind} '{csv_path.name}' missing Designator column")
-    if kind == "BOM" and not any("lcsc" in h or "supplier" in h for h in headers):
-        issues.append(f"BOM '{csv_path.name}' missing LCSC Part # column")
-    if kind == "CPL":
-        for req in ("layer", "rot"):
-            if not any(req in h for h in headers):
-                issues.append(f"CPL '{csv_path.name}' missing '{req}' column")
-    return issues
-
-
-def audit_fab_package(pkg_dir: Path, layers: int = 4, require_smt: bool = True) -> dict:
+def audit_fab_package(pkg_dir: Path, layers: int = 4, require_smt: bool = True, *,
+                      require_gate: bool = False, gate_json: Path | None = None, net: Path | None = None) -> dict:
     issues: list[str] = []
     warnings: list[str] = []
+    res = {"passed": False, "dir": str(pkg_dir), "layers": layers, "issues": issues, "warnings": warnings,
+           "gateBound": False, "manifestFilesVerified": 0, "smtChecked": False}
+    try:
+        all_files = collect_files(pkg_dir)
+        if not all_files:
+            raise ValueError("Release directory is empty")
+        by_name = {p.relative_to(pkg_dir).as_posix(): p for p in all_files}
+        check_names(by_name)
+    except ARCHIVE_ERRORS as exc:
+        issues.append(str(exc))
+        return res
+    res["fileCount"] = len(all_files)
+    for rel, path in by_name.items():
+        if not path.stat().st_size:
+            issues.append(f"Zero-byte file in release package: {rel}")
+        if path.suffix.lower() in (".tmp", ".bak", ".swp"):
+            issues.append(f"Stray temporary file in release package: {rel}")
+    found, layer_issues = _check_gerber_exts(all_files, layers)
+    res["gerberExtsFound"] = sorted(found & GERBER_EXTS)
+    issues.extend(layer_issues)
 
-    if not pkg_dir.exists() or not pkg_dir.is_dir():
-        return {"passed": False, "dir": str(pkg_dir), "issues": [f"Release directory not found: {pkg_dir}"], "warnings": []}
-
-    all_files = sorted(p for p in pkg_dir.rglob("*") if p.is_file())
-    if not all_files:
-        return {"passed": False, "dir": str(pkg_dir), "issues": ["Release directory is empty"], "warnings": []}
-
-    # 1. Zero-byte & stray temp files
-    for f in all_files:
-        if f.stat().st_size == 0:
-            issues.append(f"Zero-byte file in release package: {f.relative_to(pkg_dir).as_posix()}")
-        if f.suffix.lower() in (".tmp", ".bak", ".swp"):
-            warnings.append(f"Stray temporary file in release package: {f.name}")
-
-    # 2. Gerber completeness
-    found_exts, z_issues = _check_gerber_exts(all_files)
-    issues.extend(z_issues)
-    req_exts = REQUIRED_4L if layers >= 4 else REQUIRED_2L
-    missing_exts = sorted(req_exts - found_exts)
-    if missing_exts:
-        issues.append(f"Missing required {layers}-layer Gerber/Drill files: {missing_exts}")
-
-    # 3. BOM & CPL presence + headers
-    bom_files = [f for f in all_files if f.suffix.lower() == ".csv" and "bom" in f.name.lower()]
-    cpl_files = [f for f in all_files if f.suffix.lower() == ".csv" and any(k in f.name.lower() for k in ("cpl", "pnp", "pickandplace", "pos"))]
-    if require_smt:
-        if not bom_files:
-            issues.append("Missing SMT BOM CSV (*BOM*.csv)")
-        else:
-            issues.extend(_check_csv_headers(bom_files[0], "BOM"))
-        if not cpl_files:
-            issues.append("Missing SMT Pick-and-Place / CPL CSV (*CPL*.csv / *PnP*.csv)")
-        else:
-            issues.extend(_check_csv_headers(cpl_files[0], "CPL"))
-
-    # 4. Optional RELEASE_MANIFEST.json SHA-256 check
-    manifest_p = pkg_dir / "RELEASE_MANIFEST.json"
-    manifest_checked = 0
-    if manifest_p.exists():
+    bound = None
+    if MANIFEST in by_name:
         try:
-            m = json.loads(manifest_p.read_text(encoding="utf-8-sig"))
-            for item in (m.get("files") or []):
-                rel = item.get("path") or item.get("file") or ""
-                expected = (item.get("sha256") or "").lower()
-                fp = pkg_dir / rel
-                if not fp.exists():
-                    issues.append(f"Manifest file missing on disk: {rel}")
-                elif expected and _sha256(fp).lower() != expected:
-                    issues.append(f"SHA-256 checksum mismatch for '{rel}'")
-                manifest_checked += 1
-        except Exception as exc:
-            issues.append(f"Invalid RELEASE_MANIFEST.json: {exc}")
+            manifest = read_object(by_name[MANIFEST].read_bytes())
+            inventory = inspect_manifest(manifest, by_name, require_gate=require_gate, gate_json=gate_json)
+            for rel, entry in inventory.items():
+                digest = fingerprint(by_name[rel])
+                if any(digest[key] != entry[key] for key in digest):
+                    issues.append(f"Size or SHA-256 mismatch for {rel}")
+                else:
+                    res["manifestFilesVerified"] += 1
+            if manifest["schema_version"] == "1.1" and manifest.get("gate"):
+                bound = manifest["gate"]
+                if bound["layers"] != layers:
+                    issues.append("Requested layer count differs from the gate report")
+                res["gateBound"] = res["manifestFilesVerified"] == len(inventory)
+        except ARCHIVE_ERRORS as exc:
+            issues.append(f"Invalid {MANIFEST}: {exc}")
+    elif require_gate or gate_json:
+        issues.append(f"Missing {MANIFEST} for the requested gate verification")
+    if not res["gateBound"]:
+        warnings.append("No matching assembly gate binding. This check covers the folder only")
 
-    return {
-        "passed": len(issues) == 0,
-        "dir": str(pkg_dir),
-        "layers": layers,
-        "fileCount": len(all_files),
-        "gerberExtsFound": sorted(e for e in found_exts if e in REQUIRED_4L or e in (".GTP", ".GBP")),
-        "bomFiles": [f.name for f in bom_files],
-        "cplFiles": [f.name for f in cpl_files],
-        "manifestFilesVerified": manifest_checked,
-        "issues": issues,
-        "warnings": warnings,
-    }
+    csvs = [p for p in all_files if p.suffix.lower() == ".csv"]
+    if bound:
+        bom_files = [by_name[bound["files"]["bom"]["path"]]]
+        cpl_files = [by_name[bound["files"]["pnp"]["path"]]]
+    else:
+        bom_files = [f for f in csvs if "bom" in f.name.lower()]
+        cpl_files = [f for f in csvs if re.search(r"cpl|pnp|pick.?and.?place|pos", f.name, re.I)]
+    res.update(bomFiles=[p.name for p in bom_files], cplFiles=[p.name for p in cpl_files])
+    if require_smt:
+        if len(bom_files) != 1 or len(cpl_files) != 1 or bom_files == cpl_files:
+            issues.append(f"Expected one BOM and one CPL/PnP CSV. Found {len(bom_files)} BOM and {len(cpl_files)} CPL")
+        else:
+            res["smtChecked"] = True
+            bom, refs, bom_errors = audit_bom(bom_files[0])
+            pnp, pnp_errors, pnp_warnings = audit_pnp(cpl_files[0], refs, None)
+            res.update(bom=bom, pnp=pnp)
+            issues.extend(bom_errors + pnp_errors)
+            warnings.extend(pnp_warnings)
+            nets = [net] if net else [path for path in all_files if path.suffix.lower() == ".net"]
+            if len(nets) > 1:
+                issues.append("Multiple netlists found. Use --net to identify the matching Protel export")
+            elif nets and not bom_errors and not pnp_errors:
+                try:
+                    sync = run_cross_audit([], bom_files[0], cpl_files[0], nets[0])
+                    res["crossArtifact"] = sync
+                    issues.extend(sync["issues"])
+                    unconfirmed = sync["bomIdsUnconfirmed"]
+                    if unconfirmed:
+                        warnings.append(f"No matching netlist supplier ID for: {unconfirmed[:15]}")
+                except (ValueError, OSError, csv.Error) as exc:
+                    issues.append(f"Invalid netlist comparison: {exc}")
+    res["passed"] = not issues
+    return res
 
 
 def render_md(res: dict) -> str:
-    verdict = "PASS — READY FOR FACTORY UPLOAD" if res["passed"] else "FAIL — DO NOT UPLOAD"
+    verdict = "PASS — FOLDER CHECKS ONLY" if res["passed"] else "FAIL — DO NOT UPLOAD"
     lines = [
         "# Factory Release Package Pre-Upload Self-Check",
         "",
@@ -175,12 +170,22 @@ def main() -> int:
     ap.add_argument("--dir", type=Path, required=True, help="Release directory containing Gerber ZIP, BOM & CPL")
     ap.add_argument("--layers", type=int, default=4, choices=(2, 4, 6), help="Copper layer count (default: 4)")
     ap.add_argument("--no-smt", action="store_true", help="Bare-PCB order only (skip BOM/CPL requirement)")
+    ap.add_argument("--net", type=Path, help="Trusted Protel netlist, otherwise use the folder's single .net file")
+    ap.add_argument("--require-gate-pass", action="store_true", help="Require a verified assembly binding")
+    ap.add_argument("--gate-json", type=Path, help="Verify against a separately supplied original gate report")
     ap.add_argument("--out-md", type=Path, help="Optional Markdown report path")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    res = audit_fab_package(args.dir, layers=args.layers, require_smt=not args.no_smt)
-    if args.out_md:
+    if args.no_smt and args.net:
+        ap.error("--net requires SMT checks. Remove --no-smt")
+    res = audit_fab_package(args.dir, layers=args.layers, require_smt=not args.no_smt,
+                            require_gate=args.require_gate_pass, gate_json=args.gate_json, net=args.net)
+    if args.out_md and (args.out_md.suffix.lower() != ".md"
+                        or ((args.dir / MANIFEST).exists() and args.out_md.resolve().is_relative_to(args.dir.resolve()))):
+        res["passed"] = False
+        res["issues"].append("Write the .md report outside the manifested release directory")
+    elif args.out_md:
         args.out_md.parent.mkdir(parents=True, exist_ok=True)
         args.out_md.write_text(render_md(res), encoding="utf-8")
 

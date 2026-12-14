@@ -2,8 +2,9 @@
 name: eda-concept-to-fab
 description: >-
   嘉立创 EDA 专业版 / EasyEDA Pro 硬件设计与审查。用于从需求生成电路板方案、绘制原理图和 PCB、
-  在副本中试修原理图、网表、布局或交付文件，复验线束脚序、I²C 地址、固件引脚、BOM、贴片坐标和 Gerber，执行增量改版（ECO）。
-  Use for EasyEDA Pro / JLCEDA Pro board design, focused file audits, verified repair trials and fabrication checks.
+  在副本中试修原理图、网表、布局或交付文件，复验线束脚序、I²C 地址、固件引脚、BOM、贴片坐标和 Gerber，
+  执行增量改版（ECO），生成或核对 PCB 贴片交付包。
+  Use for EasyEDA Pro / JLCEDA Pro board design, focused file audits, verified repair trials and manufacturing ZIP review.
 ---
 
 # 电路板设计、复验与交付
@@ -17,6 +18,7 @@ description: >-
 - **从想法到方案 / New board**　`python scripts/eda_skill.py pipeline --concept "2层板，USB-C 供电的 STM32F103 温湿度计，带 OLED 显示屏" --out-dir draft`。有规格文件时用 `--spec design_spec.json` 替换 `--concept` 及描述。核实草案中的器件、引脚和预算。需要可编辑工程或生产文件时，继续按[从需求到制板](./references/07-creation-and-fab.md)执行相应阶段。
 - **已有工程改版 / ECO**　先保存基线，按[改版与复验](./references/08-eco-verification.md)评估影响。比对原理图 Unique ID、锁定网络原有引脚、机械位置、铜层及成本变化。若要变更锁定项，按用户已授权的范围记录具体例外。
 - **审查或对比文件 / Focused review**　直接执行下表中的单项命令。用导出文件即可完成的任务可离线处理。只做审查时报告发现和证据，用户要求修复时进入下方试修流程。
+- **贴片交付或收件复核**　要发厂时用 `trial-release`，已收到 ZIP 时用 `release verify`。按[贴片交付与验包](./references/12-release.md)区分整包一致、审核文件匹配、包内复验和实际投板条件。裸板只查 Gerber 时走单项检查。
 - **术语、计算或工具检索**　`python scripts/eda_skill.py find "LDO发烫"` 按中英文症状检索。用 `list` 查看当前命令，`命令名 --help` 查询参数。查找底层脚本、模板或示例时查阅[工具索引](./references/09-tool-index.md)或[命令示例](./references/00-command-cheatsheet.md)。
 
 每个版本使用独立目录。生成后先对照用户原话和 `design_spec.json`，列出漏识别的需求和默认假设。再读 `REQUIREMENTS_REVIEW.md`、`CONNECTIVITY_REVIEW.md` 和 `PIPELINE_SUMMARY.md`，或打开 `hardware_portal.html`。根据[需求核对与修复](./references/11-requirements.md)区分缺少器件、引脚接错、缺少依据和文件版本不一致。
@@ -43,14 +45,17 @@ description: >-
 | 检查原理图中芯片供电缺口、极性和引脚范围 | `gate --plans P1_plan.json P2_plan.json --strict-warnings --json` |
 | 检查 PCB 快照是否违反设计锁 | `lock-check --lock design_lock.json --snapshot pcb_snapshot.json --json` |
 | 对比 Gerber 铜层、板框及钻孔 | `gerber-diff --before V1.zip --after V2.zip --out-html gerber.html --json` |
+| 核对收到的贴片包并离线复验 | `release verify --archive release.zip --recheck --json` |
+| 对比两个带审核记录的贴片包，逐位号列出换料、翻面和移位 | `release compare --before old.zip --after new.zip --json` |
 
 输入解析失败时指出文件、位号、行号或字段，核实导出格式后重跑。比较前确认产品版本、装配变体、坐标原点、板面和单位。逐项说明差异，区分预期改动、越界变更与证据缺口。
 
 ## 副本试修 / Trial repairs
 
-先用原文件复现故障并保存失败项、锁定项和校验参数。每次试修使用独立目录，原件留作基线。优先使用以下可复验命令。
+先用原文件复现故障并保存失败项、锁定项和校验参数。每次试修使用独立目录，原件留作基线。仅允许原样重打包时，给 `trial-release` 同时加 `--baseline old.zip --require-same`。优先使用以下可复验命令。
 
 - **生成文件过期或缺失**　若 `coverage` 列出 `mismatchedDeliverables`，运行 `python scripts/eda_skill.py trial-handoff --draft draft --out-dir trial-delivery --json`。核对 `trial.json` 中的源文件指纹、前后差异和剩余事项。仅在 `keep` 时查看 `changes.html` 和 `candidate/hardware_portal.html`。保留原工程里的实测记录和用户代码，合并自定义内容后重新验证。[交接复验说明](./references/11-requirements.md)列出了阻断条件。
+- **贴片包损坏或需要重新生成**　确认板名、修订号、层数与装配变体。运行 `python scripts/eda_skill.py trial-release --name board --rev V1 --layers 4 --gerber V1_Gerber.zip --bom V1_BOM.csv --pnp V1_PickAndPlace.csv --out-dir trial-fab --json`。有原始导出 JSON 时优先用 `--fab-bundle fab_bundle.json` 替代三份文件，保留 DRC 和飞线记录。补齐已有的网表、快照和设计锁。修复同版旧包时加 `--baseline old.zip`，只在 `keep` 时取用 `candidate/release.zip`。说明警告、跳过项和投板前待确认事项。
 - **可编辑原理图页**　有流水线草案且须保留修改时优先使用 `trial-schematic`。用已核实的物理引脚编号和符号几何在副本补线，重编译后逐端点对比。具体命令、拒绝条件与重建方法见[原理图试修与重建](./references/10-rebuild.md)。
 - **网表端点**　用原理图或已核实的引脚表生成 `additions.json`，例如 `{"SDA":["J1-3"]}`。运行 `python scripts/eda_skill.py trial-netlist --net board.net --connections additions.json --out-dir trial-net`。保留基线的 `--require-net` 要求。对照网表、ERC 和 DFT 前后结果，核对新增端点。`--strict-warnings` 将警告也计为阻断项。通过后得到 `candidate.net`。
 - **布局冲突**　运行 `python scripts/eda_skill.py trial-placement --plan pcb_placement_plan.json --out-dir trial-pcb`。有设计锁、网表或限定范围时分别加 `--lock design_lock.json`、`--net pre_eda.net`、`--only R1 C1`。检查同层包围盒重叠、越界及安装孔禁布区，移动允许调整的未锁定器件。通过后得到可编辑的 `candidate.json`。

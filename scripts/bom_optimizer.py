@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
 from pathlib import Path
@@ -152,7 +153,11 @@ def main() -> int:
     if args.stock_json:
         stock_rep = json.loads(args.stock_json.read_text(encoding="utf-8-sig"))
     elif args.bom:
-        targets = parse_bom_csv(args.bom)
+        try:
+            targets = parse_bom_csv(args.bom)
+        except (OSError, ValueError, csv.Error) as exc:
+            print(json.dumps({"ok": False, "failures": [str(exc)]}) if args.json else f"[FAIL] {exc}")
+            return 1
         stock_rep = evaluate_targets(targets, boards=args.boards, max_cost=None, strict_stock=False, min_stock_mult=5, workers=6)
     else:
         ap.error("Provide --bom or --stock-json")

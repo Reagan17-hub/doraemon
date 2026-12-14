@@ -156,6 +156,35 @@ def compute_eco_diff(
     }
 
 
+def compare_assembly_snapshot(snapshot: Path, pnp: Path, same_frame: bool = False) -> dict:
+    """Compare populated references only. A PCB can contain unpopulated footprints."""
+    before, _ = _load_parts(None, snapshot)
+    after, _ = _load_parts(pnp, None)
+    before = {k.upper(): v for k, v in before.items()}
+    after = {k.upper(): v for k, v in after.items()}
+    diff = compute_eco_diff(before, after, set())
+    failures, warnings = [], []
+    if not before:
+        failures.append("No components in PCB snapshot")
+    missing = sorted(after.keys() - before.keys())
+    if missing:
+        failures.append(f"Placement designators missing from PCB snapshot: {missing[:15]}")
+    for entry in diff["moved"]:
+        ref = entry["des"]
+        if entry["layerChanged"]:
+            failures.append(f"{ref}: snapshot side {entry['before']['layer']} differs from PnP {entry['after']['layer']}")
+        if entry["dist_mm"] > 0.05 + 1e-12 or entry["dRot_deg"] > 0.5 + 1e-12:
+            note = (f"{ref}: snapshot vs PnP distance {entry['dist_mm']:.4f} mm, "
+                    f"rotation delta {entry['dRot_deg']:.3f} deg")
+            if same_frame:
+                failures.append(note)
+            else:
+                warnings.append(note + ". Confirm origin, package centre and angle convention")
+    return {"ok": not failures, "compared": len(before.keys() & after.keys()), "sameFrame": same_frame,
+            "snapshotOnly": sorted(before.keys() - after.keys()), "missingInSnapshot": missing,
+            "differences": diff["moved"], "failures": failures, "warnings": warnings}
+
+
 def render_diff_html(diff: dict, bbox: dict | None, title: str) -> str:
     all_pts = (
         diff["unchanged"]

@@ -103,22 +103,25 @@ const pours = (eda.pcb_PrimitivePour && typeof eda.pcb_PrimitivePour.getAll === 
   : [];
 if (pours.length === 0) warnings.push('No copper pours detected on PCB (check GND/Power plane pours)');
 
-let ratlines = 0;
+let ratlines = null;
 try {
-  if (eda.pcb_Drc && typeof eda.pcb_Drc.getRatlines === 'function') {
-    const r = (await eda.pcb_Drc.getRatlines()) || [];
-    ratlines = Array.isArray(r) ? r.length : 0;
-  }
-} catch (_) {
-  ratlines = -1;
-}
-if (ratlines > 0) failures.push(`${ratlines} unrouted ratline(s) remain before export`);
+  const r = await eda.pcb_Drc?.getRatlines?.();
+  ratlines = Array.isArray(r) ? r.length : null;
+} catch (_) {}
+if (ratlines !== 0) failures.push(`Unrouted ratlines: ${ratlines ?? 'unknown'}`);
 
-const drcDet = (eda.pcb_Drc && typeof eda.pcb_Drc.checkDetailed === 'function')
-  ? await eda.pcb_Drc.checkDetailed()
-  : { totalCount: 0 };
-const drcTotal = Number(drcDet?.totalCount ?? 0);
-if (drcTotal > 0) failures.push(`PCB DRC has ${drcTotal} unresolved violation(s)`);
+let drcTotal = null;
+try {
+  const passed = await eda.pcb_Drc?.check?.(true, false, false);
+  const drcDet = await eda.pcb_Drc?.checkDetailed?.();
+  drcTotal = drcDet?.totalCount ?? null;
+  if (passed !== true || drcTotal !== 0 ||
+      [drcDet?.errorCount, drcDet?.warningCount].some(n => n != null && n !== 0)) {
+    failures.push(`PCB DRC failed or incomplete (totalCount=${drcTotal ?? 'unknown'})`);
+  }
+} catch (err) {
+  failures.push(`PCB DRC unavailable: ${err}`);
+}
 
 return {
   ok: failures.length === 0,

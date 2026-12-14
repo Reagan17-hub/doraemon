@@ -12,14 +12,18 @@ returned by `scripts/eda/export_fab_bundle.js` directly to disk.
 from __future__ import annotations
 
 import argparse
-from eda_invoke import unpack_files_map
+from eda_invoke import drc_check, ratline_check, unpack_files_map
 import csv
 import datetime
+import hashlib
 import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+from release_pack import fingerprint, read_object
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 
@@ -27,6 +31,11 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 def skipped_gates(args: argparse.Namespace, gates: dict) -> dict[str, str]:
     """Explain gaps without counting an absent check as a successful one."""
     reasons = {
+        "export_drc": "Requires the DRC result embedded in --fab-bundle",
+        "export_ratlines": "Requires a ratline count embedded in --fab-bundle",
+        "snapshot_drc": "Requires --snapshot with a recorded DRC result",
+        "snapshot_ratlines": "Requires --snapshot with a recorded ratline count",
+        "snapshot_placement": "Requires --pnp and --snapshot with component placements",
         "jlc_stock_check": "Disabled by --skip-online-stock" if args.skip_online_stock else "Requires --bom",
         "gerber_dfm_audit": "Requires --gerber, --bom and --pnp",
         "gerber_layer_audit": "Requires --gerber",
@@ -58,7 +67,7 @@ def read_config(path: Path, sections: tuple[str, ...]) -> dict:
     return data
 
 
-def validate_inputs(args: argparse.Namespace) -> tuple[dict, dict, list[str]]:
+def validate_inputs(args: argparse.Namespace) -> tuple[dict, dict, dict, list[str]]:
     """Keep independent checks runnable when one supplied input is unusable."""
     from render_dashboard import load_pnp_points
 
@@ -84,12 +93,14 @@ def validate_inputs(args: argparse.Namespace) -> tuple[dict, dict, list[str]]:
             elif name in ("spec", "before_spec"):
                 configs[name] = read_config(path, ("mechanical_and_stackup", "cost_and_sourcing",
                                                    "pin_allocation", "power_budget"))
+            elif name == "snapshot":
+                configs[name] = read_config(path, ("stackup",))
             elif name == "pnp":
                 load_pnp_points(path, validate_positions=True)
         except (OSError, ValueError, csv.Error) as error:
             failures.append(f"--{name.replace('_', '-')} {path}: {error}")
             setattr(args, name, None)
-    return configs.get("lock", {}), configs.get("spec", {}), failures
+    return configs.get("lock", {}), configs.get("spec", {}), configs.get("snapshot", {}), failures
 
 
 def _run_py(script_name: str, extra_args: list[str]) -> dict:
@@ -115,21 +126,84 @@ def _run_py(script_name: str, extra_args: list[str]) -> dict:
     return data
 
 
-def unpack_bundle(bundle_path: Path, out_dir: Path) -> int:
+def read_bundle(path: Path) -> dict:
+    raw = read_object(path.read_bytes())
+    payload = raw.get("value", raw)
+    if not isinstance(payload, dict) or raw.get("ok", True) is not True or payload.get("ok", True) is not True:
+        detail = (payload.get("failures") or payload.get("error")) if isinstance(payload, dict) else None
+        raise ValueError(f"Export failed: {detail or 'invalid result'}")
+    if not isinstance(payload.get("files"), dict) or not payload["files"]:
+        raise ValueError("Expected a nonempty export files map")
+    return payload
+
+
+def decode_assembly(path: Path, out_dir: Path) -> tuple[dict, dict]:
+    payload = read_bundle(path)
+    unpack_files_map(payload["files"], out_dir)
+    sources = {}
+    prefixes = set()
+    for role, suffix in (("gerber", "_Gerber.zip"), ("bom", "_BOM.csv"), ("pnp", "_PickAndPlace.csv")):
+        matches = [p for p in out_dir.iterdir() if p.name.casefold().endswith(suffix.casefold())]
+        if len(matches) != 1:
+            raise ValueError(f"Expected exactly one *{suffix} in {path.name}")
+        sources[role] = matches[0]
+        prefixes.add(matches[0].name[:-len(suffix)])
+    if len(prefixes) != 1 or (payload.get("prefix") and payload["prefix"] not in prefixes):
+        raise ValueError("Bundle contains mixed project prefixes")
+    checks = {"export_drc": drc_check(payload)}
+    if "ratlines" in payload:
+        checks["export_ratlines"] = ratline_check(payload["ratlines"])
+    return sources, checks
+
+
+def unpack_bundle(bundle_path: Path, out_dir: Path, as_json: bool = False) -> int:
     try:
-        raw = json.loads(bundle_path.read_text(encoding="utf-8-sig"))
-        payload = raw.get("value", raw) if isinstance(raw, dict) else None
-        if not isinstance(payload, dict) or raw.get("ok") is False or payload.get("ok") is False:
-            raise ValueError("Export failed or returned an invalid result")
-        written = unpack_files_map(payload.get("files"), out_dir)
+        payload = read_bundle(bundle_path)
+        drc = drc_check(payload) if "drc" in payload else None
+        if drc and not drc["ok"]:
+            raise ValueError(drc["failures"][0])
+        if "ratlines" in payload and not ratline_check(payload["ratlines"])["ok"]:
+            raise ValueError(ratline_check(payload["ratlines"])["failures"][0])
+        if out_dir.exists() and any(out_dir.iterdir()):
+            raise ValueError(f"Choose a new or empty directory: {out_dir}")
+        written = unpack_files_map(payload["files"], out_dir)
     except (OSError, ValueError) as exc:
-        print(f"[FAIL] {bundle_path}: {exc}")
+        msg = f"{bundle_path}: {exc}"
+        print(json.dumps({"ok": False, "failures": [msg]}, ensure_ascii=False) if as_json else f"[FAIL] {msg}")
         return 1
-    for item in written:
-        print(f"Wrote {item}")
-    if payload.get("orderUrl"):
-        print(f"Order URL: {payload['orderUrl']}")
+    if as_json:
+        print(json.dumps({"ok": True, "written": written, "drc": drc}, ensure_ascii=False))
+    else:
+        print("Export DRC: " + ("passed" if drc else "unavailable (files only)"))
+        for item in written:
+            print(f"Wrote {item}")
+        if payload.get("orderUrl"):
+            print(f"Order URL: {payload['orderUrl']}")
     return 0
+
+
+def _separate_outputs(args: argparse.Namespace) -> None:
+    inputs = [getattr(args, key) for key in (
+        "spec", "before_spec", "lock", "snapshot", "net", "before_net", "before_manifest",
+        "after_manifest", "gerber", "bom", "before_bom", "pnp", "fab_bundle",
+    )]
+    inputs.extend(args.images + (args.plans or []))
+    for path in (args.write_json, args.write_report, args.write_html, args.write_bringup):
+        if path is None:
+            continue
+        if any(p and (p.resolve() == path.resolve() or (p.exists() and path.exists() and p.samefile(path))) for p in inputs):
+            raise ValueError(f"Gate report would overwrite another input or output: {path}")
+        if args.emit_jlc_dir and path.resolve().is_relative_to(args.emit_jlc_dir.resolve()):
+            raise ValueError(f"Keep gate reports outside --emit-jlc-dir: {path}")
+        inputs.append(path)
+
+
+def _write_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        candidate = Path(tmp) / "report"
+        candidate.write_text(content, encoding="utf-8", newline="\n")
+        candidate.replace(path)
 
 
 def render_report_markdown(gate_report: dict, title: str) -> str:
@@ -288,6 +362,8 @@ def main() -> int:
     ap.add_argument("--before-spec", type=Path)
     ap.add_argument("--lock", type=Path)
     ap.add_argument("--snapshot", type=Path)
+    ap.add_argument("--same-placement-frame", action="store_true",
+                    help="Require snapshot and PnP to agree within 0.05 mm and 0.5 degrees in the same frame")
     ap.add_argument("--net", type=Path)
     ap.add_argument("--before-net", type=Path)
     ap.add_argument("--before-manifest", type=Path, help="Pre-ECO sch_manifest.json for Unique ID guard")
@@ -295,12 +371,13 @@ def main() -> int:
     ap.add_argument("--allow-removed", nargs="*", default=[])
     ap.add_argument("--allow-replaced", nargs="*", default=[])
     ap.add_argument("--require-net", nargs="*", default=[])
+    ap.add_argument("--fab-bundle", type=Path, help="Read Gerber, BOM, PnP and DRC from export_fab_bundle.js JSON")
     ap.add_argument("--gerber", type=Path)
     ap.add_argument("--bom", type=Path)
     ap.add_argument("--before-bom", type=Path)
     ap.add_argument("--pnp", type=Path)
     ap.add_argument("--images", nargs="+", type=Path, default=[], help="Rendered schematic/PCB PNGs for visual_png_audit.py")
-    ap.add_argument("--layers", type=int, default=None)
+    ap.add_argument("--layers", type=int, choices=(2, 4, 6), default=None)
     ap.add_argument("--boards", type=int, default=1)
     ap.add_argument("--strict-stock", action="store_true")
     ap.add_argument("--strict-warnings", action="store_true", help="Treat any gate warning as a blocking failure (production sign-off mode)")
@@ -309,13 +386,33 @@ def main() -> int:
     ap.add_argument("--write-report", "--write-eco-report", dest="write_report", type=Path, help="Write pre-filled Markdown Fab/ECO report to this path")
     ap.add_argument("--write-html", type=Path, help="Write single-file interactive HTML5 review dashboard with SVG board map")
     ap.add_argument("--write-bringup", type=Path, help="Write tailored hardware lab bringup_checklist.md")
+    ap.add_argument("--write-json", type=Path, help="Write a UTF-8 gate report with manufacturing file fingerprints")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
     if args.unpack_bundle:
         if not args.out_dir:
             ap.error("--unpack-bundle requires --out-dir")
-        return unpack_bundle(args.unpack_bundle, args.out_dir)
+        return unpack_bundle(args.unpack_bundle, args.out_dir, args.json)
+
+    try:
+        _separate_outputs(args)
+        with tempfile.TemporaryDirectory(prefix="gate-") as tmp:
+            export_checks = {}
+            if args.fab_bundle:
+                if args.gerber or args.bom or args.pnp:
+                    ap.error("--fab-bundle replaces --gerber, --bom and --pnp")
+                files, export_checks = decode_assembly(args.fab_bundle, Path(tmp) / "bundle")
+                for key, path in files.items():
+                    setattr(args, key, path)
+            return audit(args, ap, export_checks)
+    except (OSError, ValueError, csv.Error) as exc:
+        data = {"ok": False, "mode": args.mode, "failures": [str(exc)]}
+        print(json.dumps(data, ensure_ascii=False, indent=2) if args.json else f"[FAIL] {exc}")
+        return 1
+
+
+def audit(args: argparse.Namespace, ap: argparse.ArgumentParser, export_checks: dict) -> int:
 
     if args.write_bringup and not args.net:
         ap.error("--write-bringup requires --net")
@@ -333,14 +430,17 @@ def main() -> int:
         ap.error("--require-net requires --net")
     if args.strict_stock and args.skip_online_stock:
         ap.error("--strict-stock conflicts with --skip-online-stock")
-    lock_data, spec_data, input_failures = validate_inputs(args)
+    lock_data, spec_data, snapshot, input_failures = validate_inputs(args)
+    sources = {role: getattr(args, role) for role in ("gerber", "bom", "pnp")}
+    baseline = {role: fingerprint(p) for role, p in sources.items()} if all(sources.values()) else None
 
-    layers = (
-        args.layers
-        or ((lock_data.get("stackup") or {}).get("copper_layers"))
-        or ((spec_data.get("mechanical_and_stackup") or {}).get("copper_layers"))
-        or 4
-    )
+    declared = {"--layers": args.layers, "--lock": (lock_data.get("stackup") or {}).get("copper_layers"),
+                "--spec": (spec_data.get("mechanical_and_stackup") or {}).get("copper_layers"),
+                "--snapshot": (snapshot.get("stackup") or {}).get("copper_layers")}
+    known = {k: v for k, v in declared.items() if v is not None}
+    layers = next(iter(known.values()), 4)
+    if args.gerber and any(type(v) is not int or v not in (2, 4, 6) or v != layers for v in known.values()):
+        input_failures.append(f"Inconsistent or unsupported copper layer count: {known}")
     board_outline = lock_data.get("board_outline") or spec_data.get("mechanical_and_stackup") or {}
     width_mm = board_outline.get("width_mm")
     height_mm = board_outline.get("height_mm")
@@ -349,7 +449,19 @@ def main() -> int:
         max_bom_cost = (spec_data.get("cost_and_sourcing") or {}).get("target_single_board_bom_usd")
     locked_nets = lock_data.get("locked_nets") or []
 
-    gates: dict[str, dict] = {}
+    gates: dict[str, dict] = dict(export_checks)
+    if "drc" in snapshot:
+        gates["snapshot_drc"] = drc_check(snapshot, snapshot=True)
+    if "ratlines" in snapshot:
+        gates["snapshot_ratlines"] = ratline_check(snapshot["ratlines"])
+    if args.same_placement_frame and (not args.pnp or "components" not in snapshot):
+        input_failures.append("--same-placement-frame requires --pnp and a --snapshot with components")
+    if args.pnp and "components" in snapshot:
+        from eco_visual_diff import compare_assembly_snapshot
+        try:
+            gates["snapshot_placement"] = compare_assembly_snapshot(args.snapshot, args.pnp, args.same_placement_frame)
+        except (OSError, ValueError, TypeError, csv.Error) as exc:
+            gates["snapshot_placement"] = {"ok": False, "failures": [str(exc)]}
     if input_failures:
         gates["input_validation"] = {"ok": False, "failures": input_failures}
     if args.plans:
@@ -379,8 +491,6 @@ def main() -> int:
         g_args = ["--gerber", str(args.gerber), "--bom", str(args.bom), "--pnp", str(args.pnp), "--layers", str(layers)]
         if width_mm is not None and height_mm is not None:
             g_args.extend(["--width-mm", str(width_mm), "--height-mm", str(height_mm)])
-        if args.emit_jlc_dir:
-            g_args.extend(["--emit-jlc-dir", str(args.emit_jlc_dir)])
         rep = _run_py("gerber_dfm_audit.py", g_args)
         gates["gerber_dfm_audit"] = rep
         part_count = (rep.get("bom") or {}).get("totalQty")
@@ -429,19 +539,11 @@ def main() -> int:
         gates["lock_diff_guard"] = _run_py("lock_diff_guard.py", ["--lock", str(args.lock), "--snapshot", str(args.snapshot)])
 
     # 4b. Routed Copper SI/PI Audit (runs automatically when snapshot contains netTrackStats)
-    if args.snapshot and args.snapshot.exists():
-        try:
-            snap_preview = json.loads(args.snapshot.read_text(encoding="utf-8-sig"))
-            if not isinstance(snap_preview, dict):
-                raise ValueError("expected a snapshot JSON object")
-        except (OSError, ValueError) as error:
-            gates["pcb_route_audit"] = {"ok": False, "failures": [f"{args.snapshot}: {error}"]}
-            snap_preview = {}
-        if snap_preview.get("netTrackStats"):
-            rt_args = ["--snapshot", str(args.snapshot)]
-            if args.spec:
-                rt_args.extend(["--spec", str(args.spec)])
-            gates["pcb_route_audit"] = _run_py("pcb_route_audit.py", rt_args)
+    if snapshot.get("netTrackStats"):
+        rt_args = ["--snapshot", str(args.snapshot)]
+        if args.spec:
+            rt_args.extend(["--spec", str(args.spec)])
+        gates["pcb_route_audit"] = _run_py("pcb_route_audit.py", rt_args)
 
     # 5. Schematic Unique ID Preservation Guard (ECO)
     if args.before_manifest and args.after_manifest:
@@ -479,6 +581,7 @@ def main() -> int:
             gates["cross_artifact_sync"] = {
                 "ok": sync["passed"], "counts": sync["sources"], "diffs": sync["diffs"],
                 "failures": sync["issues"], "warnings": [], "lcscMismatches": sync["lcscMismatches"],
+                "bomIdsCompared": sync["bomIdsCompared"], "bomIdsUnconfirmed": sync["bomIdsUnconfirmed"],
             }
         except (OSError, ValueError, csv.Error) as error:
             gates["cross_artifact_sync"] = {"ok": False, "failures": [str(error)]}
@@ -494,6 +597,33 @@ def main() -> int:
                 "failures": [f"--strict-warnings blocks this run due to {total_warns} warning(s)"],
             }
 
+    evidence = None
+    if baseline and all(g["ok"] for g in gates.values()):
+        try:
+            if any(fingerprint(path) != baseline[role] for role, path in sources.items()):
+                raise ValueError("Assembly inputs changed during review. Repeat gate on a stable export")
+            evidence = {
+                "version": 1, "layers": layers, "source": baseline,
+                "policy": {
+                    "strictWarnings": args.strict_warnings,
+                    "samePlacementFrame": args.same_placement_frame,
+                    "requiredNetHashes": sorted({hashlib.sha256(n.encode("utf-8")).hexdigest() for n in args.require_net}),
+                },
+            }
+            if args.emit_jlc_dir:
+                from gerber_dfm_audit import emit_jlc_smt_package
+                package = emit_jlc_smt_package(args.bom, args.pnp, args.emit_jlc_dir)
+                gates["gerber_dfm_audit"]["jlcSmtPackage"] = package
+                evidence["jlc"] = {
+                    role: fingerprint(Path(package[key]))
+                    for role, key in (("bom", "jlcBomCsv"), ("pnp", "jlcCplCsv"), ("checklist", "polarityChecklistMd"))
+                }
+                if any(fingerprint(path) != baseline[role] for role, path in sources.items()):
+                    raise ValueError("Assembly inputs changed during conversion. Discard the output and rerun gate")
+        except (OSError, ValueError, csv.Error) as exc:
+            evidence = None
+            gates["assembly_export"] = {"ok": False, "failures": [str(exc)]}
+
     sys.path.insert(0, str(SCRIPTS_DIR))
     from design_review_score import score_gate_report  # noqa: E402
     from remediation_advisor import advise as build_remediations  # noqa: E402
@@ -505,21 +635,23 @@ def main() -> int:
         "gatesExecuted": list(gates.keys()),
         "gatesSkipped": skipped_gates(args, gates),
         "gates": gates,
+        "assemblyEvidence": evidence,
     }
     summary_report["remediationActions"] = build_remediations(summary_report)
     summary_report["readinessScore"] = score_gate_report(summary_report)
 
     if args.write_report:
         md = render_report_markdown(summary_report, args.title)
-        args.write_report.parent.mkdir(parents=True, exist_ok=True)
-        args.write_report.write_text(md, encoding="utf-8")
+        _write_text(args.write_report, md)
 
     if args.write_html:
         sys.path.insert(0, str(SCRIPTS_DIR))
         from render_dashboard import render_html  # noqa: E402
         html_doc = render_html(summary_report, args.title, args.pnp, args.lock)
-        args.write_html.parent.mkdir(parents=True, exist_ok=True)
-        args.write_html.write_text(html_doc, encoding="utf-8")
+        _write_text(args.write_html, html_doc)
+
+    if args.write_json:
+        _write_text(args.write_json, json.dumps(summary_report, ensure_ascii=False, indent=2) + "\n")
 
     if args.json:
         print(json.dumps(summary_report, ensure_ascii=False, indent=2))
@@ -540,6 +672,8 @@ def main() -> int:
             print("Recommended Remediation Actions:")
             for a in summary_report["remediationActions"]:
                 print(f"  -> [{a['severity']}/{a['gate']}] {a['action']}")
+        if args.write_json:
+            print(f"Gate JSON written: {args.write_json}")
         if args.write_report:
             print(f"Report written: {args.write_report}")
         if args.write_html:

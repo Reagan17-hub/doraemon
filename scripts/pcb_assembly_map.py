@@ -17,6 +17,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import csv
 import html
 import json
 import math
@@ -40,7 +41,7 @@ def _prefix(des: str) -> str:
 
 def _load_bom_lookup(bom_path: Path | None) -> dict[str, dict]:
     lookup: dict[str, dict] = {}
-    if not bom_path or not bom_path.exists():
+    if not bom_path:
         return lookup
     for code, _qty, des_str in parse_bom_csv(bom_path):
         for d in re.split(r"[,;\s]+", des_str):
@@ -211,7 +212,11 @@ def main() -> int:
         print("Error: provide --pnp or --placement", file=sys.stderr)
         return 2
 
-    bom_lookup = _load_bom_lookup(args.bom)
+    try:
+        bom_lookup = _load_bom_lookup(args.bom)
+    except (OSError, ValueError, csv.Error) as exc:
+        print(json.dumps({"ok": False, "failures": [str(exc)]}) if args.json else f"[FAIL] {exc}")
+        return 1
     parts, bbox = _load_parts(args.pnp, args.placement, bom_lookup)
 
     if args.gerber and args.gerber.exists():

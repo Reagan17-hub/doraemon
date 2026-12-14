@@ -23,11 +23,18 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import csv
+import shutil
+import tempfile
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+
+from fab_package_audit import audit_fab_package
+from release_pack import fingerprint
+from run_gate import read_config
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 
@@ -59,65 +66,98 @@ def main() -> int:
     ap.add_argument("--max-bot-z-mm", type=float, help="Optional Bottom enclosure Z ceiling (mm)")
     ap.add_argument("--out-dir", type=Path, required=True, help="Output directory for sign-off bundle")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--strict-warnings", action="store_true", help="Block warnings from the source gate")
     args = ap.parse_args()
+    try:
+        out = args.out_dir.resolve()
+        if out.exists() or args.out_dir.is_symlink():
+            raise ValueError(f"Choose a new --out-dir to preserve previous results: {out}")
+        provided = {}
+        for role in ("spec", "gerber", "bom", "pnp", "net", "snapshot", "placement"):
+            path = getattr(args, role)
+            if path is None:
+                continue
+            if not path.is_file() or not path.stat().st_size:
+                raise ValueError(f"Missing or empty --{role} input: {path}")
+            provided[path] = fingerprint(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+            stage = Path(tmp) / "review"
+            stage.mkdir()
+            result = run_checks(args, stage, provided)
+            if result["ok"]:
+                stage.rename(out)
+            else:
+                # Review failures should never leave a set of apparently ready manufacturing files.
+                failed = Path(tmp) / "failed"
+                failed.mkdir()
+                for name in ("PCB_SIGNOFF_REPORT.md", "gate.json"):
+                    if (stage / name).exists():
+                        (stage / name).rename(failed / name)
+                failed.rename(out)
+            result["artifacts"] = {k: str(out / Path(v).name) for k, v in result["artifacts"].items()
+                                   if (out / Path(v).name).exists()}
+    except (OSError, ValueError, csv.Error) as exc:
+        result = {"ok": False, "failures": [str(exc)], "artifacts": {}}
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        for msg in result.get("failures", []):
+            print(f"[FAIL] {msg}")
+        for key, reason in result.get("gatesSkipped", {}).items():
+            print(f"[SKIPPED] {key}: {reason}")
+        print(f"Executed checks: {'PASS' if result['ok'] else 'FAIL'}")
+    return int(not result["ok"])
 
-    out_dir = args.out_dir.resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
 
-    spec_obj = json.loads(args.spec.read_text(encoding="utf-8-sig"))
+def run_checks(args, out_dir: Path, provided: dict) -> dict:
+    spec_obj = read_config(args.spec, ("mechanical_and_stackup", "project"))
     mech = spec_obj.get("mechanical_and_stackup") or {}
     layers = int(mech.get("copper_layers") or 4)
     w_mm = mech.get("width_mm")
     h_mm = mech.get("height_mm")
+    snapshot = read_config(args.snapshot, ()) if args.snapshot else {}
+    if args.placement:
+        read_config(args.placement, ())
 
+    # Use the same detailed checks and bound report as a manual offline review.
+    cmd = [sys.executable, str(SCRIPTS_DIR / "run_gate.py"), "--skip-online-stock", "--layers", str(layers),
+           "--emit-jlc-dir", "jlc_smt", "--write-json", "gate.json", "--json"]
+    for role in ("spec", "gerber", "bom", "pnp", "net", "snapshot"):
+        if getattr(args, role):
+            cmd.extend(["--" + role, str(getattr(args, role).resolve())])
+    if args.strict_warnings:
+        cmd.append("--strict-warnings")
+    proc = subprocess.run(cmd, cwd=out_dir, capture_output=True,
+                          env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
+    if not proc.stdout:
+        raise ValueError(proc.stderr.decode("utf-8", "replace").strip() or "No gate report")
+    gate = json.loads(proc.stdout)
+    if not gate.get("gates"):
+        raise ValueError(" | ".join(gate.get("failures", [])) or "No checks executed")
+    all_ok = proc.returncode == 0 and gate["ok"]
+    skipped = gate["gatesSkipped"].copy()
+    if not args.placement:
+        skipped["placement"] = "No placement plan for edge and courtyard checks"
+    if not snapshot.get("netTrackStats"):
+        skipped["pdn_thermal"] = "Requires --snapshot with netTrackStats"
     checks: list[dict] = []
-    artifacts: dict[str, str] = {}
-    all_ok = True
+    artifacts = {"gateJson": str(out_dir / "gate.json"), "jlcSmtDir": str(out_dir / "jlc_smt")}
+    for name, data in gate["gates"].items():
+        notes = data.get("failures") or data.get("violations") or data.get("warnings") or []
+        checks.append({"check": name, "ok": data["ok"], "summary": " / ".join(map(str, notes)) or "Checked"})
 
-    def record(name: str, script: str, sargs: list[str], required: bool = True) -> bool:
+    def record(name: str, script: str, sargs: list[str]) -> None:
         nonlocal all_ok
-        ok, out = _run(script, sargs)
-        first = next((ln.strip() for ln in out.splitlines() if ln.strip()), "")
-        checks.append({"check": name, "ok": ok, "summary": first})
-        if required and not ok:
-            all_ok = False
-        if not args.json:
-            print(f"  [{'PASS' if ok else 'FAIL'}] {name}: {first[:105]}")
-        return ok
+        ok, log = _run(script, sargs)
+        lines = [line.strip() for line in log.splitlines() if line.strip()]
+        summary = next((line for line in lines if "[FAIL]" in line), lines[0] if lines else "")
+        checks.append({"check": name, "ok": ok, "summary": summary.replace(str(out_dir), ".")})
+        all_ok = all_ok and ok
 
-    if not args.json:
-        print(f"=== PCB Manufacturing Sign-Off Pack -> {out_dir} ===")
-
-    # 1. Gerber DFM + JLC SMT emitter
-    jlc_dir = out_dir / "jlc_smt"
-    gdfm_args = [
-        "--gerber", str(args.gerber), "--bom", str(args.bom), "--pnp", str(args.pnp),
-        "--layers", str(layers), "--emit-jlc-dir", str(jlc_dir),
-    ]
-    if w_mm and h_mm:
-        gdfm_args.extend(["--width-mm", str(w_mm), "--height-mm", str(h_mm)])
-    record("1. Gerber/BOM/PnP DFM & JLC SMT Export", "gerber_dfm_audit.py", gdfm_args)
-    artifacts["jlcSmtDir"] = str(jlc_dir)
-
-    # 2. RS-274X Copper, Inner Pours & Paste Audit
-    record(
-        "2. RS-274X Copper/Inner-Pour/Paste Audit",
-        "gerber_layer_audit.py",
-        ["--gerber", str(args.gerber), "--layers", str(layers), "--pnp", str(args.pnp)],
-    )
-
-    # 3. Physical Layout & DFA Proximity Audit
-    ly_args = ["--pnp", str(args.pnp), "--gerber", str(args.gerber)]
-    if args.net:
-        ly_args.extend(["--net", str(args.net)])
-    record("3. Physical PCB Layout & DFA Proximity", "pcb_layout_audit.py", ly_args)
-
-    # 4 & 5. Routed Copper SI/PI & PDN IR-Drop (when snapshot contains netTrackStats)
-    if args.snapshot and args.snapshot.exists():
-        snap_obj = json.loads(args.snapshot.read_text(encoding="utf-8-sig"))
-        if snap_obj.get("netTrackStats"):
-            record("4. Routed Copper SI/PI Audit", "pcb_route_audit.py", ["--snapshot", str(args.snapshot), "--spec", str(args.spec)])
-            record("5. PDN IR-Drop & Thermal-Via Audit", "pcb_pdn_thermal.py", ["audit", "--spec", str(args.spec), "--snapshot", str(args.snapshot)])
+    if snapshot.get("netTrackStats"):
+        record("5. PDN IR-Drop & Thermal-Via Audit", "pcb_pdn_thermal.py",
+               ["audit", "--spec", str(args.spec), "--snapshot", str(args.snapshot)])
 
     # 6. 3D Z-Height Mechanical Envelope Audit
     m_args = ["--pnp", str(args.pnp), "--bom", str(args.bom)]
@@ -164,13 +204,29 @@ def main() -> int:
     record("11. Factory Fabrication Spec Notes", "pcb_fab_rules.py", ["fab-notes", "--spec", str(args.spec), "--out", str(fab_md)])
     artifacts["fabNotesMd"] = str(fab_md)
 
+    if all_ok:
+        gerber = out_dir / "Gerber.zip"
+        shutil.copyfile(args.gerber, gerber)
+        artifacts["gerberZip"] = str(gerber)
+        folder = audit_fab_package(out_dir, layers=layers)
+        issues = list(folder["issues"])
+        if any(fingerprint(path) != digest for path, digest in provided.items()):
+            issues.append("An input changed during sign-off")
+        if fingerprint(gerber) != provided[args.gerber]:
+            issues.append("Gerber copy differs from the reviewed export")
+        for name, path in artifacts.items():
+            if not Path(path).exists():
+                issues.append(f"No output for {name}")
+        all_ok = not issues
+        checks.append({"check": "Handover folder", "ok": all_ok, "summary": " / ".join(issues) or "Checked"})
+
     # 12. Write unified PCB_SIGNOFF_REPORT.md
     proj_name = (spec_obj.get("project") or {}).get("friendly_name") or args.gerber.stem
     report_md = out_dir / "PCB_SIGNOFF_REPORT.md"
     lines = [
         f"# PCB Manufacturing Sign-Off Report — {proj_name}",
         "",
-        f"- **Overall Sign-Off Result**: **{'PASS (READY FOR FAB)' if all_ok else 'FAIL (FIX BEFORE ORDER)'}**",
+        f"- **Overall Sign-Off Result**: **{'PASS (EXECUTED CHECKS ONLY)' if all_ok else 'FAIL (FIX BEFORE ORDER)'}**",
         f"- **Board**: `{w_mm} × {h_mm} mm`, `{layers}` layers",
         f"- **Checks Passed**: {sum(1 for c in checks if c['ok'])}/{len(checks)}",
         "",
@@ -181,18 +237,12 @@ def main() -> int:
     ]
     for c in checks:
         lines.append(f"| {c['check']} | **{'PASS' if c['ok'] else 'FAIL'}** | `{c['summary'].replace('|', '/')}` |")
-    lines.extend([
-        "",
-        "## Generated Handover Artifacts",
-        "",
-        "- `jlc_smt/` — Ready-to-upload `JLC_BOM.csv`, `JLC_CPL.csv` & `SMT_POLARITY_CHECKLIST.md`",
-        "- `gerber_viewer.html` & `gerber_preview.svg` — Offline multi-layer RS-274X + Excellon Gerber inspector",
-        "- `assembly_map.html` — Searchable Top & Mirrored-Bottom SMT Pin-1 polarity inspection sheet",
-        "- `board_mech.dxf` — AutoCAD R12 mechanical outline, mounting holes & edge-connector cutouts",
-        "- `FAB_SPEC_NOTES.md` — Factory IPC-A-600 Class 2 fabrication specification notes",
-        "- `panel_preview.svg` — JLCPCB V-Cut/Tab-Route panelization diagram",
-        "",
-    ])
+    lines.extend(["", "## Skipped checks", ""])
+    lines.extend(f"- {name} — {reason}" for name, reason in skipped.items())
+    lines.extend(["", "## Retained files", ""])
+    retained = artifacts if all_ok else {"gateJson": artifacts["gateJson"]}
+    lines.extend(f"- {Path(path).name}" for path in retained.values() if Path(path).exists())
+    lines.extend(["", "Review live DRC, unconnected nets, assembly polarity and stock before ordering.", ""])
     report_md.write_text("\n".join(lines), encoding="utf-8")
     artifacts["signoffReportMd"] = str(report_md)
 
@@ -202,13 +252,11 @@ def main() -> int:
         "checksPassed": sum(1 for c in checks if c["ok"]),
         "totalChecks": len(checks),
         "checks": checks,
+        "gatesSkipped": skipped,
+        "failures": [c["summary"] for c in checks if not c["ok"]],
         "artifacts": artifacts,
     }
-    if args.json:
-        print(json.dumps(res, ensure_ascii=False, indent=2))
-    else:
-        print(f"=== PCB SIGN-OFF: {'PASS' if all_ok else 'FAIL'} ({res['checksPassed']}/{res['totalChecks']}) -> {report_md} ===")
-    return 0 if all_ok else 1
+    return res
 
 
 if __name__ == "__main__":

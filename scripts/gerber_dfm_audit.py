@@ -18,14 +18,19 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from bisect import insort
 import csv
+import html
 import io
 import json
 import math
 import re
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
+
+from render_dashboard import load_pnp_points
 
 
 def read_text_auto(path: Path) -> str:
@@ -45,22 +50,6 @@ def _col(row: dict, *keys: str) -> str:
         if v is not None:
             return str(v).strip()
     return ""
-
-
-def _parse_float_mm(val: str) -> float | None:
-    if not val:
-        return None
-    s = val.strip().lower()
-    factor = 1.0
-    if s.endswith("mil"):
-        factor = 0.0254
-        s = s[:-3]
-    elif s.endswith("mm"):
-        s = s[:-2]
-    try:
-        return float(s.strip()) * factor
-    except ValueError:
-        return None
 
 
 def parse_gko_bbox_mm(gko_text: str) -> dict | None:
@@ -145,12 +134,21 @@ def audit_gerber(
         return {"exists": False}, [f"Gerber ZIP missing or empty: {zip_path}"], warnings
 
     with zipfile.ZipFile(zip_path, "r") as zf:
-        entries = {info.filename: info.file_size for info in zf.infolist()}
+        entries = {info.filename: info.file_size for info in zf.infolist() if not info.is_dir()}
+        if len({name.casefold() for name in entries}) != sum(not i.is_dir() for i in zf.infolist()):
+            failures.append("Duplicate file name in Gerber archive")
+        damaged = zf.testzip()
+        if damaged:
+            failures.append(f"Gerber CRC mismatch for {damaged}")
         required_exts = [".GTL", ".GBL", ".GKO", ".GTS", ".GBS", ".GTO", ".GBO", ".DRL"]
         if layers >= 4:
             required_exts.extend([".G1", ".G2"])
         if layers >= 6:
             required_exts.extend([".G3", ".G4"])
+        for name in entries:
+            ext = Path(name).suffix.upper()
+            if re.fullmatch(r"\.G[0-9]+", ext) and ext not in required_exts:
+                failures.append(f"Unexpected inner layer {name} for {layers}L stackup")
 
         present = {}
         for ext in required_exts:
@@ -158,14 +156,18 @@ def audit_gerber(
             present[ext] = matches
             if not matches:
                 failures.append(f"Missing required Gerber layer/file matching *{ext}")
-            elif all(s == 0 for _, s in matches):
+            elif any(s == 0 for _, s in matches):
                 failures.append(f"Gerber layer *{ext} is 0 bytes")
+            if len(matches) > 1 and ext != ".DRL":
+                failures.append(f"Ambiguous Gerber layer {ext}: {[n for n, _ in matches]}")
 
         # Parse GKO outline bounding box
         gko_bbox = None
         if present.get(".GKO"):
             gko_name = present[".GKO"][0][0]
             gko_bbox = parse_gko_bbox_mm(zf.read(gko_name).decode("utf-8", errors="replace"))
+            if not gko_bbox or min(gko_bbox["width_mm"], gko_bbox["height_mm"]) <= 0:
+                failures.append(f"Cannot measure a non-empty board outline from {gko_name}")
             if gko_bbox and expect_w is not None and expect_h is not None:
                 dw = abs(gko_bbox["width_mm"] - expect_w)
                 dh = abs(gko_bbox["height_mm"] - expect_h)
@@ -195,44 +197,104 @@ def audit_gerber(
     return info, failures, warnings
 
 
-def audit_bom(bom_path: Path) -> tuple[dict, set[str], list[str]]:
-    failures = []
-    text = read_text_auto(bom_path)
-    sample = text[:2048]
+_PART_HEADERS = frozenset({
+    "supplier part", "supplier part number", "lcsc", "lcsc part", "lcsc part #", "lcsc part number",
+    "lcsc part no.", "lcsc part no", "lcsc编号", "供应商编号", "立创编号",
+})
+
+
+def supplier_part(row: dict, where: str) -> str:
+    """Use one unambiguous part number, regardless of alias, case or CSV column order."""
+    parts = {(value or "").strip().upper() for header, value in row.items()
+             if header and header.strip().casefold() in _PART_HEADERS and (value or "").strip()}
+    if len(parts) > 1:
+        raise ValueError(f"{where}: conflicting supplier IDs {', '.join(sorted(parts))}")
+    return next(iter(parts), "")
+
+
+def read_assembly_bom(path: Path) -> list[dict]:
+    """Read the same per-board rows for DFM, JLC conversion and recipient checks."""
+    text = read_text_auto(path)
     try:
-        dialect = csv.Sniffer().sniff(sample, delimiters="\t,;")
+        dialect = csv.Sniffer().sniff(text[:2048], delimiters="\t,;")
     except csv.Error:
-        dialect = csv.excel_tab if "\t" in sample.splitlines()[0] else csv.excel
-    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
-
-    designators: set[str] = set()
-    missing_lcsc = []
-    pseudo_lcsc = []
-    total_qty = 0
-    rows = 0
-
+        dialect = csv.excel_tab if "\t" in text.partition("\n")[0] else csv.excel
+    reader = csv.DictReader(io.StringIO(text), dialect=dialect, strict=True)
+    headers = [h.strip().casefold() for h in reader.fieldnames or [] if h.strip()]
+    if len(headers) != len(set(headers)):
+        raise ValueError(f"{path}:1: duplicate BOM column")
+    rows = []
+    seen: set[str] = set()
     for row in reader:
-        des_str = _col(row, "Designator", "Ref", "位号")
-        sp = _col(row, "Supplier Part", "LCSC", "LCSC Part", "LCSC Part #", "供应商编号", "立创编号")
-        if not des_str and not sp:
-            continue
-        rows += 1
-        qty_s = _col(row, "Quantity", "Qty", "数量") or "0"
-        qty = int(float(qty_s)) if qty_s else 0
-        total_qty += qty
-        for d in [x.strip() for x in re.split(r"[,;\s]+", des_str) if x.strip()]:
-            designators.add(d)
-        if not sp or not sp.upper().startswith("C"):
-            missing_lcsc.append(des_str)
-        elif sp.upper().startswith("C99"):
-            pseudo_lcsc.append(f"{des_str}:{sp}")
+        where = f"{path}:{reader.line_num}"
+        des = _col(row, "Designator", "Designators", "Ref", "Refdes", "Reference", "位号")
+        refs = [d for d in re.split(r"[,;\s]+", des) if d]
+        if not refs or None in row:
+            raise ValueError(f"{where}: missing Designator or extra fields in BOM")
+        for ref in refs:
+            if ref.upper() in seen:
+                raise ValueError(f"{where}: duplicate BOM designator {ref}")
+            seen.add(ref.upper())
+        qty = _col(row, "Quantity", "Qty", "数量")
+        if qty and (not qty.isdecimal() or int(qty) != len(refs)):
+            raise ValueError(f"{where}: {des} Quantity={qty} does not match {len(refs)} designators")
+        lcsc = supplier_part(row, f"{where}: {des}")
+        if not re.fullmatch(r"C[0-9]+", lcsc):
+            raise ValueError(f"{where}: {des} missing or invalid LCSC C-number {lcsc!r}")
+        if lcsc.startswith("C99"):
+            raise ValueError(f"{where}: {des} uses a possible community pseudo-ID {lcsc}. Verify the supplier part")
+        rows.append({
+            "Comment": _col(row, "Name", "Comment", "Value", "Manufacturer Part", "名称", "值") or lcsc,
+            "Designator": ",".join(refs),
+            "Footprint": _col(row, "Footprint", "Package", "封装"),
+            "LCSC Part #": lcsc,
+        })
+    if not rows:
+        raise ValueError(f"{path}: no BOM rows")
+    return rows
 
-    if missing_lcsc:
-        failures.append(f"BOM rows missing LCSC C-number: {missing_lcsc}")
-    if pseudo_lcsc:
-        failures.append(f"BOM rows using community pseudo C99* IDs: {pseudo_lcsc}")
 
-    return {"rows": rows, "totalQty": total_qty, "uniqueDesignators": len(designators)}, designators, failures
+def audit_bom(bom_path: Path) -> tuple[dict, set[str], list[str]]:
+    try:
+        rows = read_assembly_bom(bom_path)
+    except (OSError, ValueError, csv.Error) as exc:
+        return {"rows": 0, "totalQty": 0, "uniqueDesignators": 0}, set(), [str(exc)]
+    designators = {d.upper() for row in rows for d in row["Designator"].split(",")}
+    count = len(designators)
+    return {"rows": len(rows), "totalQty": count, "uniqueDesignators": count}, designators, []
+
+
+def nearby_pairs(points: list[dict], distance: float, limit: int = 12) -> tuple[int, list[tuple]]:
+    """Count same-side neighbours and keep a bounded sample in original CSV pair order."""
+    if distance <= 0:
+        return 0, []
+    if not math.isfinite(distance):
+        raise ValueError("Expected a finite placement clearance")
+    cells = {}
+    total = 0
+    sample = []
+    for j, point in enumerate(points):
+        side, x, y = point["layer"], point["x"], point["y"]
+        if not math.isfinite(x / distance) or not math.isfinite(y / distance):
+            raise ValueError(f"{point['des']}: placement is out of numeric range")
+        cx, cy = math.floor(x / distance), math.floor(y / distance)
+        # A pair closer than one cell width must occupy the same or adjacent cells.
+        # Group exact duplicates to avoid enumerating all pairs of unplaced parts at (0, 0).
+        for ix in range(cx - 1, cx + 2):
+            for iy in range(cy - 1, cy + 2):
+                for (px, py), previous in cells.get((side, ix, iy), {}).items():
+                    gap = math.hypot(px - x, py - y)
+                    if gap >= distance:
+                        continue
+                    total += len(previous)
+                    for i in previous[:limit]:
+                        if len(sample) == limit and (i, j) >= sample[-1][:2]:
+                            break
+                        insort(sample, (i, j, gap))
+                        if len(sample) > limit:
+                            sample.pop()
+        cells.setdefault((side, cx, cy), {}).setdefault((x, y), []).append(j)
+    return total, [(points[i], points[j], gap) for i, j, gap in sample]
 
 
 def audit_pnp(
@@ -242,53 +304,33 @@ def audit_pnp(
 ) -> tuple[dict, list[str], list[str]]:
     failures: list[str] = []
     warnings: list[str] = []
-    text = read_text_auto(pnp_path)
-    sample = text[:2048]
     try:
-        dialect = csv.Sniffer().sniff(sample, delimiters="\t,;")
-    except csv.Error:
-        dialect = csv.excel_tab if "\t" in sample.splitlines()[0] else csv.excel
-    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
-
+        points = load_pnp_points(pnp_path, strict=True)
+        overlap_count, pairs = nearby_pairs(points, 0.05, 10)
+    except (OSError, ValueError, csv.Error) as exc:
+        return {"pnpCount": 0, "byLayer": {}, "stackedOverlaps": []}, [str(exc)], []
     pnp_des: set[str] = set()
     layers_seen: dict[str, int] = {}
-    coords: list[tuple[str, str, float, float]] = []
     out_of_bounds: list[str] = []
-
-    for row in reader:
-        d = _col(row, "Designator", "Ref", "位号")
-        if not d:
-            continue
-        pnp_des.add(d)
-        ly = _col(row, "Layer", "Side", "层") or "unknown"
+    overlaps = [f"{a['des']}&{b['des']}({a['layer']}@{a['x']:.2f},{a['y']:.2f})" for a, b, _ in pairs]
+    for pt in points:
+        d, ly, mx, my = pt["des"], pt["layer"], pt["x"], pt["y"]
+        pnp_des.add(d.upper())
         layers_seen[ly] = layers_seen.get(ly, 0) + 1
-        mx = _parse_float_mm(_col(row, "Mid X", "Center-X(mm)", "PosX", "X", "中心点X"))
-        my = _parse_float_mm(_col(row, "Mid Y", "Center-Y(mm)", "PosY", "Y", "中心点Y"))
-        if mx is not None and my is not None:
-            coords.append((d, ly, mx, my))
-            if gko_bbox:
-                margin = 5.0  # allow slight overhang for edge USB-C connectors
-                if not (
-                    gko_bbox["minX_mm"] - margin <= mx <= gko_bbox["maxX_mm"] + margin
-                    and gko_bbox["minY_mm"] - margin <= my <= gko_bbox["maxY_mm"] + margin
-                ):
-                    out_of_bounds.append(f"{d}@({mx:.2f},{my:.2f})")
-
-    # Detect stacked/duplicate coordinates on the same layer (< 0.05 mm apart)
-    overlaps: list[str] = []
-    for i in range(len(coords)):
-        d1, l1, x1, y1 = coords[i]
-        for j in range(i + 1, len(coords)):
-            d2, l2, x2, y2 = coords[j]
-            if l1 == l2 and math.hypot(x1 - x2, y1 - y2) < 0.05:
-                overlaps.append(f"{d1}&{d2}({l1}@{x1:.2f},{y1:.2f})")
+        if gko_bbox and not (
+            gko_bbox["minX_mm"] - 5 <= mx <= gko_bbox["maxX_mm"] + 5
+            and gko_bbox["minY_mm"] - 5 <= my <= gko_bbox["maxY_mm"] + 5
+        ):
+            out_of_bounds.append(f"{d}@({mx:.2f},{my:.2f})")
 
     missing_in_pnp = sorted(bom_designators - pnp_des)
     extra_in_pnp = sorted(pnp_des - bom_designators)
     if missing_in_pnp:
         failures.append(f"Designators in BOM missing from PnP ({len(missing_in_pnp)}): {missing_in_pnp[:15]}")
-    if overlaps:
-        failures.append(f"Duplicate/stacked PnP coordinates on same layer ({len(overlaps)}): {overlaps[:10]}")
+    if extra_in_pnp:
+        failures.append(f"Designators in PnP missing from BOM ({len(extra_in_pnp)}): {extra_in_pnp[:15]}")
+    if overlap_count:
+        failures.append(f"Duplicate/stacked PnP coordinates on same layer ({overlap_count}): {overlaps}")
     if out_of_bounds:
         warnings.append(f"PnP placements >5mm outside Gerber outline ({len(out_of_bounds)}): {out_of_bounds[:10]}")
 
@@ -302,95 +344,104 @@ def audit_pnp(
     }, failures, warnings
 
 
+JLC_FILES = {"jlcBomCsv": "JLC_BOM.csv", "jlcCplCsv": "JLC_CPL.csv",
+             "polarityChecklistMd": "SMT_POLARITY_CHECKLIST.md"}
+
+
+def assembly_records(rows: list[dict], points: list[dict]) -> dict:
+    """Join validated BOM and placements on reference, independent of row order/grouping."""
+    parts = {ref.upper(): {"part": row["LCSC Part #"], "footprint": row["Footprint"], "comment": row["Comment"]}
+             for row in rows for ref in row["Designator"].split(",")}
+    if len(points) != len(parts) or {p["des"].upper() for p in points} != parts.keys():
+        raise ValueError("BOM and placement designators differ")
+    for pt in points:
+        parts[pt["des"].upper()].update(side=pt["layer"], positionMm=[pt["x"], pt["y"]],
+                                        rotationDeg=float(pt["rot"]) % 360)
+    return parts
+
+
+def read_assembly_records(bom: Path, pnp: Path) -> dict:
+    return assembly_records(read_assembly_bom(bom), load_pnp_points(pnp, strict=True))
+
+
+def changed_fields(before: dict, after: dict) -> dict:
+    """The CPL writer emits six decimal places in mm. Compare angles modulo one full turn."""
+    changes = {}
+    for key, old in before.items():
+        new = after[key]
+        if old == new:
+            continue
+        if key == "positionMm" and all(abs(a - b) <= 0.00000051 for a, b in zip(old, new)):
+            continue
+        if key == "rotationDeg" and abs(math.remainder(new - old, 360)) <= 1e-8:
+            continue
+        changes[key] = {"before": old, "after": new}
+    return changes
+
+
+def check_conversion(rows: list[dict], points: list[dict], stage: Path) -> dict:
+    """Read back the actual emitted CSVs and check every assembly field by reference."""
+    source = assembly_records(rows, points)
+    target = read_assembly_records(stage / JLC_FILES["jlcBomCsv"], stage / JLC_FILES["jlcCplCsv"])
+    if target.keys() != source.keys():
+        raise ValueError("JLC conversion changed the set of designators")
+    for ref, item in source.items():
+        changes = changed_fields(item, target[ref])
+        if changes:
+            raise ValueError(f"{ref}: JLC conversion changed {', '.join(changes)}")
+    return {"ok": True, "verifiedDesignators": len(source)}
+
+
 def emit_jlc_smt_package(bom_path: Path, pnp_path: Path, out_dir: Path) -> dict:
-    """Convert EasyEDA BOM/PnP CSVs into ready-to-upload JLCPCB SMT CSVs + polarity checklist."""
-    out_dir.mkdir(parents=True, exist_ok=True)
+    """Stage a complete set in a fresh directory. Never fill in missing orientation."""
+    rows = read_assembly_bom(bom_path)
+    points = load_pnp_points(pnp_path, strict=True)
+    des_to_meta = {ref.upper(): (row["Comment"], row["Footprint"], row["LCSC Part #"])
+                   for row in rows for ref in row["Designator"].split(",")}
+    if set(des_to_meta) != {pt["des"].upper() for pt in points}:
+        raise ValueError("JLC export requires matching BOM and placement designators")
+    if out_dir.exists() or out_dir.is_symlink():
+        raise ValueError(f"Choose a new --emit-jlc-dir to preserve existing files: {out_dir}")
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out_dir.parent) as temp:
+        stage = Path(temp) / "smt"
+        stage.mkdir()
+        with (stage / JLC_FILES["jlcBomCsv"]).open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
 
-    # 1. JLC_BOM.csv: Comment, Designator, Footprint, LCSC Part #
-    bom_text = read_text_auto(bom_path)
-    b_sample = bom_text[:2048]
-    try:
-        b_dialect = csv.Sniffer().sniff(b_sample, delimiters="\t,;")
-    except csv.Error:
-        b_dialect = csv.excel_tab if "\t" in b_sample.splitlines()[0] else csv.excel
-    b_reader = csv.DictReader(io.StringIO(bom_text), dialect=b_dialect)
-
-    des_to_meta: dict[str, tuple[str, str, str]] = {}
-    bom_out_path = out_dir / "JLC_BOM.csv"
-    bom_rows_written = 0
-    with bom_out_path.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh)
-        w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
-        for row in b_reader:
-            des_str = _col(row, "Designator", "Ref", "位号")
-            lcsc = _col(row, "Supplier Part", "LCSC", "LCSC Part", "LCSC Part #", "供应商编号", "立创编号")
-            if not des_str and not lcsc:
-                continue
-            comment = _col(row, "Name", "Comment", "Value", "Manufacturer Part", "名称", "值") or lcsc
-            fp = _col(row, "Footprint", "Package", "封装")
-            w.writerow([comment, des_str, fp, lcsc])
-            bom_rows_written += 1
-            for d in [x.strip() for x in re.split(r"[,;\s]+", des_str) if x.strip()]:
-                des_to_meta[d] = (comment, fp, lcsc)
-
-    # 2. JLC_CPL.csv: Designator, Mid X, Mid Y, Layer, Rotation
-    pnp_text = read_text_auto(pnp_path)
-    p_sample = pnp_text[:2048]
-    try:
-        p_dialect = csv.Sniffer().sniff(p_sample, delimiters="\t,;")
-    except csv.Error:
-        p_dialect = csv.excel_tab if "\t" in p_sample.splitlines()[0] else csv.excel
-    p_reader = csv.DictReader(io.StringIO(pnp_text), dialect=p_dialect)
-
-    cpl_out_path = out_dir / "JLC_CPL.csv"
-    cpl_rows_written = 0
-    polarity_groups: dict[tuple[str, str, str, str, str], list[str]] = {}
-    polar_prefixes = ("U", "D", "LED", "Q", "J", "SW", "Y", "IC")
-
-    with cpl_out_path.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh)
-        w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
-        for row in p_reader:
-            d = _col(row, "Designator", "Ref", "位号")
-            if not d:
-                continue
-            mx = _parse_float_mm(_col(row, "Mid X", "Center-X(mm)", "PosX", "X", "中心点X"))
-            my = _parse_float_mm(_col(row, "Mid Y", "Center-Y(mm)", "PosY", "Y", "中心点Y"))
-            ly_raw = _col(row, "Layer", "Side", "层").upper()
-            layer = "Top" if ly_raw.startswith("T") else ("Bottom" if ly_raw.startswith("B") else ly_raw or "Top")
-            rot = _col(row, "Rotation", "Rot", "旋转角度") or "0"
-            w.writerow([d, f"{mx:.4f}mm" if mx is not None else "", f"{my:.4f}mm" if my is not None else "", layer, rot])
-            cpl_rows_written += 1
-
-            prefix = re.match(r"^[A-Za-z]+", d)
-            if prefix and prefix.group(0).upper() in polar_prefixes:
-                comment, fp, lcsc = des_to_meta.get(d, ("", "", ""))
-                key = (lcsc, comment, fp, layer, rot)
-                polarity_groups.setdefault(key, []).append(d)
-
-    # 3. SMT_POLARITY_CHECKLIST.md
-    chk_path = out_dir / "SMT_POLARITY_CHECKLIST.md"
-    lines = [
-        "# JLCPCB SMT Polarity & Rotation Sign-Off Checklist",
-        "",
-        "Verify Pin-1 dot / Cathode band / Connector opening orientation in JLCPCB 3D Placement Preview before paying:",
-        "",
-        "| LCSC | Part / Comment | Footprint | Layer | Rotation | Qty | Designators | Checked |",
-        "| --- | --- | --- | --- | ---: | ---: | --- | :---: |",
-    ]
-    for (lcsc, comment, fp, layer, rot), dlist in sorted(polarity_groups.items()):
-        preview = ", ".join(dlist[:6]) + (f" ... (+{len(dlist)-6})" if len(dlist) > 6 else "")
-        lines.append(f"| `{lcsc}` | {comment} | {fp} | {layer} | {rot}° | {len(dlist)} | {preview} | [ ] |")
-    chk_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        groups: dict[tuple, list[str]] = {}
+        with (stage / JLC_FILES["jlcCplCsv"]).open("w", newline="", encoding="utf-8") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
+            for pt in points:
+                d, layer = pt["des"], pt["layer"]
+                rot = f"{float(pt['rot']) % 360:.12g}"
+                writer.writerow([d, f"{pt['x']:.6f}mm", f"{pt['y']:.6f}mm", layer, rot])
+                if re.match(r"^(?:U|D|LED|Q|J|SW|Y|IC|CON|CN|BZ)\d", d, re.I):
+                    comment, fp, lcsc = des_to_meta[d.upper()]
+                    groups.setdefault((lcsc, comment, fp, layer, rot), []).append(d)
+        lines = [
+            "# JLCPCB SMT Polarity & Rotation Sign-Off Checklist", "",
+            "Confirm each pin 1, cathode and connector opening in the placement preview. "
+            "Review any polarized parts outside the listed designator groups separately.", "",
+            "| LCSC | Part / Comment | Footprint | Layer | Rotation | Qty | Designators | Checked |",
+            "| --- | --- | --- | --- | ---: | ---: | --- | :---: |",
+        ]
+        for (lcsc, comment, fp, layer, rot), refs in sorted(groups.items()):
+            fields = [lcsc, comment, fp, layer, rot + "°", str(len(refs)), ", ".join(refs), "[ ]"]
+            cells = [html.escape(" ".join(s.splitlines()), quote=False).replace("|", r"\|") for s in fields]
+            lines.append("| " + " | ".join(cells) + " |")
+        (stage / JLC_FILES["polarityChecklistMd"]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        conversion = check_conversion(rows, points, stage)
+        stage.rename(out_dir)
 
     return {
         "outDir": str(out_dir),
-        "jlcBomCsv": str(bom_out_path),
-        "jlcBomRows": bom_rows_written,
-        "jlcCplCsv": str(cpl_out_path),
-        "jlcCplRows": cpl_rows_written,
-        "polarityChecklistMd": str(chk_path),
-        "polarityGroupCount": len(polarity_groups),
+        "conversion": conversion,
+        **{key: str(out_dir / name) for key, name in JLC_FILES.items()},
+        "jlcBomRows": len(rows), "jlcCplRows": len(points), "polarityGroupCount": len(groups),
     }
 
 
@@ -408,15 +459,22 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    g_info, g_fail, g_warn = audit_gerber(
-        args.gerber, args.layers, args.width_mm, args.height_mm, args.dim_tol_mm, args.min_drill_mm
-    )
+    try:
+        g_info, g_fail, g_warn = audit_gerber(
+            args.gerber, args.layers, args.width_mm, args.height_mm, args.dim_tol_mm, args.min_drill_mm
+        )
+    except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
+        g_info, g_fail, g_warn = {}, [f"{args.gerber}: {exc}"], []
     b_info, b_des, b_fail = audit_bom(args.bom)
     p_info, p_fail, p_warn = audit_pnp(args.pnp, b_des, g_info.get("gkoBbox"))
-    jlc_pkg = emit_jlc_smt_package(args.bom, args.pnp, args.emit_jlc_dir) if args.emit_jlc_dir else None
-
     failures = g_fail + b_fail + p_fail
     warnings = g_warn + p_warn
+    jlc_pkg = None
+    if args.emit_jlc_dir and not failures:
+        try:
+            jlc_pkg = emit_jlc_smt_package(args.bom, args.pnp, args.emit_jlc_dir)
+        except (OSError, ValueError, csv.Error) as exc:
+            failures.append(str(exc))
     report = {
         "ok": len(failures) == 0,
         "expectedLayers": args.layers,

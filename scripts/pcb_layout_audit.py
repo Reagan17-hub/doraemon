@@ -15,6 +15,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import re
@@ -23,7 +24,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gerber_dfm_audit import parse_gko_bbox_mm  # noqa: E402
+from gerber_dfm_audit import nearby_pairs, parse_gko_bbox_mm  # noqa: E402
 from netlist_audit import parse_protel2  # noqa: E402
 from render_dashboard import load_pnp_points  # noqa: E402
 
@@ -70,18 +71,11 @@ def audit_layout(
     pos_map = {p["des"]: p for p in pts}
 
     # 1. Courtyard tight-clearance check (same layer)
-    tight_pairs = []
-    for i in range(len(pts)):
-        a = pts[i]
-        for j in range(i + 1, len(pts)):
-            b = pts[j]
-            if a["layer"] == b["layer"]:
-                d = _dist(a, b)
-                if d < min_courtyard_mm:
-                    tight_pairs.append(f"{a['des']}&{b['des']}({a['layer']}, {d:.2f}mm)")
-    if tight_pairs:
-        failures.append(f"Same-layer courtyard collision risk (< {min_courtyard_mm}mm): {tight_pairs[:12]}")
-    metrics["tightCourtyardPairs"] = len(tight_pairs)
+    total_pairs, sample = nearby_pairs(pts, min_courtyard_mm)
+    if total_pairs:
+        pairs = [f"{a['des']}&{b['des']}({a['layer']}, {d:.2f}mm)" for a, b, d in sample]
+        failures.append(f"Same-layer courtyard collision risk (< {min_courtyard_mm}mm): {pairs}")
+    metrics["tightCourtyardPairs"] = total_pairs
 
     # 2. Board edge clearance for brittle MLCCs (C*) and ICs (U*, Y*)
     edge_violations = []
@@ -206,26 +200,27 @@ def main() -> int:
     args = ap.parse_args()
 
     try:
-        if not args.pnp.is_file():
-            raise ValueError(f"Missing placement file: {args.pnp}")
+        for path in (args.pnp, args.net, args.gerber):
+            if path and not path.is_file():
+                raise ValueError(f"Missing layout input: {path}")
+        for name, value in vars(args).items():
+            if name.endswith("_mm") and (not math.isfinite(value) or value < 0):
+                raise ValueError(f"Expected a nonnegative finite --{name.replace('_', '-')}")
         pts = load_pnp_points(args.pnp, validate_positions=True)
-    except (OSError, ValueError) as error:
+        report = audit_layout(
+            pts, parse_protel2(args.net) if args.net else None, _load_gko_bbox(args.gerber),
+            max_decoupling_mm=args.max_decoupling_mm,
+            max_xtal_mcu_mm=args.max_xtal_mcu_mm,
+            max_xtal_cap_mm=args.max_xtal_cap_mm,
+            min_edge_mm=args.min_edge_mm,
+            min_courtyard_mm=args.min_courtyard_mm,
+        )
+    except (OSError, ValueError, csv.Error, zipfile.BadZipFile, RuntimeError) as error:
         if args.json:
             print(json.dumps({"ok": False, "failures": [str(error)]}))
         else:
             print(f"[FAIL] {error}", file=sys.stderr)
         return 1
-    net_data = parse_protel2(args.net) if args.net and args.net.exists() else None
-    gko_bbox = _load_gko_bbox(args.gerber)
-
-    report = audit_layout(
-        pts, net_data, gko_bbox,
-        max_decoupling_mm=args.max_decoupling_mm,
-        max_xtal_mcu_mm=args.max_xtal_mcu_mm,
-        max_xtal_cap_mm=args.max_xtal_cap_mm,
-        min_edge_mm=args.min_edge_mm,
-        min_courtyard_mm=args.min_courtyard_mm,
-    )
 
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))

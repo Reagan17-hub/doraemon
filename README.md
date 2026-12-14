@@ -22,6 +22,24 @@ python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json
 2. 查看 `trial-pcb/trial.json`。若结果为 `keep`，可用 `changes.html` 核对位移，再检查 `candidate.json`。若为 `unchanged`，无需移动。若为 `discard`，报告会说明阻断原因。原计划保持不变。
 3. 在工程首页展开“查看原理图接口脚序与 I²C 地址”。上例未指定 OLED 控制器和地址，`reviewItems` 会列出待确认项。检查 `handoffPassed` 判断离线交接是否通过。实际工程仍需复核网络、DRC、飞线和生产文件。
 
+## 贴片资料交付与收件复验
+
+有同一版的 Gerber、BOM、贴片表时，按实际层数和修订号试打包。示例使用四层板。
+
+```sh
+python scripts/eda_skill.py trial-release --name board --rev V1 --layers 4 --gerber V1_Gerber.zip --bom V1_BOM.csv --pnp V1_PickAndPlace.csv --out-dir trial-fab --json
+```
+
+打开 `trial-fab/changes.html` 查看警告、跳过项和两轮复验结果。仅当结果为 `keep` 时才生成 `candidate/release.zip`。修复同版旧包可加 `--baseline old.zip`。导出记录、快照比对与手动打包见[贴片交付与验包](./references/12-release.md)。
+
+收件方可以在可信的复验页选择收到的 ZIP 比对整包 SHA-256，也可直接对包内的 Gerber、BOM、贴片表重跑离线检查。
+
+```sh
+python scripts/eda_skill.py release verify --archive release.zip --recheck --json
+```
+
+对比两个带审核记录的交付包时，用 `python scripts/eda_skill.py release compare --before old.zip --after new.zip --json` 查看增删位号、换料、翻面、坐标及角度变化。要在制造数据变化时返回非零退出码，加 `--require-same`。
+
 ## 线束、图纸或固件与设计不一致时
 
 ```sh
@@ -54,7 +72,7 @@ python scripts/eda_skill.py jlc-bridge serve --port 8766 --queue eda_workbench_q
   - Concurrent real-time JLCPCB SMT stock, Basic/Extended cost, alternative search & 1–100 pcs landed cost curves (`jlc_stock_check.py`, `bom_optimizer.py`)
   - Clean A3/A4 editable schematic generation, 10-grid parity check (`verify_sch_grid.js`), high-res `renderRegion` PNG visual audit (`export_sch_audit.js`, `visual_png_audit.py`)
   - 2/4-layer PCB placement, `ULTRA_FAST` 4L layer-swap workaround & uncut inner planes (`pcb_4layer_finalize.js`), Gerber/BOM/PnP export (`export_fab_bundle.js`)
-  - JLCPCB-ready `JLC_BOM.csv`, `JLC_CPL.csv`, `SMT_POLARITY_CHECKLIST.md`, tailored `bringup_checklist.md`, interactive HTML5 SVG Review Dashboard (`render_dashboard.py`), and SHA-256 signed release archiving (`release_pack.py`)
+  - Verified `JLC_BOM.csv` and `JLC_CPL.csv` conversions, `SMT_POLARITY_CHECKLIST.md`, a tailored `bringup_checklist.md`, an interactive SVG dashboard (`render_dashboard.py`), SHA-256 inventories and offline recipient checks (`release_pack.py`)
 
 - **Mode B — Surgical Incremental ECO (Phases E1–E5)**
   - Persistent `design_lock.json` lifecycle (`lock_manager.py init` & audited `override`)
@@ -255,7 +273,8 @@ eda-concept-to-fab/
 │   ├── eco_planner.py                   # ECO blast-radius planner & Unique ID guard
 │   ├── eco_pipeline.py                  # One-shot Mode B ECO plan & closed-loop verify orchestrator
 │   ├── eco_visual_diff.py               # Before/after PCB ECO SVG displacement overlay comparator
-│   ├── release_pack.py                  # SHA-256 signed factory release archive pack/verify
+│   ├── release_pack.py                  # SHA-256 inventory, gate binding and offline ZIP recheck
+│   ├── release_trial.py                 # Verified offline assembly handoff from copies
 │   ├── hw_release_notes.py              # Hardware revision release notes & factory PCBA cover letter generator
 │   ├── gen_board_header.py              # Firmware board_pins.h / board_pins.py generator & netlist sync guard
 │   ├── bringup_fw_gen.py                # MicroPython & Arduino first-power-on bring-up smoke-test firmware gen
@@ -386,21 +405,21 @@ python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/snap
 
 ### 3. 网表与制造资料输出（Netlist / Gerber / SMT BOM+CPL / SHA-256 发布包）
 ```bash
-# 导出 Protel 2.0 网表、Gerber ZIP、BOM/PnP、高清 PNG 与下单链接
+# 保存 Gerber、BOM、贴片表与 DRC 记录。另行准备同一版本的 Protel 网表。
 python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/export_fab_bundle.js \
-  --config-var __FAB_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/
+  --config-var __FAB_CFG__ --config-json '{"prefix":"V1","includeOrderUrl":false}' --save-value fab_bundle.json --unpack-to outputs/
 
-# 14 维闭环制造签核（网表/ERC/DFT/Gerber/铺铜/BOM/视觉PNG）+ 生成嘉立创 SMT 文件与 HTML 看板
+# 按现有资料执行检查，保存可与最终交付文件比对的报告
 python scripts/eda_skill.py pcb-pour --snapshot pcb_snapshot.json --spec ./epaper-desk-widget/design_spec.json
 python scripts/run_gate.py --mode fab --spec ./epaper-desk-widget/design_spec.json \
   --lock design_lock.json --snapshot pcb_snapshot.json --net outputs/V1_NET.net \
-  --gerber outputs/V1_Gerber.zip --bom outputs/V1_BOM.csv --pnp outputs/V1_PickAndPlace.csv \
+  --fab-bundle fab_bundle.json --skip-online-stock --write-json outputs/gate.json \
   --emit-jlc-dir outputs/jlc_smt --write-report outputs/fab_report.md --write-html outputs/dashboard.html
 
-# 打包并校验 SHA-256 签名出厂包
+# 审核通过后只打包一套制造文件。收件复验可在离线环境运行。
 python scripts/eda_skill.py release pack --name esp32-epaper --rev 1.0.0 --out release_v1.0.0.zip \
-  --files outputs/V1_Gerber.zip outputs/V1_BOM.csv design_lock.json outputs/fab_report.md --dirs outputs/jlc_smt
-python scripts/eda_skill.py release verify --archive release_v1.0.0.zip
+  --files outputs/V1_Gerber.zip --dirs outputs/jlc_smt --gate-json outputs/gate.json --require-gate-pass
+python scripts/eda_skill.py release verify --archive release_v1.0.0.zip --gate-json outputs/gate.json --recheck --json
 ```
 
 ### 4. 改版约束与锁定机制（Mode B Surgical ECO Constraints）

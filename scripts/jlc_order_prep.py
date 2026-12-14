@@ -20,14 +20,15 @@ from __future__ import annotations
 
 import argparse
 import csv
-import io
+import math
 import json
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jlc_stock_check import read_text_auto  # noqa: E402
+from gerber_dfm_audit import read_assembly_bom  # noqa: E402
+from render_dashboard import load_pnp_points  # noqa: E402
 
 # Optional standard package rotation correction hints (degrees CCW)
 DEFAULT_ROT_OFFSETS = {
@@ -37,28 +38,6 @@ DEFAULT_ROT_OFFSETS = {
     "QFN": 0,
     "TYPE-C": 0,
 }
-
-
-def _parse_csv(path: Path) -> list[dict]:
-    txt = read_text_auto(path)
-    sample = txt[:2048]
-    try:
-        dialect = csv.Sniffer().sniff(sample, delimiters="\t,;")
-    except csv.Error:
-        dialect = csv.excel
-    return list(csv.DictReader(io.StringIO(txt), dialect=dialect))
-
-
-def _norm_layer(raw: str) -> str:
-    u = (raw or "Top").strip().upper()
-    if u.startswith("B") or "BOT" in u or "BACK" in u:
-        return "Bottom"
-    return "Top"
-
-
-def _parse_num(raw: str, default: float = 0.0) -> float:
-    m = re.search(r"-?\d+(?:\.\d+)?", str(raw or ""))
-    return float(m.group(0)) if m else default
 
 
 def prep_jlc_order(
@@ -71,53 +50,28 @@ def prep_jlc_order(
     errors: list[str] = []
     warnings: list[str] = []
 
-    bom_rows_raw = _parse_csv(bom_path)
-    cpl_rows_raw = _parse_csv(cpl_path)
-
-    # 1. Parse & normalize BOM
-    bom_clean: list[dict] = []
-    bom_by_des: dict[str, dict] = {}
-    for row in bom_rows_raw:
-        n = {str(k).strip().lower(): str(v).strip() for k, v in row.items() if k}
-        des_s = n.get("designator") or n.get("designators") or n.get("ref") or ""
-        refs = [d.strip() for d in re.split(r"[,\s;]+", des_s) if d.strip()]
-        if not refs:
-            continue
-        comment = n.get("comment") or n.get("value") or n.get("name") or ""
-        fp = n.get("footprint") or n.get("package") or ""
-        lcsc = (n.get("lcsc part #") or n.get("lcsc part") or n.get("lcsc") or n.get("supplier part") or "").upper()
-        if not lcsc or not re.match(r"^C\d+$", lcsc):
-            warnings.append(f"BOM row '{','.join(refs)}' has missing or non-standard LCSC ID '{lcsc}'.")
-        elif lcsc.startswith("C99"):
-            errors.append(f"BOM row '{','.join(refs)}' uses community pseudo LCSC ID '{lcsc}' — replace with real JLCPCB SKU.")
-        bom_clean.append({"Comment": comment or lcsc, "Designator": ",".join(refs), "Footprint": fp or "SMD", "LCSC Part #": lcsc})
-        for d in refs:
-            bom_by_des[d] = {"comment": comment, "footprint": fp, "lcsc": lcsc}
-
-    # 2. Parse & normalize CPL
+    bom_clean = read_assembly_bom(bom_path)
+    points = load_pnp_points(cpl_path, strict=True)
+    bom_by_des = {
+        ref.upper(): {"comment": row["Comment"], "footprint": row["Footprint"], "lcsc": row["LCSC Part #"]}
+        for row in bom_clean for ref in row["Designator"].split(",")
+    }
+    if custom_offsets is not None and (
+        not isinstance(custom_offsets, dict)
+        or any(not key.strip() or type(value) not in (int, float) or not math.isfinite(value)
+               for key, value in custom_offsets.items())
+    ):
+        raise ValueError("Rotation offsets must map package names to finite numbers of degrees")
     offsets = {**DEFAULT_ROT_OFFSETS, **(custom_offsets or {})}
     cpl_clean: list[dict] = []
     cpl_seen: set[str] = set()
-    dup_cpl: list[str] = []
     rot_adjusted: list[dict] = []
-
-    for row in cpl_rows_raw:
-        n = {str(k).strip().lower(): str(v).strip() for k, v in row.items() if k}
-        des = n.get("designator") or n.get("ref") or ""
-        if not des:
-            continue
-        if des in cpl_seen:
-            dup_cpl.append(des)
-            continue
-        cpl_seen.add(des)
-
-        x = _parse_num(n.get("mid x") or n.get("mid x(mm)") or n.get("center-x(mm)") or n.get("pos x") or n.get("x"))
-        y = _parse_num(n.get("mid y") or n.get("mid y(mm)") or n.get("center-y(mm)") or n.get("pos y") or n.get("y"))
-        rot = _parse_num(n.get("rotation") or n.get("rot"))
-        layer = _norm_layer(n.get("layer") or n.get("side") or "Top")
-
+    for point in points:
+        des, layer = point["des"], point["layer"]
+        cpl_seen.add(des.upper())
+        x, y, rot = point["x"], point["y"], float(point["rot"])
         if fix_rotations:
-            fp_u = (bom_by_des.get(des, {}).get("footprint") or n.get("footprint") or n.get("package") or "").upper()
+            fp_u = (bom_by_des.get(des.upper(), {}).get("footprint") or "").upper()
             for pat, delta in offsets.items():
                 if delta and pat.upper() in fp_u:
                     rot_new = (rot + delta) % 360.0
@@ -125,20 +79,17 @@ def prep_jlc_order(
                     rot = rot_new
                     break
 
-        rot = round(rot % 360.0, 1)
+        rot = rot % 360.0
         if rot == 360.0:
             rot = 0.0
 
         cpl_clean.append({
             "Designator": des,
-            "Mid X": f"{x:.3f}mm",
-            "Mid Y": f"{y:.3f}mm",
+            "Mid X": f"{x:.6f}mm",
+            "Mid Y": f"{y:.6f}mm",
             "Layer": layer,
-            "Rotation": f"{rot:g}",
+            "Rotation": f"{rot:.12g}",
         })
-
-    if dup_cpl:
-        errors.append(f"Duplicate designator(s) in CPL file: {sorted(set(dup_cpl))}")
 
     # 3. Cross-check BOM <-> CPL consistency
     bom_set = set(bom_by_des.keys())
@@ -149,6 +100,11 @@ def prep_jlc_order(
     if in_bom_not_cpl:
         warnings.append(f"BOM contains {len(in_bom_not_cpl)} part(s) absent from CPL (THT/DNP?): {in_bom_not_cpl[:10]}")
 
+    if errors:
+        raise ValueError(" | ".join(errors))
+    if any((out_dir / name).exists() or (out_dir / name).is_symlink()
+           for name in ("JLC_BOM_READY.csv", "JLC_CPL_READY.csv", "JLC_UPLOAD_CHECKLIST.md")):
+        raise ValueError(f"Choose a new output directory to preserve existing files: {out_dir}")
     # 4. Write sanitized JLCPCB files
     out_dir.mkdir(parents=True, exist_ok=True)
     out_bom = out_dir / "JLC_BOM_READY.csv"
@@ -170,7 +126,7 @@ def prep_jlc_order(
     md_lines = [
         "# JLCPCB SMT Preflight & Polarity Sign-Off Checklist",
         "",
-        f"- **Sanitization Verdict**: **{'PASS — READY FOR JLCPCB UPLOAD' if not errors else 'FAIL — RESOLVE ERRORS'}**",
+        f"- **Sanitization Verdict**: **{'FILES CHECKED — REVIEW PLACEMENT AND WARNINGS' if not errors else 'FAIL — RESOLVE ERRORS'}**",
         f"- **BOM Lines**: `{len(bom_clean)}` (`{len(bom_set)}` refs) | **CPL Placements**: `{len(cpl_clean)}` | **Top**: `{sum(1 for c in cpl_clean if c['Layer']=='Top')}` | **Bottom**: `{sum(1 for c in cpl_clean if c['Layer']=='Bottom')}`",
         "",
         "## Polarized & Active Parts to Inspect in JLCPCB 3D SMT Viewer",
@@ -179,7 +135,7 @@ def prep_jlc_order(
         "| --- | --- | --- | --- | ---: | ---: | ---: | :---: |",
     ]
     for c in sorted(polarized, key=lambda x: x["Designator"]):
-        bm = bom_by_des.get(c["Designator"], {})
+        bm = bom_by_des.get(c["Designator"].upper(), {})
         md_lines.append(
             f"| `{c['Designator']}` | `{bm.get('lcsc','-')}` | {bm.get('footprint','-')} | {c['Layer']} | {c['Mid X']} | {c['Mid Y']} | {c['Rotation']}° | [ ] |"
         )
@@ -218,8 +174,13 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    custom = json.loads(args.rot_offsets_json.read_text(encoding="utf-8-sig")) if (args.rot_offsets_json and args.rot_offsets_json.exists()) else None
-    res = prep_jlc_order(args.bom, args.cpl, args.out_dir, fix_rotations=args.fix_rotations, custom_offsets=custom)
+    try:
+        custom = json.loads(args.rot_offsets_json.read_text(encoding="utf-8-sig")) if args.rot_offsets_json else None
+        res = prep_jlc_order(args.bom, args.cpl, args.out_dir, fix_rotations=args.fix_rotations, custom_offsets=custom)
+    except (OSError, ValueError, OverflowError, csv.Error) as exc:
+        failure = {"ok": False, "errors": [str(exc)], "warnings": []}
+        print(json.dumps(failure, ensure_ascii=False, indent=2) if args.json else f"[FAIL] {exc}")
+        return 1
 
     if args.json:
         print(json.dumps(res, indent=2, ensure_ascii=False))

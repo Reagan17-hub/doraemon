@@ -98,7 +98,7 @@ Avoid hand-writing fragile PCB API boilerplate; chain the bundled scripts in ord
 2. **Visual Audit**: Call `zoomToBoardOutline()` + `getCurrentRenderedAreaImage()`, save `pcb_final.png`, and visually inspect it with `read_file`.
 3. **Export Suite** (save via `SYS_FileSystem.saveFileToFileSystem` in CLI sessions or return Base64 via `FileReader.readAsDataURL` and decode on disk):
    - **Gerber**: `pcb_ManufactureData.getGerberFile('<Name>_Gerber')` -> `.zip`
-   - **BOM**: `pcb_ManufactureData.getBomFile('<Name>_BOM', 'xlsx')` + `'csv'` (note: EasyEDA CSV is UTF-16LE; decode via `await f.text()` and save UTF-8!)
+   - `pcb_ManufactureData.getBomFile('<Name>_BOM', 'xlsx')` and `'csv'` provide BOM exports. Use [the bundle exporter](../scripts/eda/export_fab_bundle.js) to decode UTF-16 or UTF-8 CSV before [offline handoff checks](./12-release.md).
    - **Pick-and-Place**: `pcb_ManufactureData.getPickAndPlaceFile('<Name>_PickAndPlace', 'xlsx', 'mm')` + `'csv'`
-   - **Order URL**: `pcb_ManufactureData.getPcbOrderUrl()` — generates real silent order data; return the URL to the user and **never** call `sys_Window.open` unless explicitly confirmed.
+   - Request `pcb_ManufactureData.getPcbOrderUrl()` only if the user asks for an order link. Opening a page or submitting an order needs explicit authorization.
 4. **Automated DFM Audit**: Run `../scripts/gerber_dfm_audit.py` on the exported Gerber ZIP, BOM CSV, and PnP CSV. Confirm `PASS` before closing out.

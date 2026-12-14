@@ -65,9 +65,10 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 | [`bom-risk` · bom_risk_audit.py](../scripts/bom_risk_audit.py) | Supply-chain stock-buffer, single-SKU cost dominance, BGA/LGA/0201 package-DFA & mixed THT surcharge auditor |
 | [`bom-diff` · bom_diff.py](../scripts/bom_diff.py) | Revision BOM diff (`V1->V2` ECO SKU/substitution report) & multi-board procurement CSV consolidator with SMT attrition |
 | [`cross-check` · bom_cross_audit.py](../scripts/bom_cross_audit.py) | 4-way Schematic ↔ BOM ↔ Pick-and-Place ↔ Netlist synchronization self-check gate catching missing designators, qty drift & LCSC conflicts (`CROSS_ARTIFACT_AUDIT.md`) |
-| [`fab-audit` · fab_package_audit.py](../scripts/fab_package_audit.py) | Final factory release folder pre-upload self-check verifying 2L/4L Gerber ZIP layers, 0-byte files, BOM/CPL headers & SHA-256 manifest (`FAB_PACKAGE_AUDIT.md`) |
+| [`fab-audit` · fab_package_audit.py](../scripts/fab_package_audit.py) | Verify one 2L/4L/6L export, individual BOM/CPL records and any SHA-256 inventory in a delivery folder |
 | [`jlc-prep` · jlc_order_prep.py](../scripts/jlc_order_prep.py) | JLCPCB SMT BOM/CPL preflight sanitizer (`Top`/`Bottom`, `[0,360)` rotations, `mm` units, BOM↔CPL cross-check & polarity checklist) |
-| [`release` · release_pack.py](../scripts/release_pack.py) | Packs and cryptographically verifies SHA-256 signed factory release ZIPs (`RELEASE_MANIFEST.json`) |
+| [`release` · release_pack.py](../scripts/release_pack.py) | Stage and verify a ZIP, rerun offline checks and compare actual parts and placements between releases |
+| [`trial-release` · release_trial.py](../scripts/release_trial.py) | Rebuild one Gerber, BOM and placement set from copies and keep it only after recipient verification |
 | [`release-notes` · hw_release_notes.py](../scripts/hw_release_notes.py) | Generates executive `HW_RELEASE_NOTES.md` & factory PCBA order cover letter with optional ECO BOM diff |
 | [`header` · gen_board_header.py](../scripts/gen_board_header.py) | Generates synced firmware `board_pins.h` / `board_pins.py` and verifies schematic netlist alignment |
 | [`fw-smoke` · bringup_fw_gen.py](../scripts/bringup_fw_gen.py) | Generates ready-to-flash MicroPython (`bringup_smoke.py`) & Arduino C++ (`bringup_smoke.ino`) board bring-up self-tests |

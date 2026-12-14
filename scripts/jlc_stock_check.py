@@ -17,20 +17,16 @@ import concurrent.futures
 import csv
 import io
 import json
+import re
 import sys
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
+from gerber_dfm_audit import read_text_auto, supplier_part
+
 JLC_SMT_URL = "https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList"
-
-
-def read_text_auto(path: Path) -> str:
-    raw = path.read_bytes()
-    if raw.startswith(b"\xff\xfe") or raw.startswith(b"\xfe\xff"):
-        return raw.decode("utf-16")
-    return raw.decode("utf-8-sig")
 
 
 def _col(row: dict, *keys: str) -> str:
@@ -51,20 +47,31 @@ def parse_bom_csv(bom_path: Path) -> list[tuple[str, int, str]]:
     try:
         dialect = csv.Sniffer().sniff(sample, delimiters="\t,;")
     except csv.Error:
-        dialect = csv.excel_tab if "\t" in sample.splitlines()[0] else csv.excel
-    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
+        dialect = csv.excel_tab if "\t" in sample.partition("\n")[0] else csv.excel
+    reader = csv.DictReader(io.StringIO(text), dialect=dialect, strict=True)
+    headers = [h.strip().casefold() for h in reader.fieldnames or [] if h.strip()]
+    if len(headers) != len(set(headers)):
+        raise ValueError(f"{bom_path}:1: duplicate BOM column")
     items: list[tuple[str, int, str]] = []
     for row in reader:
-        code = _col(row, "Supplier Part", "LCSC", "LCSC Part", "LCSC Part #", "供应商编号", "立创编号")
-        qty_s = _col(row, "Quantity", "Qty", "数量") or "1"
-        des = _col(row, "Designator", "Ref", "位号")
+        qty_s = _col(row, "Quantity", "Qty", "数量")
+        des = _col(row, "Designator", "Designators", "Ref", "Refdes", "Reference", "位号")
+        where = f"{bom_path}:{reader.line_num}: {des}"
+        if None in row:
+            raise ValueError(f"{where}: unexpected extra CSV fields")
+        code = supplier_part(row, where)
         if not code and not des:
             continue
-        try:
-            qty = int(float(qty_s))
-        except ValueError:
-            qty = 1
+        # JLC_BOM.csv carries grouped designators, but no explicit quantity.
+        if qty_s:
+            if not re.fullmatch(r"\d+(?:\.0+)?", qty_s) or int(qty_s.split(".")[0]) <= 0:
+                raise ValueError(f"{where}: invalid quantity {qty_s!r}")
+            qty = int(qty_s.split(".")[0])
+        else:
+            qty = len([ref for ref in re.split(r"[,;\s]+", des) if ref]) or 1
         items.append((code, qty, des))
+    if not items:
+        raise ValueError(f"{bom_path}: no BOM items")
     return items
 
 
@@ -145,8 +152,16 @@ def evaluate_targets(
     min_stock_mult: int,
     workers: int,
 ) -> dict:
-    # Deduplicate live API queries across repeated codes
-    valid_codes = sorted({c.upper() for c, _, _ in targets if c and c.upper().startswith("C") and not c.upper().startswith("C99")})
+    # One stock pool is shared by all footprints/lines using the same component.
+    # Accumulate quantities before the stock check and ECO delta calculation.
+    totals: dict[str, int] = {}
+    refs: dict[str, list[str]] = {}
+    for code, qty, des in targets:
+        code = code.strip().upper()
+        totals[code] = totals.get(code, 0) + qty
+        if des:
+            refs.setdefault(code, []).append(des)
+    valid_codes = sorted(c for c in totals if re.fullmatch(r"C[0-9]+", c) and not c.startswith("C99"))
     cache: dict[str, dict] = {}
     if valid_codes:
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(valid_codes))) as ex:
@@ -162,15 +177,15 @@ def evaluate_targets(
     basic_codes: set[str] = set()
     extended_codes: set[str] = set()
 
-    for code, qty, des in targets:
-        cu = code.upper()
-        if not cu or not cu.startswith("C") or cu.startswith("C99"):
+    for code, qty in totals.items():
+        des = ",".join(refs.get(code, ()))
+        if code not in cache:
             entry = {"code": code, "qty": qty, "designator": des, "status": "INVALID_LCSC_ID", "stock": 0}
             results.append(entry)
             failures.append(f"Invalid/pseudo LCSC ID '{code}' for {des or 'part'}")
             continue
 
-        info = dict(cache[cu])
+        info = dict(cache[code])
         info["qty"] = qty
         info["designator"] = des
         needed = qty * boards
@@ -182,9 +197,9 @@ def evaluate_targets(
             info["lineCostUsd"] = round(line_cost, 4)
             total_cost += line_cost
             if info["libraryType"] == "base":
-                basic_codes.add(cu)
+                basic_codes.add(code)
             else:
-                extended_codes.add(cu)
+                extended_codes.add(code)
             if info["stock"] == 0:
                 failures.append(f"{code} ({info['model']}): OUT OF STOCK (0)")
             elif info["stock"] < needed:
@@ -206,6 +221,7 @@ def evaluate_targets(
     return {
         "ok": len(failures) == 0,
         "boards": boards,
+        "sourceRows": len(targets),
         "lineItems": len(results),
         "basicPartTypes": len(basic_codes),
         "extendedPartTypes": len(extended_codes),
@@ -250,16 +266,20 @@ def main() -> int:
                 print(f"{h['code']:<10} {h['stock']:>10} {h['libraryType']:<7} {h['unitPriceUsd']:>7.4f}  {h['model']} ({h['package']})")
         return 0 if hits else 1
 
-    targets: list[tuple[str, int, str]] = []
-    if args.bom:
-        targets.extend(parse_bom_csv(args.bom))
-    if args.parts:
-        for p in args.parts:
-            if ":" in p:
-                c, q = p.split(":", 1)
-                targets.append((c.strip(), int(q), ""))
-            else:
-                targets.append((p.strip(), 1, ""))
+    try:
+        if args.boards < 1 or args.workers < 1 or args.min_stock_mult < 0:
+            raise ValueError("Expected positive boards and workers, and a nonnegative stock multiplier")
+        targets = parse_bom_csv(args.bom) if args.bom else []
+        before_targets = parse_bom_csv(args.compare_before) if args.compare_before else []
+        for part in args.parts or []:
+            code, sep, count = part.partition(":")
+            qty = int(count) if sep else 1
+            if qty <= 0:
+                raise ValueError(f"{part}: expected a positive part quantity")
+            targets.append((code.strip(), qty, ""))
+    except (OSError, ValueError, csv.Error) as exc:
+        print(json.dumps({"ok": False, "failures": [str(exc)]}) if args.json else f"[FAIL] {exc}")
+        return 1
     if not targets:
         ap.error("Provide --parts, --bom, or --search")
 
@@ -273,7 +293,6 @@ def main() -> int:
     )
 
     if args.compare_before:
-        before_targets = parse_bom_csv(args.compare_before)
         before_rep = evaluate_targets(
             before_targets,
             boards=args.boards,

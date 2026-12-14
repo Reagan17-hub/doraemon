@@ -98,7 +98,8 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 5** | Turnkey 5–500 pcs PCBA quote & project audit | `python "$S/eda_skill.py" quote --spec design_spec.json --bom pre_eda_bom.csv --out-svg pcba_cost_curve.svg` & `audit-project --project-dir ./my_board` |
 | **Phase 5** | Sanitize JLCPCB BOM/CPL before SMT upload | `python "$S/eda_skill.py" jlc-prep --bom V1_BOM.csv --cpl V1_PnP.csv --out-dir jlc_ready/ [--fix-rotations]` |
 | **Phase 5** | 4-Way Sch↔BOM↔PnP↔Netlist & Fab-Pack audit | `python "$S/eda_skill.py" cross-check --plans sch_plans/*_plan.json --bom pre_eda_bom.csv` & `fab-audit --dir outputs/ --layers 4` |
-| **Phase 5** | Pack & verify SHA-256 factory release | `python "$S/eda_skill.py" release-notes --project-dir ./my_board --rev V1.0 --out HW_RELEASE_NOTES.md` & `release_pack.py pack ...` |
+| **Phase 5** | [Rebuild and verify an assembly release](./12-release.md) | `python "$S/eda_skill.py" trial-release --name board --rev V1 --layers 4 --fab-bundle fab_bundle.json --out-dir trial-fab` |
+| **Phase 5** | Recheck a received assembly ZIP offline | `python "$S/eda_skill.py" release verify --archive release.zip --recheck --json` |
 | **ECO E2–E5** | **One-Shot Mode B ECO Plan & Verify** | `python "$S/eda_skill.py" eco-run plan --before-plan P1_v1.json --after-plan P1_v2.json --before-net V1.net --lock design_lock.json --out-dir eco_plan/` & `eco-run verify ...` |
 | **ECO E2** | Blast-radius plan & lock-conflict check | `python "$S/eco_planner.py" plan --net before.net --lock design_lock.json --touch-components ... --add-nets ...` |
 | **ECO E2** | Audited unlock override (if authorized) | `python "$S/lock_manager.py" override --lock design_lock.json --rev 1.1.0 --summary "..." --unlock-component J1 --refresh-from after_snap.json` |

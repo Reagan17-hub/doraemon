@@ -399,7 +399,7 @@ def run_offline_suite(tmp: Path) -> None:
     net_after = tmp / "after.net"
     net_after.write_text(
         net_before.read_text(encoding="utf-8")
-        + "[\nDESIGNATOR\nBZ1\nFOOTPRINT\nBUZZ\nPARTTYPE\nMLT\nSupplier Part\nC99999\n]\n"
+        + "[\nDESIGNATOR\nBZ1\nFOOTPRINT\nBUZZ\nPARTTYPE\nMLT\nSupplier Part\nC264407\n]\n"
         + "(\nBUZZ_PWM\nU1-5 X Passive\nBZ1-1 X Passive\n)\n",
         encoding="utf-8",
     )
@@ -1018,13 +1018,23 @@ def run_offline_suite(tmp: Path) -> None:
     # 9. run_gate.py unified FAB + ECO (with Unique ID guard, JLC SMT emit, report & HTML SVG dashboard) + --unpack-bundle
     fab_md = tmp / "fab_report.md"
     fab_html = tmp / "fab_dashboard.html"
+    # The mechanical-lock fixture also contains J1 and D1. Add this assembly's actual placements.
+    assembly_snapshot = json.loads(snap_v2_p.read_text(encoding="utf-8"))
+    assembly_snapshot["components"] = [c for c in assembly_snapshot["components"] if c["designator"] != "R1"]
+    assembly_snapshot["components"].extend([
+        {"designator": "U1", "layer": 2, "x_mm": 48.25, "y_mm": 45.6, "rotation": 0},
+        {"designator": "R1", "layer": 2, "x_mm": 20, "y_mm": 20, "rotation": 90},
+        {"designator": "C1", "layer": 1, "x_mm": 10, "y_mm": 10, "rotation": 0},
+    ])
+    assembly_snap = tmp / "assembly.json"
+    assembly_snap.write_text(json.dumps(assembly_snapshot), encoding="utf-8")
     run_cmd(
         "run_gate.py unified FAB PASS (with --emit-jlc-dir, --write-report & --write-html)",
         [
             sys.executable, str(SCRIPTS_DIR / "run_gate.py"),
             "--mode", "fab", "--title", "SelfTest Fab", "--skip-online-stock",
             "--spec", str(spec_tpl),
-            "--lock", str(lock_p), "--snapshot", str(snap_v2_p),
+            "--lock", str(lock_p), "--snapshot", str(assembly_snap), "--same-placement-frame",
             "--net", str(net_before),
             "--gerber", str(g_ok), "--bom", str(bom_ok), "--pnp", str(pnp_ok),
             "--emit-jlc-dir", str(tmp / "gate_jlc"),
@@ -1043,13 +1053,16 @@ def run_offline_suite(tmp: Path) -> None:
     lock_eco_p = tmp / "design_lock_eco.json"
     lock_eco_p.write_text(json.dumps(lock_eco_data, indent=2), encoding="utf-8")
     eco_md = tmp / "eco_report.md"
+    assembly_snapshot["components"].append({"designator": "BZ1", "layer": 2, "x_mm": 30, "y_mm": 30, "rotation": 0})
+    eco_snap = tmp / "eco_assembly.json"
+    eco_snap.write_text(json.dumps(assembly_snapshot), encoding="utf-8")
     run_cmd(
         "run_gate.py unified ECO PASS (all offline gates incl. Unique ID & cross_artifact_sync)",
         [
             sys.executable, str(SCRIPTS_DIR / "run_gate.py"),
             "--mode", "eco", "--title", "SelfTest ECO", "--skip-online-stock",
             "--spec", str(spec_tpl), "--before-spec", str(spec_tpl),
-            "--lock", str(lock_eco_p), "--snapshot", str(snap_v2_p),
+            "--lock", str(lock_eco_p), "--snapshot", str(eco_snap), "--same-placement-frame",
             "--net", str(net_after), "--before-net", str(net_before),
             "--before-manifest", str(man_before), "--after-manifest", str(man_after_ok),
             "--gerber", str(g_after), "--bom", str(bom_after), "--pnp", str(pnp_after),
@@ -2597,7 +2610,7 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "fab_package_audit.py"), "--dir", str(fab_pkg_ok), "--layers", "4", "--out-md", str(fab_aud_md)],
         0,
     )
-    assert fab_aud_md.exists() and "READY FOR FACTORY UPLOAD" in fab_aud_md.read_text(encoding="utf-8")
+    assert fab_aud_md.exists() and "PASS — FOLDER CHECKS ONLY" in fab_aud_md.read_text(encoding="utf-8")
 
     fab_pkg_bad = tmp / "fab_pkg_bad"
     fab_pkg_bad.mkdir()

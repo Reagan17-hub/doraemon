@@ -27,7 +27,7 @@ import json
 import re
 from pathlib import Path
 
-from jlc_stock_check import read_text_auto
+from gerber_dfm_audit import read_text_auto, supplier_part
 from netlist_audit import parse_protel2
 
 DNP_SKIP_RE = re.compile(r"^(TP\d+|FID\d+|MH\d+|H\d+)$", re.IGNORECASE)
@@ -55,7 +55,11 @@ def _parse_plans(plan_paths: list[Path]) -> tuple[dict[str, str], list[str]]:
     issues: list[str] = []
     for pp in plan_paths:
         plan = json.loads(pp.read_text(encoding="utf-8-sig"))
-        for c in (plan.get("components") or []):
+        if not isinstance(plan, dict) or not isinstance(plan.get("components"), list):
+            raise ValueError(f"{pp}: expected a schematic plan with a components array")
+        for index, c in enumerate(plan["components"]):
+            if not isinstance(c, dict):
+                raise ValueError(f"{pp}: components[{index}] must be an object")
             if c.get("dnp"):
                 continue
             des = str(c.get("designator") or "").strip().upper()
@@ -84,17 +88,24 @@ def _parse_bom(bom_path: Path) -> tuple[dict[str, str], list[str]]:
     if reader.fieldnames:
         headers = reader.fieldnames or []
         c_des = _pick_col(headers, ("designator", "designators", "refdes", "reference", "ref", "位号"))
-        c_lcsc = _pick_col(headers, ("lcsc part #", "lcsc part", "lcsc", "supplier part"))
-        c_qty = _pick_col(headers, ("quantity", "qty"))
+        normalized = [h.strip().casefold() for h in headers if h.strip()]
+        if len(normalized) != len(set(normalized)):
+            return des_lcsc, [f"{bom_path}:1: duplicate BOM column"]
+        c_qty = _pick_col(headers, ("quantity", "qty", "数量"))
         if not c_des:
             issues.append(f"BOM '{bom_path.name}' missing Designator column")
             return des_lcsc, issues
-        for row_idx, row in enumerate(reader, 2):
+        for row in reader:
+            row_idx = reader.line_num
             refs = _split_des(row.get(c_des, ""))
             if not refs or None in row:
                 issues.append(f"BOM row {row_idx}: missing designator or extra fields")
             des_list = [d for d in refs if not DNP_SKIP_RE.match(d)]
-            lcsc = str(row.get(c_lcsc, "") if c_lcsc else "").strip().upper()
+            try:
+                lcsc = supplier_part(row, f"{bom_path}:{row_idx}: {','.join(refs)}")
+            except ValueError as exc:
+                issues.append(str(exc))
+                lcsc = ""
             quantity = (row.get(c_qty) or "").strip()
             if quantity and (not quantity.isdecimal() or int(quantity) != len(refs)):
                 issues.append(f"BOM row {row_idx}: Quantity={quantity} does not match {len(refs)} designators ({','.join(refs)})")
@@ -127,10 +138,11 @@ def _parse_pnp(pnp_path: Path) -> tuple[set[str], list[str]]:
     return seen, issues
 
 
-def _parse_netlist(net_path: Path) -> set[str]:
+def _parse_netlist(net_path: Path) -> dict[str, str]:
     """Parse Protel 2.0 component blocks `[ <DES> ... ]`."""
     components = parse_protel2(net_path)["components"]
-    return {des.upper() for des in components if not DNP_SKIP_RE.match(des)}
+    return {des.upper(): str(component.get("lcsc") or "").strip().upper()
+            for des, component in components.items() if not DNP_SKIP_RE.match(des)}
 
 
 def run_cross_audit(
@@ -143,6 +155,7 @@ def run_cross_audit(
     sets: dict[str, set[str]] = {}
     sch_map: dict[str, str] = {}
     bom_map: dict[str, str] = {}
+    net_map: dict[str, str] = {}
 
     if plan_paths:
         sch_map, p_iss = _parse_plans(plan_paths)
@@ -157,7 +170,8 @@ def run_cross_audit(
         issues.extend(c_iss)
         sets["pnp"] = pnp_set
     if net_path and net_path.exists():
-        sets["netlist"] = _parse_netlist(net_path)
+        net_map = _parse_netlist(net_path)
+        sets["netlist"] = set(net_map)
 
     for path in (bom_path, pnp_path, net_path):
         if path and not path.exists():
@@ -184,20 +198,28 @@ def run_cross_audit(
             if only_a or only_b:
                 diffs.append({"pair": f"{a} vs {b}", "onlyInA": only_a, "onlyInB": only_b})
 
-    # LCSC consistency between schematic & BOM
+    # Missing supplier IDs are unknown. Compare only explicit IDs, including Protel exports.
     lcsc_mismatches: list[dict] = []
-    if sch_map and bom_map:
-        for des in sorted(set(sch_map) & set(bom_map)):
-            s_id, b_id = sch_map[des], bom_map[des]
-            if s_id and b_id and s_id != b_id:
-                lcsc_mismatches.append({"designator": des, "schematicLcsc": s_id, "bomLcsc": b_id})
-                issues.append(f"LCSC mismatch on {des}: schematic='{s_id}' vs BOM='{b_id}'")
+    compared_ids = set()
+    maps = [("schematic", sch_map), ("bom", bom_map), ("netlist", net_map)]
+    for i, (left, a) in enumerate(maps):
+        for right, b in maps[i + 1:]:
+            for des in sorted(a.keys() & b.keys()):
+                if not a[des] or not b[des]:
+                    continue
+                if left == "bom" or right == "bom":
+                    compared_ids.add(des)
+                if a[des] != b[des]:
+                    lcsc_mismatches.append({"designator": des, f"{left}Lcsc": a[des], f"{right}Lcsc": b[des]})
+                    issues.append(f"LCSC mismatch on {des}: {left}='{a[des]}' vs {right}='{b[des]}'")
 
     return {
         "passed": len(issues) == 0,
         "sources": {k: len(v) for k, v in sets.items()},
         "diffs": diffs,
         "lcscMismatches": lcsc_mismatches,
+        "bomIdsCompared": len(compared_ids),
+        "bomIdsUnconfirmed": sorted(bom_map.keys() - compared_ids),
         "issues": issues,
     }
 
@@ -219,7 +241,11 @@ def render_md(res: dict) -> str:
         for i in res["issues"]:
             lines.append(f"- **[FAIL]** {i}")
     else:
-        lines.extend(["", "## Verdict", "", "- All provided artifacts are 100% synchronized in designators, quantities, and LCSC IDs."])
+        lines.extend(["", "## Verdict", "", "- The compared fields agree across the supplied files."])
+    if "bom" in res["sources"]:
+        lines.append(f"- Checked {res['bomIdsCompared']} BOM supplier IDs against independent records.")
+        if res["bomIdsUnconfirmed"]:
+            lines.append(f"- No independent supplier ID available for {', '.join(res['bomIdsUnconfirmed'])}.")
     return "\n".join(lines) + "\n"
 
 
@@ -233,7 +259,10 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    res = run_cross_audit([Path(p) for p in args.plans], args.bom, args.pnp, args.net)
+    try:
+        res = run_cross_audit([Path(p) for p in args.plans], args.bom, args.pnp, args.net)
+    except (OSError, ValueError, csv.Error) as exc:
+        res = {"passed": False, "issues": [str(exc)], "sources": {}, "diffs": [], "lcscMismatches": []}
     if args.out_md:
         args.out_md.parent.mkdir(parents=True, exist_ok=True)
         args.out_md.write_text(render_md(res), encoding="utf-8")

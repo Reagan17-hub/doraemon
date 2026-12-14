@@ -2,6 +2,16 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.33.0] - 2026-12-14
+### Offline assembly handoff
+- Added `trial-release`. It snapshots inputs, checks the board exports, reads back converted parts and placements, and reruns the offline audits on the actual ZIP before keeping a candidate. The local review page can compare a received file to the original archive digest.
+- Added `gate --fab-bundle` and `--write-json`, explicit DRC and ratline evidence, snapshot-to-placement checks, and Protel supplier-part comparisons. Manufacturing conversion requires explicit placement sides and rotations.
+- Compare two bound ZIPs by reference using `release compare` or review `trial-release --baseline` in the browser. Part, footprint, comment, side, position and rotation deltas are separate from changes to the Gerber archive.
+- Bound gated releases to one audited assembly set. Added recipient-side `--recheck`, `--gate-json` and `--expected-sha256`. Legacy archives remain readable as inventories. Old gate summaries need a fresh review for a bound release.
+- Checked individual 2/4/6-layer exports and CSV records in `fab-audit`. PCB sign-off includes the reviewed Gerber and reports omitted checks. Failed sign-off keeps diagnostics. Choose fresh output directories for sign-off and JLC conversion.
+- Replaced all-pairs placement scans with a same-side spatial grid. Duplicate positions are counted together and reported collisions keep their original order.
+- Reject conflicting supplier columns before conversion or stock lookup. Stock checks now infer missing quantities from grouped designators and combine repeated part numbers before assessing shortages. The JSON report retains the input row count in `sourceRows` and lists one item per part number.
+
 ## [v10.32.0] - 2026-12-14
 ### Verified handoff repair
 - Added `trial-handoff` with before/after evidence, a local change preview, and an independently rechecked draft. Failed candidates are discarded. Source files, custom code and bench readings remain in place.

@@ -28,9 +28,39 @@ const blobToBase64 = (blob) =>
     reader.readAsDataURL(blob);
   });
 
-const drcOk = await eda.pcb_Drc.check(true, false, false);
-const drcDetailed = await eda.pcb_Drc.checkDetailed();
-await eda.pcb_Document.save();
+// CSV exports can be UTF-16 or UTF-8. Decode once before JSON serialization.
+const csvText = async (blob) => {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const utf16le = (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[1] === 0 && bytes[3] === 0);
+  const utf16be = bytes[0] === 0xfe && bytes[1] === 0xff;
+  const text = new TextDecoder(utf16le ? 'utf-16le' : utf16be ? 'utf-16be' : 'utf-8', {fatal: true}).decode(bytes);
+  if (!text.trim() || text.includes('\0')) throw new Error('Empty or invalid CSV export');
+  return text;
+};
+
+let drcOk = false, drcDetailed = null, ratlines = null;
+const failures = [];
+try {
+  drcOk = await eda.pcb_Drc.check(true, false, false);
+  drcDetailed = await eda.pcb_Drc.checkDetailed();
+  const remaining = await eda.pcb_Drc.getRatlines();
+  ratlines = Array.isArray(remaining) ? remaining.length : null;
+} catch (err) {
+  failures.push(String(err));
+}
+const drc = {
+  passed: drcOk === true && drcDetailed?.totalCount === 0 &&
+    [drcDetailed?.errorCount, drcDetailed?.warningCount].every(n => n == null || n === 0),
+  totalCount: drcDetailed?.totalCount ?? null,
+  errorCount: drcDetailed?.errorCount ?? null,
+  warningCount: drcDetailed?.warningCount ?? null,
+};
+if (!drc.passed) failures.push('PCB DRC failed or detailed count is unavailable');
+if (ratlines !== 0) failures.push(`Unrouted ratlines: ${ratlines ?? 'unknown'}`);
+if (failures.length) return {ok: false, prefix: PREFIX, drc, ratlines, failures, files: {}};
+if (await eda.pcb_Document.save() === false) {
+  return {ok: false, prefix: PREFIX, drc, ratlines, failures: ['PCB save failed'], files: {}};
+}
 
 const gerberFile = await eda.pcb_ManufactureData.getGerberFile(`${PREFIX}_Gerber`);
 const bomXlsx = await eda.pcb_ManufactureData.getBomFile(`${PREFIX}_BOM`, 'xlsx');
@@ -47,6 +77,19 @@ try {
   pcbPngB64 = null;
 }
 
+const files = {
+  [`${PREFIX}_Gerber.zip`]: { encoding: 'base64', data: await blobToBase64(gerberFile) },
+  [`${PREFIX}_BOM.xlsx`]: { encoding: 'base64', data: await blobToBase64(bomXlsx) },
+  [`${PREFIX}_BOM.csv`]: { encoding: 'utf8', data: await csvText(bomCsv) },
+  [`${PREFIX}_PickAndPlace.xlsx`]: { encoding: 'base64', data: await blobToBase64(pnpXlsx) },
+  [`${PREFIX}_PickAndPlace.csv`]: { encoding: 'utf8', data: await csvText(pnpCsv) },
+  ...(pcbPngB64 ? { [`${PREFIX}_PCB.png`]: { encoding: 'base64', data: pcbPngB64 } } : {}),
+};
+for (const [name, meta] of Object.entries(files)) {
+  if (!meta.data) failures.push(`Empty export: ${name}`);
+}
+if (failures.length) return {ok: false, prefix: PREFIX, drc, ratlines, failures, files: {}};
+
 let orderUrl = null;
 if (INCLUDE_ORDER_URL) {
   try {
@@ -56,22 +99,4 @@ if (INCLUDE_ORDER_URL) {
   }
 }
 
-return {
-  ok: true,
-  prefix: PREFIX,
-  drc: {
-    passed: Boolean(drcOk) && (drcDetailed?.totalCount ?? 0) === 0,
-    totalCount: drcDetailed?.totalCount ?? null,
-    errorCount: drcDetailed?.errorCount ?? null,
-    warningCount: drcDetailed?.warningCount ?? null,
-  },
-  orderUrl,
-  files: {
-    [`${PREFIX}_Gerber.zip`]: { encoding: 'base64', data: await blobToBase64(gerberFile) },
-    [`${PREFIX}_BOM.xlsx`]: { encoding: 'base64', data: await blobToBase64(bomXlsx) },
-    [`${PREFIX}_BOM.csv`]: { encoding: 'utf8', data: await bomCsv.text() },
-    [`${PREFIX}_PickAndPlace.xlsx`]: { encoding: 'base64', data: await blobToBase64(pnpXlsx) },
-    [`${PREFIX}_PickAndPlace.csv`]: { encoding: 'utf8', data: await pnpCsv.text() },
-    ...(pcbPngB64 ? { [`${PREFIX}_PCB.png`]: { encoding: 'base64', data: pcbPngB64 } } : {}),
-  },
-};
+return {ok: true, prefix: PREFIX, drc, ratlines, orderUrl, files};

@@ -16,6 +16,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -70,7 +71,7 @@ def audit_gerber_layers(
         return {"ok": False, "failures": [f"Gerber ZIP missing: {zip_path}"], "warnings": []}
 
     fab_min_mm = min_trace_mm if min_trace_mm is not None else (0.0889 if layers >= 4 else 0.127)
-    pnp_pts = load_pnp_points(pnp_path) if pnp_path and pnp_path.exists() else []
+    pnp_pts = load_pnp_points(pnp_path, strict=True) if pnp_path else []
     top_pnp = sum(1 for p in pnp_pts if p["layer"] == "Top")
     bot_pnp = sum(1 for p in pnp_pts if p["layer"] == "Bottom")
 
@@ -81,6 +82,8 @@ def audit_gerber_layers(
         by_ext: dict[str, str] = {}
         for info in zf.infolist():
             ext = Path(info.filename).suffix.upper()
+            if ext in by_ext and ext in {".GKO", ".GTL", ".GBL", ".G1", ".G2", ".G3", ".G4", ".GTP", ".GBP"}:
+                failures.append(f"Ambiguous Gerber layer {ext}: {by_ext[ext]}, {info.filename}")
             by_ext[ext] = info.filename
 
         copper_exts = [".GTL", ".GBL"] + ([".G1", ".G2"] if layers >= 4 else []) + ([".G3", ".G4"] if layers >= 6 else [])
@@ -104,12 +107,13 @@ def audit_gerber_layers(
         if mf is not None and mf < fab_min_mm - 1e-4:
             failures.append(f"Copper layer {ext} min feature {mf}mm < fab limit {fab_min_mm}mm")
 
-    # 2. Inner plane solid pour verification (4L+)
-    if layers >= 4:
-        for ext in (".G1", ".G2"):
-            st = layer_stats.get(ext)
-            if st and st["polygonPoursG36"] == 0 and st["drawsD01"] == 0:
-                failures.append(f"Inner plane layer {ext} contains 0 polygon pours (G36) and 0 draws — plane may be empty/unrebuilt!")
+    # 2. Each expected copper layer must have actual geometry. Signal layers may use flashes.
+    for ext in copper_exts:
+        st = layer_stats.get(ext)
+        if st and not any(st[key] for key in ("polygonPoursG36", "drawsD01", "flashesD03")):
+            failures.append(f"Copper layer {ext} has no detected draws, flashes or polygon pours")
+        elif st and ext in (".G1", ".G2") and not (st["polygonPoursG36"] or st["drawsD01"]):
+            failures.append(f"Inner plane layer {ext} has flashes but no draws or polygon pours")
 
     # 3. Solder paste completeness matched to PnP sides
     if top_pnp > 0:
@@ -153,13 +157,16 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    report = audit_gerber_layers(args.gerber, args.layers, args.pnp, args.min_trace_mm)
+    try:
+        report = audit_gerber_layers(args.gerber, args.layers, args.pnp, args.min_trace_mm)
+    except (OSError, ValueError, RuntimeError, csv.Error, zipfile.BadZipFile) as exc:
+        report = {"ok": False, "failures": [str(exc)], "warnings": []}
 
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
-        print(f"Gerber RS-274X Layer Audit ({args.layers}L, minTrace >= {report['fabMinTrace_mm']}mm):")
-        for ext, st in sorted(report["layerMetrics"].items()):
+        print(f"Gerber RS-274X Layer Audit ({args.layers}L, minTrace >= {report.get('fabMinTrace_mm', '?')}mm):")
+        for ext, st in sorted(report.get("layerMetrics", {}).items()):
             print(
                 f"  {ext:<5} minFeat={str(st['minFeature_mm']):<7}mm | D01={st['drawsD01']:<5} | "
                 f"D03={st['flashesD03']:<5} | G36_pours={st['polygonPoursG36']}"

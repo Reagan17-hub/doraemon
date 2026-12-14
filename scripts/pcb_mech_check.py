@@ -16,6 +16,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -152,11 +153,15 @@ def main() -> int:
         return 2
 
     bom_map: dict[str, str] = {}
-    if args.bom and args.bom.exists():
-        for code, _qty, dstr in parse_bom_csv(args.bom):
-            for d in re.split(r"[,;\s]+", dstr):
-                if d.strip():
-                    bom_map[d.strip().upper()] = code
+    try:
+        bom_rows = parse_bom_csv(args.bom) if args.bom else []
+    except (OSError, ValueError, csv.Error) as exc:
+        print(json.dumps({"ok": False, "failures": [str(exc)]}) if args.json else f"[FAIL] {exc}")
+        return 1
+    for code, _qty, dstr in bom_rows:
+        for d in re.split(r"[,;\s]+", dstr):
+            if d.strip():
+                bom_map[d.strip().upper()] = code
 
     parts: list[dict] = []
     if args.placement and args.placement.exists():

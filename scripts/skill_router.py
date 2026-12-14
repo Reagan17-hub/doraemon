@@ -63,6 +63,24 @@ CN_SYNONYMS: dict[str, list[str]] = {
     "试修": ["trial-netlist", "trial-placement", "trial-schematic", "trial-handoff"],
     "修复": ["trial-netlist", "trial-placement", "trial-schematic", "trial-handoff", "remediate"],
     "交付文件": ["trial-handoff", "coverage"],
+    "交付包": ["trial-release", "release"],
+    "制造包": ["trial-release", "release"],
+    "打包": ["trial-release", "release"],
+    "验包": ["release"],
+    "贴片包": ["trial-release", "release"],
+    "发厂包": ["trial-release", "release"],
+    "收件": ["release"],
+    "发厂": ["trial-release", "release", "fab-audit"],
+    "贴片交付": ["trial-release", "release", "fab-audit"],
+    "投板包": ["trial-release", "release"],
+    "交给工厂": ["trial-release", "release"],
+    "代工厂": ["trial-release", "release"],
+    "贴片文件": ["jlc-prep", "fab-audit", "cpl"],
+    "gerber交付": ["trial-release", "release"],
+    "smt delivery": ["trial-release", "release"],
+    "delivery zip": ["trial-release", "release"],
+    "验收压缩包": ["release"],
+    "核对压缩包": ["release"],
     "交接复验": ["trial-handoff", "coverage"],
     "线束": ["harness", "trial-handoff", "coverage"],
     "固件漂移": ["trial-handoff", "fw-scaffold"],
@@ -101,9 +119,17 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     q_low = query.strip().lower()
     if not q_low:
         return []
+    package_query = any(term in q_low for term in (
+        "交付包", "制造包", "投板包", "贴片包", "发厂包", "release", "delivery zip", "factory zip",
+    ))
+    action = ""
+    if package_query and any(term in q_low for term in ("比较", "对比", "比对", "差异", "区别", "compare", "diff")):
+        action = " compare"
+    elif "验包" in q_low or (package_query and any(term in q_low for term in ("验收", "收件", "验真", "verify"))):
+        action = " verify"
     expanded_tokens = re.findall(r"[a-z0-9]+", q_low)
     for cn, syns in CN_SYNONYMS.items():
-        if cn in query:
+        if cn in q_low:
             expanded_tokens.extend(syns)
 
     scored: list[tuple[int, str, str, str]] = []
@@ -112,6 +138,8 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
         score = 0
         if name == q_low:
             score += 100
+        if name == "release" and action:
+            score += 45
         if name.startswith("trial-") and any(word in q_low for word in ("修复", "试修", "补线", "repair", "fix", "碰撞", "重叠")):
             score += 18
         if q_low in name.lower():
@@ -135,7 +163,7 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
             "script": script,
             "score": sc,
             "description": desc,
-            "usage": f"python scripts/eda_skill.py {name} --help",
+            "usage": f"python scripts/eda_skill.py {name}{action if name == 'release' else ''} --help",
         }
         for sc, name, script, desc in scored[:limit]
     ]
@@ -216,6 +244,7 @@ def main() -> int:
             print(f"[find] Top {len(hits)} matches for '{args.query}':")
             for h in hits:
                 print(f"  - {h['subcommand']:<14} ({h['script']}) : {h['description']}")
+            print(f"\n  {hits[0]['usage']}")
         return 0 if hits else 1
 
     res = run_suite(args.profile, args.spec, args.plans)

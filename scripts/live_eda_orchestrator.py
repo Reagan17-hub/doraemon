@@ -13,6 +13,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from eda_invoke import drc_check, ratline_check
+
 SCRIPTS_DIR = Path(__file__).resolve().parent
 EDA_DIR = SCRIPTS_DIR / "eda"
 
@@ -51,6 +53,8 @@ def _invoke_js(session, script_name, value_path, cfg_var=None, cfg_file=None, cf
                 raise ValueError("Malformed export file map")
             step["files"] = sorted(value["files"])
         if script_name == "export_fab_bundle.js":
+            if step["result"].get("ok") is False:
+                raise ValueError(value.get("failures") or value.get("error") or "Fabrication export failed")
             files = value.get("files") or {}
             for suffix in ("_Gerber.zip", "_BOM.csv", "_PickAndPlace.csv"):
                 if not any(name.endswith(suffix) and isinstance(meta, dict) and meta.get("data")
@@ -200,16 +204,17 @@ def run_orchestration(args: argparse.Namespace) -> dict:
 
         snap = step("pcb:snapshot", "snapshot_pcb.js")
         if not args.dry_run:
-            if snap.get("ratlines") != 0 or (snap.get("drc") or {}).get("totalCount") != 0:
+            if not ratline_check(snap.get("ratlines"))["ok"] or not drc_check(snap, snapshot=True)["ok"]:
                 stop("PCB snapshot does not confirm zero ratlines and DRC findings")
             if (snap.get("stackup") or {}).get("copper_layers") != layers:
                 stop("PCB snapshot does not confirm the requested stackup")
         export = step("pcb:export_fab", "export_fab_bundle.js", "__FAB_CFG__",
                       cfg_json={"prefix": args.prefix, "includeOrderUrl": False})
         if not args.dry_run:
-            drc = export.get("drc") or {}
-            if drc.get("passed") is not True or drc.get("totalCount") != 0:
+            if not drc_check(export)["ok"]:
                 stop("Fabrication export did not confirm a clean DRC")
+            if "ratlines" in export and not ratline_check(export["ratlines"])["ok"]:
+                stop("Fabrication export did not confirm zero ratlines")
 
     failure = None
     try:

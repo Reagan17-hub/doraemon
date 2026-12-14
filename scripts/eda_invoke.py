@@ -77,6 +77,26 @@ def call_cli_json(cli_bin: str, args: list[str], timeout: float = 180.0) -> tupl
     return proc.returncode, data
 
 
+def drc_check(payload: dict, *, snapshot=False) -> dict:
+    drc = payload.get("drc")
+    label = "Snapshot" if snapshot else "Export"
+    if not isinstance(drc, dict):
+        return {"ok": False, "failures": [f"{label} is missing the detailed DRC result"]}
+    counts = {key: drc.get(key) for key in ("totalCount", "errorCount", "warningCount")}
+    ok = (drc.get("passed", snapshot) is True and not drc.get("error") and counts["totalCount"] is not None
+          and all(v is None or (type(v) is int and v == 0) for v in counts.values()))
+    return {"ok": ok, **counts, "failures": [] if ok else [
+        f"{label} DRC failed or could not confirm zero violations: passed={drc.get('passed')}, {counts}"
+    ]}
+
+
+def ratline_check(count) -> dict:
+    ok = type(count) is int and count == 0
+    return {"ok": ok, "count": count, "failures": [] if ok else [
+        f"Expected zero unrouted ratlines, got {count!r}. Check routing in EDA and export again"
+    ]}
+
+
 def unpack_files_map(files: dict, out_dir: Path) -> list[str]:
     if not isinstance(files, dict) or not files:
         raise ValueError("Expected a nonempty files map")
@@ -219,6 +239,12 @@ def cmd_run(args: argparse.Namespace) -> int:
     error = res.get("error")
     if not val_ok:
         error = val.get("error") or val.get("failures") or "EDA script returned ok=false"
+    if passed and args.script.name == "export_fab_bundle.js":
+        payload = val if isinstance(val, dict) else {}
+        evidence = [drc_check(payload), ratline_check(payload.get("ratlines"))]
+        if not all(item["ok"] for item in evidence):
+            passed = False
+            error = " | ".join(msg for item in evidence for msg in item["failures"])
     if args.save_value and val is None:
         passed = False
         error = error or "No value returned for --save-value"

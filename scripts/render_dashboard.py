@@ -60,6 +60,8 @@ def _parse_mm(val: str) -> float | None:
 def load_pnp_points(pnp_path: Path | None, *, strict: bool = False, validate_positions: bool = False) -> list[dict]:
     """Layout checks require coordinates. Orientation comparisons also require side and angle."""
     if not pnp_path or not pnp_path.exists():
+        if strict or validate_positions:
+            raise ValueError(f"Missing placement file: {pnp_path}")
         return []
     text = _read_text_auto(pnp_path)
     sample = text[:2048]
@@ -67,13 +69,17 @@ def load_pnp_points(pnp_path: Path | None, *, strict: bool = False, validate_pos
         dialect = csv.Sniffer().sniff(sample, delimiters="\t,;")
     except csv.Error:
         dialect = csv.excel_tab if "\t" in sample.partition("\n")[0] else csv.excel
-    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
+    reader = csv.DictReader(io.StringIO(text), dialect=dialect, strict=strict)
+    if strict or validate_positions:
+        headers = [h.strip().casefold() for h in reader.fieldnames or [] if h.strip()]
+        if len(headers) != len(set(headers)):
+            raise ValueError(f"{pnp_path}:1: duplicate placement column")
     pts = []
     seen = set()
     for row in reader:
-        d = _col(row, "Designator", "Ref", "位号")
-        x = _parse_mm(_col(row, "Mid X", "Center-X(mm)", "PosX", "X", "中心点X"))
-        y = _parse_mm(_col(row, "Mid Y", "Center-Y(mm)", "PosY", "Y", "中心点Y"))
+        d = _col(row, "Designator", "Ref", "RefDes", "Reference", "位号")
+        x = _parse_mm(_col(row, "Mid X", "Mid X(mm)", "Center-X(mm)", "PosX", "Pos X", "X", "中心点X"))
+        y = _parse_mm(_col(row, "Mid Y", "Mid Y(mm)", "Center-Y(mm)", "PosY", "Pos Y", "Y", "中心点Y"))
         if strict or validate_positions:
             location = f"{pnp_path}:{reader.line_num}"
             if None in row:
@@ -90,14 +96,16 @@ def load_pnp_points(pnp_path: Path | None, *, strict: bool = False, validate_pos
             continue
         ly_raw = _col(row, "Layer", "Side", "层").upper()
         rot = _col(row, "Rotation", "Rot", "旋转角度")
+        side = ly_raw.replace(" ", "")
+        if side in ("T", "TOP", "TOPLAYER", "F.CU", "FRONT", "顶层"):
+            layer = "Top"
+        elif side in ("B", "BOT", "BOTTOM", "BOTTOMLAYER", "B.CU", "BACK", "底层"):
+            layer = "Bottom"
+        elif strict:
+            raise ValueError(f"{location}: {d} has missing or invalid board side {ly_raw!r}")
+        else:
+            layer = "Bottom" if ly_raw.startswith("B") else "Top"
         if strict:
-            side = ly_raw.replace(" ", "")
-            if side in ("T", "TOP", "TOPLAYER", "F.CU", "顶层"):
-                layer = "Top"
-            elif side in ("B", "BOTTOM", "BOTTOMLAYER", "B.CU", "底层"):
-                layer = "Bottom"
-            else:
-                raise ValueError(f"{location}: {d} has missing or invalid board side {ly_raw!r}")
             angle = re.sub(r"(deg|°)$", "", rot, flags=re.IGNORECASE).strip()
             try:
                 degrees = float(angle)
@@ -107,7 +115,6 @@ def load_pnp_points(pnp_path: Path | None, *, strict: bool = False, validate_pos
                 raise ValueError(f"{location}: {d} has missing or invalid rotation {rot!r}") from None
             rot = str(degrees)
         else:
-            layer = "Bottom" if ly_raw.startswith("B") else "Top"
             rot = rot or "0"
         pts.append({"des": d, "x": x, "y": y, "layer": layer, "rot": rot})
     if (strict or validate_positions) and not pts:

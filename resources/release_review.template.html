@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>$project · $revision · 离线交付复验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172f39;background:#f3f6f5;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1010px;margin:auto;padding:36px 28px;overflow-wrap:anywhere}
+header,section,.receipt{background:white;border:1px solid #d6e0df}
+header{padding:24px 28px;border-top:5px solid #09675d}header.bad{border-top-color:#af3c2f}
+small,summary{font-weight:650;color:#456271}h1{font-size:clamp(25px,5vw,34px);margin:.22em 0 0;letter-spacing:-.03em}
+h2{font-size:19px;margin:1.45em 0 .45em}section h2{margin:.15em 0}p{margin:8px 0 16px}
+nav,article{display:flex;gap:9px;flex-wrap:wrap}
+a,button{display:inline-block;background:#e4f2ee;color:#085c52;text-decoration:none;font-weight:600;border:0;padding:7px 12px}
+a:first-child,button{background:#12574f;color:white}a:hover,button:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #d89222;outline-offset:3px}button{font:inherit;cursor:pointer}
+article{margin:14px 0}section{flex:1 1 210px;padding:14px 19px}section span{font-size:14px;color:#435c65}
+.warn,strong{color:#8c4315}.ok{color:#09675d}.bad{color:#9c361c}header h1{color:inherit}
+li{margin:7px 0}ul{padding:0 0 0 20px}.issues b{font-weight:600;margin-right:6px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;border-bottom:1px solid #dee6e6;padding:9px 8px}
+td:first-child{width:44%}td:nth-child(2){width:28%}.skip{color:#65767e}
+.delta{table-layout:fixed;background:#fff}.delta th:first-child{width:15%}.delta th:nth-child(2){width:21%}
+.delta td{width:auto}.delta td:last-child{font-weight:600;background:#eef6f3}
+code{font:13px/1.55 Consolas,monospace;overflow-wrap:anywhere;user-select:all}
+summary{cursor:pointer}details{border-top:1px solid #cedddd;padding:14px 0;margin-top:15px}
+.receipt{padding:18px 24px;margin-top:22px}.receipt h2{margin:0}.receipt p{margin:4px 0 10px}
+#digest{display:block;padding:10px 0;margin-bottom:6px}
+output{margin:10px 0;display:block}output:empty{display:none}
+.files{list-style:none;padding:0}.files li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;border-bottom:1px solid #d2dcdb;padding:8px 0 13px}
+.files span{font-weight:600}.files code{grid-column:1/-1;color:#455d67}
+@media(max-width:650px){
+main{padding:15px}header{padding:16px}section{display:flex;flex:1 1 100%;gap:5px 10px;flex-wrap:wrap;align-items:center;padding:9px 12px}
+section h2{font-size:16px;margin:0}section span{margin-left:auto;font-size:13px}
+td,th{padding:6px 3px;font-size:13px}.receipt{padding:15px}.issues li{font-size:14px}h2{margin:1em 0 .35em}
+nav{display:grid;grid-template-columns:repeat(2, minmax(0,1fr));font-size:14px}a{text-align:center;padding:8px 2px}
+}
+@media print{body{background:white}main{padding:0}nav,button,output{display:none}details,table,.receipt{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header class="$state">
+  <small>离线贴片交付　/　$project　·　$revision</small>
+  <h1>$label</h1><p>$spec</p>
+  <nav aria-label="本次文件">$links</nav>
+</header>
+<article aria-label="复验进度">$phases</article>
+$comparison
+<h2>$review_title</h2>
+<p><strong>$review</strong>。请在当前 EDA 工程复核飞线、板框和布线规则，按实物检查极性与封装朝向。库存与价格未联网核实。</p>
+<ul class="issues">$issues</ul>
+<div class="receipt" $receipt>
+  <h2>核对收到的 ZIP</h2>
+  <p>从可信来源取得此页，选择收到的交付包。浏览器只在本机比对文件，不上传内容。</p>
+  <small>整包 SHA-256</small>
+  <code id="digest" data-bytes="$size">$digest</code>
+  <input type="file" id="file" accept=".zip" hidden>
+  <button type="button" id="choose">选择 ZIP 核对</button>
+  <output id="result" aria-live="polite"></output>
+  <details><summary>如何复跑包内检查</summary>
+    <p>在技能目录中运行以下命令，将 release.zip 换成实际文件路径。此命令会重新检查 Gerber、BOM 和贴片坐标。</p>
+    <code>python scripts/eda_skill.py release verify --archive release.zip --expected-sha256 $digest --recheck --json</code>
+  </details>
+</div>
+<details $scope_state>
+  <summary>两轮检查覆盖范围</summary>
+  <p>收件复验只读取交付包内的制造文件。展开源文件审核记录，可查看各项跳过原因。</p>
+  <table><thead><tr><th>检查项目</th><th>源文件</th><th>包内文件</th></tr></thead>
+    <tbody>$scope</tbody>
+  </table>
+</details>
+<details $file_state>
+  <summary>包内文件与 SHA-256</summary>
+  <ul class="files">$file_list</ul>
+</details>
+</main>
+<script>
+const digest = document.getElementById('digest');
+const picker = document.getElementById('file');
+const choose = document.getElementById('choose');
+const result = document.getElementById('result');
+let revision = 0;
+choose.addEventListener('click', () => {
+  revision++;
+  result.textContent = '';
+  picker.value = '';
+  picker.click();
+});
+picker.addEventListener('change', async () => {
+  const file = picker.files[0];
+  if (!file) return;
+  const current = ++revision;
+  const show = (text, style) => {
+    if (current !== revision) return;
+    result.textContent = file.name + ' · ' + text;
+    result.className = style;
+  };
+  if (file.size !== Number(digest.dataset.bytes)) {
+    show('大小不符，请确认文件和版本。', 'bad');
+    return;
+  }
+  if (!window.crypto?.subtle || file.size > 128 * 1024 * 1024) {
+    show('请使用下方命令逐块核对文件。', 'warn');
+    return;
+  }
+  show('正在比对整包 SHA-256…', '');
+  try {
+    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+    const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    if (hex === digest.textContent) {
+      show('内容与记录一致。此次比对仅核对文件完整性。', 'ok');
+    } else {
+      show('SHA-256 不符，请暂停使用并核对版本。', 'bad');
+    }
+  } catch (_) {
+    show('本机无法读取文件，请使用下方命令核对。', 'warn');
+  }
+});
+</script>
+</body>
+</html>

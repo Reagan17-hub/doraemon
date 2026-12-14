@@ -150,7 +150,7 @@ class DraftCoverage(unittest.TestCase):
         log = root / "bench_test_log.csv"
         log.write_bytes(b"my measurements")
         before = draft_files(root)
-        out = self.base / "试修 输出"
+        out = self.base / "试修 '输出'"
         report = run_cli("trial-handoff", "--draft", root, "--out-dir", out, "--strict-warnings")
         self.assertEqual(report["decision"], "keep")
         self.assertEqual(report, read_json(out / "trial.json"))
@@ -166,7 +166,14 @@ class DraftCoverage(unittest.TestCase):
         self.assertTrue(report["recheck"]["coveragePassed"])
         self.assertFalse(report["recheck"]["handoffPassed"])
         self.assertIn("Wire.setSCL(PB6)", (copy / "firmware/bringup_smoke.ino").read_text(encoding="utf8"))
-        self.assertIn(str(copy), (copy / "PIPELINE_SUMMARY.md").read_text(encoding="utf8"))
+        summary = (copy / "PIPELINE_SUMMARY.md").read_text(encoding="utf8")
+        paths = [line.removeprefix("$draft = ") for line in summary.splitlines() if line.startswith("$draft = ")]
+        self.assertEqual(len(paths), 1)
+        self.assertIn("''输出''", paths[0])
+        self.assertTrue(paths[0].startswith("'") and paths[0].endswith("'"))
+        # TEMP on hosted Windows runners may use the 8.3 alias for the same user directory.
+        dest = Path(paths[0][1:-1].replace("''", "'"))
+        self.assertTrue(dest.samefile(copy))
         self.assertEqual(log.read_bytes(), b"my measurements")
         self.assertEqual(draft_files(root), before)
         same = self.base / "unchanged"

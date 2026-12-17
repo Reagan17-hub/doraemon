@@ -16,6 +16,7 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import draft_inventory as inventory
 import draft_trial
+from draft_support import schematic_recovery
 from concept_to_spec import compile_spec
 from draft_coverage import audit, read_json
 from pcb_place_planner import mechanical_issues, plan_placement
@@ -291,6 +292,320 @@ class DraftRecovery(unittest.TestCase):
         write(self.src / "parts_geom.json", {})
         self.assertIn("parts_geom.json", self.run_trial("--use-sheets", target="edited")["reason"])
 
+    def diagnose(self, *args, expected=1):
+        prior = files(self.src)
+        report = cli("draft-check", "--draft", self.src, "--diagnose", *args, expected=expected)
+        self.assertEqual(files(self.src), prior)
+        return report
+
+    def test_locate_and_recover_exact_pin_without_editing_another_source(self):
+        self.assertEqual(self.diagnose(expected=0)["recovery"]["status"], "intact")
+        self.damage_sensor()
+        mismatch = self.diagnose("--expected-sha256", "0" * 64)
+        self.assertNotIn("recovery", mismatch)
+        pins = audit(self.src)["pinIssues"]
+        self.assertEqual([(p["sheet"], p["endpoint"], p["actual"], p["expected"]) for p in pins],
+                         [("P2_plan.json", "U3-1", None, "I2C1_SDA")])
+        (self.src / "pre_eda.net").unlink()
+        (self.src / "pre_eda_bom.csv").unlink()
+        plan = self.diagnose("--expected-sha256", self.base["manifestSha256"])["recovery"]
+        self.assertEqual(plan["restorePins"], ["U3-1"])
+        self.assertEqual(plan["method"], "exact")
+        self.assertIn("U3-1", self.run_trial("--restore-pins", "U3-2", target="wrong")["reason"])
+        self.run_trial("--restore-pins", "U3-1", "U3-2", target="extra")
+        self.run_trial("--restore-pins", "U3-1", "U3-1", target="repeat")
+        result = self.run_trial("--restore-pins", "U3-1", decision="keep")
+        self.assertTrue(result["policy"]["noMove"])
+        self.assertTrue(result["verified"]["originalNetlistMatched"])
+        self.assertEqual(result["verified"]["exactSheets"], 1)
+        self.assertEqual(result["recovery"], plan)
+        trial = self.work / "attempt"
+        candidate = trial / "candidate"
+        for key in ("sch_plans/P2_plan.json", "sch_plans/P1_plan.json", "pre_eda.net", "pre_eda_bom.csv", PLAN):
+            self.assertEqual((candidate / key).read_bytes(), (self.master / key).read_bytes(), key)
+        self.assertFalse(audit(candidate)["pinIssues"])
+        self.assertTrue(cli("draft-check", "--trial", trial)["ok"])
+        self.assertNotIn(str(self.work), (trial / "changes.html").read_text(encoding="utf8"))
+        receipt = read_json(trial / "trial.json")
+        receipt["supportFiles"].pop("candidate/bench_test_log.csv")
+        write(trial / "trial.json", receipt)
+        (candidate / "bench_test_log.csv").unlink()
+        self.assertFalse(cli("draft-check", "--trial", trial, expected=1)["ok"])
+
+    def test_missing_page_and_network_can_be_reconstructed_only_as_recorded(self):
+        sheet = "sch_plans/P2_plan.json"
+        (self.src / sheet).unlink()
+        (self.src / "pre_eda.net").write_bytes(b"stale")
+        plan = self.diagnose()["recovery"]
+        self.assertEqual(plan["restorePages"], ["P2_plan.json"])
+        self.assertEqual(plan["restorePins"], [])
+        self.assertEqual({row["kind"] for row in plan["pins"]}, {"page"})
+        self.run_trial("--restore-pages", "P1_plan.json", target="other")
+        self.run_trial("--restore-pins", "U3-1", target="pin")
+        collision = self.run_trial("--restore-pages", "../P2_plan.json", target="path")
+        self.assertIn("--restore-pages", collision["reason"])
+        result = self.run_trial("--restore-pages", "P2_plan.json", decision="keep")
+        self.assertGreater(result["verified"]["restoredEndpoints"], 1)
+        self.assertEqual(result["verified"]["restoredPages"], 1)
+        for key in (sheet, "pre_eda.net"):
+            self.assertEqual((self.work / "attempt/candidate" / key).read_bytes(), (self.master / key).read_bytes())
+
+    def test_restore_multiple_pin_groups_and_original_placement_together(self):
+        self.damage_sensor()
+        sheet = self.src / "sch_plans/P2_plan.json"
+        data = read_json(sheet)
+        data["sideStubs"] = [s for s in data["sideStubs"] if s["comp"] != "U3"]
+        next(b for b in data["buses"] if b["net"] == "3V3")["taps"].remove("U3.3")
+        write(sheet, data)
+        collide(self.src)
+        plan = self.diagnose()["recovery"]
+        self.assertEqual(plan["restorePins"], ["U3-1", "U3-2", "U3-3"])
+        options = ("--restore-pins", "U3-2", "U3-3", "U3-1")
+        self.assertIn("--no-move", self.run_trial(*options, target="blocked")["reason"])
+        result = self.run_trial(*options, "--only", "R1", decision="keep")
+        self.assertEqual([m["des"] for m in result["placement"]["moves"]], ["R1"])
+        self.assertEqual(result["verified"]["restoredPins"], 3)
+        self.assertEqual((self.work / "attempt/candidate/sch_plans/P2_plan.json").read_bytes(),
+                         (self.master / "sch_plans/P2_plan.json").read_bytes())
+        trial = self.work / "attempt"
+        receipt = read_json(trial / "trial.json")
+        receipt["supportFiles"].pop("placement.html")
+        write(trial / "trial.json", receipt)
+        (trial / "placement.html").unlink()
+        self.assertFalse(cli("draft-check", "--trial", trial, expected=1)["ok"])
+
+    def test_modified_sheet_preserves_user_edits_only_with_geometry_and_explicit_scope(self):
+        geom = self.damage_sensor()[3]
+        sheet = self.src / "sch_plans/P2_plan.json"
+        data = read_json(sheet)
+        data["notes"] = ["保留本次独立的修订"]
+        write(sheet, data)
+        plan = self.diagnose()["recovery"]
+        self.assertEqual((plan["status"], plan["method"]), ("review", "geometry"))
+        opts = ("--restore-pins", "U3-1")
+        self.assertIn("--use-sheets", self.run_trial(*opts, "--parts-geom", geom, target="implicit")["reason"])
+        self.assertIn("--parts-geom", self.run_trial(*opts, "--use-sheets", target="no-geom")["reason"])
+        result = self.run_trial(*opts, "--parts-geom", geom, "--use-sheets", decision="keep")
+        dest = self.work / "attempt/candidate"
+        self.assertEqual(read_json(dest / "sch_plans/P2_plan.json")["notes"], data["notes"])
+        self.assertEqual((dest / "pre_eda.net").read_bytes(), (self.master / "pre_eda.net").read_bytes())
+        self.assertEqual(result["verified"]["exactSheets"], 0)
+        self.assertTrue(read_json(dest / "rebuild.json")["schematicTrial"])
+        self.assertTrue(result["verified"]["originalNetlistMatched"])
+        self.run_trial(*opts, "--parts-geom", geom, "--use-sheets", "--reference", self.master,
+                       target="via_backup", decision="keep")
+        replay = ("draft-check", "--trial", self.work / "via_backup", "--original", self.src)
+        self.assertIn("--reference", str(cli(*replay, expected=1)["failures"]))
+        self.assertTrue(cli(*replay, "--reference", self.master)["recheck"]["originalCompared"])
+        self.assertFalse(cli(*replay, "--reference", self.src, expected=1)["recheck"]["ok"])
+
+    def test_wrong_network_and_additional_edits_cannot_be_silently_removed(self):
+        self.damage_sensor()
+        sheet = self.src / "sch_plans/P2_plan.json"
+        data = read_json(sheet)
+        pins = next(s["pins"] for s in data["sideStubs"] if s["comp"] == "U3")
+        pins.append({"pin": "1", "net": "I2C1_SCL"})
+        write(sheet, data)
+        diagnostic = self.diagnose()["recovery"]
+        self.assertEqual(diagnostic["status"], "blocked")
+        self.assertEqual(diagnostic["pins"][0]["actual"], "I2C1_SCL")
+        self.assertEqual(audit(self.src)["pinIssues"][0]["kind"], "wrongNet")
+        self.assertIn("I2C1_SCL", self.run_trial("--restore-pins", "U3-1", "--use-sheets")["reason"])
+        pins.pop()
+        next(c for c in data["components"] if c["designator"] == "U3")["lcsc"] = "C99999"
+        write(sheet, data)
+        self.assertEqual(self.diagnose()["recovery"]["status"], "blocked")
+
+    def test_locks_nc_and_contradictory_symbol_evidence(self):
+        geometry = self.damage_sensor()[3]
+        lock = self.src / "design_lock.json"
+        for attrs in ({"locked_nets": ["i2c1_sda"]}, {"locked_components": [{"designator": "u3"}]}):
+            write(lock, attrs)
+            self.assertIn("设计锁", str(self.diagnose()["recovery"]["blockers"]))
+        self.run_trial("--restore-pins", "U3-1", target="locked")
+        lock.unlink()
+        symbol = read_json(geometry)
+        for i, name in enumerate(("NC", "N/C", "GND", "SCL", "VDD")):
+            symbol["parts"][0]["pins"][0]["pinName"] = name
+            write(geometry, symbol)
+            result = self.run_trial("--restore-pins", "U3-1", "--parts-geom", geometry, target=f"bad-symbol-{i}")
+            self.assertIn("U3-1", result["reason"])
+        sheet = self.src / "sch_plans/P2_plan.json"
+        data = read_json(sheet)
+        data["noConnects"].append("U3.1")
+        write(sheet, data)
+        self.assertIn("NoConnect", self.run_trial("--restore-pins", "U3-1", "--use-sheets")["reason"])
+
+    def test_backup_is_pinned_to_original_hash_and_never_an_input_to_execute(self):
+        key = "sch_plans/P2_plan.json"
+        backup = self.work / "手工备份"
+        (backup / "sch_plans").mkdir(parents=True)
+        page = read_json(self.src / key)
+        page["notes"] = ["原有自定义图页"]
+        write(backup / key, page)
+        (backup / "script.py").write_bytes(b"raise AssertionError()")
+        draft = self.work / "custom"
+        shutil.copyfile(backup / key, self.src / key)
+        cli("pipeline", "--from-draft", self.src, "--out-dir", draft, "--portable")
+        self.src = draft
+        (draft / key).unlink()
+        self.assertEqual(self.diagnose()["recovery"]["status"], "blocked")
+        self.assertEqual(self.diagnose("--reference", self.master)["recovery"]["status"], "blocked")
+        self.assertIn("SHA-256", self.run_trial("--restore-pages", "P2_plan.json", "--reference", self.master,
+                                               target="mismatch")["reason"])
+        before = files(backup)
+        result = self.run_trial("--restore-pages", "P2_plan.json", "--reference", backup, decision="keep")
+        self.assertEqual(files(backup), before)
+        dest = self.work / "attempt/candidate"
+        self.assertEqual((dest / key).read_bytes(), (backup / key).read_bytes())
+        self.assertFalse((dest / "script.py").exists())
+        self.assertEqual(result["recovery"]["pages"][0]["source"], "reference")
+        (backup / key).write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            schematic_recovery.verify_reference(backup, result["recovery"])
+
+    def test_no_history_changed_specs_and_incomplete_pin_evidence(self):
+        self.damage_sensor()
+        spec = self.src / "design_spec.json"
+        spec.write_bytes(spec.read_bytes() + b"\n")
+        self.assertEqual(self.diagnose()["recovery"]["status"], "blocked")
+        self.run_trial("--use-sheets", "--restore-pins", "U3-1", target="spec")
+        shutil.copyfile(self.master / spec.name, spec)
+        (self.src / inventory.MANIFEST).unlink()
+        (self.src / inventory.REVIEW).unlink()
+        self.assertEqual(self.diagnose()["recovery"]["status"], "blocked")
+        self.run_trial("--restore-pins", "U3-1", "--reference", self.master)
+
+    def test_receive_and_replay_with_independent_baseline_and_manual_files(self):
+        self.damage_sensor()
+        collide(self.src)
+        (self.src / "bench_test_log.csv").write_bytes(b"recorded reading")
+        (self.src / "firmware/custom.cpp").write_bytes(b"private firmware")
+        self.run_trial("--restore-pins", "U3-1", "--only", "R1", decision="keep")
+        trial = self.work / "attempt"
+        original = files(self.src)
+        published = files(trial)
+        pin = inventory.sha(trial / "trial.json")
+        bad = cli("draft-check", "--trial", trial, "--original", self.master, expected=1)
+        self.assertTrue(bad["integrityPassed"])
+        self.assertFalse(bad["recheck"]["originalCompared"])
+        args = ("draft-check", "--trial", trial, "--original", self.src, "--expected-trial-sha256", pin)
+        result = cli(*args)
+        proof = result["recheck"]
+        self.assertTrue(proof["originalCompared"] and proof["ok"])
+        self.assertTrue(proof["coveragePassed"] and proof["connectivityPassed"])
+        self.assertTrue(proof["verified"]["originalNetlistMatched"])
+        self.assertGreater(proof["comparedFiles"], len(inventory.HANDOFF_FILES))
+        self.assertEqual(proof["manualReview"], ["bench_test_log.csv", "firmware/custom.cpp"])
+        self.assertFalse(proof["handoffPassed"])
+        strict = cli("draft-check", "--trial", trial, "--require-handoff", expected=1)
+        self.assertTrue(strict["integrityPassed"])
+        self.assertFalse(strict["recheck"]["ok"])
+        self.assertFalse(strict["recheck"]["handoffPassed"])
+        self.assertFalse(strict["recheck"]["originalCompared"])
+        self.assertEqual(files(trial), published)
+        self.assertEqual(files(self.src), original)
+        self.assertEqual(set(p.name for p in self.work.iterdir()), {"原稿", "geom.json", "net.json", "attempt"})
+
+        candidate = trial / "candidate"
+        self.assertEqual(inventory.pending_manual(candidate), 2)
+        for name in ("hardware_portal.html", "design_review_checklist.html", "PIPELINE_SUMMARY.md", "HW_RELEASE_NOTES.md"):
+            text = (candidate / name).read_text(encoding="utf-8")
+            self.assertIn(inventory.manual_notice(2), text)
+            self.assertNotIn("custom.cpp", text)
+            self.assertNotIn("private firmware", text)
+        portal = (candidate / "hardware_portal.html").read_text(encoding="utf-8")
+        self.assertIn("U3-1 → I2C1_SDA", portal)
+        self.assertIn("R1 · 移动", portal)
+        summary = (candidate / "PIPELINE_SUMMARY.md").read_text(encoding="utf-8")
+        self.assertIn("1 restored endpoint, 1 moved part", summary)
+
+        standalone = cli("draft-check", "--draft", candidate, "--recheck")["recheck"]
+        self.assertEqual(standalone["pendingManualFiles"], 2)
+        self.assertEqual(standalone["manualReview"], [])
+        self.assertFalse(standalone["handoffPassed"])
+        following = self.work / "next"
+        inherited = cli("pipeline", "--from-draft", candidate, "--out-dir", following)
+        self.assertEqual(inherited["pendingManualFiles"], 2)
+        self.assertEqual(inventory.pending_manual(following), 2)
+        self.assertFalse(inherited["handoffPassed"])
+        args = ("pipeline", "--from-draft", candidate, "--manual-reviewed")
+        wrong = cli(*args, "0" * 64, "--out-dir", self.work / "wrong", expected=1)
+        self.assertIn("manifest SHA-256", wrong["error"])
+        reviewed_sha = inventory.sha(candidate / inventory.MANIFEST)
+        target = self.work / "acknowledged"
+        acknowledged = cli(*args, reviewed_sha, "--out-dir", target)
+        self.assertEqual(inventory.pending_manual(target), 0)
+        self.assertFalse(acknowledged["handoffPassed"])  # USB power still needs a separate review.
+        self.assertEqual(read_json(target / "rebuild.json")["manualReviewAcknowledged"],
+                         {"manifestSha256": reviewed_sha, "count": 2})
+        self.assertEqual(files(trial), published)
+        self.assertEqual(files(self.src), original)
+        (following / "firmware/board_pins.h").write_bytes(b"operator changes")
+        stale = cli("pipeline", "--from-draft", following, "--manual-reviewed", inherited["manifestSha256"],
+                    "--out-dir", self.work / "stale", expected=1)
+        self.assertIn("intact draft", stale["error"])
+
+    def test_recheck_does_not_trust_self_consistent_false_evidence(self):
+        self.damage_sensor()
+        self.run_trial("--restore-pins", "U3-1", decision="keep")
+        trial = self.work / "attempt"
+        receipt = trial / "trial.json"
+        digest = inventory.sha(receipt)
+        data = read_json(receipt)
+        data["handoffPassed"] = True
+        data["recheck"]["handoffPassed"] = True
+        write(receipt, data)
+        self.assertTrue(cli("draft-check", "--trial", trial)["ok"])
+        wrong_version = cli("draft-check", "--trial", trial, "--recheck", "--expected-trial-sha256", digest,
+                            expected=1)
+        self.assertIn("SHA-256", str(wrong_version["failures"]))
+        self.assertFalse(wrong_version["integrityPassed"])
+        self.assertFalse(wrong_version["recheck"]["ok"])
+        proof = cli("draft-check", "--trial", trial, "--recheck", expected=1)
+        self.assertTrue(proof["integrityPassed"])
+        self.assertFalse(proof["recheck"]["handoffPassed"])
+        self.assertIn("handoffPassed", str(proof["failures"]))
+        data["handoffPassed"] = data["recheck"]["handoffPassed"] = False
+        data["verified"]["restoredEndpoints"] += 1
+        write(receipt, data)
+        self.assertIn("restoredEndpoints", str(cli("draft-check", "--trial", trial, "--recheck", expected=1)["failures"]))
+        data["verified"]["restoredEndpoints"] -= 1
+        data["recovery"]["pins"][0]["actual"] = "SOME_OTHER_NET"
+        write(receipt, data)
+        bad = cli("draft-check", "--trial", trial, "--original", self.src, expected=1)
+        self.assertTrue(bad["integrityPassed"])
+        self.assertIn("端点", str(bad["failures"]))
+
+    def test_recheck_detects_broken_export_even_after_updating_inventory(self):
+        target = self.src / "pre_eda.cir"
+        target.write_bytes(b"* stale SPICE")
+        manifest = read_json(self.src / inventory.MANIFEST)
+        manifest["files"][target.name] = inventory.sha(target)
+        write(self.src / inventory.MANIFEST, manifest)
+        prior = files(self.src)
+        self.assertTrue(cli("draft-check", "--draft", self.src)["ok"])
+        check = cli("draft-check", "--draft", self.src, "--recheck", expected=1)
+        self.assertTrue(check["integrityPassed"])
+        self.assertFalse(check["recheck"]["ok"])
+        self.assertIn(target.name, check["recheck"]["wouldChange"])
+        self.assertEqual(files(self.src), prior)
+
+    def test_recheck_manual_pin_map_and_custom_geometry(self):
+        options = self.damage_sensor()
+        self.run_trial("--use-sheets", *options, decision="keep")
+        proof = cli("draft-check", "--trial", self.work / "attempt", "--original", self.src)["recheck"]
+        self.assertTrue(proof["originalCompared"])
+        page = self.src / "sch_plans/P2_plan.json"
+        data = read_json(page)
+        data["notes"] = ["按本次修订保留"]
+        write(page, data)
+        self.run_trial("--use-sheets", "--restore-pins", "U3-1", "--parts-geom", options[3],
+                       decision="keep", target="auto")
+        rerun = cli("draft-check", "--trial", self.work / "auto", "--original", self.src)["recheck"]
+        self.assertTrue(rerun["originalCompared"] and rerun["verified"]["originalNetlistMatched"])
+        self.assertEqual(rerun["verified"]["exactSheets"], 0)
+
     def test_unverified_pin_and_unrelated_change_are_rejected(self):
         args = self.damage_sensor()
         write(self.work / "net.json", {"I2C1_SDA": ["U3-6"]})
@@ -414,6 +729,11 @@ class DraftRecovery(unittest.TestCase):
 
 class DraftControls(unittest.TestCase):
     def test_router_and_html_escape(self):
+        for word in ("检查草案漏接", "原理图断线在哪里", "草案收件复验", "重放试修", "diagnose missing pins"):
+            self.assertEqual(find_tools(word)[0]["subcommand"], "draft-check", word)
+        for word in ("恢复草案缺页", "找回图页", "恢复断线", "restore pins"):
+            self.assertEqual(find_tools(word)[0]["subcommand"], "trial-draft", word)
+        self.assertEqual(find_tools("修复网表漏接")[0]["subcommand"], "trial-netlist")
         for word in ("修复草案", "草案试修", "恢复网表", "BOM丢失", "recover draft"):
             self.assertEqual(find_tools(word)[0]["subcommand"], "trial-draft", word)
         for word in ("草案完整性", "草案验收", "draft integrity"):

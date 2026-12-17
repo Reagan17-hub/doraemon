@@ -13,7 +13,7 @@
 
 ```sh
 python scripts/eda_skill.py find "布局重叠"
-python scripts/eda_skill.py pipeline --concept "做5块双层板，USB-C 仅供电的 STM32F103 温湿度计，带 OLED 显示屏" --out-dir draft --require-coverage --json
+python scripts/eda_skill.py pipeline --concept "做5块双层板，USB-C 仅供电的 STM32F103 温湿度计，带 OLED 显示屏" --rev "Rev B" --out-dir draft --require-coverage --json
 python scripts/eda_skill.py draft-check --draft draft --require-manifest
 python scripts/eda_skill.py coverage --draft draft
 python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json --net draft/pre_eda.net --out-dir trial-pcb
@@ -23,9 +23,33 @@ python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json
 2. 查看 `trial-pcb/trial.json`。若结果为 `keep`，可用 `changes.html` 核对位移，再检查 `candidate.json`。若为 `unchanged`，无需移动。若为 `discard`，报告会说明阻断原因。原计划保持不变。
 3. 在工程首页展开“查看原理图接口脚序与 I²C 地址”。上例未指定 OLED 控制器和地址，`reviewItems` 会列出待确认项。检查 `handoffPassed` 判断离线交接是否通过。实际工程仍需复核网络、DRC、飞线和生产文件。
 
+工程首页支持从需求表点击位号定位物料。BOM 默认搜索全部行，输入 `=R1` 可精确定位位号，包括 `R1,R2` 这样的合并行。每页显示 100 行，打印涵盖全部筛选结果。切换到“报告”可按位号、网络或文件名查找最终交接说明和复验结果。
+
+## 按版本评审草案
+
+打开 `draft/design_review_checklist.html`，先核对这一版的待确认项和假设，再按分类或状态筛选。填写评审人，记录依据，导出 JSON 留作恢复进度和交接。硬件修订号沿用规格里的 `project.revision`。新概念可以传 `--rev`，未知时省略。
+
+```sh
+python scripts/eda_skill.py review-ui --draft draft --record review.json --json
+```
+
+用下载的文件名替换 `review.json`。`remaining` 返回待处理项目和备注。加 `--require-complete` 会在缺少评审人、仍有未检查项或已标记的问题时返回 1。切换设计或清单后旧记录不能直接套用。人工标记不会改变自动检查结果。详见[评审记录与交接](./references/14-design-review.md)。
+
 ## 拿到一份有问题的草案
 
-保留原目录。在新目录试修，打开 `repair/changes.html` 看问题、改动、复验结果和剩余事项。
+先只读定位文件差异、断线和缺页。有差异时退出码为 1，查看 `recovery.status` 和 `blockers`。保留原目录，在新目录里试修。
+
+```sh
+python scripts/eda_skill.py draft-check --draft draft --diagnose --json
+```
+
+例如 `ready` 且仅缺 `U3-1` 时，确认要恢复该端点后使用下列命令。若丢失整页则按 `restorePages` 传入 `--restore-pages P2_plan.json`。用 `repair-pins/changes.html` 对照原记录、当前接线和复验结果。若图页还有其他改动，先核对它们及实际引脚资料。
+
+```sh
+python scripts/eda_skill.py trial-draft --draft draft --restore-pins U3-1 --out-dir repair-pins --json
+```
+
+图页完好、仅需恢复导出文件时使用下面的命令。
 
 ```sh
 python scripts/eda_skill.py trial-draft --draft draft --out-dir repair --no-move --json
@@ -33,7 +57,7 @@ python scripts/eda_skill.py trial-draft --draft draft --out-dir repair --no-move
 
 仅允许移动 R1 时，用 `--only R1` 替换 `--no-move`。命令先核对旧记录，尝试从可编辑页恢复网表、BOM 和预览，再回放允许的改动并独立重建。`keep` 时取用 `repair/candidate/`，核实 `repair/preserved/` 中另存的手工文件。`unchanged` 表示原稿通过复验且无需改动。`discard` 只保留诊断。离线交接还要看 `handoffPassed`。详见[草案试修与复验](./references/13-draft-repair.md)。
 
-收到完整试修目录时，先运行 `python scripts/eda_skill.py draft-check --trial repair --json`。核对 `trialSha256` 与发送方另行给出的摘要。只收到草案时，改用 `--draft repair/candidate --require-manifest` 并核对 `manifestSha256`。
+收到完整试修目录时，用 `draft-check --trial repair --recheck` 在临时目录重建并比对。拿到当时的受损原稿时加 `--original draft` 重放试修。只收到候选时用 `--draft repair/candidate --recheck`。核对独立保留的摘要，分别看 `integrityPassed`、`recheck.ok` 和 `recheck.handoffPassed`。`pendingManualFiles` 随后续重建保留，待负责人核对后再按[交接步骤](./references/14-design-review.md)记录确认。
 
 ## 贴片资料交付与收件复验
 
@@ -147,7 +171,7 @@ eda-concept-to-fab/
 │   ├── remediation_advisor.py           # Failure/warning-to-action self-healing engine
 │   ├── render_dashboard.py              # Zero-CDN interactive HTML5 + SVG placement dashboard
 │   ├── project_portal.py                # Single-file zero-CDN Interactive Hardware Engineering Portal
-│   ├── review_checklist_gen.py          # Board-tailored Interactive Pre-Tapeout Design Review app + Markdown sign-off
+│   ├── review_checklist_gen.py          # Revision-specific offline review with JSON and Markdown export
 │   ├── spec_budget_audit.py             # Power, LDO thermal Tj, crystal CL & ECO metric delta
 │   ├── spec_compare.py                  # Side-by-side hardware architecture & revision trade-off matrix comparator
 │   ├── power_tree_audit.py              # Hierarchical power-rail DAG, cascaded current, dropout & SVG diagram

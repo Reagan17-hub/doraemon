@@ -22,6 +22,11 @@ from pathlib import Path
 
 
 def compile_plans_to_netlist(plan_paths: list[Path], bom_lut: dict[str, dict] | None = None) -> dict:
+    return compile_sheets((json.loads(pp.read_text(encoding="utf-8-sig")) for pp in plan_paths if pp.exists()), bom_lut)
+
+
+def compile_sheets(sheets, bom_lut: dict[str, dict] | None = None) -> dict:
+    """Compile already decoded sheets, including a proposed restoration held only in memory."""
     comps: dict[str, dict] = {}
     nets: dict[str, list[str]] = defaultdict(list)
     seen_edges: set[tuple[str, str]] = set()
@@ -37,10 +42,7 @@ def compile_plans_to_netlist(plan_paths: list[Path], bom_lut: dict[str, dict] | 
         nets[net_name].append(token)
         comps.setdefault(comp, {"designator": comp, "lcsc": "", "value": "", "footprint": ""})
 
-    for pp in plan_paths:
-        if not pp.exists():
-            continue
-        plan = json.loads(pp.read_text(encoding="utf-8-sig"))
+    for plan in sheets:
         for c in plan.get("components") or []:
             des = str(c.get("designator") or "").strip()
             if not des:

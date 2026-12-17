@@ -18,7 +18,9 @@ import tempfile
 import time
 
 import draft_inventory as inventory
+from draft_inventory import variants
 import placement_trial
+from draft_support import schematic_recovery
 import schematic_trial
 from draft_coverage import audit, pages, read_json
 from handoff_trial import outcome
@@ -98,12 +100,6 @@ def exports(root):
             "pre_eda.cir": render_spice(model).encode()}
 
 
-def variants(data):
-    """The Python text writer uses native newlines. A verified export may come from another OS."""
-    lf = data.replace(b"\r\n", b"\n")
-    return {lf, lf.replace(b"\n", b"\r\n")}
-
-
 def recover(root, prior, current, allow_sheets, report):
     previous_sheets = {k for k in prior if inventory.is_sheet(k)}
     actual_sheets = {k for k in current if inventory.is_sheet(k)}
@@ -139,8 +135,7 @@ def recover(root, prior, current, allow_sheets, report):
         versions = variants(data)
         if content in versions:
             continue
-        known = {hashlib.sha256(v).hexdigest(): v for v in versions}
-        original = known.get(prior.get(name))
+        original = inventory.recorded_bytes(data, prior.get(name))
         if name in ("pre_eda.net", "pre_eda_bom.csv") and not original and not allow_sheets:
             raise ValueError(f"{name} 无法用旧记录确认。请核实规格和可编辑页，同意按原理图重编时加 --use-sheets")
         basis = "recorded" if original else "sheets"
@@ -159,7 +154,7 @@ def edit_proposals(args, work, copy, evidence, rules, prior):
     geom = copy / "parts_geom.json"
     lock = lock if lock.is_file() else None
     approved = {}
-    if args.connections:
+    if args.connections or evidence.get("recovery", {}).get("method") == "geometry":
         evidence["stage"] = "原理图补线"
         if not geom.is_file():
             raise ValueError("补线必须提供已核实的 --parts-geom 或草案内 parts_geom.json")
@@ -168,7 +163,8 @@ def edit_proposals(args, work, copy, evidence, rules, prior):
         result = {"ok": False, "kind": "schematic", "decision": "discard",
                   "strictWarnings": rules["strictWarnings"], "requireNet": rules["requireNet"]}
         proposal = argparse.Namespace(draft=copy, connections=work / "connections.json", parts_geom=geom, lock=lock,
-                                      require_net=rules["requireNet"], strict_warnings=rules["strictWarnings"])
+                                      require_net=rules["requireNet"], strict_warnings=rules["strictWarnings"],
+                                      restore_net_sha256=evidence.get("recovery", {}).get("netlistSha256"))
         try:
             schematic_trial.trial(proposal, result, sch)
         finally:
@@ -227,7 +223,7 @@ def rebuild(copy, candidate, approved, rules, evidence):
     evidence["recheck"] = {key: result[key] for key in (
         "ok", "rebuilt", "coveragePassed", "connectivityPassed", "handoffPassed", "boards", "reviewItems",
         "artifactIssues", "blockingChecks", "connectivityWarnings", "missingFunctions", "unverifiedFunctions",
-        "assumptions", "failedStage", "error") if key in result}
+        "assumptions", "failedStage", "error", "pendingManualFiles") if key in result}
     if result.get("error"):
         evidence["recheck"]["error"] = diagnostic(result["error"], copy.parent)
     if (candidate / inventory.REVIEW).is_file():
@@ -269,6 +265,15 @@ def check_rebuilt(copy, candidate, approved, result, report):
     for name, content in exports(candidate).items():
         if (candidate / name).read_bytes() not in variants(content):
             raise ValueError(f"按候选原理图重新导出的内容不一致 · {name}")
+    recovery = report.get("recovery")
+    if recovery:
+        # Matching a proposed edit is not enough. Recheck the actual published netlist against the pre-loss record.
+        if inventory.recorded_bytes((candidate / "pre_eda.net").read_bytes(), recovery["netlistSha256"]) is None:
+            raise ValueError("候选网表与故障前记录不一致")
+        if recovery["method"] == "exact":
+            for page in recovery["pages"]:
+                if actual.get("sch_plans/" + page["sheet"]) != page["sha256"]:
+                    raise ValueError("复验未重现原始图页 · " + page["sheet"])
     for path in pages(candidate):
         svg = candidate / inventory.preview_name(path.name)
         if svg.read_text(encoding="utf-8") != render_preview_svg(read_json(path)):
@@ -293,6 +298,11 @@ def check_rebuilt(copy, candidate, approved, result, report):
         "requiredNets": required["requiredNetChecks"], "remainingConflicts": layout["conflicts"],
         "layoutWarnings": layout["layout"]["warnings"], "lockedNets": guard.get("locked_nets", []),
     }
+    if recovery:
+        report["verified"].update(originalNetlistMatched=True, restoredEndpoints=len(recovery["pins"]),
+                                  restoredPins=len(recovery["restorePins"]),
+                                  restoredPages=len(recovery["restorePages"]),
+                                  exactSheets=len(recovery["pages"]) if recovery["method"] == "exact" else 0)
 
 
 def trial(args, work, publish, report):
@@ -343,6 +353,18 @@ def trial(args, work, publish, report):
         "boards": previous.get("boards"), "useSheets": args.use_sheets, "noMove": args.no_move,
         "only": args.only, "maxMoveMm": args.max_move_mm,
     }
+    if args.restore_pins or args.restore_pages:
+        report["stage"] = "核对原始图页与断线范围"
+        recovery, data = schematic_recovery.plan(copy, prior, normalized, args.reference)
+        report["recovery"] = recovery
+        rules.update(restorePins=args.restore_pins, restorePages=args.restore_pages)
+        additions = schematic_recovery.apply(copy, recovery, data, args.restore_pins, args.restore_pages, args.use_sheets)
+        if additions:
+            save(work / "connections.json", additions)
+        else:
+            normalized = inventory.snapshot(copy)
+            if any(normalized.get(key) != digest for key, digest in prior.items() if inventory.is_sheet(key)):
+                raise ValueError("恢复后图页与原记录不一致")
     report["stage"] = "按可编辑页恢复导出文件"
     recover(copy, prior, normalized, args.use_sheets, report)
     # The original manifest describes the source, not the temporarily reconstructed exports.
@@ -377,7 +399,14 @@ def trial(args, work, publish, report):
         if key.startswith("firmware/") and revised.get(key) != digest and prior.get(key) != digest:
             preserve[key] = digest
     report["manualReview"] = preserve
-    report["handoffPassed"] = bool(result["handoffPassed"] and not preserve)
+    inherited = result.get("pendingManualFiles", 0)
+    count = report["pendingManualFiles"] = inherited + len(preserve)
+    report["handoffPassed"] = bool(result["handoffPassed"] and not count)
+    if preserve and not rules["requireHandoff"]:
+        pending = report["recheck"]["reviewItems"]
+        report["recheck"].update(handoffPassed=False, pendingManualFiles=count,
+                                 reviewItems=[v for v in pending if v != inventory.manual_notice(inherited)]
+                                 + [inventory.manual_notice(count)])
     if preserve and rules["requireHandoff"]:
         raise ValueError("存在手工固件或实测记录，严格交接前需单独合并、复核")
     changed = bool(approved or modified or history != "manifest")
@@ -386,7 +415,7 @@ def trial(args, work, publish, report):
         for key, digest in preserve.items():
             copy_checked(source / key, publish / "preserved" / key, digest)
         final = args.out_dir / "candidate"
-        digest = inventory.relocate_summary(candidate, final, portable=True)
+        digest = inventory.relocate_summary(candidate, final, portable=True, trial=report, expected=result["manifestSha256"])
         if not inventory.inspect_draft(candidate, digest)["ok"]:
             raise ValueError("候选发布前发生变化，请重新试修")
         report["manifestSha256"] = digest
@@ -417,6 +446,7 @@ def review_page(report):
     ok = report["ok"]
     kept = kind == "keep"
     placement = report.get("placement", {})
+    recovery = report.get("recovery", {})
     moved = placement.get("moves") or []
     connections = report.get("schematic", {}).get("changes") or []
     verified = report.get("verified") or {}
@@ -436,7 +466,28 @@ def review_page(report):
         old, new = row["before"], row["after"]
         moves.append(f'<tr><td>{esc(row["des"])}</td><td>{old["x"]:g}, {old["y"]:g}</td>'
                      f'<td>{new["x"]:g}, {new["y"]:g}</td><td>{row["dist_mm"]:.2f}</td></tr>')
-    wires = [f"{v['sheet']} · {v['endpoint']} → {v['net']}" for v in connections]
+    wires = [] if recovery else [f"{v['sheet']} · {v['endpoint']} → {v['net']}" for v in connections]
+    pins = recovery.get("pins", [])
+    recovered = kept and verified.get("originalNetlistMatched")
+    rows = []
+    for pin in pins[:60]:
+        before = pin["actual"] or ("图页缺失" if pin["kind"] == "page" else "未接")
+        after = pin["net"] if recovered else "未采用"
+        symbol = f' · {pin["symbolPin"]}' if pin.get("symbolPin") else ""
+        rows.append(f'<tr><td><strong>{esc(pin["endpoint"])}</strong>{esc(symbol)}'
+                    f'<small>{esc(pin["sheet"] or "未知图页")} · {esc(pin["lcsc"] or "未知料号")}</small></td>'
+                    f'<td>{esc(before)}</td><td>{esc(pin["net"] or "无")}</td><td>{esc(after)}</td></tr>')
+    proof = list(recovery.get("notes", [])) if not recovered else []
+    if recovered:
+        if recovery["method"] == "exact":
+            source = "同版备份" if any(page["source"] == "reference" for page in recovery["pages"]) else "原规格"
+            names = "、".join(item["sheet"] for item in recovery["pages"])
+            proof.append(f"已按{source}还原 {names}。每张恢复页的 SHA-256 均与原记录一致。")
+        else:
+            proof.append("保留当前图页的其他改动，按原始网络记录和符号几何补线，并在独立重建中重放。")
+        proof.append("已复读候选网表，按原换行格式核对 SHA-256，与故障前记录一致。")
+    if len(pins) > 60:
+        proof.append("下表显示前 60 个端点，完整清单见 trial.json。")
     before_layout = placement.get("before", {})
     conflicts = before_layout.get("conflicts")
     unresolved = verified.get("remainingConflicts")
@@ -461,8 +512,7 @@ def review_page(report):
         pending.append("手工文件已单独保存，合并后须另行验证。" if kept else "手工文件仍在原目录，需单独合并和验证。")
     if report.get("inventoryUpgraded") and kept:
         pending.append("原草案没有完整清单。已生成新清单，旧版未记录的文件无法逐份追溯。")
-    translations = {"[ESD-USB] USB power input protection requires review.": "[ESD-USB] 需核实 USB 电源输入保护。"}
-    pending = list(dict.fromkeys(translations.get(message, message) for message in pending))
+    pending = list(dict.fromkeys(inventory.review_message(message) for message in pending))
     prior = list(inventory_status.get("failures", []))
     prior.extend(report.get("before", {}).get("artifactIssues", []))
     prior.extend(f"{issue[0]} · {', '.join(issue[1:])}" for issue in (conflicts or []))
@@ -480,6 +530,8 @@ def review_page(report):
         ("复验文件", verified.get("files", "—")),
         ("连通性检查", verified.get("connectivityChecks", "—")),
     ]
+    if recovery and pins:
+        fields[0] = ("已还原端点" if recovered else "端点差异", len(pins))
     checks = []
     if verified:
         if placement.get("restoredFromPreview"):
@@ -493,6 +545,10 @@ def review_page(report):
     policy = report.get("policy", {})
     controls = []
     if policy:
+        if policy.get("restorePins"):
+            controls.append("补回 " + "、".join(policy["restorePins"]))
+        if policy.get("restorePages"):
+            controls.append("找回 " + "、".join(policy["restorePages"]))
         if policy["noMove"]:
             controls.append("禁止移动器件")
         else:
@@ -517,6 +573,10 @@ def review_page(report):
         details="" if prior else "hidden", total=len(prior), clipped="（显示前 30 项）" if len(prior) > 30 else "",
         move_rows="".join(moves), move_state="" if moved else "hidden", move_count=len(moved),
         wire_state="" if wires else "hidden", wires=items(wires),
+        recovery_state="" if recovery and (pins or proof) else "hidden",
+        recovery_title="已核对原始接线" if recovered else "原始接线差异",
+        pin_count=len(pins), pin_rows="".join(rows), pin_state="" if rows else "hidden",
+        proof=items(proof),
         file_state="" if kept and fixes else "hidden", files=items(fixes), file_count=len(fixes),
         changes_state="" if kept and files else "hidden", output_files=items(files),
         manual_state="" if manual else "hidden", manual=items(sorted(manual)),
@@ -547,6 +607,8 @@ def verify_sources(args, report):
                        (args.connections, "connections.json")):
         if path and (not inventory.regular(path) or inventory.sha(path) != report["externalInputs"][name]):
             raise ValueError(f"复验期间外部输入已改变 · {name}")
+    if args.reference:
+        schematic_recovery.verify_reference(args.reference, report["recovery"])
 
 
 def publish_once(stage, target):
@@ -570,6 +632,11 @@ def main():
     parser.add_argument("--expected-sha256", help="Independent SHA-256 of the original draft_manifest.json")
     parser.add_argument("--use-sheets", action="store_true", help="Use the verified current specification and sheets as authoritative")
     parser.add_argument("--connections", type=Path, help="Verified net to physical pin additions for trial-schematic")
+    parser.add_argument("--restore-pins", nargs="+", default=[], metavar="REF-PIN",
+                        help="Recover precisely these missing endpoints against the original evidence, e.g. U3-1 U3-2")
+    parser.add_argument("--restore-pages", nargs="+", default=[], metavar="PAGE",
+                        help="Restore only absent pages that match their recorded SHA-256, e.g. P2_plan.json")
+    parser.add_argument("--reference", type=Path, help="Optional original draft backup for restoring pins or missing sheets")
     parser.add_argument("--parts-geom", type=Path, help="Verified symbol geometry for additions")
     parser.add_argument("--lock", type=Path, help="Additional design lock matching any prior lock")
     movement = parser.add_mutually_exclusive_group()
@@ -584,8 +651,17 @@ def main():
     target = args.out_dir.resolve()
     report = {"ok": False, "decision": "discard", "kind": "draft", "stage": "检查输入"}
     try:
+        if args.restore_pins or args.restore_pages:
+            if args.connections:
+                raise ValueError("按历史记录还原时不能同时指定 --connections")
+            if not args.only:
+                args.no_move = True
+        elif args.reference:
+            raise ValueError("--reference 需要 --restore-pins 或 --restore-pages")
         if args.out_dir.is_symlink() or target.exists() or target.is_relative_to(args.draft.resolve()):
             raise ValueError("请选择原草案之外未使用的新输出目录")
+        if args.reference and target.is_relative_to(args.reference.resolve()):
+            raise ValueError("请选择备份目录之外的新输出目录")
         if not math.isfinite(args.max_move_mm) or not 0.5 <= args.max_move_mm <= 50:
             raise ValueError("--max-move-mm 必须在 0.5 与 50 之间")
         if not inventory.regular(args.draft, directory=True):
@@ -627,6 +703,11 @@ def main():
     else:
         print(f"[{report['decision']}] {report['reason']}")
         print(f"复验记录 · {target / 'changes.html'}")
+        if recovery := report.get("recovery"):
+            for row in recovery["pins"]:
+                print(f"  {row['sheet']} · {row['endpoint']} · 当前 {row['actual'] or '未接'} · 原记录 {row['net'] or '无'}")
+            for message in recovery["notes"]:
+                print(f"[REVIEW] {message}")
         if report.get("candidate"):
             print(f"候选草案 · {target / 'candidate'}")
             print(f"trial.json SHA-256 · {inventory.sha(target / 'trial.json')}")

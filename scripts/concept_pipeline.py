@@ -32,8 +32,10 @@ import placement_trial
 import draft_coverage
 import schematic_trial
 from draft_inventory import MANIFEST, draft_assignment, net_rules, policy, recorded, regular, seal, snapshot
+from draft_inventory import inspect_draft, manual_notice, pending_manual, revision
 from pcb_place_planner import mechanical_issues, render_pcb_plan_svg
-from project_audit import draft_files
+from project_audit import draft_files, draft_status
+from project_portal import build_portal
 from sch_netlist_gen import compile_plans_to_netlist, render_protel2
 from schematic_trial import digest, inputs, pages, read_json
 
@@ -77,6 +79,13 @@ def rebuild(args, out_dir):
             raise ValueError(f"Missing or modified {name}. Restore the previously reviewed constraint before replay.")
     evidence = {"sourceFiles": original, "geometrySha256": geom_hash, "lockSha256": lock_hash,
                 "schematicTrial": False, "placementTrial": False}
+    pending_count = pending_manual(source)
+    if args.manual_reviewed is not None:
+        if not pending_count or not inspect_draft(source, args.manual_reviewed)["ok"]:
+            raise ValueError("Manual review requires an intact draft with pending files and its exact manifest SHA-256")
+        evidence["manualReviewAcknowledged"] = {"manifestSha256": args.manual_reviewed.lower(), "count": pending_count}
+    elif pending_count:
+        evidence["pendingManualFiles"] = pending_count
     with tempfile.TemporaryDirectory(dir=out_dir.parent) as tmp:
         work = Path(tmp)
         page_root = source
@@ -87,6 +96,7 @@ def rebuild(args, out_dir):
             proposals = work / "connections.json"
             proposals.write_text(json.dumps(previous["connections"]), encoding="utf-8")
             replay = argparse.Namespace(draft=source, parts_geom=geom, connections=proposals, lock=lock,
+                                        restore_net_sha256=previous.get("restoreNetSha256"),
                                         require_net=previous["requireNet"], strict_warnings=previous["strictWarnings"])
             result = {}
             schematic_trial.trial(replay, result, work)
@@ -159,6 +169,8 @@ def rebuild(args, out_dir):
             args.parts_geom = out_dir / "parts_geom.json"
         if any(digest((source / name).read_bytes()) != sha for name, sha in original.items()):
             raise ValueError("Source changed while rebuilding")
+        if args.manual_reviewed is not None and not inspect_draft(source, args.manual_reviewed)["ok"]:
+            raise ValueError("The reviewed draft changed while rebuilding")
         evidence["canonicalNetlistSha256"] = digest(render_protel2(data).encode("utf-8"))
         evidence["placementSha256"] = digest(plan_path.read_bytes())
     return evidence
@@ -173,6 +185,9 @@ def main() -> int:
     ap.add_argument("--schematic-trial", type=Path, help="Replay a kept trial-schematic directory with --from-draft")
     ap.add_argument("--placement-trial", type=Path, help="Replay a kept trial-placement directory with --from-draft")
     ap.add_argument("--lock", type=Path, help="Existing design lock for --from-draft")
+    ap.add_argument("--manual-reviewed", metavar="MANIFEST_SHA256",
+                    help="With --from-draft only, record an explicit human review of separately preserved files")
+    ap.add_argument("--rev", help="Hardware revision on a new concept, e.g. 'Rev B'. Existing specs use project.revision")
     ap.add_argument("--out-dir", type=Path, required=True, help="Output workspace directory")
     ap.add_argument("--parts-geom", type=Path, help="Optional parts_geom.json for geometry-aware MCU fanout & pin linting")
     ap.add_argument("--online-stock", action="store_true", help="Run live JLC SMT stock & cost check on extracted pre_eda_bom.csv")
@@ -215,7 +230,7 @@ def main() -> int:
         args.require_connectivity |= args.strict_warnings or args.require_coverage or bool(args.require_net)
         if args.boards is None:
             args.boards = prior.get("boards")
-        if (args.schematic_trial or args.placement_trial or args.lock) and not args.from_draft:
+        if (args.schematic_trial or args.placement_trial or args.lock or args.manual_reviewed is not None) and not args.from_draft:
             return failed("Workspace", "Trial and lock options require --from-draft")
         if args.from_draft:
             args.spec = args.from_draft / "design_spec.json"
@@ -276,6 +291,12 @@ def main() -> int:
         spec_obj = json.loads(raw_spec.decode("utf-8-sig"))
         if not isinstance(spec_obj, dict) or not spec_obj:
             raise ValueError("Expected a nonempty design specification object")
+        if args.rev is not None and args.concept:
+            spec_obj["project"]["revision"] = revision(spec_obj, args.rev)
+            spec_path.write_text(json.dumps(spec_obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        board_revision = revision(spec_obj)
+        if args.rev is not None and board_revision != args.rev.strip():
+            raise ValueError("Use project.revision in the spec. Do not relabel an existing design with --rev")
         quantity = (spec_obj.get("cost_and_sourcing") or {}).get("board_quantity", 5)
         boards = args.boards if args.boards is not None else quantity
         if type(boards) is not int or boards < 1:
@@ -516,11 +537,6 @@ def main() -> int:
     ):
         return 1
     review_ui_html = out_dir / "design_review_checklist.html"
-    if not record(
-        "8p. Tailored Interactive Pre-Tapeout Design Review UI",
-        [sys.executable, str(SCRIPTS_DIR / "review_checklist_gen.py"), "--spec", str(spec_path), "--out", str(review_ui_html)],
-    ):
-        return 1
     pcb_3d_html = out_dir / "pcb_3d_preview.html"
     if not record(
         "8q. Zero-CDN Interactive 3D Extruded PCB Visualizer",
@@ -607,7 +623,10 @@ def main() -> int:
     coverage_state = "Matched" if coverage["ok"] else "Review required"
     review_json.write_text(json.dumps(checks, ensure_ascii=False, indent=2), encoding="utf-8")
     warnings = [w for gate in checks["gates"].values() for w in (gate.get("warnings") or [])]
-    pending = coverage["reviewItems"]
+    pending = list(coverage["reviewItems"])
+    pending_count = (evidence or {}).get("pendingManualFiles", 0)
+    if pending_count:
+        pending.append(manual_notice(pending_count))
     handoff_passed = bool(checks["ok"] and coverage["ok"] and not warnings and not pending)
     connectivity = "Review required: " + ", ".join(blocked) if blocked else "Passed available checks"
     if warnings:
@@ -619,6 +638,12 @@ def main() -> int:
         evidence["reviewItems"] = pending
         (out_dir / "rebuild.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    if not record(
+        "8v. Interactive review of this design revision",
+        [sys.executable, str(SCRIPTS_DIR / "review_checklist_gen.py"), "--draft", str(out_dir), "--out", str(review_ui_html)],
+    ):
+        return 1
+
     # Stage 9: Executive PIPELINE_SUMMARY.md
     pcb_obj = json.loads(pcb_plan_json.read_text(encoding="utf-8"))
     proj_name = (spec_obj.get("project") or {}).get("friendly_name") or out_dir.name
@@ -627,6 +652,7 @@ def main() -> int:
     summary_lines = [
         f"# Hardware Pipeline Summary — {proj_name}",
         "",
+        f"- **Hardware revision** — {board_revision or 'Unspecified'}",
         f"- **Board**: {pcb_obj['board']['width_mm']} × {pcb_obj['board']['height_mm']} mm, {layers}-layer",
         f"- **Schematic Sheets**: {len(plan_files)} ({', '.join(p.name for p in plan_files)})",
         f"- **Components Planned**: {pcb_obj['stats']['placedCount']}/{pcb_obj['stats']['totalComponents']} (Top={pcb_obj['stats']['topCount']}, Bottom={pcb_obj['stats']['bottomCount']}, Locked={pcb_obj['stats']['lockedCount']})",
@@ -672,13 +698,18 @@ def main() -> int:
     ]
     summary_md = out_dir / "PIPELINE_SUMMARY.md"
 
-    # Stage 10: Compile Single-File Interactive Hardware Engineering Portal
+    # The audit checks that the standalone portal actually exists. Refresh its report index
+    # after the last three reports are written and before sealing the draft.
     portal_html = out_dir / "hardware_portal.html"
-    if not record(
-        "10. Interactive Hardware Engineering Portal",
-        [sys.executable, str(SCRIPTS_DIR / "project_portal.py"), "--project-dir", str(out_dir), "--out", str(portal_html)],
-    ):
-        return 1
+    portal_stage = "10. Interactive Hardware Engineering Portal"
+    try:
+        portal_review = draft_status(out_dir)
+        if portal_review.get("coverage") != coverage:
+            return failed(portal_stage, "Draft evidence changed while generating the portal")
+        portal_html.write_text(build_portal(out_dir, review=portal_review)[0], encoding="utf-8")
+        stages.append({"stage": portal_stage, "ok": True, "summary": portal_html.name})
+    except (OSError, ValueError, AttributeError, KeyError, TypeError) as exc:
+        return failed(portal_stage, str(exc))
 
     # Stage 11: Final Unified Project Completeness & Maturity Sign-Off Certificate + Release Notes
     audit_cert_md = out_dir / "PROJECT_AUDIT_CERTIFICATE.md"
@@ -690,7 +721,7 @@ def main() -> int:
     rel_notes_md = out_dir / "HW_RELEASE_NOTES.md"
     if not record(
         "11b. Hardware Release Notes & Factory Cover Letter",
-        [sys.executable, str(SCRIPTS_DIR / "hw_release_notes.py"), "--project-dir", str(out_dir), "--rev", "V1.0", "--out", str(rel_notes_md)],
+        [sys.executable, str(SCRIPTS_DIR / "hw_release_notes.py"), "--project-dir", str(out_dir), "--out", str(rel_notes_md)],
     ):
         return 1
 
@@ -698,12 +729,13 @@ def main() -> int:
     if evidence:
         summary_lines.insert(7, f"- **Rebuilt from editable plans**: {len(evidence.get('connections', []))} added endpoints, "
                                 f"{len(evidence.get('moves', []))} moved parts. [Evidence](rebuild.json)")
-    summary_md.write_text("\n".join(summary_lines), encoding="utf-8")
-    if reviewed != draft_files(out_dir):
-        return failed("Final handoff", "Design files changed while preparing reports. Review the current revision.")
     try:
+        summary_md.write_text("\n".join(summary_lines), encoding="utf-8")
+        portal_html.write_text(build_portal(out_dir, review=portal_review)[0], encoding="utf-8")
+        if reviewed != draft_files(out_dir):
+            return failed("Final handoff", "Design files changed while preparing reports. Review the current revision.")
         manifest_sha = seal(out_dir, reviewed=reviewed, rules=checks["draftPolicy"])
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, AttributeError, KeyError, TypeError) as exc:
         return failed("Draft inventory", str(exc))
     result = {
         "manifestSha256": manifest_sha,
@@ -711,6 +743,8 @@ def main() -> int:
         "ok": ((not args.require_connectivity or checks["ok"]) and (not args.require_coverage or coverage["ok"])
                and (not args.require_handoff or handoff_passed)),
         "handoffPassed": handoff_passed,
+        "pendingManualFiles": pending_count,
+        "revision": board_revision or None,
         "reviewItems": pending,
         "matchedDeliverables": coverage["matchedDeliverables"],
         "mismatchedDeliverables": coverage["mismatchedDeliverables"],

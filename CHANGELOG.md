@@ -2,6 +2,14 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.37.0] - 2026-12-17
+### Schematic recovery and review
+- Locate missing pages and endpoints with `draft-check --diagnose`. Restore only the requested losses in a private copy using the original file digests. Preserve other edits through explicit symbol-based replay. Locked, reassigned and unverified connections block recovery.
+- Independently rebuild received designs with `draft-check --recheck`. Use `--original` to reproduce a saved repair and compare pages, connections, moves, generated files and review results with the receipt.
+- Keep pending manual work visible in the candidate, subsequent rebuilds and handoff notes. Acknowledging reviewed files requires the matching intact draft and records the source digest.
+- Carry the supplied hardware revision through generated reports. The bilingual offline design checklist now includes current findings and assumptions, local progress, filters, JSON import and Markdown export. `review-ui --record` checks the record against the design and lists remaining work.
+- The engineering portal includes final reports and links each checked designator to its BOM rows. Search the entire list, display 100 rows per page and print the complete filtered selection.
+
 ## [v10.36.0] - 2026-12-14
 ### Beautified (Tapered Luminous Header Underlines, Live Telemetry Rev-Dot, Unified 9-Bay Hover Physics & Flowing Workflow Chevrons)
 - **Studio Precision & Kinetic Polish (`scripts/jlc_workbench_bridge.py`)**: Added tapered `1.5px` luminous header divider accents (`.card-head::after`) shifting with active discipline color on `.composer-card` and emerald on `.queue-card`; upgraded `.card-meta` telemetry pills (`#char-count` / `#rev-badge`) with anodized specular rim depth plus a glowing emerald live dot inside `#rev-badge`; unified `.progress-wrap` hover elevation (`-1.5px` lift + bottom luminous hover hairline) with all 5 KPI cards and 3 In-EDA action tiles alongside a delicate bottom specular reflection on `.telemetry-bar`; added staggered left-to-right flowing chevron shimmer across `.empty-steps` arrows, specular hover glow on `.estart-btn` starter pills, and inner top rim depth on `.copy-mini` and `.sug-reply` (**7/7 workbench regression tests + `doctor --strict` + full `self_test.py` PASS**).

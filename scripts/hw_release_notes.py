@@ -22,6 +22,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from draft_inventory import manual_notice, pending_manual, revision
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bom_diff import diff_boms  # noqa: E402
@@ -40,14 +41,17 @@ def _extract_line(path: Path, pattern: str) -> str:
 
 def build_release_notes(
     project_dir: Path,
-    rev: str = "V1.0",
+    rev: str | None = None,
     summary_note: str = "",
     before_bom: Path | None = None,
+    *,
+    manual_count: int | None = None,
 ) -> tuple[str, dict]:
     root = project_dir.resolve()
     spec_p = root / "design_spec.json"
     spec = json.loads(spec_p.read_text(encoding="utf-8-sig")) if spec_p.exists() else {}
     proj = spec.get("project") or {}
+    rev = revision(spec, rev) or "Unspecified"
     name = proj.get("friendly_name") or proj.get("project_name") or root.name
     concept = proj.get("concept_summary") or ""
     mech = spec.get("mechanical_and_stackup") or {}
@@ -57,6 +61,8 @@ def build_release_notes(
     finish = mech.get("surface_finish", "TBD")
     thick = mech.get("thickness_mm", "TBD")
     review = draft_status(root)
+    if manual_count is None:
+        manual_count = pending_manual(root)
     mcu = (spec.get("pin_allocation") or {}).get("mcu") or "MCU"
     rails = (spec.get("power_budget") or {}).get("rails") or []
 
@@ -87,6 +93,7 @@ def build_release_notes(
         f"**Draft connectivity — {review['state'].upper()}** · {len(review['warnings'])} warning(s). "
         "Verify the editable project, DRC, ratlines and manufacturing exports before ordering.",
         *[f"- {message}" for message in review["issues"] + review["warnings"]],
+        *([f"- **交接待确认** · {manual_notice(manual_count)}"] if manual_count else []),
         "",
         f"- **Release Revision**: `{rev}` | **Date**: `{date_str}`",
         f"- **Target MCU**: `{mcu}`",
@@ -163,7 +170,7 @@ def build_release_notes(
 def main() -> int:
     ap = argparse.ArgumentParser(description="Generate executive Hardware Release Notes & Factory Cover Letter.")
     ap.add_argument("--project-dir", type=Path, required=True, help="Hardware project directory")
-    ap.add_argument("--rev", default="V1.0", help="Hardware revision tag (default: V1.0)")
+    ap.add_argument("--rev", help="Hardware revision (defaults to project.revision, otherwise Unspecified)")
     ap.add_argument("--notes", default="", help="Optional release/ECO summary note")
     ap.add_argument("--before-bom", type=Path, help="Optional previous-revision BOM CSV for automatic ECO diff")
     ap.add_argument("--out", type=Path, required=True, help="Output Markdown path (e.g. HW_RELEASE_NOTES.md)")

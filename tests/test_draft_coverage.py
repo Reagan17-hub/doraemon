@@ -114,6 +114,11 @@ class DraftCoverage(unittest.TestCase):
         self.assertIn("SWD Debug", requirements_panel(self.src))
         self.assertIn("I2C OLED Display Header", requirements_panel(self.src))
         self.assertIn("Review before handoff", (self.src / "HW_RELEASE_NOTES.md").read_text(encoding="utf-8"))
+        portal = (self.src / "hardware_portal.html").read_text(encoding="utf-8")
+        for name in ("PIPELINE_SUMMARY.md", "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md"):
+            self.assertIn(f"<h3>{name}</h3>", portal)
+        self.assertIn(f"**Completed stages**: {result['stagesPassed']}", portal)
+        self.assertIn('data-ref="U3"', portal)
         spec = read_json(self.src / "design_spec.json")
         connectors = _extract_connectors(spec, pages(self.src))
         self.assertEqual([c["designator"] for c in connectors], ["J1", "J2", "J3"])
@@ -121,6 +126,26 @@ class DraftCoverage(unittest.TestCase):
                          [("1", "GND"), ("2", "3V3"), ("3", "I2C1_SCL"), ("4", "I2C1_SDA")])
         self.assertNotIn("HDR_I2C", (self.src / "HARNESS_SPEC.md").read_text(encoding="utf-8"))
         ET.parse(self.src / "harness_pinout.svg")
+
+    def test_portal_keeps_all_rows_and_special_characters_outside_executable_code(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            bom = root / "pre_eda_bom.csv"
+            value = "</script><script>window.bad=true</script>Ω&"
+            lines = ["Designator,Comment,Quantity"] + [f"R{i},电阻,1" for i in range(1, 202)]
+            lines.append(f'"C1,C2",{value},2')
+            bom.write_text("\n".join(lines), encoding="utf-8-sig")
+            output = root / "portal.html"
+            result = run_cli("portal", "--project-dir", root, "--out", output)
+            self.assertEqual(result["bomRowCount"], 202)
+            page = output.read_text(encoding="utf8")
+            self.assertNotIn(value, page)
+            self.assertNotIn('<tr class="bom-row"', page)
+            payload = page.split('<script id="bom-data" type="application/json">', 1)[1].split("</script>", 1)[0]
+            data = json.loads(payload)
+            self.assertEqual(data["refIndex"], 0)
+            self.assertEqual(len(data["rows"]), 202)
+            self.assertEqual(data["rows"][-1], ["C1,C2", value, "2"])
 
     def test_document_drift_invalidates_old_evidence_but_not_bench_measurements(self):
         root = self.copy_draft()
@@ -209,7 +234,15 @@ class DraftCoverage(unittest.TestCase):
         output = self.base / "confirmed"
         result = run_cli("pipeline", "--concept",
                          "做5块 60x40 mm 四层板，USB-C 供电并传输数据的 STM32F103C8T6 温湿度计，SHT40 和 SSD1306 OLED 地址 0x3D",
-                         "--parts-geom", self.base / "geom.json", "--out-dir", output, "--require-handoff")
+                         "--parts-geom", self.base / "geom.json", "--out-dir", output, "--require-handoff",
+                         "--rev", "Rev B")
+        self.assertEqual(result["revision"], "Rev B")
+        self.assertEqual(read_json(output / "design_spec.json")["project"]["revision"], "Rev B")
+        for name in ("PIPELINE_SUMMARY.md", "HW_RELEASE_NOTES.md", "hardware_portal.html", "design_review_checklist.html"):
+            self.assertIn("Rev B", (output / name).read_text(encoding="utf8"))
+        relabelled = run_cli("pipeline", "--from-draft", output, "--rev", "Rev C",
+                             "--out-dir", self.base / "rename-only", expected=1)
+        self.assertIn("project.revision", relabelled["error"])
         self.assertTrue(result["handoffPassed"] and result["coveragePassed"] and result["connectivityPassed"])
         self.assertEqual(result["reviewItems"], [])
         self.assertIn("0x3D", requirements_panel(output))
@@ -221,6 +254,7 @@ class DraftCoverage(unittest.TestCase):
         repaired = run_cli("trial-draft", "--draft", output, "--out-dir", self.base / "strict-repair", "--no-move")
         self.assertTrue(repaired["policy"]["requireHandoff"] and repaired["handoffPassed"])
         self.assertEqual(repaired["decision"], "keep")
+        self.assertIn("Rev B", (self.base / "strict-repair/candidate/HW_RELEASE_NOTES.md").read_text(encoding="utf8"))
         self.assertTrue(run_cli("draft-check", "--trial", self.base / "strict-repair")["ok"])
         log = output / "bench_test_log.csv"
         log.write_bytes(b"recorded by operator")

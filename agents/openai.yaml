@@ -1,4 +1,4 @@
 interface:
   display_name: "嘉立创 EDA 设计与复验"
-  short_description: "生成电路板草案，在副本中恢复网表和 BOM、试修布局，复验草案与贴片包"
+  short_description: "生成电路板草案，在副本中试修断线、缺页和布局，按修订版复验收件与评审记录"
   default_prompt: "使用 $eda-concept-to-fab 检查我的电路板工程，在副本中试修已确认的问题，并列出复验结果和仍需核对的项目。"

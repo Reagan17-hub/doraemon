@@ -28,6 +28,9 @@ ul{margin:8px 0;padding-left:20px}li{margin:4px 0}ul:empty{display:none}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 td,th{text-align:left;padding:8px 5px;border-bottom:1px solid #dce6e3}th{font-size:13px;color:#46625f}
 td:last-child,th:last-child{text-align:right}td:nth-child(3){color:#07584e;font-weight:650}
+.pin-table{table-layout:fixed}.pin-table td small{display:block;color:#556d68;font-weight:400}
+.pin-table th:first-child{width:34%}.pin-table td:nth-child(3){color:#173836;font-weight:500}
+.pin-table td:last-child{color:#07584e;font-weight:650}.discard .pin-table td:last-child{color:#94321d}
 summary{cursor:pointer;color:#184f47;font-weight:600}
 code,.files li{font:14px/1.65 Consolas,monospace}.files{column-count:2;column-gap:35px}.files li{break-inside:avoid}
 code{display:block;user-select:all;background:#eef4f1;padding:9px 12px}footer{padding:6px 0;color:#4e645e;font-size:14px}
@@ -35,6 +38,17 @@ code{display:block;user-select:all;background:#eef4f1;padding:9px 12px}footer{pa
 main{padding:14px}header,section,details{padding:14px}article{grid-template-columns:repeat(2,1fr)}
 article div{padding:10px 15px}b{font-size:21px}.files{column-count:1}nav{gap:6px}a{font-size:14px;padding:7px 9px}
 th,td{font-size:13px;padding:7px 2px}h2{font-size:17px}code{font-size:12px}
+}
+@media screen and (max-width:520px){
+.pin-table:not([hidden]),.pin-table tbody{display:block}
+.pin-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.pin-table tr{display:block;padding:10px 0 4px;border-top:1px solid #cdded8}
+.pin-table td{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:space-between;
+  padding:3px 0;font-size:14px;border:0;text-align:left}
+.pin-table td:first-child{padding-bottom:6px}.pin-table strong{font-size:16px}
+.pin-table td:not(:first-child)::before{color:#476863;font-weight:500}
+.pin-table td:nth-child(2)::before{content:"试修前"}.pin-table td:nth-child(3)::before{content:"原记录"}
+.pin-table td:last-child::before{content:"保留结果"}
 }
 @media print{main{padding:0}nav{display:none}article,section,details{break-inside:avoid}}
 </style>
@@ -46,6 +60,11 @@ th,td{font-size:13px;padding:7px 2px}h2{font-size:17px}code{font-size:12px}
   <h1>$label</h1><p>$reason</p><small>$controls</small><nav aria-label="文件">$links</nav>
 </header>
 <article aria-label="复验统计">$numbers</article>
+<section $recovery_state><h2>$recovery_title · $pin_count 个端点</h2>
+  <ul>$proof</ul>
+  <table $pin_state class="pin-table"><thead><tr><th>端点与图页</th><th>试修前</th><th>原记录</th><th>保留结果</th></tr></thead>
+  <tbody>$pin_rows</tbody></table>
+</section>
 <section class="block $status"><h2>$review</h2><ul>$pending</ul>
   <p class="notes">离线复验未连接 EDA，仍需核对实际符号、封装和布线，运行 DRC 并检查飞线。未编译或烧录固件。</p>
 </section>

@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>硬件设计评审</title>
+<style>
+:root{--ink:#172f36;--soft:#546970;--edge:#d8e1e2;--canvas:#f2f5f5;--brand:#006958;--mint:#e1f3ed;--flag:#a33518;--amber:#fff0e9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+button,input,textarea,select{font:inherit;color:inherit;max-width:100%;min-width:0}
+button{background:white;border:1px solid var(--edge);border-radius:7px;padding:7px 13px;cursor:pointer;line-height:1.5;font-weight:600}
+button:hover{border-color:#87a29d;background:#f1f7f5}button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #e7a72e;outline-offset:2px}
+input,textarea,select{border:1px solid #cbd6d8;border-radius:6px;padding:8px 11px;background:#fff}
+input::placeholder,textarea::placeholder{color:#60767b}input:focus,textarea:focus{border-color:var(--brand)}
+[hidden]{display:none!important}.wrap{max-width:1320px;margin:auto;padding:0 clamp(15px,3.5vw,48px)}
+.top{background:#102e34;color:#f3fffc}.top .wrap,.tools,.brand,.summary-line,.status,.identity,.save,.filter,.item-options,.legend{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.top .wrap{justify-content:space-between;padding-top:14px;padding-bottom:14px}
+.brand{font-weight:700;font-size:17px;gap:12px}.brand svg{color:#79e5bf}
+.top button{background:none;color:#dcefeb;border-color:#466167;font-size:13px;padding:7px 12px}
+.top button:hover{background:#21444b}.top .primary{background:#a1efd3;color:#103d36;border-color:#a1efd3}
+.top .primary:hover{background:#7ae0bb}.top .lang{border-color:transparent;color:#bce1d9}
+.save{font-weight:400;font-size:12px;color:#c2d7d5}.save::before{content:'';width:7px;height:7px;border-radius:50%;background:#70d6ac}
+.save.error::before{background:#ffab73}.summary{margin:24px 0 18px;padding:24px 26px;background:white;border:1px solid var(--edge);border-radius:12px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,31%);gap:32px;align-items:center}
+.identity{gap:12px;color:var(--soft);font-size:13px}
+.rev,.badge{color:var(--brand);background:var(--mint);border-radius:5px;padding:3px 8px;font-weight:650}
+.tag{border:1px solid var(--edge);padding:1px 7px;border-radius:5px}
+h1{font-size:clamp(20px,2.3vw,27px);letter-spacing:-.02em;line-height:1.38;margin:10px 0 14px}
+.meta{color:var(--soft);font-size:13px}.meta code{color:#425e66;font-size:12px}
+.summary-line{justify-content:space-between}.progress strong{font-variant-numeric:tabular-nums;font-size:27px}
+.progress small{font-size:14px;color:var(--soft)}.pct{font-size:17px;font-weight:700;color:var(--brand)}
+.track{display:flex;overflow:hidden;height:8px;background:#e2e9e9;border-radius:10px;margin:6px 0 12px}
+.track span:first-child{background:#12836a}.track span:nth-child(2){background:#8da3ab}.track span:last-child{background:#ca5734}
+.legend{justify-content:space-between;font-size:13px;color:var(--soft)}.legend b{color:var(--ink);margin-left:4px}
+.legend .flag,.legend .flag b{color:var(--flag)}
+.notice{background:#fff5e9;color:#784716;border-left:3px solid #d08633;padding:11px 14px;margin-top:13px}
+#notice[role=alert]{background:#fff1ea;color:#913218;border-color:var(--flag)}
+.grid{display:grid;grid-template-columns:minmax(205px,24%) minmax(0,1fr);gap:18px;align-items:start}
+aside{position:sticky;top:12px;background:white;padding:18px 14px;border:1px solid var(--edge);border-radius:10px}
+aside label,aside h2{display:block;font-size:13px;margin:0 5px 7px;font-weight:650;color:var(--soft)}
+aside h2{margin-top:18px}aside input{width:100%}#groups{display:grid;gap:4px}
+#groups button{display:flex;align-items:center;gap:11px;justify-content:space-between;text-align:left;padding:10px;border-color:transparent;font-weight:550;line-height:1.45}
+#groups button[aria-pressed=true]{color:#075f50;background:var(--mint);font-weight:700}
+#groups small{font-size:12px;font-variant-numeric:tabular-nums;color:#52696f;white-space:nowrap;flex:none}
+#category{display:none}
+aside .meta{border-top:1px solid var(--edge);padding:14px 4px 0;margin:15px 0 0}
+.filter{justify-content:space-between;gap:12px;margin:0 0 14px}
+.status{gap:4px}.status button{padding:6px 9px;background:none;color:#53656a;border-color:transparent;font-size:13px}
+.status button[aria-pressed=true]{background:#18454b;color:white;border-color:#18454b}
+.status button:hover{border-color:#8ba4aa}.status span{margin-left:7px;font-size:12px}
+.filter input{width:min(215px,100%);font-size:13px}
+.section{border-radius:10px;background:#fff;border:1px solid var(--edge);margin-bottom:16px}
+.section h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:16px;margin:0;padding:15px 19px}
+.section h2 small{font-size:13px;color:var(--soft);white-space:nowrap;font-weight:500}
+.item{padding:16px 18px;display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;border-top:1px solid #e2e9e9;align-items:start}
+.item[data-state=FLAG]{background:#fffaf6;box-shadow:inset 3px 0 #c44e2d}.item[data-state=PASS] .cid{color:var(--brand);background:var(--mint)}
+.item[data-state=FLAG] .cid{color:var(--flag);background:#ffe8db}
+.cid{font:650 12px/24px ui-monospace,Consolas,monospace;color:#4f6870;background:#eef2f3;border-radius:4px;text-align:center}
+.check{font-size:14px;line-height:1.7;margin:0}
+.note{display:block;width:100%;font-size:13px;line-height:20px;margin-top:8px;padding:4px 7px;min-height:30px;max-height:220px;resize:vertical;background:#f8fafb;border-color:#e2e9ea}
+.item-options{gap:5px;justify-content:flex-end}.item-options button{font-size:13px;padding:6px 10px;color:var(--soft);font-weight:550}
+.item-options button[aria-pressed=true]{color:white;background:#516873;border-color:transparent}
+.item-options button[data-status=PASS][aria-pressed=true]{background:#00735e}
+.item-options button[data-status=FLAG][aria-pressed=true]{background:#b24524}
+#empty{padding:30px;text-align:center;background:white;border:1px dashed #c3d3d6;border-radius:9px}
+#empty button{margin:12px 0}footer{font-size:12px;color:var(--soft);margin:13px 0 35px}footer code{user-select:all}
+@media (max-width:1080px){.item{grid-template-columns:38px minmax(0,1fr)}.item-options{grid-column:2;justify-content:flex-start}.filter input{width:100%}.hero{gap:16px}}
+@media (max-width:790px){
+.grid,.hero{display:block}.progress{margin-top:15px}.summary{padding:17px;margin:16px 0}
+aside{position:static;padding:13px;margin-bottom:14px}aside h2,aside .meta{display:none}
+#groups{display:none}#category{width:100%;display:block;margin-top:10px}
+.top .wrap{gap:12px}.top button{padding:6px 9px}.tools{gap:6px}.save{margin-left:2px}
+.status{width:100%}.status button{padding:7px 8px}.filter{gap:8px}.section h2{padding:14px}
+.item{padding:14px 12px;gap:9px}.item-options button{padding:8px 12px}
+}
+@media (max-width:440px){.item-options{grid-column:1 / -1}.item-options button{flex:1}.tools{width:100%}.tools button{font-size:12px;flex:auto;padding:7px 5px}.status{gap:2px}.status button{flex:auto;font-size:12px}.brand{font-size:16px}}
+@media print{.tools,.save,.filter,aside,.note:placeholder-shown,.item-options button[aria-pressed=false]{display:none!important}
+.grid,.hero{display:block}body,.top,.summary,.item{background:white!important;color:black!important}
+.item{break-inside:avoid}.item-options button[aria-pressed=true]{background:none;color:black!important}}
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="31" height="31" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <rect x="2" y="2" width="28" height="28" rx="6"/><circle cx="10" cy="10" r="2.3"/><circle cx="22" cy="22" r="2.3"/>
+      <path d="M10 12.3V19l4 4h1M22 19.7V13l-4-4h-1m-3 7 2 2 4-5"/>
+    </svg>
+    <span data-i="title"></span><span id="saveState" role="status" class="save"></span>
+  </div>
+  <div class="tools">
+    <button id="language" class="lang" type="button">English</button>
+    <button id="import" data-i="importFile"></button><input type="file" id="record" accept=".json,application/json" hidden>
+    <button id="exportMd" data-i="md"></button><button id="exportJson" class="primary" data-i="json"></button>
+  </div>
+</div></div>
+<main class="wrap">
+  <div class="summary">
+    <div class="hero">
+      <div>
+        <div class="identity"><span class="rev" id="revision"></span><span class="tag" id="scope"></span><span id="layer"></span></div>
+        <h1 id="project"></h1>
+        <div class="meta" id="hint"></div>
+      </div>
+      <div class="progress">
+        <div class="summary-line"><div><strong id="done">0</strong> <small id="total"></small></div><span class="pct" id="pct"></span></div>
+        <div class="track" role="progressbar" aria-label="Review" aria-valuemin="0" aria-valuemax="100"><span></span><span></span><span></span></div>
+        <div class="legend" id="legend"></div>
+      </div>
+    </div>
+    <div id="notice" class="notice" hidden></div>
+  </div>
+  <div class="grid">
+    <aside>
+      <label for="reviewer" data-i="reviewer"></label><input id="reviewer" autocomplete="off" maxlength="120">
+      <h2 data-i="groups"></h2><div id="groups"></div><select id="category"></select>
+      <p class="meta" data-i="local"></p>
+    </aside>
+    <div>
+      <div class="filter">
+        <div class="status" id="filters"></div>
+        <input type="search" id="query" autocomplete="off">
+      </div>
+      <div id="empty" hidden><div data-i="empty"></div><button id="reset" data-i="clear"></button></div>
+      <div id="sections"></div>
+    </div>
+  </div>
+  <footer><span data-i="identity"></span> <code id="digest"></code></footer>
+</main>
+<script id="design" type="application/json">__REVIEW_CONFIG__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const cfg = JSON.parse($('design').textContent);
+const words = {
+  title:['硬件设计评审','Hardware design review'],importFile:['导入记录','Import JSON'],md:['导出 Markdown','Export Markdown'],
+  json:['保存 JSON','Export JSON'],reviewer:['评审人','Reviewer'],person:['填写姓名','Your name'],groups:['评审分类','Sections'],
+  local:['进度保存在当前浏览器。交接时请导出 JSON，并与同版设计一同保存。','Progress stays in this browser. Export JSON to share your notes with this design.'],
+  empty:['没有符合条件的检查项','No matching checks'],clear:['清除筛选','Clear filters'],
+  identity:['评审范围 SHA-256','Review scope SHA-256'],none:['修订号未指定','Revision unspecified'],
+  draft:['草案及检查结果','Draft & findings'],spec:['仅规格','Specification only'],layers:[' 层板',' layers'],
+  saved:['已保存到本机','Saved locally'],temp:['仅本次会话，请导出 JSON','Session only. Export JSON.'],
+  hint:['逐项记录依据。人工标记不会改变自动检查结果，也不能替代 DRC 和实物验证。',
+        'Record your evidence. Manual decisions do not change automated results or replace hardware verification.'],
+  resolved:[' 已处理',' reviewed'],all:['全部','All'],allGroups:['全部分类','All sections'],OPEN:['待检查','Open'],
+  PASS:['通过','Pass'],FLAG:['有问题','Flag'],NA:['不适用','N/A'],search:['搜索位号、网络或备注','Find a net, item or note'],
+  note:['添加证据或备注…','Evidence or note…'],wrong:['导入失败。请核对修订号、设计摘要和检查项。原记录已保留。','Import failed. Check the revision, digest and items. Existing decisions are intact.'],
+  replace:['导入会替换本页当前进度。确认已留存所需记录？','Replace the current progress with this record?'],
+  loaded:['已导入同版记录。','Matching record imported.'],pending:[' 份手工文件另存，合并和验证前仍需人工确认。',' separate files await human review.'],
+  missing:['旧记录无法读取。请从导出的 JSON 恢复。','Stored data could not be read. Import a saved JSON file.'],
+  table:['检查项','Check'],status:['结论','Decision'],notes:['依据与备注','Evidence & notes'],noName:['未填写','Not provided']
+};
+
+const items = cfg.sections.flatMap(s=>s.items);
+const states = ['PASS','NA','FLAG','OPEN'];
+const storageKey = 'eda-review-v1-' + cfg.scopeSha256;
+const rows = new Map(), filters = new Map();
+let lang=0, group=-1, filter='all', persisted=false, initialMessage='', saveTimer;
+const t = key => words[key][lang];
+function element(tag, value, cls) {
+  const el = document.createElement(tag);
+  if (value!==undefined) el.textContent=value;
+  if (cls) el.className=cls;
+  return el;
+}
+function valid(data){
+  return !!data && data.format===cfg.format && data.project===cfg.project && data.scopeSha256===cfg.scopeSha256 &&
+    data.revision===cfg.revision && typeof data.reviewer==='string' && data.reviewer.length<=120 &&
+    data.items && Object.keys(data.items).length===items.length && items.every(({id})=>{
+      const row=data.items[id];
+      return row && states.includes(row.status) && typeof row.note==='string' && row.note.length<=8000;
+    });
+}
+let state = {
+  format:cfg.format,project:cfg.project,revision:cfg.revision,scopeSha256:cfg.scopeSha256,reviewer:'',
+  items:Object.fromEntries(items.map(({id})=>[id,{status:'OPEN',note:''}]))
+};
+function adopt(data) {
+  state.reviewer=data.reviewer;
+  for(const {id} of items){
+    const {status,note}=data.items[id];
+    state.items[id]={status,note};
+  }
+}
+try{
+  const prior=localStorage.getItem(storageKey);
+  if(prior){
+    const data=JSON.parse(prior);
+    if(valid(data)) adopt(data); else initialMessage='missing';
+  }
+  persisted=true;
+} catch { initialMessage='missing'; }
+function savedLabel(){
+  $('saveState').textContent=t(persisted?'saved':'temp');
+  $('saveState').classList.toggle('error',!persisted);
+}
+function save(){
+  clearTimeout(saveTimer);saveTimer=null;
+  try{localStorage.setItem(storageKey,JSON.stringify(state));persisted=true}
+  catch {persisted=false}
+  savedLabel();
+}
+function deferSave(){clearTimeout(saveTimer);saveTimer=setTimeout(save,180)}
+window.addEventListener('pagehide',()=>{if(saveTimer)save()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden && saveTimer)save()});
+function notice(msg='',warn=false){
+  $('notice').hidden=!msg;
+  $('notice').setAttribute('role',warn?'alert':'status');
+  $('notice').textContent=msg;
+}
+function select(button,on){button.setAttribute('aria-pressed',String(on))}
+function syncRow(id){
+  const {row,buttons}=rows.get(id);
+  const status=state.items[id].status;
+  row.dataset.state=status;
+  buttons.forEach(b=>select(b,status===b.dataset.status));
+}
+function createRows(){
+  $('sections').replaceChildren();
+  $('groups').replaceChildren();
+  $('category').replaceChildren();
+  $('category').setAttribute('aria-label',t('groups'));
+  $('filters').replaceChildren();
+  rows.clear();filters.clear();
+  ['all','OPEN','FLAG','PASS','NA'].forEach(key=>{
+    const b=element('button',t(key)), count=element('span');
+    b.append(count);filters.set(key,{b,count});$('filters').append(b);
+    b.onclick=()=>{filter=key;refresh()};
+  });
+  function category(index,label){
+    const b=element('button');
+    b.dataset.index=index;
+    b.append(element('span',label),element('small'));
+    b.onclick=()=>{group=index;refresh()};
+    $('groups').append(b);
+    $('category').append(new Option(label,String(index)));
+  }
+  category(-1,t('allGroups'));
+  cfg.sections.forEach((section,i)=>{
+    const heading=lang?section.section:section.zh;
+    category(i,heading);
+    const card=element('section',undefined,'section'), h2=element('h2',heading);
+    h2.append(element('small'));card.append(h2);
+    section.items.forEach(item=>{
+      const id=item.id, row=element('div',undefined,'item'), info=element('div');
+      row.dataset.id=id;
+      const note=element('textarea',undefined,'note');
+      note.rows=1;note.maxLength=8000;note.value=state.items[id].note;
+      note.setAttribute('aria-label',id+' '+t('notes'));note.placeholder=t('note');
+      function grow(){
+        note.style.height='auto';
+        note.style.height=Math.min(220,note.scrollHeight+2)+'px';
+      }
+      note.onfocus=grow;
+      note.oninput=()=>{state.items[id].note=note.value;grow();deferSave()};
+      note.onchange=()=>{save();if($('query').value)refresh()};
+      info.append(element('p',lang?item.text:item.zh,'check'),note);
+      const controls=element('div',undefined,'item-options');
+      const buttons=['PASS','NA','FLAG'].map(choice=>{
+        const b=element('button',t(choice));
+        b.setAttribute('aria-label',id+' '+t(choice));b.dataset.status=choice;
+        b.onclick=()=>{
+          const val=state.items[id];
+          val.status=val.status===choice?'OPEN':choice;
+          syncRow(id);save();refresh();
+          if(row.hidden)document.querySelector('#filters [aria-pressed=true]').focus({preventScroll:true});
+        };
+        controls.append(b);return b;
+      });
+      row.append(element('span',id,'cid'),info,controls);
+      card.append(row);
+      rows.set(id,{row,buttons,search:[id,item.text,item.zh,section.section,section.zh].join(' ').toLowerCase()});
+      syncRow(id);
+    });
+    $('sections').append(card);
+  });
+}
+function refresh(){
+  const counts={all:items.length,OPEN:0,FLAG:0,NA:0,PASS:0};
+  const query=$('query').value.trim().toLowerCase();
+  let visible=0;
+  cfg.sections.forEach((section,i)=>{
+    let done=0,shown=0;
+    for(const {id} of section.items){
+      const item=state.items[id], {row,search}=rows.get(id);
+      counts[item.status]++;
+      if(item.status==='PASS'||item.status==='NA')done++;
+      const match=(group===-1||group===i)&&(filter==='all'||filter===item.status)&&
+        (!query||search.includes(query)||item.note.toLowerCase().includes(query));
+      row.hidden=!match;if(match)shown++;
+    }
+    const host=$('sections').children[i];
+    host.hidden=!shown;visible+=shown;
+    const ratio=done+'/'+section.items.length;
+    host.querySelector('h2 small').textContent=ratio;
+    $('groups').children[i+1].lastElementChild.textContent=ratio;
+  });
+  $('empty').hidden=!!visible;
+  const done=counts.PASS+counts.NA;
+  const pct=items.length?Math.round(done*100/items.length):0;
+  $('groups').firstElementChild.lastElementChild.textContent=done+'/'+items.length;
+  for(const b of $('groups').children)select(b,Number(b.dataset.index)===group);
+  $('category').value=String(group);
+  filters.forEach(({b,count},key)=>{select(b,key===filter);count.textContent=counts[key]});
+  $('done').textContent=done;$('total').textContent='/ '+items.length+t('resolved');$('pct').textContent=pct+'%';
+  document.querySelector('.track').setAttribute('aria-valuenow',pct);
+  document.querySelectorAll('.track span').forEach((el,i)=>{el.style.width=counts[states[i]]*100/items.length+'%'});
+  $('legend').replaceChildren(...['OPEN','FLAG','NA'].map(k=>{
+    const part=element('span',t(k),k==='FLAG'&&counts.FLAG?'flag':'');
+    part.append(element('b',counts[k]));return part;
+  }));
+}
+function draw(){
+  document.documentElement.lang=lang?'en':'zh-CN';
+  document.title=cfg.project+' · '+t('title');
+  document.querySelectorAll('[data-i]').forEach(n=>{n.textContent=t(n.dataset.i)});
+  $('language').textContent=lang?'中文':'English';
+  $('project').textContent=cfg.project;
+  $('scope').textContent=t(cfg.scope);$('revision').textContent=cfg.revision||t('none');
+  $('layer').textContent=cfg.layers?cfg.layers+t('layers'):'';
+  $('hint').textContent=t('hint');
+  $('digest').textContent=cfg.scopeSha256;
+  $('reviewer').value=state.reviewer;$('reviewer').placeholder=t('person');
+  $('query').placeholder=t('search');$('query').setAttribute('aria-label',t('search'));
+  notice(initialMessage?t(initialMessage):cfg.pendingManualFiles?cfg.pendingManualFiles+t('pending'):'',!!initialMessage);
+  createRows();refresh();savedLabel();
+}
+$('reviewer').oninput=()=>{state.reviewer=$('reviewer').value;deferSave()};
+$('category').onchange=()=>{group=Number($('category').value);refresh()};
+$('query').oninput=refresh;
+$('reset').onclick=()=>{filter='all';group=-1;$('query').value='';refresh()};
+$('language').onclick=()=>{lang=1-lang;draw()};
+$('import').onclick=()=>$('record').click();
+$('record').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  try{
+    if(file.size>8*1024*1024)throw Error();
+    const data=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+    if(!valid(data))throw Error();
+    if((state.reviewer||Object.values(state.items).some(r=>r.status!=='OPEN'||r.note))&&!confirm(t('replace')))return;
+    adopt(data);filter='all';group=-1;$('query').value='';initialMessage='';save();draw();
+    notice(t('loaded')+(cfg.pendingManualFiles?' '+cfg.pendingManualFiles+t('pending'):''));
+  }catch {notice(t('wrong'),true)}
+};
+function download(text,type,name){
+  const link=element('a');
+  link.href=URL.createObjectURL(new Blob([text],{type}));
+  link.download='design-review-'+cfg.scopeSha256.slice(0,12)+'.'+name;
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+}
+$('exportJson').onclick=()=>download(JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2)+'\n','application/json','json');
+function cell(value){
+  return String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/([\\|`*_[\]])/g,'\\$1').replace(/[\n\r]+/g,' ');
+}
+$('exportMd').onclick=()=>{
+  const lines=['# '+t('title')+' · '+cell(cfg.project)+' · '+cell(cfg.revision||t('none')),'',
+    '- '+t('reviewer')+' · '+cell(state.reviewer||t('noName')),
+    '- '+t('identity')+' · '+cfg.scopeSha256,
+    '- '+new Date().toISOString(),
+    '- '+t('hint'),'',
+    '| ID | '+t('status')+' | '+t('table')+' | '+t('notes')+' |','|---|---|---|---|'];
+  for(const it of items){
+    const cur=state.items[it.id];
+    lines.push('| '+it.id+' | '+cur.status+' | '+cell(lang?it.text:it.zh)+' | '+cell(cur.note)+' |');
+  }
+  download(lines.join('\n')+'\n','text/markdown;charset=utf-8','md');
+};
+draw();
+</script>
+</body>
+</html>

@@ -5,10 +5,12 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import tempfile
 from collections import Counter
 from pathlib import Path
 
+import draft_inventory as inventory
 from netlist_audit import parse_protel2
 from netlist_trial import run_trial
 from sch_erc_matrix import run_erc_matrix
@@ -36,7 +38,7 @@ def check_pages(paths, spec, geom):
             "warnings": sheets["warnings"] + matrix["warnings"] + pins["warnings"], "erc": matrix["checks"]}
 
 
-def add_endpoints(plans, additions, geom, lock, original):
+def symbols_by_part(geom):
     if geom.get("ok") is False:
         raise ValueError("Symbol inspection failed")
     symbols = {}
@@ -45,6 +47,41 @@ def add_endpoints(plans, additions, geom, lock, original):
         if code in symbols:
             raise ValueError(f"Duplicate symbol geometry for {code}")
         symbols[code] = part["pins"]
+    return symbols
+
+
+def physical_pin(endpoint, net, code, pins):
+    """Check unambiguous symbol evidence. A pin name is never an instruction to create a connection."""
+    number = endpoint.split("-", 1)[1].upper()
+    matches = [p for p in pins if str(p.get("pinNumber", "")).upper().strip() == number]
+    if len(matches) != 1:
+        raise ValueError(f"{endpoint}: expected one physical pin number on {code}")
+    pin = matches[0]
+    alias = str(pin.get("pinName") or "").upper().strip()
+    if any(re.sub(r"[\s./_-]", "", str(value).upper()) in {"NC", "NOCONNECT"}
+           for value in (alias, pin.get("electricalType", ""))):
+        raise ValueError(f"{endpoint}: NoConnect pin")
+    if _is_gnd_net(alias) and not _is_gnd_net(net):
+        raise ValueError(f"{endpoint}: ground pin contradicts {net}")
+    signals = {"D+": "USB_DP", "DP": "USB_DP", "USB_DP": "USB_DP",
+               "D-": "USB_DM", "DM": "USB_DM", "USB_DM": "USB_DM"}
+
+    def role(label):
+        pair = re.fullmatch(r"(?:I2C\d*[_-]?)?(SCL|SDA)", label.upper())
+        return pair[1] if pair else signals.get(label.upper())
+
+    if _is_pwr_net(alias) and (_is_gnd_net(net) or role(net)):
+        raise ValueError(f"{endpoint}: supply pin contradicts {net}")
+    if role(alias) and (_is_pwr_net(net) or _is_gnd_net(net) or (role(net) and role(net) != role(alias))):
+        raise ValueError(f"{endpoint}: {alias} contradicts {net}")
+    # The bridge uses pin numbers first and then unique pin names.
+    if any(p is not pin and str(p.get("pinName", "")).strip().upper() == number for p in pins):
+        raise ValueError(f"{endpoint}: ambiguous pin name/number")
+    return pin
+
+
+def add_endpoints(plans, additions, geom, lock, original):
+    symbols = symbols_by_part(geom)
     components = {}
     for name, plan in plans.items():
         for comp in plan["components"]:
@@ -65,28 +102,10 @@ def add_endpoints(plans, additions, geom, lock, original):
             if ref.upper() in locked_refs or comp.get("lock") or comp.get("primitiveLock"):
                 raise ValueError(f"Locked component: {ref}")
             pins = symbols.get(comp["lcsc"].upper(), [])
-            matches = [p for p in pins if str(p.get("pinNumber", "")).upper() == number.upper()]
-            if len(matches) != 1:
-                raise ValueError(f"{endpoint}: expected one physical pin number on {comp['lcsc']}")
-            pin = matches[0]
+            pin = physical_pin(endpoint, net, comp["lcsc"], pins)
             alias = str(pin.get("pinName") or "").upper().strip()
             if alias and f"{ref}-{alias}".upper() in wired:
                 raise ValueError(f"{endpoint}: alias {alias} already wired")
-            if alias in {"NC", "N.C.", "NO_CONNECT"}:
-                raise ValueError(f"{endpoint}: NoConnect pin")
-            if _is_gnd_net(alias) and not _is_gnd_net(net):
-                raise ValueError(f"{endpoint}: ground pin contradicts {net}")
-            if _is_pwr_net(alias) and _is_gnd_net(net):
-                raise ValueError(f"{endpoint}: supply pin contradicts {net}")
-            usb_roles = {"D+": "USB_DP", "DP": "USB_DP", "USB_DP": "USB_DP",
-                         "D-": "USB_DM", "DM": "USB_DM", "USB_DM": "USB_DM"}
-            if net.upper() in ("USB_DP", "USB_DM") and alias in usb_roles and usb_roles[alias] != net.upper():
-                raise ValueError(f"{endpoint}: {alias} contradicts {net}")
-            # The bridge uses pin numbers first and then unique pin names.
-            if any(p is not pin and str(p.get("pinName", "")).upper() == number.upper() for p in pins):
-                raise ValueError(f"{endpoint}: ambiguous pin name/number")
-            if str(pin.get("electricalType", "")).upper() in {"NC", "NO_CONNECT", "NOCONNECT"}:
-                raise ValueError(f"{endpoint}: NoConnect pin")
             side = str(pin.get("side", "")).lower()
             direction = {"left": -1, "right": 1, "l": -1, "r": 1}.get(side)
             if not direction and side in ("", "none"):
@@ -121,12 +140,18 @@ def trial(args, report, scratch):
     report["geometrySha256"] = digest(args.parts_geom.read_bytes())
     report["beforeSheets"] = check_pages(pages(source), spec, geom)
     baseline = report["beforeRequirements"] = check_requirements(spec, original)
+    target_digest = getattr(args, "restore_net_sha256", None)
+    if target_digest is not None:
+        if (inventory.recorded(source)[1].get("pre_eda.net") != target_digest
+                or inventory.recorded_bytes(args.net.read_bytes(), target_digest) is not None):
+            raise ValueError("Expected a recorded netlist that differs from the damaged sheets")
+        report["restoreNetSha256"] = target_digest
     # First derive a reference netlist using the independent endpoint-only trial.
     expected = scratch / "expected.net"
     reference = {}
     try:
         before = report["beforeSheets"]
-        finding = before["warnings"] or before["failures"] or baseline["missingFunctions"]
+        finding = before["warnings"] or before["failures"] or baseline["missingFunctions"] or target_digest
         run_trial(args, expected, reference, check_sheet_issue=bool(finding))
     finally:
         for key in ("before", "connections", "diff"):
@@ -151,6 +176,8 @@ def trial(args, report, scratch):
     generated = compile_plans_to_netlist(pages(candidate))
     net = candidate / "pre_eda.net"
     net.write_text(render_protel2(generated), encoding="utf-8")
+    if target_digest and inventory.recorded_bytes(net.read_bytes(), target_digest) is None:
+        raise ValueError("Recompiled endpoints do not reproduce the recorded netlist")
     expected_data = parse_protel2(expected)
     if (generated["components"] != original["components"] or
             parse_protel2(net) != expected_data or generated["nets"] != expected_data["nets"]):
@@ -175,7 +202,7 @@ def trial(args, report, scratch):
     report["newSheetWarnings"] = sorted(set(after["warnings"]) - set(before["warnings"]))
     if report["newSheetWarnings"]:
         raise ValueError("New schematic warnings: " + "; ".join(report["newSheetWarnings"]))
-    if reference["before"]["allPassed"] and not (report["resolvedSheetFindings"] or report["restoredFunctions"]):
+    if reference["before"]["allPassed"] and not (report["resolvedSheetFindings"] or report["restoredFunctions"] or target_digest):
         raise ValueError("No baseline finding was resolved by the proposed additions")
     if inputs(source) != report["sourceFiles"] or digest(args.parts_geom.read_bytes()) != report["geometrySha256"]:
         raise ValueError("Draft or symbol data changed during trial")

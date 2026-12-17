@@ -18,7 +18,7 @@ from project_audit import HANDOFF_FILES, draft_files, draft_status
 
 def outcome(review):
     return {key: review[key] for key in (
-        "ok", "artifactIssues", "missingFunctions", "unverifiedFunctions",
+        "ok", "artifactIssues", "missingFunctions", "unverifiedFunctions", "pinIssues",
         "mismatchedDeliverables", "matchedDeliverables", "reviewItems",
     )}
 

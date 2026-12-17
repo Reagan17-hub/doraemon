@@ -1,268 +1,229 @@
 #!/usr/bin/env python3
-"""
-review_checklist_gen.py - Tailored Interactive Pre-Tapeout Hardware Design Review App (`eda_skill.py review-ui`).
-
-Reads `design_spec.json` and dynamically generates a zero-CDN, single-file Interactive Hardware
-Design Review Workbench (`design_review_checklist.html`) tailored to the board's actual subsystems
-(Power, MCU, PCB DFM, Assembly, plus conditional USB-C/ESD, LiPo/Charger, Wireless RF, Motor/Inductive,
-and CAN/RS485 sections):
-  - Tri-state Pass / N/A / Flag Issue toggles + reviewer notes persisted in `localStorage`
-  - Real-time readiness progress bar & flagged-issue counter
-  - One-click `Export Signed Markdown` button downloading `DESIGN_REVIEW_SIGNOFF.md`
-
-Usage:
-  python scripts/review_checklist_gen.py --spec design_spec.json --out design_review_checklist.html
-"""
+"""Create an offline hardware review checklist or check a review record against the same design inputs."""
 from __future__ import annotations
 
 import argparse
-import html
+from collections import Counter
+import hashlib
 import json
-import re
 from pathlib import Path
+import re
+
+import draft_inventory as inventory
+from project_audit import draft_status
+
+TEMPLATE = Path(__file__).resolve().parents[1] / "resources" / "review_checklist.template.html"
+FORMAT = "eda-concept-to-fab/review/1"
 
 
 def build_checklist_items(spec: dict) -> list[dict]:
-    corpus = json.dumps(spec, ensure_ascii=False).upper()
+    """Treat the specification as evidence for relevance, not as acceptance of a generic numerical limit."""
+    project = spec.get("project") or {}
     mech = spec.get("mechanical_and_stackup") or {}
-    layers = int(mech.get("copper_layers", 4))
+    layers = mech.get("copper_layers")
     mcu = (spec.get("pin_allocation") or {}).get("mcu") or "MCU"
-    rails = ", ".join(str(r.get("net")) for r in ((spec.get("power_budget") or {}).get("rails") or [])) or "3V3/5V"
+    rails = ", ".join(str(r["net"]) for r in (spec.get("power_budget") or {}).get("rails", []) if r.get("net"))
+    # Do not classify words like "surface", "capable" or "cancellation" as RF, BLE or CAN devices.
+    features = json.dumps({k: v for k, v in spec.items() if k != "project"}, ensure_ascii=False).upper()
+    if not spec.get("functional_blocks"):
+        features += " " + str(project.get("concept_summary", "")).upper()
+    sections = []
 
-    sections = [
-        {
-            "section": "1. Power Distribution & Thermal Margin",
-            "items": [
-                f"Verify every power rail ({rails}) has >= 20% current derating and safe LDO dropout headroom.",
-                "Verify every IC VDD/VCC pin has a dedicated 100nF bypass cap within <= 3 mm on the same layer.",
-                "Verify bulk MLCC voltage ratings are >= 2x nominal rail voltage to avoid X5R DC-bias capacitance collapse.",
-                "Verify worst-case regulator junction temperature Tj <= 110 C (and thermal via array beneath hot pads).",
-            ],
-        },
-        {
-            "section": f"2. MCU ({mcu}), Clocks, Reset & Boot Strapping",
-            "items": [
-                "Verify NRST/EN has external RC pull-up (10k + 100nF) and clean tactile/debugger reset access.",
-                "Verify boot-strapping pins (BOOT0/GPIO0/GPIO45/46) cannot be pulled into wrong boot mode by peripherals.",
-                "Verify all open-drain buses (I2C SDA/SCL) and SPI Chip-Select (CS) lines have deterministic pull-up resistors.",
-                "Verify programming/debug interface (USB CDC/JTAG, SWD, or UART TX/RX) is pinned out and silkscreen-labeled.",
-            ],
-        },
-        {
-            "section": f"3. PCB Layout, {layers}-Layer Stackup & DFM",
-            "items": [
-                f"Verify {layers}-layer stackup preserves an unbroken GND reference plane (zero signal tracks splitting In1).",
-                "Verify board outline (.GKO) is closed, mounting holes have screw-head keepouts, and MLCCs sit >= 2 mm from V-Cut edges.",
-                "Verify all silkscreen text meets JLCPCB >= 6 mil stroke / >= 32 mil height and never overlaps exposed SMD pads.",
-                "Verify 3 asymmetric optical fiducials (1.0 mm copper / 2.0 mm mask) are present for automated SMT assembly.",
-            ],
-        },
-    ]
+    def section(title, zh, *checks):
+        sections.append({"section": title, "zh": zh,
+                         "items": [{"text": text, "zh": cn} for text, cn in checks]})
 
-    if any(k in corpus for k in ("USB", "TYPE-C", "VBUS")):
-        sections.append({
-            "section": "4. USB-C, ESD & Differential Pair Integrity",
-            "items": [
-                "Verify USB-C CC1 and CC2 each have an INDEPENDENT 5.1k 1% pulldown resistor to GND (never tied together!).",
-                "Verify USBLC6 / TVS ESD array sits within <= 5 mm of the USB-C receptacle on D+/D-/VBUS.",
-                "Verify USB_DP / USB_DM routed as 90 Ohm differential pair with length skew <= 1.0 mm over solid GND.",
-                "Verify USB-C receptacle SMD pads face INWARD and plastic tongue faces OUTWARD flush with board edge.",
-            ],
-        })
-
-    if any(k in corpus for k in ("LIPO", "TP4056", "BATTERY", "锂电")):
-        sections.append({
-            "section": "5. Lithium Battery Charging & Power-Path Safety",
-            "items": [
-                "Verify JST-PH 2.0mm battery connector silkscreen clearly marks '+' and '-' polarity (verify vs cell pack!).",
-                "Verify charge current <= 0.5C via R_PROG and charger IC thermal pad stitched with thermal vias to GND.",
-                "Verify USB power-path ORing (P-MOSFET + Schottky) prevents load current from blocking charge termination.",
-            ],
-        })
-
-    if any(k in corpus for k in ("ESP32", "WROOM", "WIFI", "BLE", "LORA", "NRF52", "RF")):
-        sections.append({
-            "section": "6. Wireless RF & Antenna Keepout Hygiene",
-            "items": [
-                "Verify PCB module antenna protrudes past or sits flush at board edge with ZERO copper on ALL layers underneath.",
-                "Verify high-noise buck inductors and tall metallic connectors stay >= 15 mm away from the antenna zone.",
-            ],
-        })
-
-    if any(k in corpus for k in ("BUZZER", "MOTOR", "DRV8833", "RELAY", "SOLENOID")):
-        sections.append({
-            "section": "7. Inductive Load / Motor Drive Protection",
-            "items": [
-                "Verify every inductive coil/buzzer has an antiparallel flyback diode (1N4148WS/SS34) and 10k MOSFET gate pulldown.",
-                "Verify motor VM power path uses wide IPC-2221 copper traces and local bulk decoupling close to H-bridge pins.",
-            ],
-        })
-
-    if any(k in corpus for k in ("CAN", "RS485", "TJA1051", "SP3485")):
-        sections.append({
-            "section": "8. Industrial Fieldbus (CAN / RS-485) Robustness",
-            "items": [
-                "Verify 120 Ohm termination (or split 60R+60R+4.7nF) and dedicated bus TVS (PESD1CAN / SM712) sit right at connector.",
-                "Verify differential fieldbus pair maintains consistent spacing and polarity silkscreen (H/L or A/B).",
-            ],
-        })
-
-    sections.append({
-        "section": "Final Pre-Order Factory Handover Gate",
-        "items": [
-            "Confirm SCH DRC = 0, PCB DRC = 0, Unrouted Ratlines = 0, and visual inspection of Gerber viewer (`gerber_viewer.html`).",
-            "Confirm `JLC_BOM.csv` & `JLC_CPL.csv` verified in JLCPCB 3D SMT viewer (all IC pin-1 dots & diode cathodes aligned).",
-        ],
-    })
-
-    # Assign deterministic IDs
-    idx = 1
-    for sec in sections:
-        numbered = []
-        for txt in sec["items"]:
-            numbered.append({"id": f"R{idx:02d}", "text": txt})
-            idx += 1
-        sec["items"] = numbered
+    section("Power distribution & thermal margin", "供电与温升",
+            (f"Check rail load margins and dropout against the budget ({rails or 'all rails'}).",
+             f"对照电源预算，核实 {rails or '各路电源'} 的峰值负载、余量和压差。"),
+            ("Check every IC supply and ground pin, local bypass capacitor and return path.",
+             "逐个核对电源脚、地脚、就近去耦和回流路径。"),
+            ("Verify effective capacitance under DC bias and component voltage ratings.",
+             "根据器件资料核对耐压和直流偏压下的实际电容量。"),
+            ("Record regulator loss and temperature margin at worst-case input and load.",
+             "记录最不利输入和负载下的稳压器损耗与温升余量。"))
+    section(f"{mcu} · Clock, reset & boot", f"{mcu} · 时钟、复位与启动",
+            ("Check oscillator, load capacitors and reset circuit against this part's documentation.",
+             "对照实际型号资料核对晶振、负载电容与复位电路。"),
+            ("Verify boot pins and default levels while peripherals are powering up.",
+             "核对外设上电时启动配置脚的电平。"),
+            ("Check bus pull-ups, chip selects and the firmware's physical pin assignments.",
+             "核对总线上拉、片选以及固件与实际引脚的对应关系。"),
+            ("Verify programming and debug access, polarity and silkscreen labels.",
+             "确认下载和调试接口可接触，脚序与丝印一致。"))
+    layer_label = f"{layers}-layer" if layers else "PCB"
+    layer_check = (("Check plane assignments and continuous return paths against the selected stackup.",
+                    "逐层核对平面网络、内层走线和回流连续性。") if layers and int(layers) > 2 else
+                   ("Trace the return path on both faces, particularly around slots and layer changes.",
+                    "沿信号检查板面回流路径，重点查看开槽和换层处。"))
+    section(f"{layer_label} layout & DFM", f"{str(layers) + ' 层板' if layers else 'PCB'}布局与可制造性",
+            layer_check,
+            ("Check the closed outline, cutouts, connector access and mounting-hole keepouts.",
+             "检查板框闭合、开槽、连接器空间与安装孔禁布区。"),
+            ("Check legends, polarity marks and exposed pads against the selected fabricator's process.",
+             "按所选工艺复查丝印、极性标记与外露焊盘。"),
+            ("Confirm fiducials, tool access and panel-edge clearances with the assembler.",
+             "核对贴片基准点、工具空间及拼板边缘间距。"))
+    if project.get("usb_mode") or re.search(r"USB|TYPE[- ]?C|VBUS", features):
+        power = project.get("usb_mode") == "power_only"
+        section("USB-C · Power only" if power else "USB-C · Power & data",
+                "USB-C · 仅供电" if power else "USB-C · 供电与数据",
+                ("Verify CC1 and CC2 independently against the chosen port role.",
+                 "根据端口角色，分别核对 CC1、CC2 的实际接法。"),
+                ("Check VBUS input protection, its placement and return path.",
+                 "核对 VBUS 输入保护器件、放置位置与回流路径。"),
+                (("Confirm the power-only requirement and no unintended USB data assignment.",
+                  "核实仅供电需求，确认没有意外分配 USB 数据引脚。") if power else
+                 ("Check both D+/D− contact groups, protection channels and differential routing.",
+                  "核对两组 D+/D− 触点、保护通道和差分布线。")),
+                ("Check shell, mating direction and enclosure access on the physical connector.",
+                 "对照实物确认外壳接点、插接方向及机壳开口。"))
+    if re.search(r"LIPO|TP4056|BATTERY|锂电", features):
+        section("Lithium Battery & charging", "锂电池与充电",
+                ("Check cell, connector polarity and protection against the approved battery specification.",
+                 "按已确认的电池规格核对电芯、连接器极性和保护配置。"),
+                ("Review charging limits and heat dissipation against cell and charger documentation.",
+                 "按电芯及充电芯片资料复核充电限制和散热。"),
+                ("Review power-path switching and charge termination under load.",
+                 "核对电源路径切换和带负载时的充电终止条件。"))
+    if re.search(r"ESP32|WROOM|WI-?FI|LORA|NRF52|BLUETOOTH|(?<![A-Z])(?:RF|BLE)(?![A-Z])|无线|蓝牙", features):
+        section("Wireless RF & antenna", "无线与天线",
+                ("Check antenna position and copper keepouts against the module drawing.",
+                 "按模组图纸复核天线位置及各层禁布区。"),
+                ("Check nearby metal, housing and switching components for interference.",
+                 "核查附近金属、机壳和开关器件对天线的影响。"))
+    if re.search(r"BUZZER|MOTOR|DRV8833|RELAY|SOLENOID|电机|蜂鸣器", features):
+        section("Motor & inductive loads", "电机与感性负载",
+                ("Review the driver protection, recirculation path and power-up state.",
+                 "核对驱动保护、续流路径及上电默认状态。"),
+                ("Check motor current path and local bypass components for the actual load.",
+                 "按实际负载核实驱动电流路径与就近去耦。"))
+    if re.search(r"(?<![A-Z])CAN(?![A-Z])|RS[-_ ]?485|TJA1051|SP3485", features):
+        section("Industrial fieldbus · CAN / RS-485", "工业总线 · CAN / RS-485",
+                ("Review termination and surge protection at the intended bus position.",
+                 "按总线节点位置核对端接和接口保护。"),
+                ("Check differential routing and H/L or A/B polarity labels.",
+                 "检查差分走线和 H/L 或 A/B 极性标记。"))
+    section("Manufacturing handoff", "生产交付",
+            ("Review schematic and PCB DRC, ratlines and Gerber images for the current revision.",
+             "核对本版原理图与 PCB 的 DRC、飞线及 Gerber 渲染图。"),
+            ("Check assembly variant, BOM, placement, pin 1 and polarity in the manufacturer's viewer.",
+             "在贴片预览中核实装配变体、BOM、贴片坐标、1 脚与极性。"))
     return sections
 
 
-def render_html(proj_name: str, sections: list[dict]) -> str:
-    payload = json.dumps({"project": proj_name, "sections": sections}, ensure_ascii=False).replace("</", "<\\/")
-    title = html.escape(proj_name)
-    return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Design Review Sign-Off — {title}</title>
-<style>
-  :root{{--bg:#0b1120;--panel:#111827;--card:#1e293b;--border:#334155;--text:#f1f5f9;--muted:#94a3b8;--ok:#10b981;--warn:#f59e0b;--err:#ef4444;--accent:#38bdf8;}}
-  *{{box-sizing:border-box}} body{{margin:0;background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;padding:20px}}
-  .wrap{{max-width:1040px;margin:0 auto}}
-  header{{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}}
-  h1{{margin:0;font-size:19px}} .meta{{font-size:12.5px;color:var(--muted);margin-top:4px}}
-  .bar-row{{display:flex;gap:10px;align-items:center;flex-wrap:wrap}}
-  input.field{{background:#0f172a;border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:6px;font-size:13px}}
-  button.exp{{background:#0284c7;border:1px solid #38bdf8;color:#fff;padding:7px 14px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px}}
-  .pbar{{width:100%;height:10px;background:#1e293b;border-radius:999px;overflow:hidden;margin:10px 0 6px;border:1px solid var(--border)}}
-  .pfill{{height:100%;background:var(--ok);width:0%;transition:width .2s}}
-  .sec{{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 18px;margin-bottom:14px}}
-  .sec h2{{margin:0 0 10px;font-size:15px;color:var(--accent)}}
-  .item{{border-top:1px solid #1e293b;padding:10px 0;display:grid;grid-template-columns:46px 1fr 220px;gap:10px;align-items:start}}
-  .item:first-of-type{{border-top:none}}
-  .cid{{font-family:Consolas,monospace;color:var(--muted);font-weight:700;padding-top:4px}}
-  .btns{{display:flex;gap:4px;justify-content:flex-end}}
-  .btns button{{background:#0f172a;border:1px solid var(--border);color:var(--muted);padding:4px 9px;border-radius:5px;cursor:pointer;font-size:11.5px;font-weight:600}}
-  .btns button.on-pass{{background:#064e3b;border-color:var(--ok);color:#a7f3d0}}
-  .btns button.on-na{{background:#334155;border-color:#94a3b8;color:#f8fafc}}
-  .btns button.on-flag{{background:#7f1d1d;border-color:var(--err);color:#fecaca}}
-  .note{{width:100%;margin-top:6px;background:#090d16;border:1px solid #1e293b;color:var(--text);padding:5px 8px;border-radius:5px;font-size:12px}}
-</style></head><body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>Pre-Tapeout Hardware Design Review — {title}</h1>
-      <div class="meta" id="summaryText">0% complete</div>
-    </div>
-    <div class="bar-row">
-      <input class="field" id="reviewer" placeholder="Reviewer Name" oninput="saveMeta()"/>
-      <input class="field" id="revTag" placeholder="Rev (e.g. V1.0)" value="V1.0" style="width:100px" oninput="saveMeta()"/>
-      <button class="exp" onclick="exportMd()">Export Signed Markdown</button>
-    </div>
-    <div style="width:100%"><div class="pbar"><div class="pfill" id="pfill"></div></div></div>
-  </header>
-  <div id="sections"></div>
-</div>
-<script>
-const CFG = {payload};
-const KEY = 'hw_review_' + CFG.project.replace(/\\W+/g, '_');
-let state = JSON.parse(localStorage.getItem(KEY) || '{{"items":{{}},"reviewer":"","rev":"V1.0"}}');
-document.getElementById('reviewer').value = state.reviewer || '';
-document.getElementById('revTag').value = state.rev || 'V1.0';
-
-function save(){{ localStorage.setItem(KEY, JSON.stringify(state)); }}
-function saveMeta(){{ state.reviewer = document.getElementById('reviewer').value; state.rev = document.getElementById('revTag').value; save(); }}
-
-function setStatus(id, st){{
-  state.items[id] = state.items[id] || {{status:'', note:''}};
-  state.items[id].status = (state.items[id].status === st) ? '' : st;
-  save(); render();
-}}
-function setNote(id, txt){{
-  state.items[id] = state.items[id] || {{status:'', note:''}};
-  state.items[id].note = txt;
-  save();
-}}
-
-function render(){{
-  const host = document.getElementById('sections'); host.innerHTML = '';
-  let total = 0, done = 0, flagged = 0;
-  CFG.sections.forEach(sec => {{
-    const div = document.createElement('div'); div.className = 'sec';
-    div.innerHTML = '<h2>' + sec.section + '</h2>';
-    sec.items.forEach(it => {{
-      total++;
-      const cur = state.items[it.id] || {{status:'', note:''}};
-      if (cur.status === 'PASS' || cur.status === 'NA') done++;
-      if (cur.status === 'FLAG') flagged++;
-      const row = document.createElement('div'); row.className = 'item';
-      row.innerHTML =
-        '<div class="cid">' + it.id + '</div>' +
-        '<div><div>' + it.text + '</div><input class="note" placeholder="Optional reviewer note / action item..." value="' + (cur.note || '').replace(/"/g, '&quot;') + '" oninput="setNote(\\'' + it.id + '\\', this.value)"/></div>' +
-        '<div class="btns">' +
-          '<button class="' + (cur.status==='PASS'?'on-pass':'') + '" onclick="setStatus(\\'' + it.id + '\\',\\'PASS\\')">Pass</button>' +
-          '<button class="' + (cur.status==='NA'?'on-na':'') + '" onclick="setStatus(\\'' + it.id + '\\',\\'NA\\')">N/A</button>' +
-          '<button class="' + (cur.status==='FLAG'?'on-flag':'') + '" onclick="setStatus(\\'' + it.id + '\\',\\'FLAG\\')">Flag</button>' +
-        '</div>';
-      div.appendChild(row);
-    }});
-    host.appendChild(div);
-  }});
-  const pct = total ? Math.round(done / total * 100) : 0;
-  document.getElementById('pfill').style.width = pct + '%';
-  document.getElementById('summaryText').textContent = done + '/' + total + ' cleared (' + pct + '%) | Flagged Issues: ' + flagged;
-}}
-
-function exportMd(){{
-  const lines = [
-    '# Hardware Design Review Sign-Off — ' + CFG.project + ' (' + (state.rev || 'V1.0') + ')',
-    '',
-    '- **Reviewer**: ' + (state.reviewer || 'Unspecified'),
-    '- **Date**: ' + new Date().toISOString().slice(0, 10),
-    '',
-    '| ID | Status | Check Item | Reviewer Notes |',
-    '| --- | :---: | --- | --- |',
-  ];
-  CFG.sections.forEach(sec => sec.items.forEach(it => {{
-    const cur = state.items[it.id] || {{status:'OPEN', note:''}};
-    lines.push('| `' + it.id + '` | **' + (cur.status || 'OPEN') + '** | ' + it.text + ' | ' + (cur.note || '-') + ' |');
-  }}));
-  const blob = new Blob([lines.join('\\n') + '\\n'], {{type: 'text/markdown;charset=utf-8'}});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'DESIGN_REVIEW_SIGNOFF.md'; a.click();
-}}
-
-render();
-</script></body></html>"""
+def checklist(spec, title, files, review=None, rebuild=None):
+    groups = build_checklist_items(spec)
+    coverage = (review or {}).get("coverage") or {}
+    notes = list(dict.fromkeys([*(review or {}).get("issues", []), *(review or {}).get("warnings", []),
+                                *coverage.get("artifactIssues", []), *coverage.get("reviewItems", []),
+                                *coverage.get("missingFunctions", []), *coverage.get("unverifiedFunctions", []),
+                                *coverage.get("assumptions", [])]))
+    count = (rebuild or {}).get("pendingManualFiles", 0)
+    if count:
+        notes.insert(0, inventory.manual_notice(count))
+    if notes:
+        groups.insert(0, {"section": "Design findings & assumptions", "zh": "本版待核对项与假设",
+                          "items": [{"text": item, "zh": inventory.review_message(item)} for item in notes]})
+    items = [entry for group in groups for entry in group["items"]]
+    for idx, entry in enumerate(items, 1):
+        entry["id"] = f"R{idx:02d}"
+    data = {"format": FORMAT, "project": title, "revision": inventory.revision(spec), "sections": groups,
+            "scope": "draft" if review else "spec", "files": files, "pendingManualFiles": count,
+            "connectivity": (review or {}).get("state"), "layers": (spec.get("mechanical_and_stackup") or {}).get("copper_layers")}
+    data["scopeSha256"] = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False,
+                                                   separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+    return data
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description="Generate a tailored zero-CDN Interactive Pre-Tapeout Hardware Design Review UI.")
-    ap.add_argument("--spec", type=Path, required=True, help="Path to design_spec.json")
-    ap.add_argument("--out", type=Path, required=True, help="Output HTML path (e.g. design_review_checklist.html)")
+def draft_checklist(root, review=None):
+    status = draft_status(root) if review is None else review
+    coverage = status.get("coverage")
+    if status["state"] == "unverified" or not coverage:
+        raise ValueError("Missing or stale draft review. Run draft-check first")
+    spec = inventory.read_record(root / "design_spec.json")
+    rebuild = inventory.read_record(root / "rebuild.json") if inventory.regular(root / "rebuild.json") else {}
+    return checklist(spec, project_name(spec), coverage["reviewedFiles"], status, rebuild)
+
+
+def project_name(spec):
+    project = spec.get("project") or {}
+    title = project.get("friendly_name") or project.get("project_name") or "Unnamed board"
+    if not isinstance(title, str):
+        raise ValueError("Expected a text project name")
+    return title
+
+
+def render_html(data):
+    payload = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
+    return TEMPLATE.read_text(encoding="utf-8").replace("__REVIEW_CONFIG__", payload)
+
+
+def valid_text(value, limit):
+    # An HTML maxlength is expressed in UTF-16 code units, including surrogate pairs.
+    return isinstance(value, str) and len(value.encode("utf-16-le")) <= 2 * limit
+
+
+def inspect_record(data, record):
+    if (record.get("format") != FORMAT or record.get("scopeSha256") != data["scopeSha256"]
+            or record.get("revision") != data["revision"] or record.get("project") != data["project"]):
+        raise ValueError("Review belongs to a different design, revision or checklist")
+    rows = {item["id"]: item for section in data["sections"] for item in section["items"]}
+    if not isinstance(record.get("items"), dict) or record["items"].keys() != rows.keys():
+        raise ValueError("Review must contain every checklist item exactly once")
+    if not valid_text(record.get("reviewer"), 120):
+        raise ValueError("Invalid reviewer")
+    counts = Counter()
+    open_items = []
+    for key, template in rows.items():
+        item = record["items"][key]
+        if (not isinstance(item, dict) or item.get("status") not in ("OPEN", "PASS", "NA", "FLAG")
+                or not valid_text(item.get("note"), 8000)):
+            raise ValueError(f"Invalid review item {key}")
+        counts[item["status"]] += 1
+        if item["status"] in ("OPEN", "FLAG"):
+            open_items.append({"id": key, "text": template["zh"], "status": item["status"], "note": item["note"]})
+    return {"reviewer": record["reviewer"], "counts": {k: counts[k] for k in ("OPEN", "FLAG", "PASS", "NA")},
+            "remaining": open_items, "complete": not open_items and bool(record["reviewer"].strip())}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    inputs = ap.add_mutually_exclusive_group(required=True)
+    inputs.add_argument("--spec", type=Path, help="Standalone design specification")
+    inputs.add_argument("--draft", type=Path, help="Verified pipeline draft with its actual inputs and review findings")
+    action = ap.add_mutually_exclusive_group(required=True)
+    action.add_argument("--out", type=Path, help="Write a self-contained offline checklist")
+    action.add_argument("--record", type=Path, help="Check an exported review JSON against the selected version")
+    ap.add_argument("--require-complete", action="store_true", help="Also require a reviewer and no OPEN or FLAG items")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
-
-    spec = json.loads(args.spec.read_text(encoding="utf-8-sig"))
-    proj_name = (spec.get("project") or {}).get("friendly_name") or args.spec.parent.name
-    sections = build_checklist_items(spec)
-    total_items = sum(len(s["items"]) for s in sections)
-
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(render_html(proj_name, sections), encoding="utf-8")
-
-    res = {"ok": True, "project": proj_name, "sectionCount": len(sections), "itemCount": total_items, "outHtml": str(args.out)}
-    if args.json:
-        print(json.dumps(res, indent=2, ensure_ascii=False))
-    else:
-        print(f"[REVIEW-UI] Built tailored Pre-Tapeout Review UI ({proj_name}): {len(sections)} sections, {total_items} checks -> {args.out}")
-    return 0
+    try:
+        if args.require_complete and not args.record:
+            raise ValueError("--require-complete requires --record")
+        if args.draft:
+            data = draft_checklist(args.draft)
+        else:
+            spec = inventory.read_record(args.spec)
+            data = checklist(spec, project_name(spec), {"design_spec.json": inventory.sha(args.spec)})
+        result = {"ok": True, "project": data["project"], "revision": data["revision"], "scope": data["scope"],
+                  "scopeSha256": data["scopeSha256"], "sectionCount": len(data["sections"]),
+                  "itemCount": sum(len(g["items"]) for g in data["sections"]), "pendingManualFiles": data["pendingManualFiles"]}
+        if args.record:
+            result.update(inspect_record(data, inventory.read_record(args.record)))
+            result["ok"] = result["complete"] or not args.require_complete
+        else:
+            if args.out.exists() or args.out.is_symlink():
+                raise ValueError("Choose a new output file to preserve existing work")
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            with args.out.open("x", encoding="utf-8", newline="\n") as stream:
+                stream.write(render_html(data))
+            result["outHtml"] = str(args.out)
+    except (ValueError, OSError, KeyError, AttributeError, TypeError, OverflowError, RecursionError) as exc:
+        result = {"ok": False, "error": str(exc)}
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else
+          f"[{'PASS' if result['ok'] else 'FAIL'}] {result.get('error') or result.get('outHtml') or result.get('counts')}")
+    return int(not result["ok"])
 
 
 if __name__ == "__main__":

@@ -135,6 +135,19 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
         action = " verify"
     compact = re.sub(r"\s+", "", q_low)
     draft_query = "草案" in q_low or "draft" in q_low
+    review_query = any(term in compact for term in (
+        "评审清单", "评审记录", "评审工作台", "评审进度", "评审表", "审查清单", "审查记录", "设计检查表",
+        "reviewchecklist", "reviewrecord", "reviewworkbench", "reviewprogress", "designreview",
+    ))
+    trial_review = any(term in compact for term in ("试修报告", "试修目录", "重放试修", "复核试修", "复验试修", "replaytrial"))
+    trial_review |= draft_query and any(term in compact for term in ("收件", "复验", "重放", "recheck", "replay"))
+    lost_wiring = (draft_query or not any(term in compact for term in ("网表", ".net", "netlist"))) and any(term in compact for term in (
+        "断线", "漏接", "漏连", "缺页", "丢页", "恢复图页", "找回图页", "图页丢失", "恢复引脚", "还原引脚",
+        "恢复端点", "还原端点", "restorepins", "restorepages", "lostsheet", "missingpins", "missingpage",
+    ))
+    inspect_wiring = lost_wiring and any(term in compact for term in (
+        "定位", "诊断", "检查", "哪里", "哪些", "只读", "diagnos", "locate", "inspect", "check",
+    ))
     recover_exports = any(term in compact for term in (
         "恢复网表", "网表丢失", "网表损坏", "恢复bom", "bom丢失", "bom损坏", "recovernetlist", "recoverbom",
     ))
@@ -154,8 +167,14 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
             score += 100
         if name == "release" and action:
             score += 45
+        if name == "review-ui" and review_query:
+            score += 110
         if name == "trial-draft" and repair_draft:
             score += 55
+        if name == "draft-check" and trial_review and not (repair_draft or lost_wiring):
+            score += 80
+        if lost_wiring and name in ("trial-draft", "draft-check"):
+            score += 105 if (name == "draft-check") == inspect_wiring else 24
         if name == "draft-check" and draft_query and not repair_draft and any(
                 word in q_low for word in ("验收", "校验", "核对", "混版", "检查", "verify", "check")):
             score += 30

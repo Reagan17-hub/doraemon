@@ -1792,6 +1792,15 @@ def compile_spec_to_plans(spec: dict, parts_geom: dict | None = None) -> list[di
     return sheets
 
 
+def rendered_sheets(spec, geometry=None):
+    """Use the same routing, JSON encoding and line endings for builds and historical comparisons."""
+    from sch_module_wire_router import route_intra_module_wires
+
+    for sheet in compile_spec_to_plans(spec, parts_geom=geometry):
+        routed, _ = route_intra_module_wires(sheet)
+        yield routed, json.dumps(routed, ensure_ascii=False, indent=2) + "\n"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Parametric schematic sub-circuit & multi-page blueprint compiler")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1824,15 +1833,14 @@ def main() -> int:
         try:
             spec = json.loads(args.spec.read_text(encoding="utf-8-sig"))
             pgeom = json.loads(args.parts_geom.read_text(encoding="utf-8-sig")) if args.parts_geom else None
-            sheets = compile_spec_to_plans(spec, parts_geom=pgeom)
+            sheets = list(rendered_sheets(spec, pgeom))
         except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError) as exc:
             ap.error(f"Cannot compile schematic: {exc}")
         args.out_dir.mkdir(parents=True, exist_ok=True)
         written = []
-        for s in sheets:
-            s, _ = route_intra_module_wires(s)
+        for s, text in sheets:
             out_path = args.out_dir / f"{s['pageName']}_plan.json"
-            out_path.write_text(json.dumps(s, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            out_path.write_text(text, encoding="utf-8")
             written.append(out_path)
             print(
                 f"Generated {out_path}: page={s['pageName']} ({s['sheetSize']}), "

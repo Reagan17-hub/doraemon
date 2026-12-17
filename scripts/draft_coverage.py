@@ -46,6 +46,7 @@ def check_requirements(spec, model):
     pins = defaultdict(dict)
     members = defaultdict(set)
     issues = []
+    pin_issues = []
     for name, tokens in model["nets"].items():
         for token in tokens:
             ref, pin = token.split("-", 1)
@@ -65,8 +66,10 @@ def check_requirements(spec, model):
             ref = refs[0]
             for n, net in expected.items():
                 actual = pins[ref].get(n)
-                if actual and actual != net:
-                    issues.append(f"{name} · {ref}-{n} 应接 {net}，实际接 {actual}")
+                if actual != net:
+                    pin_issues.append({"function": name, "lcsc": code, "endpoint": f"{ref}-{n}",
+                                       "expected": net, "actual": actual, "kind": "wrongNet" if actual else "missing"})
+                    issues.append(f"{name} · {ref}-{n} 应接 {net}，" + (f"实际接 {actual}" if actual else "当前未接"))
         good = [r for r in refs if all(pins[r].get(n) == net for n, net in expected.items())
                 and (extra is None or extra(r))]
         if not good:
@@ -185,7 +188,7 @@ def check_requirements(spec, model):
                 record("3V3 稳压", "review", [], "核实稳压器的输入、输出及电源路径")
     missing = [c["name"] for c in checks if c["status"] == "missing"]
     unverified = [c["name"] for c in checks if c["status"] == "review"]
-    return {"ok": bool(checks) and not (missing or unverified or issues), "checks": checks,
+    return {"ok": bool(checks) and not (missing or unverified or issues), "checks": checks, "pinIssues": pin_issues,
             "missingFunctions": missing, "unverifiedFunctions": unverified, "artifactIssues": issues,
             "assumptions": spec.get("project", {}).get("assumptions", [])}
 
@@ -380,6 +383,10 @@ def audit(root: Path, *, check_inventory: bool = True) -> dict:
         elif finished:
             issues.append(f"{svg.name} · 缺少原理图预览。")
     report = check_requirements(spec, model)
+    if report["pinIssues"]:
+        sources = {c["designator"]: p.name for p in plans for c in read_json(p)["components"]}
+        for item in report["pinIssues"]:
+            item["sheet"] = sources.get(item["endpoint"].split("-", 1)[0])
     handoff = review_handoff(root, spec, plans, model, placement, snapshot)
     issues.extend(handoff.pop("artifactIssues"))
     report.update(handoff)
@@ -404,6 +411,12 @@ def markdown(report):
     for check in report["checks"]:
         lines.append("| " + " | ".join(map(cell, [check["name"], states[check["status"]],
                                                    ", ".join(check["designators"]) or "—", check["detail"]])) + " |")
+    if report.get("pinIssues"):
+        lines.extend(["", "## 需核对的端点", "", "依据来自规格或匹配规则。先核实原始版本和实际符号，不能据此直接改接。", "",
+                      "| 图页 | 端点 | 当前 | 要求 | 料号 |", "| --- | --- | --- | --- | --- |"])
+        for item in report["pinIssues"]:
+            lines.append("| " + " | ".join(map(cell, [item.get("sheet") or "—", item["endpoint"],
+                                                       item["actual"] or "未接", item["expected"], item["lcsc"]])) + " |")
     matched = report.get("matchedDeliverables", [])
     if matched:
         lines.extend(["", f"## 已比对 {len(matched)} 份交付文件", "",

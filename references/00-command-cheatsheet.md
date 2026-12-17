@@ -9,6 +9,11 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 0** | Query authoritative client API doc | `python "$S/eda_invoke.py" doc --class-name SCH_SourcePrimitiveComponent --method-name replace` |
 | **Phase 1–4** | **One-Shot Concept → Full Pre-EDA Pack** | `python "$S/eda_skill.py" pipeline --concept "<one-sentence idea>" --out-dir ./my_board [--online-stock]` |
 | **Review** | Verify the draft inventory | `python "$S/eda_skill.py" draft-check --draft ./my_board --require-manifest --json` |
+| **Review** | Locate lost pins and sheets | `python "$S/eda_skill.py" draft-check --draft ./my_board --diagnose --json` |
+| **Review** | Validate exported decisions against this draft and list open items | `python "$S/eda_skill.py" review-ui --draft ./my_board --record review.json --json` |
+| **Review** | Build a fresh offline checklist for a verified draft | `python "$S/eda_skill.py" review-ui --draft ./my_board --out review.html` |
+| **Repair** | Restore the identified contacts from recorded evidence | `python "$S/eda_skill.py" trial-draft --draft ./my_board --restore-pins U3-1 --out-dir ./repair-pins --json` |
+| **Review** | Replay a received repair on the original | `python "$S/eda_skill.py" draft-check --trial ./repair-pins --original ./my_board --json` |
 | **Repair** | [Recover a draft in a new directory](13-draft-repair.md) | `python "$S/eda_skill.py" trial-draft --draft ./my_board --out-dir ./repair --no-move --json` |
 | **Phase 1** | Scaffold project workspace & contracts | `python "$S/init_project.py" --out-dir <dir> --name "<Name>" --width-mm 70 --height-mm 50 --layers 4 --max-bom-usd 15` |
 | **Phase 1** | Compile one-sentence idea into `design_spec.json` | `python "$S/concept_to_spec.py" --concept "<one-sentence idea>" --out design_spec.json --markdown` |

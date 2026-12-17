@@ -2,7 +2,8 @@
 name: eda-concept-to-fab
 description: >-
   嘉立创 EDA 专业版 / EasyEDA Pro 硬件设计与审查。用于从需求生成电路板方案、绘制原理图和 PCB、
-  核验草案清单，在副本中恢复网表和 BOM、试修原理图与布局，复验线束脚序、I²C 地址、固件引脚、贴片坐标和 Gerber，
+  定位草案断线和缺页，在副本中恢复原理图、网表和 BOM，试修布局，重放试修并核对收件，
+  按修订版核对设计评审记录，复验线束脚序、I²C 地址、固件引脚、贴片坐标和 Gerber，
   执行增量改版（ECO），生成或核对 PCB 贴片交付包。
   Use for EasyEDA Pro / JLCEDA Pro board design, focused file audits, verified repair trials and manufacturing ZIP review.
 ---
@@ -18,6 +19,7 @@ description: >-
 - **从想法到方案 / New board**　`python scripts/eda_skill.py pipeline --concept "2层板，USB-C 供电的 STM32F103 温湿度计，带 OLED 显示屏" --out-dir draft`。有规格文件时用 `--spec design_spec.json` 替换 `--concept` 及描述。核实草案中的器件、引脚和预算。需要可编辑工程或生产文件时，继续按[从需求到制板](./references/07-creation-and-fab.md)执行相应阶段。
 - **已有工程改版 / ECO**　先保存基线，按[改版与复验](./references/08-eco-verification.md)评估影响。比对原理图 Unique ID、锁定网络原有引脚、机械位置、铜层及成本变化。若要变更锁定项，按用户已授权的范围记录具体例外。
 - **审查或对比文件 / Focused review**　直接执行下表中的单项命令。用导出文件即可完成的任务可离线处理。只做审查时报告发现和证据，用户要求修复时进入下方试修流程。
+- **设计评审 / Review checklist**　打开草案内的 `design_review_checklist.html`。按[评审记录与交接](./references/14-design-review.md)核对本版待确认项、依据和评审人。新概念已指定硬件版本时加 `--rev "Rev B"`，已有规格沿用 `project.revision`，未知时留空。
 - **贴片交付或收件复核**　要发厂时用 `trial-release`，已收到 ZIP 时用 `release verify`。按[贴片交付与验包](./references/12-release.md)区分整包一致、审核文件匹配、包内复验和实际投板条件。裸板只查 Gerber 时走单项检查。
 - **术语、计算或工具检索**　`python scripts/eda_skill.py find "LDO发烫"` 按中英文症状检索。用 `list` 查看当前命令，`命令名 --help` 查询参数。查找底层脚本、模板或示例时查阅[工具索引](./references/09-tool-index.md)或[命令示例](./references/00-command-cheatsheet.md)。
 
@@ -41,9 +43,10 @@ description: >-
 | 核对 BOM 的料号、数量、替换与增删位号 | `bom-diff diff --before old.csv --after new.csv --out-md BOM_DIFF.md --json` |
 | 对比贴片位置、角度和翻面 | `eco-diff --before-pnp old.csv --after-pnp new.csv --out-html placement.html --json` |
 | 检查 Protel 网表、拓扑与测试接口 | `gate --net board.net --write-report connectivity.md --json` |
-| 检查整份草案是否缺文件、混版或被改动 | `draft-check --draft draft --require-manifest --json` |
-| 复核收到的试修结果、报告和手工文件 | `draft-check --trial repair --json`，有独立的 `trial.json` 摘要时加 `--expected-trial-sha256 摘要` |
+| 定位草案缺页、断线或混版 | `draft-check --draft draft --diagnose --json`。对照 `recovery.pins` 中的原记录与当前接线。文件有差异时退出码为 1 |
+| 在临时目录复验收到的草案或试修目录 | `draft-check --trial repair --recheck --json`。有故障原稿时加 `--original draft` 重放。只收到候选时改用 `--draft repair/candidate --recheck` |
 | 复查草案中的需求、引脚、网表、BOM、机械锁、线束和固件 | `coverage --draft draft --json` |
+| 核对从评审页导出的记录 | `review-ui --draft draft --record review.json --json`。查看 `remaining`，要求填写评审人并处理全部项目时加 `--require-complete` |
 | 检查原理图中芯片供电缺口、极性和引脚范围 | `gate --plans P1_plan.json P2_plan.json --strict-warnings --json` |
 | 检查 PCB 快照是否违反设计锁 | `lock-check --lock design_lock.json --snapshot pcb_snapshot.json --json` |
 | 对比 Gerber 铜层、板框及钻孔 | `gerber-diff --before V1.zip --after V2.zip --out-html gerber.html --json` |
@@ -56,7 +59,8 @@ description: >-
 
 先用原文件复现故障并保存失败项、锁定项和校验参数。每次试修使用独立目录，原件留作基线。仅允许原样重打包时，给 `trial-release` 同时加 `--baseline old.zip --require-same`。优先使用以下可复验命令。
 
-- **整份草案损坏或有多处问题**　已有 `design_spec.json`、`sch_plans` 和布局计划时，用 `python scripts/eda_skill.py trial-draft --draft draft --out-dir repair --no-move --json` 在副本中恢复网表、BOM 和交付文件。允许移动指定器件时用 `--only R1 C1` 替换 `--no-move`。先确认原始规格和图页，再按[草案试修与复验](./references/13-draft-repair.md)处理证据不足、补线和锁定项。打开 `repair/changes.html`，只采纳 `keep` 的 `candidate/`。核对 `manualReview` 中的手工固件和实测记录，单独报告 `handoffPassed`。
+- **草案断线或图页丢失**　先读[草案试修与复验](./references/13-draft-repair.md)，运行上述 `--diagnose`。`recovery.status=ready` 且缺失项在授权范围内时，按实际清单运行 `python scripts/eda_skill.py trial-draft --draft draft --restore-pins U3-1 --out-dir repair --json`。整页丢失时用 `--restore-pages P2_plan.json`。默认禁止移位。`review` 时先核实其他编辑和符号引脚，`blocked` 时先解决阻断原因。禁止为消除差异直接用模板覆盖用户图页。
+- **草案导出损坏或有多处问题**　运行 `python scripts/eda_skill.py trial-draft --draft draft --out-dir repair --no-move --json` 恢复网表、BOM 和交付文件。允许移动指定器件时用 `--only R1 C1` 替换 `--no-move`。打开 `repair/changes.html`，只采纳 `keep` 的 `candidate/`。报告 `pendingManualFiles` 和 `handoffPassed`。未经实际核对和用户确认，禁止代填 `--manual-reviewed`。
 - **生成文件过期或缺失**　若 `coverage` 列出 `mismatchedDeliverables`，运行 `python scripts/eda_skill.py trial-handoff --draft draft --out-dir trial-delivery --json`。核对 `trial.json` 中的源文件指纹、前后差异和剩余事项。仅在 `keep` 时查看 `changes.html` 和 `candidate/hardware_portal.html`。保留原工程里的实测记录和用户代码，合并自定义内容后重新验证。[交接复验说明](./references/11-requirements.md)列出了阻断条件。
 - **贴片包损坏或需要重新生成**　确认板名、修订号、层数与装配变体。运行 `python scripts/eda_skill.py trial-release --name board --rev V1 --layers 4 --gerber V1_Gerber.zip --bom V1_BOM.csv --pnp V1_PickAndPlace.csv --out-dir trial-fab --json`。有原始导出 JSON 时优先用 `--fab-bundle fab_bundle.json` 替代三份文件，保留 DRC 和飞线记录。补齐已有的网表、快照和设计锁。修复同版旧包时加 `--baseline old.zip`，只在 `keep` 时取用 `candidate/release.zip`。说明警告、跳过项和投板前待确认事项。
 - **可编辑原理图页**　有流水线草案且须保留修改时优先使用 `trial-schematic`。用已核实的物理引脚编号和符号几何在副本补线，重编译后逐端点对比。具体命令、拒绝条件与重建方法见[原理图试修与重建](./references/10-rebuild.md)。
@@ -65,7 +69,7 @@ description: >-
 
 布局试修以 0.5 mm 步长在同一板面搜索，默认移动半径 10 mm，矩形间距 0.6 mm。可按工程要求设置 `--max-move-mm` 与 `--clearance-mm`。基线合格时返回 `unchanged`。有改动时核对 `changes.html` 和 `trial.json` 中的位号、位移、机械锁和新增风险。该检查使用计划中的矩形尺寸，精确封装、走线、铜皮与电气规则需在 EDA 工程中复验。
 
-读取各自的 `trial.json`，说明基线问题、实际改动、复验结果及取舍。用 `pipeline --from-draft draft --schematic-trial trial-sch --parts-geom parts_geom.json --placement-trial trial-pcb --out-dir revised` 重建，按需省略未采用的试修参数。核对 `rebuild.json` 和连通性报告。后续从 `--from-draft revised` 继续，单独用 `--spec` 会重新套用模板。
+读取各自的 `trial.json`，说明基线问题、实际改动、复验结果及取舍。`trial-draft` 已重建，收到结果时有独立的 `trial.json` 摘要就用 `--expected-trial-sha256 摘要`。检查 `recheck.originalCompared` 和 `recheck.handoffPassed`。单独试修原理图或布局后，用 `pipeline --from-draft draft --schematic-trial trial-sch --parts-geom parts_geom.json --placement-trial trial-pcb --out-dir revised` 重建，省略未采用的试修参数。核对 `rebuild.json` 和连通性报告。后续从 `--from-draft revised` 继续，单独用 `--spec` 会重新套用模板。
 
 针对其他问题，在独立工程副本做最小改动，重新导出受影响文件，用相同规则复验目标和相关检查。仅在原问题解决、无新增失败和意外变化时保留候选。失败则保留诊断，丢弃本次生成的候选。如需交付原理图或 PCB，将通过的改动应用到可编辑工程副本并重新导出复验。
 

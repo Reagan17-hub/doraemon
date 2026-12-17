@@ -2109,7 +2109,19 @@ def run_offline_suite(tmp: Path) -> None:
         0,
     )
     rv_txt = rev_ui_out.read_text(encoding="utf-8")
-    assert "Export Signed Markdown" in rv_txt and "USB-C" in rv_txt and "Lithium Battery" in rv_txt and "Wireless RF" in rv_txt
+    cfg = json.loads(re.search(r'<script id="design" type="application/json">(.*?)</script>', rv_txt).group(1))
+    titles = [s["section"] for s in cfg["sections"]]
+    assert all(any(item in title for title in titles) for item in ("USB-C", "Lithium Battery", "Wireless RF"))
+    assert cfg["scope"] == "spec" and len(cfg["scopeSha256"]) == 64
+    record = tmp / "review.json"
+    decisions = {item["id"]: {"status": "OPEN", "note": ""} for g in cfg["sections"] for item in g["items"]}
+    record.write_text(json.dumps({k: cfg[k] for k in ("format", "scopeSha256", "revision", "project")} |
+                                 {"items": decisions, "reviewer": "Offline test"}), encoding="utf-8")
+    validate = [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "review-ui",
+                "--spec", str(ex_spec), "--record", str(record), "--json"]
+    pending = run_cmd("Review record matches current checklist", validate, 0)
+    assert len(json.loads(pending.stdout)["remaining"]) == len(decisions)
+    run_cmd("Incomplete review does not meet --require-complete", validate + ["--require-complete"], 1)
 
     # 9ze. v4.7: pcb_3d_preview.py (zero-CDN interactive 3D PCB) & test_fixture_gen.py (PASS + pitch/edge FAIL)
     pcb3d_out = tmp / "pcb_3d_preview.html"

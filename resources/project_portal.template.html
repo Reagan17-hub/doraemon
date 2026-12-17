@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>$title · Hardware Engineering Portal</title>
+<style>
+:root{color-scheme:dark;--bg:#0b111c;--surface:#121d2c;--line:#29394b;--text:#e4ecf4;--sub:#a7bdd3;--accent:#6ee7ce;--blue:#9bcbff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+header,.bar,main{max-width:1440px;padding:0 clamp(14px,3vw,42px);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;padding-block:24px 18px}
+.heading{flex:1 1 520px;min-width:0}
+.eyebrow,.facts,.actions,.tools,.query,.pages,.card-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.eyebrow{font-size:12px;letter-spacing:.06em;color:var(--accent);font-weight:600}
+.revision{background:#1b3441;color:#a2f3e2;border-radius:5px;padding:2px 9px;letter-spacing:0;overflow-wrap:anywhere}
+h1,h3,p{overflow-wrap:anywhere;margin:0}
+h1{font-size:clamp(20px,2.1vw,28px);line-height:1.35;letter-spacing:-.02em;margin:7px 0}
+h3{font-size:16px;color:var(--blue);margin-bottom:10px}
+.sub,.facts{color:var(--sub);font-size:13px}
+.sub{margin-top:6px;overflow-wrap:anywhere}
+.facts{margin-top:12px;gap:5px 14px;font-variant-numeric:tabular-nums}
+.facts b{color:var(--text);font-weight:600}
+button,input,a{font:inherit;color:inherit;min-width:0}
+button,a{cursor:pointer;text-decoration:none}
+button,.primary,.nav-link,input{padding:7px 13px;border:1px solid #354a60;border-radius:7px;background:#19273a}
+button:disabled{opacity:.42;cursor:default}
+button:not(:disabled):hover,.nav-link:hover,.ref:hover{border-color:#73adc3;background:#223d54}
+:focus-visible{outline:3px solid #8dd4ff;outline-offset:3px}
+.primary{font-weight:650;background:var(--accent);border-color:var(--accent);color:#092b30;padding-inline:18px}
+.primary:hover{background:#affaea}
+.nav-link,.ref{font-weight:500;background:#142940;color:var(--blue);border-color:#294564;padding:5px 11px;font-size:13px}
+.nav-link span{margin-left:4px;color:var(--accent)}
+.ref{font:13px/1.45 ui-monospace,Consolas,monospace;display:inline-block;margin-block:2px;padding:3px 9px}
+nav{border-block:1px solid var(--line);background:#101b29;position:sticky;top:0;z-index:3}
+.bar{display:flex;gap:clamp(8px,3vw,36px)}
+.bar button{position:relative;background:transparent;border:0;color:var(--sub);font-weight:600;padding:12px 0;border-radius:0}
+.bar button:hover{background:transparent;color:#f0faff}
+.bar button.active{color:var(--accent)}
+.bar button.active::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--accent)}
+.bar small{margin-left:7px;font-weight:400;opacity:.8}
+main{padding-block:18px 52px}
+.tab:not(.active){display:none}
+.tools{margin-bottom:17px;gap:7px}
+.tools:empty{display:none}
+.grid2,.pin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(435px,100%),1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:clamp(14px,1.5vw,22px);margin-bottom:16px;overflow:auto;min-width:0}
+.card p{margin-block:10px}
+.card p:last-child{margin-bottom:0}
+.card-head{justify-content:space-between;margin-bottom:9px}
+.card-head h3{margin:0;max-width:100%}
+.card-head button{font-size:13px;padding:4px 12px}
+.review{overflow-wrap:anywhere}
+.review > h3{margin-bottom:5px}
+.review summary{cursor:pointer;color:var(--blue);width:fit-content;padding:5px 1px}
+.review ul{padding-inline-start:22px;margin-block:6px}
+.review ul:empty{display:none}
+.wiring{border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+.pin-grid{grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:16px;margin:16px 0}
+.pin-grid b{color:var(--accent)}
+.manual-alert{border-left:3px solid #f9bf57;background:#30291f;color:#ffdf9e;padding:12px;border-radius:3px}
+.svg-wrap img{display:block;width:100%;height:auto;max-height:620px;object-fit:contain;border-radius:6px;border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#0e1928;color:#b7cbe2;font-weight:600}
+.requirements th,.requirements td:nth-child(2){white-space:nowrap}
+.requirements td:first-child{width:18%}
+.requirements td:nth-child(3){width:14%}
+pre{background:#0b1422;border:1px solid var(--line);border-radius:6px;padding:14px;overflow:auto;max-height:440px;font:13px/1.6 ui-monospace,Consolas,monospace;margin:0}
+pre.doc{white-space:pre-wrap;overflow-wrap:anywhere}
+input{background:#0d1827;color:var(--text)}
+input::placeholder{color:var(--sub)}
+.query{margin-bottom:14px}
+.search{width:min(440px,100%)}
+.query span,.pages{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.pages{margin-left:auto}
+.pages input{width:68px;padding:5px 6px}
+.pages button{padding:6px 11px}
+.sheet{overflow:auto;max-height:68vh;scrollbar-color:#3f5873 var(--surface)}
+.sheet th{white-space:nowrap;position:sticky;top:0}
+.sheet td{min-width:84px;max-width:300px;overflow-wrap:anywhere}
+.sheet tr:hover{background:#1a3347}
+.empty{text-align:center;padding:28px;color:var(--sub)}
+@media(max-width:1100px){
+  .bar small{display:none}
+  .bar{justify-content:space-between;max-width:780px}
+}
+@media(max-width:680px){
+  header{padding-block:15px}
+  .facts{gap:4px 10px;margin-top:9px;font-size:12px}
+  .actions{width:100%}
+  .actions .primary{flex:1;text-align:center}
+  .tools{gap:6px;margin-bottom:12px}
+  .nav-link{font-size:12px;padding:5px 9px}
+  .bar{gap:3px}
+  .bar button{font-size:13px}
+  .pages{width:100%;margin-left:0}
+  .requirements,.requirements tbody,.requirements tr,.requirements td{display:block}
+  .requirements thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .requirements tr{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .requirements tr td{border:0;padding:0}
+  .requirements tr td:first-child{width:auto;font-weight:600}
+  .requirements tr td:nth-child(3),.requirements td:last-child{grid-column:1/-1;width:auto}
+  .requirements td:last-child{color:#c1d4e8}
+  .grid2{gap:0}
+  .wiring th,.wiring td{padding:7px 4px}
+  main{padding-top:13px}
+  .sheet{max-height:60vh}
+}
+@media print{
+  nav,.actions,.tools,.copy-btn,.query input,.pages{display:none}
+  *{background:white!important;color:#111!important;box-shadow:none!important;overflow:visible!important;max-height:none!important}
+  table{font-size:10px}
+  .sheet td{min-width:0}
+  tr{break-inside:avoid}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere}
+  .sheet th{position:static;white-space:normal}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="heading">
+    <div class="eyebrow">Hardware Engineering Portal <span class="revision">硬件修订 · $revision</span></div>
+    <h1>$title</h1>
+    <p class="sub">$concept</p>
+    <div class="facts"><b>$width × $height mm</b><b>$layers 层板</b><span>$bom_count 项物料</span><span>$svg_count 张图纸</span><span>$report_count 份报告</span></div>
+  </div>
+  <div class="actions">$review_button<button id="print">打印 / PDF</button></div>
+</header>
+<nav aria-label="工程视图">
+  <div class="bar">
+    <button data-tab="overview" class="active" aria-pressed="true" aria-label="总览 Overview &amp; Pin-Mux">总览<small>Overview &amp; Pin-Mux</small></button>
+    <button data-tab="blueprints" aria-label="图纸 Visual Blueprints">图纸<small>Visual Blueprints · $svg_count</small></button>
+    <button data-tab="bom" aria-label="BOM 物料表">BOM<small>物料表 · $bom_count</small></button>
+    <button data-tab="firmware" aria-label="固件 Firmware &amp; 3D CAD">固件<small>Firmware &amp; 3D CAD · $firmware_count</small></button>
+    <button data-tab="reports" aria-label="报告 Engineering Reports">报告<small>Engineering Reports · $report_count</small></button>
+  </div>
+</nav>
+<main>
+  <noscript>启用本地 JavaScript 后可切换工程视图和筛选 BOM。</noscript>
+  <section id="tab-overview" class="tab active">
+    <div class="tools">$tools</div>
+    $review
+    $requirements
+    <div class="grid2">
+      <div class="card"><h3>电源分配 · Power rails</h3>
+        <table><thead><tr><th>Net</th><th>Voltage</th><th>Typ / Peak</th><th>Type</th><th>Regulator</th></tr></thead>
+        <tbody>$rails</tbody></table>
+      </div>
+      <div class="card"><h3>引脚分配 · $mcu</h3>
+        <table><thead><tr><th>Pin</th><th>Net</th><th>Bus</th><th>Role</th><th>Pull</th></tr></thead>
+        <tbody>$pins</tbody></table>
+      </div>
+    </div>
+  </section>
+  <section id="tab-blueprints" class="tab">$svgs</section>
+  <section id="tab-bom" class="tab">
+    <div class="card">
+      <h3>物料表 · $bom_name</h3>
+      <div class="query">
+        <input type="search" class="search" id="bom-search" aria-label="筛选物料" placeholder="位号、料号或参数，精确查找用 =R1" autocomplete="off">
+        <span id="bom-count" role="status"></span>
+        <div id="pages" class="pages" hidden>
+          <button id="prev">上一页</button>
+          <label>第 <input id="number" type="number" min="1" step="1" aria-label="跳到指定页"> / <span id="total-pages"></span> 页</label>
+          <button id="next">下一页</button>
+        </div>
+      </div>
+      <div class="sheet" id="sheet">
+        <table><thead><tr>$bom_th</tr></thead><tbody id="rows"></tbody></table>
+      </div>
+      <div id="bom-empty" class="empty" hidden>没有匹配的物料。请检查搜索条件和 BOM 来源。</div>
+    </div>
+  </section>
+  <section id="tab-firmware" class="tab">$firmware</section>
+  <section id="tab-reports" class="tab">
+    <div class="query">
+      <input class="search" type="search" id="report-search" placeholder="搜索报告名称、网络或位号" aria-label="搜索工程报告" autocomplete="off">
+      <span id="report-count" role="status">$report_count 份报告</span>
+    </div>
+    $reports
+    <div class="empty" id="report-empty" hidden>没有匹配的报告。</div>
+  </section>
+</main>
+<script id="bom-data" type="application/json">$bom_json</script>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const tabs = document.querySelectorAll('nav [data-tab]');
+const pageSize = 100;
+let catalog, matches, searchIndex, references, reportIndex;
+let currentPage = 1;
+
+function renderBom(page, printing = false) {
+  const count = matches.length;
+  const pages = Math.max(1, Math.ceil(count / pageSize));
+  currentPage = Math.min(pages, Math.max(1, Math.trunc(page) || 1));
+  const start = printing ? 0 : (currentPage - 1) * pageSize;
+  const end = printing ? count : Math.min(start + pageSize, count);
+  const fragment = document.createDocumentFragment();
+  for (let i = start; i < end; i++) {
+    const tr = document.createElement('tr');
+    tr.className = 'bom-row';
+    for (const value of matches[i]) {
+      const td = document.createElement('td');
+      td.textContent = value;
+      tr.append(td);
+    }
+    fragment.append(tr);
+  }
+  byId('rows').replaceChildren(fragment);
+  byId('sheet').scrollTop = 0;
+  byId('sheet').hidden = count === 0;
+  byId('bom-empty').hidden = count !== 0;
+  byId('bom-count').textContent = count ? (start + 1) + '–' + end + ' / ' + count + ' 项' : '0 项';
+  byId('pages').hidden = pages === 1;
+  byId('number').max = pages;
+  byId('number').value = currentPage;
+  byId('total-pages').textContent = pages;
+  byId('prev').disabled = currentPage === 1;
+  byId('next').disabled = currentPage === pages;
+}
+
+function filterBom(value) {
+  if (!catalog) {
+    catalog = JSON.parse(byId('bom-data').textContent);
+    if (catalog.refIndex < 0) byId('bom-search').placeholder = '搜索物料、料号或参数';
+  }
+  const query = value.trim().toUpperCase();
+  if (!query) {
+    matches = catalog.rows;
+  } else if (catalog.refIndex >= 0 && query.startsWith('=')) {
+    // A grouped BOM may contain R1,R10,R11 on the same line. Match whole references only.
+    if (!references) {
+      references = new Map();
+      for (const row of catalog.rows) {
+        const tokens = row[catalog.refIndex].toUpperCase().split(/[,;，；、\s]+/);
+        for (const token of new Set(tokens)) {
+          if (!token) continue;
+          if (!references.has(token)) references.set(token, []);
+          references.get(token).push(row);
+        }
+      }
+    }
+    matches = references.get(query.slice(1).trim()) || [];
+  } else {
+    if (!searchIndex) searchIndex = catalog.rows.map(row => row.join(' ').toUpperCase());
+    matches = catalog.rows.filter((row, index) => searchIndex[index].includes(query));
+  }
+  renderBom(1);
+}
+
+function filterReports(value) {
+  if (!reportIndex) {
+    reportIndex = Array.from(document.querySelectorAll('#tab-reports .card'), card => ({
+      card, text: card.textContent.toLowerCase()
+    }));
+  }
+  const query = value.trim().toLowerCase();
+  let visible = 0;
+  for (const {card, text} of reportIndex) {
+    const found = text.includes(query);
+    if (card.hidden === found) card.hidden = !found;
+    if (found) visible++;
+  }
+  byId('report-count').textContent = visible + ' / ' + reportIndex.length + ' 份报告';
+  byId('report-empty').hidden = visible > 0;
+}
+
+function showTab(id) {
+  const wasScrolled = document.querySelector('nav').getBoundingClientRect().top <= 0;
+  for (const tab of tabs) {
+    const active = tab.dataset.tab === id;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-pressed', String(active));
+    byId('tab-' + tab.dataset.tab).classList.toggle('active', active);
+  }
+  if (id === 'bom' && !catalog) filterBom(byId('bom-search').value);
+  if (id === 'reports' && !reportIndex) filterReports(byId('report-search').value);
+  if (wasScrolled) window.scrollTo(0, document.querySelector('header').offsetHeight);
+}
+
+async function copyCode(btn) {
+  const pre = btn.closest('.card').querySelector('pre');
+  const label = btn.textContent;
+  btn.disabled = true;
+  try {
+    await navigator.clipboard.writeText(pre.textContent);
+    btn.textContent = '已复制';
+  } catch {
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(pre);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    btn.textContent = '请手动复制';
+  }
+  setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1800);
+}
+
+for (const btn of document.querySelectorAll('.copy-btn')) btn.onclick = () => copyCode(btn);
+for (const tab of tabs) tab.onclick = () => showTab(tab.dataset.tab);
+byId('tab-overview').addEventListener('click', event => {
+  const ref = event.target.closest('[data-ref]');
+  if (!ref) return;
+  const field = byId('bom-search');
+  field.value = '=' + ref.dataset.ref;
+  if (catalog) filterBom(field.value);
+  showTab('bom');
+  field.focus({preventScroll:true});
+});
+byId('bom-search').oninput = event => filterBom(event.target.value);
+byId('report-search').oninput = event => filterReports(event.target.value);
+byId('prev').onclick = () => renderBom(currentPage - 1);
+byId('next').onclick = () => renderBom(currentPage + 1);
+byId('number').onchange = event => renderBom(event.target.valueAsNumber);
+byId('number').onkeydown = event => { if (event.key === 'Enter') event.target.blur(); };
+byId('print').onclick = () => window.print();
+window.addEventListener('beforeprint', () => {
+  if (byId('tab-bom').classList.contains('active')) renderBom(currentPage, true);
+});
+window.addEventListener('afterprint', () => {
+  if (byId('tab-bom').classList.contains('active')) renderBom(currentPage);
+});
+</script>
+</body>
+</html>

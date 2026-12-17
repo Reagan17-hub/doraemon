@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the file inventory of an offline pipeline draft without opening EDA or running a build."""
+"""Check draft files offline. Optionally diagnose lost wiring, rebuild locally or replay a repair."""
 from __future__ import annotations
 
 import argparse
@@ -43,6 +43,16 @@ def sha(path: Path) -> str:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def variants(data):
+    """A generated text file may have been written on another operating system."""
+    lf = data.replace(b"\r\n", b"\n")
+    return {lf, lf.replace(b"\n", b"\r\n")}
+
+
+def recorded_bytes(data, expected):
+    return next((v for v in variants(data) if hashlib.sha256(v).hexdigest() == expected), None)
 
 
 def regular(path: Path, *, directory=False) -> bool:
@@ -157,6 +167,13 @@ def history(root: Path) -> tuple[str, dict, dict]:
         files = record.get("files")
         validate_inventory(files, full=True)
         rules = check_policy(record.get("policy"))
+        manual_count = _manual_count(record)
+        if manual_count and "rebuild.json" not in files:
+            raise ValueError("Missing manual review record")
+        rebuild = root / "rebuild.json"
+        if "rebuild.json" in files and regular(rebuild) and sha(rebuild) == files["rebuild.json"]:
+            if _manual_count(read_record(rebuild)) != manual_count:
+                raise ValueError("Manual review differs from the recorded rebuild")
         # Compare the two records when the review itself is intact. If it is damaged,
         # retain the manifest evidence so the trial can rebuild the review from scratch.
         if regular(root / REVIEW) and sha(root / REVIEW) == files[REVIEW]:
@@ -222,25 +239,67 @@ def inspect_draft(root: Path, expected_sha256=None, *, current=None) -> dict:
             failures.append(f"{label}: {', '.join(delta[key])}")
     return {"ok": not failures, "inventory": kind, "manifestSha256": digest, "recordedCount": len(files),
             "scope": "file integrity only", "policy": rules,
+            "pendingManualFiles": pending_manual(root) if kind == "manifest" else None,
             "fullInventory": kind == "manifest", "failures": failures, **delta}
 
 
-def seal(root: Path, *, reviewed=None, rules=None, relocate=False) -> str:
+def _manual_count(record):
+    count = record.get("pendingManualFiles", 0)
+    if type(count) is not int or count < 0:
+        raise ValueError("Invalid pending manual file count")
+    return count
+
+
+def pending_manual(root):
+    """A candidate can travel without its parent trial. Carry the count, never the private file names."""
+    if regular(root / MANIFEST):
+        return _manual_count(read_record(root / MANIFEST))
+    return _manual_count(read_record(root / "rebuild.json")) if regular(root / "rebuild.json") else 0
+
+
+def manual_notice(count):
+    return f"仍有 {count} 份另存的手工文件待核对。请联系原工程持有人，复核固件和实测记录。"
+
+
+def review_message(message):
+    """Keep original audit codes and device names when localizing a finding."""
+    return (message.replace("[ESD-USB] USB power input protection requires review.", "[ESD-USB] 需核实 USB 电源输入保护。")
+            .replace("Confirm module, address and strapping", "核实模块型号、地址和配置引脚接法"))
+
+
+def revision(spec, override=None):
+    project = spec.get("project") or {}
+    value = override if override is not None else project.get("revision") or project.get("rev")
+    if value is None:
+        return ""
+    if (not isinstance(value, str) or not value.strip() or len(value) > 80
+            or not value.isprintable() or any(ch in value for ch in "<>`|")):
+        raise ValueError("Use a single-line hardware revision, e.g. Rev B")
+    return value.strip()
+
+
+def seal(root: Path, *, reviewed=None, rules=None, updates=None) -> str:
     """Publish only for a finished pipeline build, or after relocating that build's summary example."""
     files = snapshot(root)
     validate_inventory(files, full=True)
     if reviewed is not None and any(files.get(k) != v for k, v in reviewed.items()):
         raise ValueError("Reviewed files changed before the inventory was written")
     path = root / MANIFEST
-    if relocate:
+    if updates is not None:
         kind, previous, rules = history(root)
-        if kind != "manifest" or {**previous, "PIPELINE_SUMMARY.md": files["PIPELINE_SUMMARY.md"]} != files:
+        if (kind != "manifest" or not set(updates) <= {"PIPELINE_SUMMARY.md", "rebuild.json", "hardware_portal.html",
+                                                        "design_review_checklist.html", "HW_RELEASE_NOTES.md"}
+                or {**previous, **updates} != files):
             raise ValueError("Candidate changed during relocation")
     elif regular(path):
         raise ValueError(f"Refusing to replace an existing {MANIFEST}")
     check_policy(rules)
-    content = json.dumps({"format": "eda-concept-to-fab/draft/1", "files": files, "policy": rules},
-                         indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+    document = {"format": "eda-concept-to-fab/draft/1", "files": files, "policy": rules}
+    if "rebuild.json" in files:
+        count = _manual_count(read_record(root / "rebuild.json"))
+        if count:
+            document["pendingManualFiles"] = count
+    content = json.dumps(document, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
     with tempfile.TemporaryDirectory(dir=root) as work:
         tmp = Path(work) / MANIFEST
         tmp.write_text(content, encoding="utf-8", newline="\n")
@@ -260,15 +319,65 @@ def draft_assignment(path: Path, *, portable=False) -> str:
             "$draft = './" + relative.replace("'", "''") + "'")
 
 
-def relocate_summary(candidate: Path, final: Path, *, portable=False) -> str:
+def relocate_summary(candidate: Path, final: Path, *, portable=False, trial=None, expected=None) -> str:
+    """Update only known generated reports, binding the exact new bytes before publication."""
+    from project_audit import draft_status
+    from project_portal import build_portal
+
+    if not inspect_draft(candidate, expected)["ok"]:
+        raise ValueError("Candidate changed before report publication")
+    updates = {}
+
+    def replace_report(name, content):
+        data = content.encode("utf-8")
+        updates[name] = hashlib.sha256(data).hexdigest()
+        (candidate / name).write_bytes(data)
+
     summary = candidate / "PIPELINE_SUMMARY.md"
     text = summary.read_text(encoding="utf-8")
     original = draft_assignment(candidate)
     if original not in text:
         raise ValueError("Cannot identify the draft path in the generated summary")
     target = Path(final.parent.name) / final.name if portable else final
-    summary.write_text(text.replace(original, draft_assignment(target, portable=portable)), encoding="utf-8")
-    return seal(candidate, relocate=True)
+    text = text.replace(original, draft_assignment(target, portable=portable))
+    review = draft_status(candidate)
+    if review["state"] not in ("passed", "review"):
+        raise ValueError("Missing candidate connectivity evidence")
+    if trial is not None:
+        from review_checklist_gen import draft_checklist, render_html
+
+        rebuild = read_record(candidate / "rebuild.json")
+        recovery = trial.get("recovery", {})
+        restored = [{k: row[k] for k in ("endpoint", "net", "sheet")} for row in recovery.get("pins", [])]
+        rebuild["repair"] = {"files": trial["correctedFiles"], "restored": restored,
+                             "pages": recovery.get("restorePages", []), "method": recovery.get("method")}
+        count = trial["pendingManualFiles"]
+        if count:
+            from hw_release_notes import build_release_notes
+
+            rebuild.update(pendingManualFiles=count, handoffPassed=False)
+            rebuild["reviewItems"] = trial["recheck"]["reviewItems"]
+            replace_report("HW_RELEASE_NOTES.md", build_release_notes(candidate, manual_count=count)[0])
+        replace_report("rebuild.json", json.dumps(rebuild, ensure_ascii=False, indent=2) + "\n")
+
+        def total(items, label):
+            return f"{len(items)} {label}" + ("" if len(items) == 1 else "s")
+
+        change = (total(restored, "restored endpoint") if restored else
+                  total(rebuild.get("connections", []), "added endpoint"))
+        line = (f"- **Verified repair** — {total(trial['correctedFiles'], 'corrected file')}, {change}, "
+                f"{total(rebuild.get('moves', []), 'moved part')}. [Evidence](rebuild.json)")
+        text, matched = re.subn(r"(?m)^- \*\*Rebuilt from editable plans\*\*.*$", lambda _: line, text, count=1)
+        if not matched:
+            raise ValueError("Could not identify the generated rebuild summary")
+        if count and manual_notice(count) not in text:
+            text = text.replace("Passed offline checks. Hardware verification still required.", "Review required.")
+            text = text.replace(line, line + "\n- " + manual_notice(count), 1)
+    replace_report("PIPELINE_SUMMARY.md", text)
+    if trial is not None:
+        replace_report("design_review_checklist.html", render_html(draft_checklist(candidate, review)))
+    replace_report("hardware_portal.html", build_portal(candidate, review=review)[0])
+    return seal(candidate, updates=updates)
 
 
 def trial_files(root):
@@ -297,13 +406,19 @@ def inspect_trial(root, expected=None, expected_trial=None):
     digest = report.get("manifestSha256")
     manual = report.get("manualReview")
     support = report.get("supportFiles")
+    required = {"changes.html", "candidate/bench_test_log.csv"}
+    if (report.get("placement") or {}).get("decision") == "keep":
+        required.add("placement.html")
     if (not isinstance(digest, str) or not isinstance(manual, dict) or not isinstance(support, dict)
-            or not {"changes.html"} <= support.keys() <= {"changes.html", "placement.html", "candidate/bench_test_log.csv"}):
+            or set(support) != required):
         raise ValueError("Incomplete trial receipt")
     candidate = root / "candidate"
     if not regular(candidate, directory=True) or not regular(candidate / MANIFEST):
         raise ValueError("Missing candidate or draft_manifest.json")
     _, files = recorded(candidate)
+    if "pendingManualFiles" in report and (pending_manual(candidate) != _manual_count(report)
+                                           or _manual_count(report) < len(manual)):
+        raise ValueError("Manual file count differs from the candidate")
     wanted = {"candidate/" + name: value for name, value in files.items()}
     wanted.update({"preserved/" + name: value for name, value in manual.items()})
     wanted.update(support)
@@ -318,7 +433,27 @@ def inspect_trial(root, expected=None, expected_trial=None):
             failures.append(f"{label}: {', '.join(delta[key])}")
     return {"ok": not failures, "inventory": "trial", "scope": "trial file integrity only", "fullInventory": True,
             "trialSha256": receipt, "manifestSha256": digest, "recordedCount": len(wanted),
-            "candidateFiles": len(files), "preservedFiles": len(manual), "failures": failures, **delta}
+            "candidateFiles": len(files), "preservedFiles": len(manual),
+            "pendingManualFiles": max(len(manual), pending_manual(candidate)), "failures": failures, **delta}
+
+
+def diagnose(root, result, expected, reference, current):
+    from draft_support.schematic_recovery import plan, verify_reference
+
+    if expected is not None and result.get("manifestSha256") != expected.lower():
+        return  # Never suggest edits from a version the caller rejected.
+    prior = recorded(root)[1]
+    report, _ = plan(root, prior, current, reference)
+    if reference and report["status"] in ("ready", "review"):
+        verify_reference(reference, report)
+    after = snapshot(root)
+    if current != after or inspect_draft(root, expected, current=after) != result:
+        raise ValueError("诊断期间草案发生变化，请重新运行")
+    result["recovery"] = report
+    result["scope"] = "file integrity and schematic recovery diagnosis"
+    if report["status"] != "intact":
+        result["ok"] = False
+        result["failures"].extend(report["blockers"])
 
 
 def main():
@@ -326,23 +461,42 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--draft", type=Path, help="Check the pipeline draft")
     group.add_argument("--trial", type=Path, help="Verify a kept trial-draft directory including preserved files and HTML")
+    parser.add_argument("--diagnose", action="store_true", help="Compare editable sheets and pins with recorded evidence, without writing")
+    parser.add_argument("--reference", type=Path, help="Same-revision backup for --diagnose or --original, checked against the source digests")
+    parser.add_argument("--recheck", action="store_true", help="Independently rebuild the received draft in a temporary workspace")
+    parser.add_argument("--original", type=Path, help="With --trial, replay against this pre-repair draft (implies --recheck)")
+    parser.add_argument("--require-handoff", action="store_true", help="Require a clean offline handoff (implies --recheck)")
     parser.add_argument("--expected-trial-sha256", help="Independent SHA-256 of trial.json for --trial")
     parser.add_argument("--expected-sha256", help="Expected SHA-256 of draft_manifest.json from an independent record")
     parser.add_argument("--require-manifest", action="store_true", help="Do not accept partial, older review records")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
+        args.recheck = bool(args.recheck or args.original or args.require_handoff)
+        if args.original and not args.trial:
+            raise ValueError("--original requires --trial")
+        if (args.diagnose and not args.draft) or (args.reference and not (args.diagnose or args.original)):
+            raise ValueError("Use --draft DIR --diagnose or --trial DIR --original DRAFT with --reference BACKUP")
         if args.trial:
             result = inspect_trial(args.trial, args.expected_sha256, args.expected_trial_sha256)
         elif args.expected_trial_sha256 is not None:
             raise ValueError("--expected-trial-sha256 requires --trial")
         else:
-            result = inspect_draft(args.draft, args.expected_sha256)
+            current = snapshot(args.draft)
+            result = inspect_draft(args.draft, args.expected_sha256, current=current)
+            if args.diagnose:
+                diagnose(args.draft, result, args.expected_sha256, args.reference, current)
         if args.require_manifest and not result["fullInventory"]:
             result["ok"] = False
             result["failures"].append("A full pipeline manifest is required")
-    except (ValueError, OSError, RecursionError) as exc:
+        if args.recheck:
+            from draft_support.draft_recheck import recheck
+            recheck(args, result)
+    except (ValueError, OSError, TypeError, AttributeError, RecursionError) as exc:
         result = {"ok": False, "failures": [str(exc)]}
+        if args.recheck:
+            result.update(integrityPassed=False, recheck={"ok": False, "stage": "核对清单",
+                                                         "handoffPassed": False, "originalCompared": False})
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
@@ -354,9 +508,27 @@ def main():
             print(f"trial.json SHA-256 · {result['trialSha256']}")
         for msg in result["failures"]:
             print(f"  [FAIL] {msg}")
+        if recovery := result.get("recovery"):
+            print(f"图页诊断 · {recovery['status']} · {recovery['method']}")
+            for pin in recovery["pins"]:
+                print(f"  {pin['sheet']} · {pin['endpoint']} · 当前 {pin['actual'] or '未接'} · 原记录 {pin['net'] or '无'}")
+            for message in recovery["notes"]:
+                print(f"  [REVIEW] {message}")
+            if recovery["status"] in {"ready", "review"}:
+                for key, option in (("restorePins", "--restore-pins"), ("restorePages", "--restore-pages")):
+                    if recovery[key]:
+                        print(f"  核对试修范围 · {option} " + " ".join(recovery[key]))
         if result.get("inventory") == "legacy":
             print("  [REVIEW] Only previously recorded design files were compared.")
-        print("File integrity only. Run coverage and check the offline reviews before handoff.")
+        if proof := result.get("recheck"):
+            print(f"独立复验 · {proof['stage']} · 比对 {proof.get('comparedFiles', 0)} 份设计文件")
+            if proof["originalCompared"]:
+                print("已按故障原稿重放试修并核对候选。")
+            for item in proof.get("reviewItems", []) + proof.get("connectivityWarnings", []) + proof.get("manualReview", []):
+                print(f"  [REVIEW] {item}")
+            print("离线交接 · " + ("通过" if proof["ok"] and proof["handoffPassed"] else "未通过或仍需核实"))
+        elif not args.recheck:
+            print("Use --recheck for an independent offline rebuild before handoff.")
     return int(not result["ok"])
 
 

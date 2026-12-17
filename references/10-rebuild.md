@@ -4,6 +4,8 @@
 
 ## 1. 定位与核实
 
+若有草案原记录，先用 `draft-check --draft draft --diagnose --json` 区分原来接通过的端点与从未接过的端点。恢复原有接线或缺页时优先按[草案试修与复验](./13-draft-repair.md)操作。新增设计连接时按下文提供独立依据。
+
 先查看 `CONNECTIVITY_REVIEW.md` 和 `SCH_PINOUT_AUDIT.md`。结合原理图、数据手册和符号引脚表，确认目标网络、器件位号和物理引脚号。仅凭网络名称或同系列型号不能决定接线。保持原有锁定项和最低引脚数要求。
 
 用客户端 `inspect_parts_geometry.js` 导出涉及器件的实际符号并保存 `value` 为 `parts_geom.json`。每个器件应有唯一的 `lcsc` 条目和完整的 `pins`。已有有效文件可直接使用。检查引脚编号、名称、方向和电气类型。若资料缺失，先列出具体缺口。

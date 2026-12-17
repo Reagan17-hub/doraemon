@@ -4,7 +4,7 @@ skill_doctor.py - Skill Meta-Integrity, Stdlib-Only AST, Registry, Link & Enviro
 
 Performs a fast (<1s) comprehensive structural & runtime health check of the `eda-concept-to-fab` skill:
   1. Runtime Environment   : Verifies Python >= 3.10, detects optional `node` & `lceda-pro`/`easyeda-pro` CLI
-  2. Zero-Dependency AST   : Parses every `scripts/*.py` with Python `ast` to guarantee 100% stdlib + local imports
+  2. Zero-Dependency AST   : Checks the imports of Python tools and internal packages under `scripts/`
   3. CLI & Doc Sync        : Checks dispatch and documentation in SKILL.md or directly linked references
   4. Markdown Link Check   : Resolves every relative `[label](./path)` link in `SKILL.md`, `README.md` & `references/*.md`
   5. Windows UTF-8 Guard   : Flags any `subprocess.run(..., text=True)` missing explicit `encoding=` (cp1252 trap)
@@ -39,7 +39,8 @@ LEAK_PAT = re.compile(
 
 def _check_stdlib_only(py_files: list[Path]) -> list[str]:
     stdlib = set(sys.stdlib_module_names)
-    local_mods = {p.stem for p in py_files}
+    local_mods = {p.stem for p in py_files if p.parent == SCRIPTS_DIR}
+    local_mods.update(p.parent.name for p in py_files if p.name == "__init__.py" and p.parent.parent == SCRIPTS_DIR)
     bad: list[str] = []
     for pf in py_files:
         tree = ast.parse(pf.read_text(encoding="utf-8-sig"), filename=str(pf))
@@ -91,6 +92,8 @@ def _check_subprocess_utf8(py_files: list[Path]) -> list[str]:
 
 def run_doctor() -> dict:
     py_files = sorted(SCRIPTS_DIR.glob("*.py"))
+    # Top-level scripts are CLI entry points. Package modules need the same code checks but have no CLI.
+    modules = sorted(p for p in SCRIPTS_DIR.rglob("*.py") if p.parent != SCRIPTS_DIR)
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
 
     errors: list[str] = []
@@ -104,7 +107,7 @@ def run_doctor() -> dict:
     eda_bin = shutil.which("lceda-pro") or shutil.which("easyeda-pro")
 
     # 2. Stdlib-only AST check
-    non_stdlib = _check_stdlib_only(py_files)
+    non_stdlib = _check_stdlib_only(py_files + modules)
     errors.extend(non_stdlib)
 
     # 3. A tool can be documented in the entrypoint or in a discoverable reference.
@@ -135,7 +138,7 @@ def run_doctor() -> dict:
     errors.extend(broken_links)
 
     # 5. Windows cp1252 subprocess.run(..., text=True) guard
-    subproc_warns = _check_subprocess_utf8(py_files)
+    subproc_warns = _check_subprocess_utf8(py_files + modules)
     warnings.extend(subproc_warns)
 
     # 6. Privacy leak & __pycache__ scan
@@ -202,6 +205,7 @@ def run_doctor() -> dict:
         },
         "inventory": {
             "pythonTools": len(py_files),
+            "pythonModules": len(modules),
             "cliSubcommands": len(eda_skill.COMMANDS),
             "edaJsScripts": len(js_files),
         },

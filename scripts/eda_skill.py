@@ -167,6 +167,8 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "xtal-calc":   ("crystal_osc_audit.py",   "Crystal oscillator ST AN2867 startup gain margin, drive level & PPM auditor"),
     "fuse-calc":   ("fuse_inrush_calc.py",    "PPTC polyfuse thermal derating & USB-IF/hot-plug bulk-cap inrush auditor"),
     "testplan":    ("bringup_testplan.py",    "Day-1 lab bench cold-check, power-on & factory QC test plan generator"),
+    "bench-check": ("bench_check.py", "Check bench readings, I2C scans, units and board IDs. Create offline worksheets or batch reports"),
+    "trial-retest": ("bench_trial.py", "Compare two bench JSON records on a copy and keep only verified improvements on the same board"),
     "dcdc":        ("dcdc_calc.py",           "Switching Buck & Boost DC-DC inductor, Isat & MLCC power-stage solver"),
     "ibom":        ("ibom_gen.py",            "Zero-CDN Interactive BOM & hand-soldering PCB workbench (Pre/Post-EDA)"),
     "pcb-3d":      ("pcb_3d_preview.py",      "Zero-CDN interactive HTML5-Canvas 3D extruded PCB visualizer with orbit & themes"),

@@ -190,6 +190,21 @@ class DraftCoverage(unittest.TestCase):
         self.assertTrue(audit(copy)["ok"])
         self.assertTrue(report["recheck"]["coveragePassed"])
         self.assertFalse(report["recheck"]["handoffPassed"])
+        self.assertEqual(report["pendingManualFiles"], 2)
+        self.assertEqual(set(report["manualReview"]), {"bench_test_log.csv", "firmware/bringup_smoke.ino"})
+        for name in report["manualReview"]:
+            self.assertEqual((out / "preserved" / name).read_bytes(), (root / name).read_bytes())
+        self.assertEqual(read_json(copy / "draft_manifest.json")["pendingManualFiles"], 2)
+        received = run_cli("draft-check", "--trial", out, "--original", root)
+        self.assertEqual(received["trialKind"], "handoff")
+        self.assertTrue(received["recheck"]["originalCompared"])
+        self.assertFalse(received["recheck"]["handoffPassed"])
+        self.assertEqual(received["recheck"]["pendingManualFiles"], 2)
+        log.write_bytes(b"changed after handoff")
+        changed = run_cli("draft-check", "--trial", out, "--original", root, expected=1)
+        self.assertTrue(changed["integrityPassed"])
+        self.assertFalse(changed["recheck"]["originalCompared"])
+        log.write_bytes(b"my measurements")
         self.assertIn("Wire.setSCL(PB6)", (copy / "firmware/bringup_smoke.ino").read_text(encoding="utf8"))
         summary = (copy / "PIPELINE_SUMMARY.md").read_text(encoding="utf8")
         paths = [line.removeprefix("$draft = ") for line in summary.splitlines() if line.startswith("$draft = ")]
@@ -263,6 +278,55 @@ class DraftCoverage(unittest.TestCase):
         self.assertFalse(blocked["handoffPassed"])
         self.assertNotIn("candidate", blocked)
         self.assertEqual(log.read_bytes(), b"recorded by operator")
+
+    def test_direct_rebuild_and_handoff_cannot_drop_operator_files_and_pass(self):
+        source = self.base / "measured-input"
+        approved = run_cli("pipeline", "--concept",
+                           "四层 USB-C 供电并传输数据 STM32F103C8T6 温湿度计，SHT40 和 SSD1306 OLED 地址 0x3D",
+                           "--parts-geom", self.base / "geom.json", "--out-dir", source, "--require-handoff")
+        self.assertTrue(approved["handoffPassed"])
+        edits = {"bench_test_log.csv": b"TP5,2.85V", "firmware/custom.cpp": b"// user code",
+                 "firmware/board_pins.h": b"// manual pin assignments"}
+        for name, content in edits.items():
+            (source / name).write_bytes(content)
+        target = self.base / "rebuild-blocked"
+        direct = run_cli("pipeline", "--from-draft", source, "--out-dir", target, expected=1)
+        self.assertTrue(direct["coveragePassed"] and direct["connectivityPassed"])
+        self.assertFalse(direct["handoffPassed"])
+        self.assertEqual(direct["pendingManualFiles"], len(edits))
+        self.assertEqual(direct["localManualFiles"], sorted(edits))
+        self.assertIn("原工程", direct["error"])
+        self.assertIn("保留在原工程", (target / "PIPELINE_SUMMARY.md").read_text(encoding="utf-8"))
+        self.assertNotIn("custom.cpp", (target / "rebuild.json").read_text(encoding="utf-8"))
+        blocked = self.base / "handoff-blocked"
+        handoff = run_cli("trial-handoff", "--draft", source, "--out-dir", blocked, expected=1)
+        self.assertEqual(handoff["decision"], "discard")
+        self.assertFalse(handoff["handoffPassed"])
+        self.assertEqual(handoff["pendingManualFiles"], 3)
+        self.assertEqual([p.name for p in blocked.iterdir()], ["trial.json"])
+        for name, content in edits.items():
+            self.assertEqual((source / name).read_bytes(), content)
+
+    def test_legacy_review_can_already_contain_the_hash_of_handwritten_firmware(self):
+        root = self.copy_draft()
+        name = "firmware/bringup_smoke.ino"
+        firmware = root / name
+        original = firmware.read_bytes() + b"\n// board-specific setup\n"
+        firmware.write_bytes(original)
+        # The original review records the edited bytes. A rebuild cannot reproduce them.
+        path = root / "connectivity_review.json"
+        review = read_json(path)
+        for section in (review, review["coverage"]):
+            section["reviewedFiles"] = draft_files(root)
+        path.write_text(json.dumps(review, ensure_ascii=False), encoding="utf-8")
+        out = self.base / "already-reviewed"
+        trial = run_cli("trial-handoff", "--draft", root, "--out-dir", out)
+        self.assertEqual(trial["decision"], "keep")
+        self.assertEqual(trial["pendingManualFiles"], 1)
+        self.assertFalse(trial["handoffPassed"])
+        self.assertEqual((out / "preserved" / name).read_bytes(), original)
+        self.assertNotEqual((out / "candidate" / name).read_bytes(), original)
+        self.assertEqual(firmware.read_bytes(), original)
 
     def test_mechanical_locks_drift_and_collisions_block_independent_coverage(self):
         root = self.copy_draft()

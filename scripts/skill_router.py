@@ -134,6 +134,20 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     elif "验包" in q_low or (package_query and any(term in q_low for term in ("验收", "收件", "验真", "verify"))):
         action = " verify"
     compact = re.sub(r"\s+", "", q_low)
+    plan_query = any(term in compact for term in (
+        "测试计划", "上电计划", "上电检查表", "生成上电测试表", "benchplan", "testplan", "bringupplan",
+    ))
+    bench_query = any(term in compact for term in (
+        "实测记录", "实测工作台", "实测表", "实测数据", "上电记录", "上电测试表", "测试读数", "台架记录",
+        "实测csv", "测量记录", "测试日志", "测试记录", "扫描结果", "多板核对", "批量实测", "批次实测",
+        "板号清单", "板号重复", "重复板号", "核对板号", "板号串了", "benchlog", "bench_test_log", "benchrecord",
+        "benchreading", "benchresult", "measurementlog", "measurementrecord", "benchworksheet", "boardserial",
+    ))
+    retest_query = any(term in compact for term in (
+        "初测对比", "对比实测", "比较实测", "比较两次测试", "对比两次测试", "comparebench", "comparereadings",
+        "comparemeasurements", "compareboardmeasurements", "复验实测副本",
+    )) or (("复测" in compact or "retest" in compact) and (bench_query or not any(
+        t in compact for t in ("网表", "交付包", "布局", "netlist", "placement", "gerber"))))
     draft_query = "草案" in q_low or "draft" in q_low
     review_query = any(term in compact for term in (
         "评审清单", "评审记录", "评审工作台", "评审进度", "评审表", "审查清单", "审查记录", "设计检查表",
@@ -169,6 +183,12 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
             score += 45
         if name == "review-ui" and review_query:
             score += 110
+        if name == "bench-check" and (bench_query or retest_query):
+            score += 125 if bench_query else 20
+        if name == "testplan" and plan_query:
+            score += 140 if not bench_query or "生成" in compact else 35
+        if name == "trial-retest" and retest_query:
+            score += 160
         if name == "trial-draft" and repair_draft:
             score += 55
         if name == "draft-check" and trial_review and not (repair_draft or lost_wiring):

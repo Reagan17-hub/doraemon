@@ -28,11 +28,13 @@ import sys
 import tempfile
 from pathlib import Path
 
+import bench_check
 import placement_trial
 import draft_coverage
 import schematic_trial
 from draft_inventory import MANIFEST, draft_assignment, net_rules, policy, recorded, regular, seal, snapshot
-from draft_inventory import inspect_draft, manual_notice, pending_manual, revision
+from draft_inventory import inspect_draft, manual_notice, manual_state, revision
+from draft_support import manual_files
 from pcb_place_planner import mechanical_issues, render_pcb_plan_svg
 from project_audit import draft_files, draft_status
 from project_portal import build_portal
@@ -79,13 +81,14 @@ def rebuild(args, out_dir):
             raise ValueError(f"Missing or modified {name}. Restore the previously reviewed constraint before replay.")
     evidence = {"sourceFiles": original, "geometrySha256": geom_hash, "lockSha256": lock_hash,
                 "schematicTrial": False, "placementTrial": False}
-    pending_count = pending_manual(source)
+    inherited = manual_state(source)
     if args.manual_reviewed is not None:
-        if not pending_count or not inspect_draft(source, args.manual_reviewed)["ok"]:
+        if not inherited or not inspect_draft(source, args.manual_reviewed)["ok"]:
             raise ValueError("Manual review requires an intact draft with pending files and its exact manifest SHA-256")
-        evidence["manualReviewAcknowledged"] = {"manifestSha256": args.manual_reviewed.lower(), "count": pending_count}
-    elif pending_count:
-        evidence["pendingManualFiles"] = pending_count
+        evidence["manualReviewAcknowledged"] = {"manifestSha256": args.manual_reviewed.lower(),
+                                                 "count": inherited["pendingManualFiles"]}
+    else:
+        evidence.update(inherited)
     with tempfile.TemporaryDirectory(dir=out_dir.parent) as tmp:
         work = Path(tmp)
         page_root = source
@@ -222,6 +225,7 @@ def main() -> int:
 
     evidence = None
     try:
+        source_inputs = manual_files.inputs(args.from_draft) if args.from_draft else None
         prior = policy(args.from_draft) if args.from_draft else {}
         args.require_net = net_rules(prior.get("requireNet", []), args.require_net)
         args.require_handoff |= prior.get("requireHandoff", False)
@@ -624,6 +628,13 @@ def main() -> int:
     review_json.write_text(json.dumps(checks, ensure_ascii=False, indent=2), encoding="utf-8")
     warnings = [w for gate in checks["gates"].values() for w in (gate.get("warnings") or [])]
     pending = list(coverage["reviewItems"])
+    local_manual = {}
+    if evidence:
+        try:
+            local_manual = manual_files.pending(args.from_draft, source_inputs, recorded(args.from_draft)[1], out_dir)
+            manual_files.include(evidence, local_manual)
+        except (ValueError, OSError, TypeError, AttributeError) as exc:
+            return failed("Manual review", str(exc))
     pending_count = (evidence or {}).get("pendingManualFiles", 0)
     if pending_count:
         pending.append(manual_notice(pending_count))
@@ -662,6 +673,7 @@ def main() -> int:
         f"- **Handoff** — {len(coverage['matchedDeliverables'])} generated files matched. "
         + ("Review required." if not handoff_passed else "Passed offline checks. Hardware verification still required."),
         *(f"  - {note}" for note in pending),
+        *(["  - 手工文件保留在原工程。收到完整试修包时，还请核对试修目录中的 preserved/。"] if local_manual else []),
         "",
         "## Generated Artifacts",
         "",
@@ -672,7 +684,8 @@ def main() -> int:
         "- `sch_net_index.md`, `sch_review_pack.md`, `SCH_ERC_MATRIX_REPORT.md`, `SCH_NET_CLASSES.md`, `pre_eda.net` & `sch_explorer.html` — Full schematic review, net classes, Protel2/SPICE netlist & signal explorer",
         "- `pre_eda_bom.csv` — Grouped JLC SMT BOM ready for live stock/cost verification",
         "- `pcb_placement_plan.json`, `pcb_plan_preview.svg`, `board_mech.dxf` & `FAB_SPEC_NOTES.md` — Placement draft, CAD DXF & fab spec",
-        "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `POWER_SEQ_AUDIT.md`, `power_seq_timing.svg`, `EMC_ESD_AUDIT.md`, `BRINGUP_TEST_PLAN.md` & `bench_test_log.csv` — Power cascade, startup sequencing, EMC/ESD audit & lab QC sheet",
+        "- `POWER_TREE_REPORT.md`, `power_tree.svg`, `POWER_SEQ_AUDIT.md`, `power_seq_timing.svg`, `EMC_ESD_AUDIT.md` — Power cascade, startup sequencing and EMC/ESD audit",
+        "- [Bench worksheet](bench_workbench.html) — Review `BRINGUP_TEST_PLAN.md`, record observations or import `bench_test_log.csv`. Export one JSON per physical board and test run.",
         "- `ibom.html`, `pcb_3d_preview.html`, `enclosure.scad`, `pogo_jig.scad` & `POGO_JIG_SPEC.md` — Interactive BOM, 3D PCB viewer, 3D enclosure & pogo-pin test jig",
         "- `HARNESS_SPEC.md`, `harness_pinout.svg` & `RELIABILITY_REPORT.md` — Connector pinout card & FIT/MTBF derating report",
         "- `PCBA_QUOTE_ESTIMATE.md`, `pcba_cost_curve.svg` & `PROJECT_AUDIT_CERTIFICATE.md` — Cost estimates and draft completeness review",
@@ -701,11 +714,13 @@ def main() -> int:
     # The audit checks that the standalone portal actually exists. Refresh its report index
     # after the last three reports are written and before sealing the draft.
     portal_html = out_dir / "hardware_portal.html"
+    bench_html = out_dir / "bench_workbench.html"
     portal_stage = "10. Interactive Hardware Engineering Portal"
     try:
         portal_review = draft_status(out_dir)
         if portal_review.get("coverage") != coverage:
             return failed(portal_stage, "Draft evidence changed while generating the portal")
+        bench_html.write_text(bench_check.draft_worksheet(out_dir, portal_review), encoding="utf-8", newline="\n")
         portal_html.write_text(build_portal(out_dir, review=portal_review)[0], encoding="utf-8")
         stages.append({"stage": portal_stage, "ok": True, "summary": portal_html.name})
     except (OSError, ValueError, AttributeError, KeyError, TypeError) as exc:
@@ -732,6 +747,8 @@ def main() -> int:
     try:
         summary_md.write_text("\n".join(summary_lines), encoding="utf-8")
         portal_html.write_text(build_portal(out_dir, review=portal_review)[0], encoding="utf-8")
+        if evidence and manual_files.inputs(args.from_draft) != source_inputs:
+            return failed("Final handoff", "Source files or operator records changed during the rebuild. Recheck the current revision.")
         if reviewed != draft_files(out_dir):
             return failed("Final handoff", "Design files changed while preparing reports. Review the current revision.")
         manifest_sha = seal(out_dir, reviewed=reviewed, rules=checks["draftPolicy"])
@@ -744,6 +761,7 @@ def main() -> int:
                and (not args.require_handoff or handoff_passed)),
         "handoffPassed": handoff_passed,
         "pendingManualFiles": pending_count,
+        "localManualFiles": sorted(local_manual),
         "revision": board_revision or None,
         "reviewItems": pending,
         "matchedDeliverables": coverage["matchedDeliverables"],
@@ -789,6 +807,7 @@ def main() -> int:
             "emcAuditMd": str(emc_md),
             "testPlanMd": str(testplan_md),
             "testLogCsv": str(testlog_csv),
+            "benchHtml": str(bench_html),
             "ibomHtml": str(ibom_html),
             "enclosureScad": str(enclosure_scad),
             "harnessMd": str(harness_md),
@@ -824,7 +843,9 @@ def main() -> int:
     elif args.require_coverage and not coverage["ok"]:
         result.update(failedStage="Draft coverage", error="Review missing functions or mismatched files in REQUIREMENTS_REVIEW.md")
     elif not result["ok"]:
-        result.update(failedStage="Draft handoff", error="Resolve outstanding reviews in REQUIREMENTS_REVIEW.md and CONNECTIVITY_REVIEW.md")
+        result.update(failedStage="Draft handoff",
+                      error=("请从原工程或先前的 preserved/ 核对手工文件和实测记录。此次重建未合并这些内容。" if pending_count
+                             else "Resolve outstanding reviews in REQUIREMENTS_REVIEW.md and CONNECTIVITY_REVIEW.md"))
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
@@ -836,6 +857,8 @@ def main() -> int:
               f"({len(coverage['matchedDeliverables'])} files matched)")
         for note in pending:
             print(f"  [REVIEW] {note}")
+        for name in local_manual:
+            print(f"  [LOCAL] 原工程 · {name}")
     return int(not result["ok"])
 
 

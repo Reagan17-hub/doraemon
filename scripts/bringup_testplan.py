@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import math
 from pathlib import Path
@@ -54,12 +55,13 @@ def generate_testplan(spec: dict) -> dict:
     rows: list[dict] = []
     step_num = 1
 
-    def add_row(phase: str, item: str, tmin: str, tmax: str, unit: str, notes: str = "") -> None:
+    def add_row(phase: str, item: str, tmin: str, tmax: str, unit: str, notes: str, *, zh: str) -> None:
         nonlocal step_num
         rows.append({
             "step_id": f"T{step_num:02d}",
             "phase": phase,
             "item": item,
+            "zh": zh,
             "target_min": tmin,
             "target_max": tmax,
             "unit": unit,
@@ -75,6 +77,7 @@ def generate_testplan(spec: dict) -> dict:
         "0",
         "defects",
         "Verify IC pin-1 dots, diode cathodes, electrolytic polarity, and no solder bridges on fine-pitch pins.",
+        zh=f"板框与极性 · {mech.get('width_mm', '?')} × {mech.get('height_mm', '?')} mm，{mech.get('copper_layers', '?')} 层",
     )
 
     # Phase 1: Cold-Board Short-Circuit Gate
@@ -87,6 +90,7 @@ def generate_testplan(spec: dict) -> dict:
             "REVIEW",
             "Ohm",
             f"Compare {net} with the verified unpowered load and reference board. Resolve unexpected readings before power.",
+            zh=f"{net} 对地电阻（断电）",
         )
 
     # Phase 2: Current-Limited Power-On
@@ -97,6 +101,7 @@ def generate_testplan(spec: dict) -> dict:
         str(int(round(max(20.0, sum_typ_ma * 1.35)))),
         "mA",
         "Confirm input voltage, allowable current and startup requirements from the actual design first.",
+        zh=f"静态输入电流 · 输入 {input_v:.1f} V",
     )
     for r in rails:
         net = str(r.get("net", "RAIL"))
@@ -112,6 +117,7 @@ def generate_testplan(spec: dict) -> dict:
             f"{vmax:.2f}",
             "V",
             f"Tolerance +/-{int(tol * 100)}% around {v:.2f}V nominal.",
+            zh=f"{net} 电压 · {r.get('regulator', rtype)}",
         )
 
     # Phase 3: Reset, Clocks & Digital Buses
@@ -125,6 +131,7 @@ def generate_testplan(spec: dict) -> dict:
             f"{mcu_vdd * 1.05:.2f}",
             "V",
             "Verify reset button pulls low to < 0.2V and cleanly rebounds on release.",
+            zh=f"复位脚空闲电平 · {p0.get('net', 'NRST')}（{p0.get('mcu_pin', '')}）",
         )
 
     usb_pins = [p for p in pins if "USB" in str(p.get("bus", "")).upper()]
@@ -136,6 +143,7 @@ def generate_testplan(spec: dict) -> dict:
             "1",
             "device",
             "Connect USB-C to host PC; verify COM/CDC port enumerates without VBUS droop.",
+            zh=f"USB 设备枚举 · {mcu}",
         )
 
     i2c_buses = sorted({str(p.get("bus")) for p in pins if "I2C" in str(p.get("bus", "")).upper()})
@@ -159,7 +167,9 @@ def generate_testplan(spec: dict) -> dict:
             f"{mcu_vdd * 1.05:.2f}",
             "V / ACK",
             f"Compare scan with {exp_addrs}. Verify module strapping and all REVIEW entries first.",
+            zh=f"{bus} 空闲电压与地址扫描 · {pin_desc}",
         )
+        rows[-1]["bus"] = bus.upper()
 
     spi_cs_pins = [p for p in pins if "SPI" in str(p.get("bus", "")).upper() and "CS" in str(p.get("role", "")).upper()]
     for p in spi_cs_pins:
@@ -170,6 +180,7 @@ def generate_testplan(spec: dict) -> dict:
             f"{mcu_vdd * 1.05:.2f}",
             "V",
             "Confirm external pull-up holds CS deselected during MCU reset/boot.",
+            zh=f"片选空闲电平 · {p.get('net')}（{p.get('mcu_pin')}）",
         )
 
     # Phase 4: Functional Blocks & Thermal Soak
@@ -184,6 +195,7 @@ def generate_testplan(spec: dict) -> dict:
             "PASS",
             "bool",
             str(b.get("notes", "Verify normal operation under firmware/bringup_smoke."))[:110],
+            zh=f"功能检查 · {b.get('part_model') or bname}",
         )
 
     add_row(
@@ -193,6 +205,7 @@ def generate_testplan(spec: dict) -> dict:
         "REVIEW",
         "degC",
         "Use component-specific limits, ambient temperature and thermal design to set acceptance criteria.",
+        zh="峰值负载下的温度 · 10 分钟",
     )
 
     return {
@@ -251,13 +264,25 @@ def render_markdown(plan: dict) -> str:
     return "\n".join(lines)
 
 
+CSV_COLUMNS = ("Step_ID", "Phase", "Test_Item", "Target_Min", "Target_Max", "Unit",
+               "Measured_Value", "Pass_Fail", "Technician_Notes")
+
+
+def render_csv(plan: dict) -> bytes:
+    stream = io.StringIO(newline="")
+    writer = csv.writer(stream)
+    writer.writerow(CSV_COLUMNS)
+    for s in plan["steps"]:
+        writer.writerow([s["step_id"], s["phase"], s["item"], s["target_min"], s["target_max"], s["unit"],
+                         "", "", s["notes"]])
+    return stream.getvalue().encode("utf-8")
+
+
 def write_csv(plan: dict, out_csv: Path) -> None:
+    contents = render_csv(plan)
     out_csv.parent.mkdir(parents=True, exist_ok=True)
-    with out_csv.open("w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["Step_ID", "Phase", "Test_Item", "Target_Min", "Target_Max", "Unit", "Measured_Value", "Pass_Fail", "Technician_Notes"])
-        for s in plan["steps"]:
-            w.writerow([s["step_id"], s["phase"], s["item"], s["target_min"], s["target_max"], s["unit"], "", "", s["notes"]])
+    with out_csv.open("xb") as stream:
+        stream.write(contents)
 
 
 def main() -> int:
@@ -271,12 +296,24 @@ def main() -> int:
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8-sig"))
     plan = generate_testplan(spec)
 
-    if args.out_md:
-        p = Path(args.out_md)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(render_markdown(plan), encoding="utf-8")
-    if args.out_csv:
-        write_csv(plan, Path(args.out_csv))
+    try:
+        paths = [Path(p).resolve() for p in (args.spec, args.out_md, args.out_csv) if p]
+        if len(set(paths)) != len(paths):
+            raise ValueError("Choose separate files for the specification, test plan and readings")
+        if args.out_csv:
+            csv_path = Path(args.out_csv)
+            if csv_path.exists() or csv_path.is_symlink():
+                if csv_path.is_symlink() or csv_path.read_bytes() != render_csv(plan):
+                    raise ValueError("Existing worksheet differs. Use a new --out-csv to preserve measurements")
+            else:
+                write_csv(plan, csv_path)
+        if args.out_md:
+            p = Path(args.out_md)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(render_markdown(plan), encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False) if args.json else f"[FAIL] {exc}")
+        return 1
 
     if args.json:
         print(json.dumps(plan, indent=2, ensure_ascii=False))

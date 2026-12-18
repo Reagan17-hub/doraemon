@@ -128,7 +128,7 @@ def requirements_panel(root, review=None, *, link_refs=False):
     matched = len(coverage.get("matchedDeliverables", []))
     notes = "".join(f'<li>{html.escape(str(note))}</li>' for note in coverage["artifactIssues"] + coverage["assumptions"])
     reviews = "".join(f'<li>{html.escape(review_message(str(note)))}</li>' for note in pending)
-    handoff = f'<p>已比对 {matched} 份交付文件 · 设计交接前待确认 {len(pending)} 项</p><ul>{reviews}</ul>' if matched or pending else ""
+    handoff = f'<p>已比对 {matched} 份交付文件 · 交接前待确认的设计事项 {len(pending)} 项</p><ul>{reviews}</ul>' if matched or pending else ""
     if matched:
         handoff += wiring_panel(coverage)
     title = "规格与草案一致" if coverage["ok"] else "有功能或文件需要核对"
@@ -257,6 +257,7 @@ def build_portal(project_dir: Path, *, review=None) -> tuple[str, dict]:
                 f'{label} <span aria-hidden="true">↗</span></a>')
 
     tools = "".join(link(*entry) for entry in (
+        ("bench_workbench.html", "实测工作台", "Bench measurements and retests"),
         ("sch_explorer.html", "网络检索", "Open Schematic Explorer"),
         ("sch_viewer.html", "原理图", "Schematic Viewer"),
         ("ibom.html", "交互 BOM", "Open Interactive iBOM"),

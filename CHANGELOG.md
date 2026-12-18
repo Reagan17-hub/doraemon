@@ -2,6 +2,14 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.38.0] - 2026-12-18
+### Bench measurements and verified retests
+- Open the offline worksheet from the project portal to enter readings, review units and I²C responses, import a test plan CSV and resume an in-progress retest. Export identified records for the current design revision.
+- Use `bench-check` to verify measurements against the generated plan. Check a batch against a board roster, identify common issues and exclude duplicate, unidentified and wrong-revision records.
+- Distinguish simulated, undeclared and operator-declared bench data. `--require-measured` requires a complete result and an explicit declaration for each record.
+- Use `trial-retest` to compare measurements on the same physical board. Preserve the original records and publish a new copy only after independently checking it against the initial readings and the allowed scope. Recipients can replay the decision with `--verify` and apply stricter acceptance criteria.
+- Rebuilds now account for changed worksheets, edited firmware and user source files across all draft repair paths. `trial-handoff` saves these separately and supports receipt verification and original replay with `draft-check`. Newly detected edits remain pending after acknowledgement of an older review.
+
 ## [v10.37.0] - 2026-12-17
 ### Schematic recovery and review
 - Locate missing pages and endpoints with `draft-check --diagnose`. Restore only the requested losses in a private copy using the original file digests. Preserve other edits through explicit symbol-based replay. Locked, reassigned and unverified connections block recovery.

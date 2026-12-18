@@ -131,6 +131,8 @@ def checklist(spec, title, files, review=None, rebuild=None):
     data = {"format": FORMAT, "project": title, "revision": inventory.revision(spec), "sections": groups,
             "scope": "draft" if review else "spec", "files": files, "pendingManualFiles": count,
             "connectivity": (review or {}).get("state"), "layers": (spec.get("mechanical_and_stackup") or {}).get("copper_layers")}
+    if (rebuild or {}).get("pendingManualIds"):
+        data["pendingManualIds"] = rebuild["pendingManualIds"]
     data["scopeSha256"] = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False,
                                                    separators=(",", ":"), allow_nan=False).encode()).hexdigest()
     return data
@@ -143,6 +145,11 @@ def draft_checklist(root, review=None):
         raise ValueError("Missing or stale draft review. Run draft-check first")
     spec = inventory.read_record(root / "design_spec.json")
     rebuild = inventory.read_record(root / "rebuild.json") if inventory.regular(root / "rebuild.json") else {}
+    if review is None and inventory.regular(root / inventory.MANIFEST):
+        from draft_support import manual_files
+
+        local = manual_files.pending(root, manual_files.inputs(root), inventory.recorded(root)[1])
+        manual_files.include(rebuild, local)
     return checklist(spec, project_name(spec), coverage["reviewedFiles"], status, rebuild)
 
 

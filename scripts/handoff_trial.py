@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import hashlib
 import html
 import json
 from itertools import islice
@@ -12,7 +13,8 @@ import tempfile
 from pathlib import Path
 
 from draft_coverage import audit
-from draft_inventory import policy, relocate_summary
+from draft_inventory import history, manual_state, relocate_summary, save_trial_receipt
+from draft_support import manual_files
 from project_audit import HANDOFF_FILES, draft_files, draft_status
 
 
@@ -64,7 +66,9 @@ def change_page(source, candidate, before, after, recheck):
         fingerprint = f"{old_hash[:12] or '缺失'} → {new_hash[:12] or '未生成'}"
         opened = " open" if not cards else ""
         cards.append(f'<details{opened}><summary>{html.escape(name)} <small>{fingerprint}</small></summary>{detail}</details>')
-    notes = after["reviewItems"] + recheck.get("connectivityWarnings", [])
+    notes = recheck["reviewItems"] + recheck.get("connectivityWarnings", [])
+    if recheck.get("localManualFiles"):
+        notes.append("本次另存于 preserved/ · " + "、".join(recheck["localManualFiles"]))
     pending = "".join(f"<li>{html.escape(str(note))}</li>" for note in notes)
     status = "离线交接检查通过" if recheck["handoffPassed"] else "交接前仍需确认"
     return f"""<!doctype html>
@@ -91,7 +95,10 @@ pre{{overflow:auto;font:13px/1.55 ui-monospace,monospace;margin-bottom:0;max-hei
 
 def trial(args, report, work, stage):
     source = args.draft.resolve()
-    rules = policy(source)
+    source_inputs = manual_files.inputs(source)
+    report["sourceInventorySha256"] = hashlib.sha256(json.dumps(source_inputs, sort_keys=True,
+                                                               separators=(",", ":")).encode()).hexdigest()
+    _, prior, rules = history(source)
     args.require_handoff |= rules.get("requireHandoff", False)
     args.strict_warnings |= args.require_handoff or rules.get("strictWarnings", False)
     report.update(strictWarnings=args.strict_warnings, requireHandoff=args.require_handoff,
@@ -103,6 +110,10 @@ def trial(args, report, work, stage):
         raise ValueError("No generated-file repair can resolve these design issues. "
                          "Try trial-draft --no-move to recover and recheck a complete draft.")
     if not baseline["mismatchedDeliverables"] and not (args.strict_warnings or report["requireNet"]):
+        local = manual_files.pending(source, source_inputs, prior)
+        state = manual_state(source)
+        manual_files.include(state, local)
+        report.update(manualReview=local, pendingManualFiles=state.get("pendingManualFiles", 0))
         report.update(ok=True, decision="unchanged", reason="Generated files already match the design")
         return
 
@@ -116,8 +127,10 @@ def trial(args, report, work, stage):
     result = json.loads(proc.stdout)
     report["recheck"] = {k: result[k] for k in (
         "connectivityPassed", "coveragePassed", "handoffPassed", "reviewItems", "connectivityWarnings",
-        "blockingChecks", "artifactIssues", "failedStage", "error",
+        "blockingChecks", "artifactIssues", "failedStage", "error", "pendingManualFiles", "localManualFiles",
     ) if k in result}
+    report["pendingManualFiles"] = result.get("pendingManualFiles", 0)
+    report["handoffPassed"] = bool(result.get("handoffPassed"))
     if proc.returncode or not (result.get("ok") and result.get("rebuilt") and
                                result.get("connectivityPassed") and result.get("coveragePassed")):
         raise ValueError(result.get("error") or "Independent pipeline recheck failed")
@@ -129,8 +142,10 @@ def trial(args, report, work, stage):
     if after["mismatchedDeliverables"] or set(after["reviewItems"]) - set(baseline["reviewItems"]):
         raise ValueError("The rebuild left inconsistent files or introduced new findings")
     check_inputs(source, candidate, original, after["reviewedFiles"])
-    if draft_files(source) != original:
+    local = manual_files.pending(source, source_inputs, prior, candidate)
+    if sorted(local) != result["localManualFiles"] or manual_files.inputs(source) != source_inputs:
         raise ValueError("Draft changed while the copy was being checked")
+    report["manualReview"] = local
     if not baseline["mismatchedDeliverables"]:
         report.update(ok=True, decision="unchanged", reason="Generated files already match the design")
         return
@@ -138,12 +153,16 @@ def trial(args, report, work, stage):
     # Only the usage example refers to the staging path. Repoint it before publication.
     final = args.out_dir.resolve() / "candidate"
     report["manifestSha256"] = relocate_summary(candidate, final)
+    report.update(manual_state(candidate))
     preview = change_page(source, candidate, baseline, after, report["recheck"])
-    if after["reviewedFiles"] != draft_files(candidate) or draft_files(source) != original:
+    for name, digest in local.items():
+        manual_files.copy_checked(source / name, stage / "preserved" / name, digest)
+    if after["reviewedFiles"] != draft_files(candidate) or manual_files.inputs(source) != source_inputs:
         raise ValueError("Inputs or candidate changed after verification")
     (stage / "changes.html").write_text(preview, encoding="utf-8")
     candidate.rename(stage / "candidate")
-    report.update(ok=True, decision="keep", reason="Rebuilt files match the unchanged design and passed rechecks",
+    report.update(ok=True, decision="keep", candidate="candidate",
+                  reason="Rebuilt files match the unchanged design and passed rechecks",
                   correctedFiles=baseline["mismatchedDeliverables"], candidateFiles=after["reviewedFiles"])
 
 
@@ -158,7 +177,7 @@ def main():
     target = args.out_dir.resolve()
     report = {"ok": False, "decision": "discard", "kind": "handoff",
               "strictWarnings": args.strict_warnings or args.require_handoff, "requireHandoff": args.require_handoff,
-              "scope": "Generated draft only. Keep custom firmware and measured bench logs in the source."}
+              "scope": "Generated draft. Review preserved firmware and bench records separately."}
     try:
         if target.is_relative_to(args.draft.resolve()) or target.exists() or args.out_dir.is_symlink():
             raise ValueError("Choose a new trial directory outside the source")
@@ -169,10 +188,14 @@ def main():
             stage.mkdir()
             try:
                 trial(args, report, work, stage)
-            except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError) as error:
-                (stage / "changes.html").unlink(missing_ok=True)
-                report.update(reason=str(error))
-            (stage / "trial.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+                save_trial_receipt(stage, report)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError, RecursionError) as error:
+                stage = work / "diagnostics"
+                stage.mkdir()
+                for key in ("manifestSha256", "supportFiles", "candidate", "candidateFiles"):
+                    report.pop(key, None)
+                report.update(ok=False, decision="discard", reason=str(error), handoffPassed=False)
+                save_trial_receipt(stage, report)
             stage.rename(target)
     except (OSError, ValueError) as error:
         print(json.dumps({"ok": False, "decision": "discard", "error": str(error)}, ensure_ascii=False))
@@ -183,6 +206,8 @@ def main():
         print(f"[{report['decision']}] {report['reason']} -> {target / 'trial.json'}")
         for name in report.get("correctedFiles", []):
             print(f"  [REBUILT] {name}")
+        if report.get("pendingManualFiles"):
+            print(f"  [REVIEW] 手工文件待核对 · {report['pendingManualFiles']} 份")
         review = report.get("recheck", report.get("before", {}))
         for item in review.get("reviewItems", []) + review.get("connectivityWarnings", []):
             print(f"  [REVIEW] {item}")

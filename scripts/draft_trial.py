@@ -20,7 +20,8 @@ import time
 import draft_inventory as inventory
 from draft_inventory import variants
 import placement_trial
-from draft_support import schematic_recovery
+from draft_support import manual_files, schematic_recovery
+from draft_support.manual_files import copy_checked, inputs
 import schematic_trial
 from draft_coverage import audit, pages, read_json
 from handoff_trial import outcome
@@ -32,8 +33,6 @@ from sch_plan_lint import render_preview_svg
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ERRORS = (ValueError, OSError, TypeError, AttributeError, IndexError, KeyError, OverflowError, csv.Error, RecursionError)
-APP_SUFFIXES = {".c", ".cpp", ".cc", ".cxx", ".h", ".hpp", ".ino", ".py", ".s", ".ld", ".rs"}
-CACHES = {"__pycache__", "build", "dist", "node_modules", "venv", "out"}
 
 
 def save(path, data):
@@ -50,43 +49,6 @@ def diagnostic(error, root, alias="."):
     for prefix in (repr(str(root))[1:-1], str(root), root.as_posix()):
         text = text.replace(prefix, alias)
     return text
-
-
-def user_files(root):
-    """Preserve local source files separately. Do not copy an entire workspace or compile user code."""
-    paths = []
-    if inventory.regular(root / "bench_test_log.csv"):
-        paths.append(root / "bench_test_log.csv")
-
-    def visit(directory):
-        for p in sorted(directory.iterdir()):
-            if p.name.startswith(".") or p.name.casefold() in CACHES:
-                continue
-            if p.is_dir():
-                if inventory.regular(p, directory=True):
-                    visit(p)
-            elif p.suffix.lower() in APP_SUFFIXES and inventory.regular(p):
-                if p.relative_to(root).as_posix() not in inventory.HANDOFF_FILES:
-                    paths.append(p)
-
-    if inventory.regular(root / "firmware", directory=True):
-        visit(root / "firmware")
-    return {p.relative_to(root).as_posix(): inventory.sha(p) for p in paths}
-
-
-def inputs(root):
-    current = inventory.snapshot(root)
-    if inventory.regular(root / inventory.MANIFEST):
-        current[inventory.MANIFEST] = inventory.sha(root / inventory.MANIFEST)
-    return current, user_files(root)
-
-
-def copy_checked(source, dest, expected):
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    with source.open("rb") as src, dest.open("xb") as dst:
-        shutil.copyfileobj(src, dst, length=1024 * 1024)
-    if inventory.sha(dest) != expected:
-        raise ValueError(f"复制过程中输入发生变化，请重新运行 · {source.name}")
 
 
 def exports(root):
@@ -311,7 +273,7 @@ def trial(args, work, publish, report):
     report["sourceFiles"] = original
     report["userFiles"] = manual
     copy = work / "source"
-    for key, digest in {**original, **manual}.items():
+    for key, digest in original.items():
         copy_checked(source / key, copy / key, digest)
     if not original:
         raise ValueError("未找到草案，请选择包含 design_spec.json 和 sch_plans 的目录")
@@ -373,6 +335,10 @@ def trial(args, work, publish, report):
     approved = edit_proposals(args, work, copy, report, rules, prior)
     report["stage"] = "独立重建并回放改动"
     candidate = publish / "candidate"
+    # Firmware was inspected above. Rebuild from design sources alone, then compare the
+    # generated firmware with the original and account for operator edits exactly once.
+    if (copy / "firmware").is_dir():
+        (copy / "firmware").rename(work / "inspected-firmware")
     result = rebuild(copy, candidate, approved, rules, report)
     report["stage"] = "从磁盘复验候选"
     check_rebuilt(copy, candidate, approved, result, report)
@@ -393,14 +359,12 @@ def trial(args, work, publish, report):
     report["inventoryUpgraded"] = history != "manifest"
 
     # Keep edited firmware and populated test logs out of the generated build and its executable entry points.
-    preserve = {k: digest for k, digest in manual.items()
-                if not (candidate / k).is_file() or inventory.sha(candidate / k) != digest}
-    for key, digest in current.items():
-        if key.startswith("firmware/") and revised.get(key) != digest and prior.get(key) != digest:
-            preserve[key] = digest
+    preserve = manual_files.pending(source, (original, manual), prior, candidate)
     report["manualReview"] = preserve
     inherited = result.get("pendingManualFiles", 0)
-    count = report["pendingManualFiles"] = inherited + len(preserve)
+    report.update(inventory.manual_state(candidate))
+    manual_files.include(report, preserve)
+    count = report.setdefault("pendingManualFiles", 0)
     report["handoffPassed"] = bool(result["handoffPassed"] and not count)
     if preserve and not rules["requireHandoff"]:
         pending = report["recheck"]["reviewItems"]
@@ -410,6 +374,9 @@ def trial(args, work, publish, report):
     if preserve and rules["requireHandoff"]:
         raise ValueError("存在手工固件或实测记录，严格交接前需单独合并、复核")
     changed = bool(approved or modified or history != "manifest")
+    if preserve and not changed:
+        report["manualOnly"] = True
+        changed = True
     report["stage"] = "核对原件并发布"
     if changed:
         for key, digest in preserve.items():
@@ -430,7 +397,8 @@ def trial(args, work, publish, report):
     if "placement" in approved:
         shutil.copyfile(approved["placement"] / "changes.html", publish / "placement.html")
     report.update(ok=True, decision="keep", stage="完成", candidate="candidate",
-                  reason="已在独立目录重建并复验。原工程保持不变。")
+                  reason=("已另存手工文件并独立重建，设计文件无需修改。" if report.get("manualOnly")
+                          else "已在独立目录重建并复验。原工程保持不变。"))
 
 
 def review_page(report):
@@ -588,16 +556,7 @@ def review_page(report):
 
 def write_receipt(publish, report):
     (publish / "changes.html").write_text(review_page(report), encoding="utf-8")
-    if report["decision"] == "keep":
-        report["supportFiles"] = {
-            name: inventory.sha(publish / name) for name in
-            ("changes.html", "placement.html", "candidate/bench_test_log.csv") if inventory.regular(publish / name)
-        }
-    save(publish / "trial.json", report)
-    if report["decision"] == "keep":
-        checked = inventory.inspect_trial(publish)
-        if not checked["ok"]:
-            raise ValueError("发布前复核失败 · " + " / ".join(checked["failures"]))
+    inventory.save_trial_receipt(publish, report)
 
 
 def verify_sources(args, report):

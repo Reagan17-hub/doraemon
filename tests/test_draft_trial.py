@@ -577,6 +577,39 @@ class DraftRecovery(unittest.TestCase):
         self.assertTrue(bad["integrityPassed"])
         self.assertIn("端点", str(bad["failures"]))
 
+    def test_manual_only_trial_keeps_a_bound_copy_and_preserves_newer_measurements(self):
+        reading = b"TP5,2.85V"
+        (self.src / "bench_test_log.csv").write_bytes(reading)
+        report = self.run_trial("--no-move", decision="keep")
+        self.assertEqual(report["correctedFiles"], [])
+        self.assertEqual(report["pendingManualFiles"], 1)
+        self.assertTrue(report["manualOnly"])
+        self.assertEqual(cli("draft-check", "--draft", self.src, "--recheck")["recheck"]["pendingManualFiles"], 1)
+        trial = self.work / "attempt"
+        receipt = cli("draft-check", "--trial", trial, "--original", self.src)
+        self.assertTrue(receipt["recheck"]["originalCompared"])
+        self.assertEqual((trial / "preserved/bench_test_log.csv").read_bytes(), reading)
+        candidate = trial / "candidate"
+        manifest = read_json(candidate / inventory.MANIFEST)
+        self.assertEqual(len(manifest["pendingManualIds"]), 1)
+        # An in-transit edit to the diary cannot be covered up by changing only trial.json.
+        saved = trial / "preserved/bench_test_log.csv"
+        saved.write_bytes(b"other board")
+        report["manualReview"]["bench_test_log.csv"] = inventory.sha(saved)
+        write(trial / "trial.json", report)
+        self.assertFalse(cli("draft-check", "--trial", trial, expected=1)["ok"])
+        log = candidate / "bench_test_log.csv"
+        log.write_bytes(reading)
+        self.assertEqual(cli("draft-check", "--draft", candidate)["pendingManualFiles"], 1)
+        log.write_bytes(b"TP5,3.30V")
+        self.assertEqual(cli("draft-check", "--draft", candidate)["pendingManualFiles"], 2)
+        out = self.work / "next"
+        following = cli("pipeline", "--from-draft", candidate, "--out-dir", out,
+                        "--manual-reviewed", report["manifestSha256"])
+        self.assertEqual(following["pendingManualFiles"], 1)
+        self.assertNotEqual(read_json(out / inventory.MANIFEST)["pendingManualIds"], manifest["pendingManualIds"])
+        self.assertEqual(log.read_bytes(), b"TP5,3.30V")
+
     def test_recheck_detects_broken_export_even_after_updating_inventory(self):
         target = self.src / "pre_eda.cir"
         target.write_bytes(b"* stale SPICE")

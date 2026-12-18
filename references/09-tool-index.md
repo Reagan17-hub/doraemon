@@ -75,6 +75,8 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 | [`fw-scaffold` · fw_scaffold_gen.py](../scripts/fw_scaffold_gen.py) | Audits MCU boot-strap/flash/PSRAM/input-only pin traps (`ESP32-S3`/`ESP32`/`STM32`) and generates ready-to-build `platformio.ini` |
 | [`compliance` · compliance_audit.py](../scripts/compliance_audit.py) | Pre-checks RoHS 3 lead-free finish, FCC/CE RED modular RF, UN38.3/IEC-62133 LiPo safety & SELV/LVD voltage boundaries (`COMPLIANCE_PRECHECK.md`) |
 | [`testplan` · bringup_testplan.py](../scripts/bringup_testplan.py) | Generates Day-1 lab bench cold-check, PSU current-limited power-on, I2C address & factory QC CSV (`BRINGUP_TEST_PLAN.md`, `bench_test_log.csv`) |
+| [`bench-check` · bench_check.py](../scripts/bench_check.py) | Verify [measurements](../scripts/draft_support/bench_records.py) and [batch rosters](../scripts/draft_support/bench_batch.py) or open an [offline worksheet](../resources/bench_workbench.template.html). See [bench records](./15-bench.md) |
+| [`trial-retest` · bench_trial.py](../scripts/bench_trial.py) | Compare initial readings and a retest on the same board, check the allowed scope and reopen the copy before keeping it |
 
 ## Power, interfaces, thermal and mechanical calculations
 

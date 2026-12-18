@@ -157,6 +157,8 @@ def _claims(received, receipt, trial, replayed):
         for key in ("policy", "manualReview", "correctedFiles"):
             if trial.get(key) != receipt.get(key):
                 raise ValueError("原稿重放与试修记录不一致 · " + key)
+        if "pendingManualIds" in receipt and trial.get("pendingManualIds") != receipt["pendingManualIds"]:
+            raise ValueError("重放后的手工文件与记录不一致")
         if _recovery_evidence(trial.get("recovery")) != _recovery_evidence(recovery):
             raise ValueError("原稿重放与报告中的还原范围或端点不同")
         if (trial["placement"].get("moves", []) != moves
@@ -184,11 +186,50 @@ def _claims(received, receipt, trial, replayed):
         raise ValueError("交接结论与实测记录、手工文件或检查结果不一致")
 
 
+def _handoff_claims(args, received, receipt, trial, work):
+    """Prove the handoff's candidate independently and optionally repeat the exact original repair."""
+    import handoff_trial
+
+    controls = inventory.policy(received)
+    for key in ("strictWarnings", "requireHandoff", "requireNet"):
+        if receipt[key] != controls[key] or type(receipt[key]) is not type(controls[key]):
+            raise ValueError("交付试修的验收条件与候选不一致 · " + key)
+    after = handoff_trial.audit(received)
+    if (handoff_trial.outcome(after) != receipt["after"] or after["reviewedFiles"] != receipt["candidateFiles"]
+            or not receipt["correctedFiles"] or receipt["before"]["mismatchedDeliverables"] != receipt["correctedFiles"]):
+        raise ValueError("交付试修的文件或修复范围与候选不一致")
+    review = receipt["recheck"]
+    for key in ("coveragePassed", "connectivityPassed", "handoffPassed", "reviewItems", "connectivityWarnings",
+                "blockingChecks", "artifactIssues", "pendingManualFiles"):
+        if review[key] != trial["recheck"][key]:
+            raise ValueError("交付试修结论与本次复验不一致 · " + key)
+    if (receipt["handoffPassed"] is not trial["handoffPassed"]
+            or sorted(receipt["manualReview"]) != review["localManualFiles"]):
+        raise ValueError("交付试修的手工文件记录与复验结果不一致")
+    if args.original:
+        if args.reference:
+            raise ValueError("交付文件试修未使用图页备份，请去掉 --reference")
+        replay = work / "handoff"
+        stage = replay / "result"
+        stage.mkdir(parents=True)
+        settings = argparse.Namespace(draft=args.original, out_dir=replay / "verified",
+                                      strict_warnings=controls["strictWarnings"], require_handoff=controls["requireHandoff"])
+        fresh = {}
+        handoff_trial.trial(settings, fresh, replay, stage)
+        if fresh["decision"] != "keep" or fresh["sourceInventorySha256"] != receipt["sourceInventorySha256"]:
+            raise ValueError("原稿或手工文件与交付试修前记录不一致，请核对 --original")
+        for key in ("sourceFiles", "before", "manualReview", "correctedFiles", "recheck"):
+            if fresh[key] != receipt[key]:
+                raise ValueError("原稿重放无法重现交付试修记录 · " + key)
+        _compare_files(received, stage / "candidate", kept_trial=True)
+
+
 def _run(args, result, proof, work):
     replayed = args.original is not None
     received = args.trial / "candidate" if args.trial else args.draft
     receipt = inventory.read_record(args.trial / "trial.json") if args.trial else None
-    settings = (_replay_settings(args.original, received, receipt, work, args.reference) if replayed
+    handoff = receipt and receipt["kind"] == "handoff"
+    settings = (_replay_settings(args.original, received, receipt, work, args.reference) if replayed and not handoff
                 else _settings(received, work / "check", result["manifestSha256"]))
     publish = work / "result"
     publish.mkdir()
@@ -198,17 +239,23 @@ def _run(args, result, proof, work):
         draft_trial.verify_sources(settings, trial)
     finally:
         proof["stage"] = trial["stage"]
+        if "pendingManualFiles" in trial:
+            proof.update(pendingManualFiles=trial["pendingManualFiles"], manualReview=sorted(trial["manualReview"]))
         for key in ("boards", "reviewItems", "assumptions", "netChecks", "connectivityWarnings", "blockingChecks",
                     "failures", "artifactIssues", "coveragePassed", "connectivityPassed"):
             if key in trial.get("recheck", {}):
                 proof[key] = trial["recheck"][key]
     proof["stage"] = "比对收件与独立重建结果"
-    if trial["decision"] != ("keep" if replayed else "unchanged"):
+    expected = "keep" if (replayed and not handoff) or trial.get("manualOnly") else "unchanged"
+    if trial["decision"] != expected:
         proof["wouldChange"] = trial.get("correctedFiles", [])
         raise ValueError("原稿无法重现此次试修" if replayed else "当前收件仍需修复，请检查导出和交付文件")
     compared = _compare_files(received, publish / "candidate", kept_trial=receipt is not None)
     if receipt:
-        _claims(received, receipt, trial, replayed)
+        if handoff:
+            _handoff_claims(args, received, receipt, trial, work)
+        else:
+            _claims(received, receipt, trial, replayed)
         again = inventory.inspect_trial(args.trial, result["manifestSha256"], result["trialSha256"])
     else:
         again = inventory.inspect_draft(received, result["manifestSha256"])

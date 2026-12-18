@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>实测工作台</title>
+<style>
+:root{color-scheme:light;--ink:#152f38;--sub:#536970;--teal:#00685d;--rule:#d6e0e1;--glass:#f2f6f6;--accent:#d7f1e9;--fail:#a22c24;--warn:#854909}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--glass);color:var(--ink);font:15px/1.58 "Inter","Microsoft YaHei",system-ui,sans-serif}
+.frame{width:min(1430px,94%);margin:auto}
+header{background:#102e37;color:#effbfc;padding:22px 0 24px}
+.head,.tools,.identity,.controls,.progress,.title,.caption,.decision,.labels,.filters{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.head,.controls,.progress,.title,.caption,.decision{justify-content:space-between}
+.head{gap:16px 32px}
+.head>div:first-child{flex:1 1 380px;min-width:0}
+h1,h2,h3,p{margin:0;overflow-wrap:anywhere}
+h1{font-size:clamp(21px,2.15vw,30px);line-height:1.36;letter-spacing:-.02em}
+h2{font-size:18px}
+h3{font-size:15px;line-height:1.48;font-weight:650}
+.labels{font-size:13px;font-weight:600;color:#95eddb;margin-bottom:6px}
+#rev{border-left:1px solid #51818b;padding-left:10px;color:#e7f3fb;overflow-wrap:anywhere}
+#origin-tag{font-size:12px;border:1px solid #65818b;border-radius:6px;padding:1px 7px;color:#fff}
+#origin-tag.simulated{background:#ffe6bb;color:#653b03;border-color:transparent}
+button,select,input,textarea{font:inherit;color:inherit;background:white;min-width:0;border:1px solid #bfcfd0;border-radius:7px;padding:8px 11px;max-width:100%}
+button,select,summary{cursor:pointer}
+button{font-weight:600;white-space:nowrap}
+button:hover,select:hover{border-color:#0b796e}
+button:disabled{cursor:default;opacity:.55}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #48bfa6;outline-offset:2px}
+button,input,select{font-size:14px}
+header button{color:#ebfafa;border-color:#54717b;background:#193e48}
+header button:hover{background:#23505b;border-color:#89c8c8}
+header .primary{background:#9fead8;color:#0b3936;border-color:#9fead8;padding-inline:18px}
+header .primary:hover{background:#bdffec}
+.identity{margin:18px 0 10px;gap:12px 22px}
+.identity label{display:flex;align-items:center;gap:10px;font-weight:600}
+.identity input{width:190px;font-weight:400}
+.identity input:read-only{background:#e8eeee;color:#284752}
+#origin:disabled{opacity:1;background:#e8eeee;color:#284752}
+.print-identity{display:none}
+#initial{margin:6px 0;color:var(--teal)}
+#on-device{font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+#forget{border:0;background:none;text-decoration:underline;color:var(--teal);padding:5px}
+.identity .tools{margin-left:auto}
+#saved{max-width:176px}
+small,.sub,#notice,.limit,.hint,.stats,.meter span{font-size:13px;color:var(--sub)}
+#notice,.warning,.hint,li,.detail,.stats,.summary-text{overflow-wrap:anywhere}
+#notice{padding:9px 12px;background:#e0f3ec;border-radius:8px;color:#0c5c4e;margin:8px 0}
+#notice.error{background:#fee8e5;color:#912b23}
+.warning{border-left:3px solid #c57b21;background:#fff1d9;padding:12px 15px;margin:12px 0;color:#734109}
+.warning p+p,.warning label{display:block;margin-top:6px}
+.summary-text{margin-bottom:18px;color:var(--sub);font-size:13px}
+.panel{background:white;border-radius:12px;border:1px solid var(--rule)}
+.layout{display:grid;grid-template-columns:minmax(210px,236px) minmax(0,1fr);gap:18px;align-items:start;margin-bottom:46px}
+aside{position:sticky;top:12px;padding:18px}
+.meter{height:7px;margin:12px 0;border-radius:4px;overflow:hidden;background:#e5edec}
+.meter div{height:100%;background:#118373}
+#progress{font-size:23px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--teal)}
+#state{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+#phases{display:grid;gap:5px;margin:18px -5px 0;padding:15px 0 0;border-top:1px solid var(--rule)}
+#phases button{display:flex;gap:10px;justify-content:space-between;align-items:center;font-weight:500;border-color:transparent;text-align:left;padding:9px 10px}
+#phases button:hover{background:var(--glass)}
+#phases button[aria-pressed=true]{background:var(--accent);font-weight:650;color:#00584d}
+#phases span,.counts,.mono,.reading{font-family:"IBM Plex Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
+#phases span{font-size:13px;color:var(--sub)}
+aside small{display:block;padding-top:14px;margin-top:12px;border-top:1px solid var(--rule);overflow-wrap:anywhere}
+.workspace{min-width:0}
+.controls{margin:0 0 12px;gap:10px 18px}
+.filters{gap:5px}
+.filters button{font-size:13px;padding:7px 10px;border-radius:7px;display:flex;gap:9px;align-items:center}
+.filters button[aria-pressed=true]{color:#f5ffff;background:#153d45;border-color:#153d45}
+#search{width:clamp(196px,22vw,320px);flex:1;max-width:365px}
+.group{margin:0 0 15px;overflow:hidden}
+.title{padding:12px 19px;background:#f9fbfb;border-bottom:1px solid var(--rule)}
+.title .stats{font-weight:500}
+.test{display:grid;grid-template-columns:minmax(215px,1.12fr) minmax(310px,1fr);gap:15px 26px;padding:17px 19px;align-items:start}
+.test+.test{border-top:1px solid var(--rule)}
+.test[data-status=FAIL],.test[data-status=INVALID]{box-shadow:inset 4px 0 #ce4d42;background:#fffafa}
+.test[data-status=REVIEW]{box-shadow:inset 4px 0 #d89a40}
+.test[data-status=PASS]{box-shadow:inset 4px 0 #4baf94}
+.info,.entry{min-width:0}
+.item{display:flex;align-items:baseline;gap:10px;margin-bottom:7px}
+.item .mono{font-size:13px;color:#426269;font-weight:600}
+.limit{font-size:14px;color:#254750;margin-bottom:6px;font-weight:600}
+.detail{font-size:13px;color:var(--sub)}
+summary{color:#166d72;font-size:13px;width:fit-content}
+.detail p{margin-top:6px}
+.prior{border-top:1px dashed var(--rule);font-size:13px;margin-top:10px;padding-top:8px;color:var(--sub);overflow-wrap:anywhere;white-space:pre-wrap}
+.prior.updated{color:#175b77}
+input:read-only{background:#e8efef}
+.fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(98px,110px);gap:7px}
+.reading{width:100%;font-size:15px;color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#687b83;opacity:1;font-family:system-ui,sans-serif}
+textarea{display:block;width:100%;min-height:37px;resize:vertical;padding:7px 10px;margin:7px 0;font-size:14px}
+.decision{justify-content:start;flex-wrap:nowrap;align-items:baseline;gap:8px}
+.badge{padding:2px 8px;border-radius:5px;font-weight:600;background:#ecf1f3;color:var(--sub);white-space:nowrap;font-size:12px}
+[data-status=PASS] .badge{color:#00634e;background:#dcf4e9}
+[data-status=REVIEW] .badge{color:var(--warn);background:#fff0d9}
+[data-status=FAIL] .badge,[data-status=INVALID] .badge{color:var(--fail);background:#ffe5e3}
+[data-status=FAIL] .hint,[data-status=INVALID] .hint{color:var(--fail)}
+#empty{text-align:center;padding:34px 20px;color:var(--sub)}
+#mobile-phase,.print-data{display:none}
+@media(max-width:1070px){
+ .layout{grid-template-columns:minmax(0,1fr);gap:12px}
+ aside{position:static;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:0 24px;align-items:center;padding:12px 16px}
+ #phases,aside small{display:none}
+ #mobile-phase{display:block}
+ .meter{margin:5px 0}
+ .identity .tools{margin-left:0}
+}
+@media(max-width:690px){
+ .frame{width:calc(100% - 28px)}
+ .head>div:first-child{flex-basis:100%}
+ header{padding:17px 0}
+ .identity{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+ .identity label{min-width:0;display:grid;gap:3px;font-size:13px}
+ .identity input{width:100%}
+ .identity .origin{grid-column:1/-1;grid-template-columns:max-content 1fr;gap:10px}
+ #origin{width:100%}
+ .identity .tools{grid-column:1/-1}
+ .tools{gap:6px}
+ .tools button,.tools select{padding:7px 9px;font-size:13px}
+ #saved{flex:1}
+ #mobile-phase{max-width:114px}
+ aside{gap:12px;padding:11px}
+ #progress{font-size:19px}
+ .progress{gap:3px}
+ .test{display:block;padding:14px}
+ .title{padding:11px 14px}
+ .entry{margin-top:10px}
+ .filters button{padding:6px 8px;font-size:12px;gap:5px}
+ .filters{gap:4px}
+ #search{max-width:none}
+ input,textarea,.reading{font-size:16px}
+}
+@media(max-width:389px){
+ header .tools{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .filters{display:grid;grid-template-columns:repeat(6,1fr);width:100%}
+ .filters button{justify-content:space-between;grid-column:span 2}
+ .filters button:nth-child(-n+2){grid-column:span 3}
+ aside{grid-template-columns:1fr;gap:8px}
+ #mobile-phase{max-width:none;width:100%}
+ .identity .tools{display:grid;grid-template-columns:max-content 1fr max-content}
+ #saved{width:100%}
+}
+@media print{
+ body,.panel,.test,header,header *,#rev,.title,.hint,.badge,.labels{color:black!important;background:white!important;box-shadow:none!important}
+ body{font-size:10pt}.frame{width:100%}header{padding:0}
+ .tools,.controls,#phases,#mobile-phase,.fields,textarea,details,#notice,.meter,aside small,#empty,.identity,#initial,#on-device{display:none!important}
+ .print-identity{display:block;margin:10px 0;overflow-wrap:anywhere}
+ .layout{display:block}
+ aside{position:static;margin-bottom:12px}
+ .test{display:grid!important;grid-template-columns:1fr 1fr;break-inside:avoid;padding:12px}
+ .group{display:block!important;overflow:visible}
+ .title{break-after:avoid}
+ .print-data{display:block;overflow-wrap:anywhere;white-space:pre-wrap}
+ input{border:0}
+}
+</style>
+</head>
+<body>
+<header><div class="frame head">
+  <div><div class="labels">实测工作台 <span id="rev"></span><span id="origin-tag"></span></div><h1 id="project"></h1></div>
+  <div class="tools">
+    <button id="load">导入记录</button><input id="file" type="file" accept=".json,.csv" hidden>
+    <button id="retest" title="先下载初测 JSON，再对照原值录入复测结果">开始复测</button>
+    <button id="print">打印 / PDF</button><button class="primary" id="export">导出 JSON</button>
+  </div>
+</div></header>
+<main class="frame">
+  <noscript>请启用本地 JavaScript 录入和核对读数。</noscript>
+  <div class="identity">
+    <label>实物板号<input id="serial" placeholder="输入序列号" maxlength="120" autocomplete="off"></label>
+    <label>记录人<input id="operator" placeholder="姓名或工号" maxlength="120" autocomplete="off"></label>
+    <label class="origin">数据来源<select id="origin"></select></label>
+    <div class="tools">
+      <button id="save">暂存到本机</button>
+      <select id="saved" aria-label="恢复本机记录"><option value="">恢复暂存</option></select>
+      <button id="reset">换板</button>
+    </div>
+  </div>
+  <p id="print-identity" class="print-identity"></p>
+  <p id="on-device" hidden>本机浏览器保存了此板号的记录。<button id="forget">清除此板暂存</button></p>
+  <div id="notice" role="status" hidden></div>
+  <p id="comparing" class="summary-text" hidden></p>
+  <button id="initial" hidden>重新导出初测 JSON</button>
+  <div class="warning" id="legacy" hidden>
+    <p>CSV 与测试项目相符，原表缺少设计摘要和板号。请核实来源后填写板号与记录人。</p>
+    <label><input type="checkbox" id="confirm"> 我已核对这份表对应当前设计、修订版和实物板号</label>
+  </div>
+  <div class="warning" id="bus" hidden></div>
+  <p class="warning" id="policy" hidden>本次核对要求由记录人声明实物测量。模拟和未声明来源的记录不能通过。</p>
+  <p class="summary-text">范围来自本版测试计划，使用前请按实物和器件资料核实。填写读数后由记录人判定。修改已通过的读数需重新确认。</p>
+  <div class="layout">
+    <aside class="panel">
+      <div>
+        <div class="progress"><span id="progress"></span><span id="state" role="status"></span></div>
+        <div class="meter"><div id="bar"></div></div>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div id="phases" aria-label="按阶段显示"></div>
+      <select aria-label="筛选测试阶段" id="mobile-phase"></select>
+      <small id="scope"></small>
+    </aside>
+    <div class="workspace">
+      <div class="controls">
+        <div class="filters" id="filters" aria-label="按结果筛选"></div>
+        <input type="search" id="search" placeholder="测试编号、项目、读数或备注" aria-label="搜索实测项目">
+      </div>
+      <div id="groups"></div>
+      <div class="panel" id="empty" hidden>当前条件下没有匹配的测试项。<button id="clear">显示全部</button></div>
+    </div>
+  </div>
+</main>
+<script type="application/json" id="bench-data">__BENCH_DATA__</script>
+<script>
+'use strict';
+const source = JSON.parse(document.getElementById('bench-data').textContent);
+const cfg = source.config;
+const get = id => document.getElementById(id);
+const names = {OPEN:'未录入', PASS:'通过', FAIL:'未通过', REVIEW:'待确认', INVALID:'读数有误'};
+const phases = {'0-Visual':'外观与装配','1-ColdCheck':'断电核对','2-PowerOn':'供电与电流',
+  '3-Digital':'数字接口','4-Functional':'功能测试','4-Thermal':'温升'};
+const groups = new Map(), rows = new Map(), filters = new Map();
+const keyPrefix = 'eda-bench/' + cfg.scopeSha256 + '/';
+let state = source.record || blank(), legacy = !source.bound, changed = false, baseline=null;
+let phase = '', filter = '', generation = 0;
+const numberPattern = new RegExp('^' + cfg.numberPattern + '$');
+function element(tag, value, className){
+  const node = document.createElement(tag);
+  if(value !== undefined) node.textContent = value;
+  if(className) node.className = className;
+  return node;
+}
+function blank(){
+  return {format:cfg.format, project:cfg.project, revision:cfg.revision, scopeSha256:cfg.scopeSha256,
+    serial:'', operator:'', origin:'unknown', items:Object.fromEntries(cfg.steps.map(s=>[s.step_id,{value:'',verdict:'',note:''}]))};
+}
+function exact(obj, keys){
+  return obj && typeof obj==='object' && !Array.isArray(obj) &&
+    Object.keys(obj).length===keys.length && keys.every(k=>Object.hasOwn(obj,k));
+}
+function field(text, limit, multi=false){
+  const invalid = multi ? /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/ : /[\x00-\x1f\x7f]/;
+  return typeof text==='string' && text.length<=limit && !invalid.test(text) && !/[\ud800-\udfff]/u.test(text);
+}
+function validate(data){
+  if(data && typeof data==='object' && !Object.hasOwn(data,'origin')) data.origin='unknown';
+  if(!exact(data,Object.keys(blank())) || !['format','project','revision','scopeSha256'].every(k=>data[k]===cfg[k])){
+    throw Error('实测记录与项目、修订版或本次设计文件不匹配。');
+  }
+  if(!field(data.serial,120) || !field(data.operator,120) || !exact(data.items,cfg.steps.map(s=>s.step_id)) ||
+     typeof data.origin!=='string' || !Object.hasOwn(cfg.origins,data.origin)){
+    throw Error('请核对板号、记录人、来源和测试项编号。');
+  }
+  for(const [id,item] of Object.entries(data.items)){
+    if(!exact(item,['value','verdict','note']) || !field(item.value,300) || !field(item.note,4000,true)
+      || !['','PASS','FAIL','REVIEW'].includes(item.verdict)) throw Error(id+' 的读数、结论或备注格式无效。');
+  }
+}
+function evaluate(step,item){
+  const value = item.value.trim(), verdict = item.verdict;
+  if(!value){
+    if(verdict==='FAIL') return ['FAIL','人工标记失败'];
+    if(verdict==='PASS') return ['INVALID','通过项缺少实测值'];
+    return verdict==='REVIEW' ? ['REVIEW','人工标记待确认'] : ['OPEN',''];
+  }
+  const result=observation(step,item,value,verdict);
+  if(verdict==='FAIL') return ['FAIL','人工标记失败'+(result[0]==='REVIEW' && result[1]==='待人工确认'?'':' · '+result[1])];
+  return result;
+}
+function observation(step,item,value,verdict){
+  if(step.unit==='bool'){
+    const observed = cfg.verdicts[value.toUpperCase()];
+    if(observed==='FAIL') return ['FAIL','功能测试失败'];
+    if(observed!=='PASS') return ['INVALID','功能测试请记录 PASS 或 FAIL'];
+  }else{
+    const unit = step.bus ? 'V' : step.unit;
+    const parts = step.bus ? value.split('@') : [value];
+    const parsed = parts[0].trim().match(numberPattern);
+    if(!parsed || (parsed[2] && !Object.hasOwn(cfg.units[unit],parsed[2]))){
+      return ['INVALID','读数或单位无效，预期 '+unit];
+    }
+    const ratio = parsed[2] ? Number(cfg.units[unit][parsed[2]]) : 1;
+    const number = Number(parsed[1]+'e'+Math.round(Math.log10(ratio)));
+    if(['device','defects'].includes(unit) && (!Number.isInteger(number)||number<0)) return ['INVALID','数量应为非负整数'];
+    if(step.target_min==='REVIEW'){
+      if(verdict!=='PASS' || !item.note.trim() || item.note.trim()===step.notes.trim()){
+        return ['REVIEW','需填写实际判据和核对依据'];
+      }
+      return ['PASS','人工判据已记录'];
+    }
+    if(number<Number(step.target_min) || number>Number(step.target_max)){
+      if(unit==='defects') return ['FAIL','缺陷数应为 '+step.target_max];
+      if(unit==='device') return ['FAIL','应枚举出 '+step.target_max+' 个设备'];
+      return ['FAIL','超出计划范围 '+step.target_min+'–'+step.target_max+' '+unit];
+    }
+    if(step.bus){
+      const scan = parts.slice(1).join('@').trim();
+      if(!scan) return ['REVIEW','缺少扫描结果，请用电压 @ 7 位地址列表'];
+      const tokens = ['NONE','无应答'].includes(scan.toUpperCase())?[]:scan.split(/[\s,，;；]+/);
+      if(!tokens.every(token=>/^0x[0-7]?[a-f0-9]$/i.test(token))) return ['INVALID','请用 7 位十六进制地址，如 0x3D 0x44'];
+      const addresses = tokens.map(token=>'0x'+token.slice(2).padStart(2,'0').toUpperCase()).sort();
+      if(new Set(addresses).size!==addresses.length) return ['INVALID','I²C 地址重复'];
+      const missing = step.addresses.filter(a=>!addresses.includes(a));
+      const extra = addresses.filter(a=>!step.addresses.includes(a));
+      if(missing.length) return ['FAIL','缺少应答 '+missing.join('、')];
+      if(step.unresolved) return ['REVIEW','本版计划尚未确定全部预期地址'];
+      if(extra.length) return ['REVIEW','出现计划外地址 '+extra.join('、')];
+    }
+  }
+  return verdict==='PASS' ? ['PASS','读数与判定一致'] : ['REVIEW','待人工确认'];
+}
+function phaseLink(key,label){
+  const button = element('button',label), count = element('span');
+  button.append(count);
+  button.onclick=()=>{phase=key;refresh()};
+  get('phases').append(button);
+  get('mobile-phase').append(new Option(label,key));
+  const section = element('section',undefined,'panel group'), title = element('div',undefined,'title');
+  const stats = element('span',undefined,'stats');
+  if(key){
+    title.append(element('h2',label),stats);
+    section.append(title);
+    get('groups').append(section);
+  }
+  groups.set(key,{button,count,stats,section});
+}
+function addStep(step){
+  const id = step.step_id;
+  if(!groups.has(step.phase)) phaseLink(step.phase,phases[step.phase]||step.phase);
+  const row = element('div',undefined,'test');
+  row.id = 'row-'+id;
+  const info=element('div',undefined,'info'), heading=element('div',undefined,'item');
+  heading.append(element('span',id,'mono'),element('h3',step.zh));
+  const manual = step.target_min==='REVIEW';
+  const unit = step.bus ? 'V' : ({defects:'处缺陷',device:'个设备',degC:'°C',Ohm:'Ω'}[step.unit]||step.unit);
+  let target = step.target_min===step.target_max ? step.target_min : step.target_min+' – '+step.target_max;
+  target = manual ? '按实际判据核对 · '+unit : '计划目标 · '+target+(unit==='bool'?'':' '+unit);
+  if(step.bus) target += '  /  '+step.addresses.join('、')+(step.unresolved?' · 地址待核实':'');
+  const details=element('details',undefined,'detail');
+  details.append(element('summary','核对说明'),element('p',step.item),element('p',step.notes));
+  const prior=element('div',undefined,'prior');
+  info.append(heading,element('div',target,'limit'),details,prior);
+  const entry=element('div',undefined,'entry'), fields=element('div',undefined,'fields');
+  const input=element('input',undefined,'reading'), verdict=element('select'), note=element('textarea');
+  input.maxLength=300;
+  input.placeholder = step.bus ? '电压 @ 地址或 NONE' : unit==='bool' ? 'PASS 或 FAIL' : '实测值 · '+unit;
+  if(step.bus) details.append(element('p','用 @ 分隔电压和扫描到的地址，如 3.3 V @ 0x3D 0x44。确认无应答时在 @ 后填 NONE。'));
+  input.autocomplete='off';
+  input.setAttribute('aria-label',id+' 实测值');
+  verdict.setAttribute('aria-label',id+' 人工判定');
+  for(const [key,caption] of [['','未判定'],['PASS','人工通过'],['FAIL','人工失败'],['REVIEW','待确认']]){
+    verdict.append(new Option(caption,key));
+  }
+  note.rows=1;
+  note.maxLength=4000;
+  note.placeholder=manual?'记录实际判据与依据（必填）':'备注、条件或复测依据';
+  note.setAttribute('aria-label',id+' 备注');
+  const result=element('div',undefined,'decision'), badge=element('span',undefined,'badge');
+  const hint=element('span',undefined,'hint'), print=element('div',undefined,'print-data');
+  result.id='hint-'+id;
+  input.setAttribute('aria-describedby',result.id);
+  verdict.setAttribute('aria-describedby',result.id);
+  result.append(badge,hint);
+  fields.append(input,verdict);
+  entry.append(fields,note,print,result);
+  row.append(info,entry);
+  groups.get(step.phase).section.append(row);
+  const elements={step,row,input,verdict,note,badge,hint,print,prior};
+  rows.set(id,elements);
+  function update(){
+    state.items[id]={value:input.value,verdict:verdict.value,note:note.value};
+    edited();
+    refresh(id);
+  }
+  input.oninput=()=>{
+    if(verdict.value==='PASS') verdict.value='';
+    update();
+  };
+  note.oninput=()=>{
+    if(manual && verdict.value==='PASS') verdict.value='';
+    fit(note);update();
+  };
+  verdict.onchange=update;
+  row.addEventListener('focusout',e=>{if(!row.contains(e.relatedTarget)) refresh()});
+}
+function fit(note){
+  note.style.height='auto';
+  note.style.height=Math.max(37,Math.min(230,note.scrollHeight+2))+'px';
+}
+function notice(message='',warn=false){
+  get('notice').hidden=!message;
+  get('notice').textContent=message;
+  get('notice').classList.toggle('error',warn);
+}
+function edited(){
+  generation++;
+  changed=true;
+  notice();
+}
+function refresh(activeId=''){
+  const query=get('search').value.trim().toLowerCase();
+  const totals={all:cfg.steps.length,OPEN:0,REVIEW:0,PASS:0,problem:0};
+  const counts=new Map(Array.from(groups.keys(),p=>[p,{total:0,passed:0,visible:0}]));
+  const modified=[];
+  for(const [id,el] of rows){
+    const step=el.step, item=state.items[id];
+    const [status,message]=evaluate(step,item);
+    const group=['FAIL','INVALID'].includes(status)?'problem':status;
+    totals[group]++;
+    el.row.dataset.status=status;
+    el.badge.textContent=names[status];
+    el.hint.textContent=message;
+    el.input.setAttribute('aria-invalid',String(status==='INVALID'));
+    el.print.textContent=(item.value||'—')+' · '+(item.verdict||'未判定')+(item.note?'\n'+item.note:'');
+    el.prior.hidden=!baseline;
+    if(baseline){
+      const original=baseline.items[id];
+      const different=['value','verdict','note'].some(k=>original[k]!==item[k]);
+      if(different) modified.push(id);
+      el.prior.classList.toggle('updated',different);
+      el.prior.textContent=(different?'初测':'沿用初测')+' · '+(original.value||'—')+' · '+
+        names[evaluate(step,original)[0]]+(original.note?'\n'+original.note:'');
+    }
+    const haystack=[id,step.zh,step.item,step.notes,step.unit,step.bus,item.value,item.note,names[status],message].join(' ').toLowerCase();
+    const show=activeId===id || ((!phase || phase===step.phase) && (!filter || group===filter) && haystack.includes(query));
+    el.row.hidden=!show;
+    for(const key of ['',step.phase]){
+      const count=counts.get(key);
+      count.total++;
+      if(status==='PASS') count.passed++;
+      if(show) count.visible++;
+    }
+  }
+  for(const [key,group] of groups){
+    const {passed,total,visible}=counts.get(key);
+    group.count.textContent=passed+'/'+total;
+    group.stats.textContent='通过 '+passed+' / '+total;
+    group.button.setAttribute('aria-pressed',String(key===phase));
+    group.section.hidden=!visible;
+  }
+  for(const [key,choice] of filters){
+    choice.count.textContent=totals[key||'all'];
+    choice.button.setAttribute('aria-pressed',String(key===filter));
+  }
+  get('mobile-phase').value=phase;
+  get('empty').hidden=counts.get('').visible>0;
+  get('progress').textContent=totals.PASS+' / '+totals.all;
+  get('bar').style.width=100*totals.PASS/totals.all+'%';
+  get('stats').textContent='异常 '+totals.problem+' · 待确认 '+totals.REVIEW+' · 未录入 '+totals.OPEN;
+  const identified=state.serial.trim() && state.operator.trim();
+  const sourceBlocked=source.requireMeasured && state.origin!=='measured';
+  get('policy').hidden=!sourceBlocked;
+  get('origin-tag').textContent=cfg.origins[state.origin];
+  get('origin-tag').classList.toggle('simulated',state.origin==='simulated');
+  get('print-identity').textContent='实物板号 · '+(state.serial||'未填')+'　记录人 · '+(state.operator||'未填')+
+    '　'+cfg.origins[state.origin]+'　设计摘要 · '+cfg.scopeSha256;
+  get('state').textContent=totals.problem?'需复核异常':totals.OPEN===totals.all?'等待录入':totals.PASS!==totals.all?'核对中':
+    !identified?'请补全身份信息':sourceBlocked?'来源不符':legacy&&!get('confirm').checked?'请核对来源':
+    cfg.busFindings.length?'总线待核实':'记录核对完成';
+  if(baseline){
+    const updates=modified.length?'已更改 '+modified.join('、'):'尚无改动';
+    get('comparing').textContent='正在复测 '+baseline.serial+' · 初测记录人 '+baseline.operator+' · '+updates+'。导出复测 JSON 后，用 trial-retest 对照初测文件复验。';
+  }
+}
+function showAll(){
+  phase=filter='';
+  get('search').value='';
+  refresh();
+}
+function lockSerial(){
+  const field=get('serial');
+  field.readOnly=!!state.serial.trim();
+  field.title=field.readOnly?'板号已锁定。请用“换板”开始另一份记录。':'';
+  get('origin').disabled=!!baseline || state.origin!=='unknown';
+  updateStorageNotice();
+  if(field.readOnly && legacy && get('confirm').checked){
+    legacy=false;
+    get('legacy').hidden=true;
+  }
+}
+function adopt(data,fromCsv=false,prior=null){
+  validate(data);
+  if(prior!==null){
+    validate(prior);
+    if(!prior.serial.trim() || prior.serial!==data.serial || !prior.operator.trim() || prior.origin!==data.origin)
+      throw Error('暂存的初测信息与复测板号或来源不匹配。');
+  }
+  state=data;
+  legacy=fromCsv;
+  baseline=prior;
+  get('retest').disabled=!!baseline;
+  get('comparing').hidden=get('initial').hidden=!baseline;
+  generation++;
+  changed=false;
+  get('serial').value=state.serial;
+  get('operator').value=state.operator;
+  get('origin').value=state.origin;
+  get('legacy').hidden=!legacy;
+  get('confirm').checked=false;
+  lockSerial();
+  for(const [id,el] of rows){
+    const item=state.items[id];
+    el.input.value=item.value;
+    el.verdict.value=item.verdict;
+    el.note.value=item.note;
+  }
+  showAll();
+  for(const row of rows.values()) if(row.note.value) fit(row.note);
+}
+function readCsv(text){
+  const header=text.split(/\r?\n/,1)[0];
+  const sep=[',',';','\t'].find(char=>header.split(char).length===cfg.columns.length);
+  if(!sep) throw Error('需要 testplan 生成的九列 CSV。');
+  const grid=[];
+  let row=[], cell='', quoted=false, closed=false;
+  function pushCell(){row.push(cell);cell='';closed=false}
+  for(let i=0;i<text.length;i++){
+    const char=text[i];
+    if(quoted){
+      if(char!=='"') cell+=char;
+      else if(text[i+1]==='"'){cell+='"';i++}
+      else {quoted=false;closed=true}
+    }else if(char===sep) pushCell();
+    else if(char==='\n' || char==='\r'){
+      if(char==='\r' && text[i+1]==='\n') i++;
+      if(row.length || cell || closed){pushCell();grid.push(row);row=[]}
+    }else if(char==='"' && !cell && !closed) quoted=true;
+    else if(closed) throw Error('CSV 引号错误。');
+    else cell+=char;
+  }
+  if(quoted) throw Error('CSV 引号未闭合。');
+  if(row.length || cell || closed){pushCell();grid.push(row)}
+  const columns=grid.shift().map(x=>x.trim());
+  if(columns.length!==cfg.columns.length || !cfg.columns.every(name=>columns.includes(name))) throw Error('CSV 表头与计划不符。');
+  const steps=new Map(cfg.steps.map(s=>[s.step_id,s]));
+  const record=blank();
+  function same(a,b){
+    return a===b || (/^[+-]?[0-9]{1,9}(?:\.[0-9]{1,6})?$/.test(a) && Number(a)===Number(b));
+  }
+  for(const cells of grid){
+    if(cells.length!==columns.length) throw Error('CSV 列数不符。');
+    const raw=Object.fromEntries(columns.map((name,i)=>[name,cells[i]]));
+    const id=raw.Step_ID.trim(), step=steps.get(id);
+    if(!step) throw Error('测试编号未知或重复 · '+id);
+    steps.delete(id);
+    if(step.phase!==raw.Phase || step.item!==raw.Test_Item || step.unit!==raw.Unit ||
+       !same(raw.Target_Min,step.target_min) || !same(raw.Target_Max,step.target_max)){
+      throw Error(id+' 测试项目、范围或单位与本版计划不一致。');
+    }
+    record.items[id]={value:raw.Measured_Value,verdict:cfg.verdicts[raw.Pass_Fail.trim().toUpperCase()],
+      note:raw.Technician_Notes===step.notes?'':raw.Technician_Notes};
+  }
+  if(steps.size) throw Error('CSV 缺少测试项 · '+[...steps.keys()].join('、'));
+  return record;
+}
+function parseJson(text){
+  // Standard JSON.parse accepts repeated keys. Check them before accepting an imported record.
+  const data=JSON.parse(text), stack=[];
+  for(const match of text.matchAll(/"(?:\\.|[^"\\])*"\s*:?|[{}]/g)){
+    const token=match[0];
+    if(token==='{') stack.push(new Set());
+    else if(token==='}') stack.pop();
+    else if(token.endsWith(':')){
+      const key=JSON.parse(token.slice(0,-1)), seen=stack[stack.length-1];
+      if(seen.has(key)) throw Error('记录中有重复字段 · '+key);
+      seen.add(key);
+    }
+  }
+  return data;
+}
+function canReplace(){
+  return !changed || confirm('有尚未保存的改动，确定替换当前记录吗？');
+}
+async function loadFile(file){
+  if(!file) return;
+  const request=++generation;
+  try{
+    if(file.size>cfg.maxBytes) throw Error('单份实测记录超过 8 MiB。');
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    if(request!==generation) return;
+    const csv=!text.trimStart().startsWith('{');
+    const data=csv ? readCsv(text) : parseJson(text);
+    validate(data);
+    if(canReplace()){
+      adopt(data,csv);
+      notice('已导入 '+file.name+'。选择“异常”可定位需要复测的项目。');
+    }
+  }catch(error){if(request===generation) notice('导入失败 · '+error.message,true)}
+}
+function saveable(){
+  try{validate(state)}catch(error){notice(error.message,true);return false}
+  if(legacy && (!get('confirm').checked || !state.serial.trim() || !state.operator.trim())){
+    notice('请先核对这份 CSV 的设计版本和实物板号，填写记录人后确认来源。',true);
+    return false;
+  }
+  return true;
+}
+function updateStorageNotice(){
+  const key=keyPrefix+state.serial.trim();
+  const stored=Array.from(get('saved').options).some(opt=>opt.value===key);
+  get('on-device').hidden=!stored || !get('serial').readOnly;
+}
+function listSaved(){
+  const select=get('saved');
+  select.replaceChildren(new Option('恢复暂存',''));
+  try{
+    const keys=Object.keys(localStorage).filter(key=>key.startsWith(keyPrefix)).sort();
+    for(const key of keys) select.append(new Option(key.slice(keyPrefix.length),key));
+    select.disabled=!keys.length;
+  }catch(error){select.disabled=true}
+  updateStorageNotice();
+}
+get('forget').onclick=()=>{
+  const serial=state.serial.trim();
+  if(!serial || !confirm('仅清除本机 '+serial+' 的暂存和初测对照？页面内容和已导出的文件仍保留。')) return;
+  try{
+    localStorage.removeItem(keyPrefix+serial);
+    listSaved();
+    changed=true;
+    notice('已清除此板暂存。离开前请导出需要保留的记录。');
+  }catch(error){notice('未能清除，请检查浏览器存储权限。',true)}
+};
+window.addEventListener('storage',event=>{if(!event.key || event.key.startsWith(keyPrefix)) listSaved()});
+get('project').textContent=cfg.project;
+get('rev').textContent=cfg.revision||'修订未指定';
+document.title=cfg.project+' · '+(cfg.revision||'实测工作台');
+get('scope').textContent='设计摘要 · '+cfg.scopeSha256.slice(0,16);
+get('scope').title=cfg.scopeSha256;
+get('bus').textContent=cfg.busFindings.join(' · ');
+get('bus').hidden=!cfg.busFindings.length;
+phaseLink('','全部阶段');
+for(const step of cfg.steps) addStep(step);
+for(const [key,label] of [['','全部'],['problem','异常'],['REVIEW','待确认'],['OPEN','未录入'],['PASS','通过']]){
+  const button=element('button',label), count=element('span',undefined,'counts');
+  button.append(count);
+  button.onclick=()=>{filter=key;refresh()};
+  get('filters').append(button);
+  filters.set(key,{button,count});
+}
+for(const [code,caption] of Object.entries(cfg.origins)) get('origin').append(new Option(caption,code));
+for(const key of ['serial','operator','origin']){
+  get(key).oninput=()=>{
+    state[key]=get(key).value;
+    if(legacy) get('confirm').checked=false;
+    edited();
+    refresh();
+  };
+}
+get('mobile-phase').onchange=event=>{phase=event.target.value;refresh()};
+get('search').oninput=()=>refresh();
+get('confirm').onchange=()=>{edited();refresh()};
+get('clear').onclick=showAll;
+get('load').onclick=()=>get('file').click();
+get('file').onchange=event=>{loadFile(event.target.files[0]);event.target.value=''};
+get('print').onclick=()=>window.print();
+get('reset').onclick=()=>{
+  if(!canReplace()) return;
+  adopt(blank());
+  notice('已开始新板记录。');
+  get('serial').focus();
+};
+function download(suffix,data=state){
+  if(data===state && !saveable()) return false;
+  const blob=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'});
+  if(blob.size>cfg.maxBytes){notice('记录过大，请精简备注。',true);return}
+  const link=element('a');
+  const filename=(data.serial.trim()||'pending').replace(/[\\/:*?"<>|]/g,'-');
+  link.download='bench-'+filename+suffix+'.json';
+  link.href=URL.createObjectURL(blob);
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  if(data===state){changed=false;lockSerial()}
+  notice('已生成 '+link.download+'，请保留每次测量的原始记录。');
+  return true;
+}
+get('export').onclick=()=>download(baseline?'-retest':'');
+get('initial').onclick=()=>{if(baseline) download('-initial',baseline)};
+get('retest').onclick=()=>{
+  if(!state.serial.trim() || !state.operator.trim()){
+    notice('请先填写初测板号、记录人和实测数据。',true);
+    return;
+  }
+  if(!Object.values(state.items).some(item=>item.value.trim() || item.verdict==='FAIL')){
+    notice('请先录入或导入初测数据。',true);
+    return;
+  }
+  if(!download('-initial')) return;
+  baseline=structuredClone(state);
+  lockSerial();
+  get('retest').disabled=true;
+  get('comparing').hidden=get('initial').hidden=false;
+  showAll();
+  if(Array.from(rows.values()).some(el=>['FAIL','INVALID'].includes(el.row.dataset.status))){
+    filter='problem';
+    refresh();
+  }
+};
+get('save').onclick=()=>{
+  if(!saveable()) return;
+  if(!state.serial.trim()){notice('暂存前请填写实物板号。',true);get('serial').focus();return}
+  try{
+    const key=keyPrefix+state.serial.trim();
+    if(localStorage.getItem(key) && !confirm('覆盖本机同一板号的暂存记录？请先导出需要保留的初测记录。')) return;
+    localStorage.setItem(key,JSON.stringify({state,baseline}));
+    changed=false;
+    lockSerial();
+    listSaved();
+    notice('已按板号暂存到本机浏览器。换设备或复测前请导出 JSON。');
+  }catch(error){notice('浏览器暂存不可用，请导出 JSON 保存。',true)}
+};
+get('saved').onchange=event=>{
+  const key=event.target.value;
+  event.target.value='';
+  if(!key) return;
+  try{
+    const saved=parseJson(localStorage.getItem(key)||'{}');
+    const {state:data,baseline:prior}=exact(saved,['state','baseline'])?saved:{state:saved,baseline:null};
+    validate(data);
+    if(key!==keyPrefix+data.serial.trim()) throw Error('板号不匹配。');
+    if(canReplace()){adopt(data,false,prior);notice('已恢复本机'+(prior?'复测':'')+'记录 · '+state.serial)}
+  }catch(error){notice('恢复失败 · '+error.message,true)}
+};
+window.addEventListener('beforeunload',event=>{
+  if(changed){event.preventDefault();event.returnValue=''}
+});
+adopt(state,legacy);
+listSaved();
+</script>
+</body>
+</html>

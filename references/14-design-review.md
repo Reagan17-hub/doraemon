@@ -49,3 +49,5 @@ python scripts/eda_skill.py pipeline --from-draft repair/candidate --manual-revi
 ```
 
 新目录中的 `rebuild.json` 保存 `manualReviewAcknowledged` 的源摘要和数量。该参数只记录人工确认，不自动拷贝、合并或执行手工代码。另行核对实际交付的固件和测试记录。源文件发生变化时重新复核，不能沿用旧摘要。
+
+候选中的 `pendingManualIds` 按相对路径和文件内容生成摘要，用于区分待核对的不同版本。上次已登记的同一份文件只计一次。旧稿只记数量时，保留旧数量并加上新发现的项目。`--manual-reviewed` 只确认已登记的待核对项，本次新发现的改动仍需复核。换了手工内容后应重新核对评审记录。核实测量值时另用[实测工作台](./15-bench.md)，不能凭评审表勾选通过。

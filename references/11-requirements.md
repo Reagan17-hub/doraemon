@@ -35,11 +35,13 @@ python scripts/eda_skill.py trial-handoff --draft draft --out-dir trial-delivery
 
 | `trial.json` 中的决定 | 如何处理 |
 | --- | --- |
-| `keep` | 对照 `changes.html` 和 `correctedFiles`。检查 `recheck.reviewItems`，再打开 `candidate/hardware_portal.html`。候选只包含重新生成的草案。保留原目录中的手工修改，按需合并并重新测试。 |
+| `keep` | 对照 `changes.html` 和 `correctedFiles`。检查 `recheck.reviewItems`，再打开 `candidate/hardware_portal.html`。识别到的手写固件和已填测试表另存到 `preserved/`，按 `manualReview` 逐份核对后再决定如何合并。 |
 | `discard` | 只保留报告。查看 `reason`、`before` 和可用的 `recheck`，先解决源文件矛盾或缺失的约束。 |
 | `unchanged` | 生成文件已匹配，无需副本。默认路径只做只读比对。完整复验可用 `pipeline --from-draft draft --out-dir checked --require-handoff --json`。 |
 
 `--strict-warnings` 阻断连通性警告。`--require-handoff` 还要求需求和文件核对通过、总线与固件映射明确、EMC 检查没有待确认项。`keep` 表示可保留这份试修结果。`handoffPassed` 仅描述离线检查。编译、上电、实物验收、DRC 和制造签核都要单独取证。试修的差异页可能含有原固件片段，向外分享前请检查内容。
+
+收到完整试修目录时，运行 `draft-check --trial trial-delivery --recheck`。有试修前的原稿时改用 `--original draft` 重放并比对。旧版 `trial-handoff` 缺少完整收件清单时，用 `draft-check --draft trial-delivery/candidate --recheck` 复核候选，另行核对原始手工文件。测试表另存成功后可用 [`bench-check --trial trial-delivery`](./15-bench.md) 核对读数。
 
 ### 例子 · OLED 模块地址
 

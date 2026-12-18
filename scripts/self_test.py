@@ -1159,6 +1159,7 @@ def run_offline_suite(tmp: Path) -> None:
         "design_spec.json", "sch_net_index.md", "SCH_ERC_MATRIX_REPORT.md", "SCH_PINOUT_AUDIT.md", "sch_net_classes.json", "SCH_NET_CLASSES.md", "pre_eda.net", "sch_review_pack.md", "sch_explorer.html", "pre_eda_bom.csv",
         "pcb_placement_plan.json", "pcb_plan_preview.svg", "board_mech.dxf", "FAB_SPEC_NOTES.md",
         "POWER_TREE_REPORT.md", "power_tree.svg", "EMC_ESD_AUDIT.md", "BRINGUP_TEST_PLAN.md", "bench_test_log.csv",
+        "bench_workbench.html",
         "ibom.html", "enclosure.scad", "HARNESS_SPEC.md", "harness_pinout.svg", "RELIABILITY_REPORT.md",
         "PCBA_QUOTE_ESTIMATE.md", "pcba_cost_curve.svg", "COMPLIANCE_PRECHECK.md", "hw_calculators.html", "BUS_ADDRESS_MAP.md", "design_review_checklist.html", "pcb_3d_preview.html", "pogo_jig.scad", "POGO_JIG_SPEC.md", "POWER_SEQ_AUDIT.md", "power_seq_timing.svg", "sch_viewer.html", "PCB_STACKUP_SPEC.md", "pcb_stackup.svg",
         "PROJECT_AUDIT_CERTIFICATE.md", "HW_RELEASE_NOTES.md",
@@ -1171,6 +1172,10 @@ def run_offline_suite(tmp: Path) -> None:
     check_draft = [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "draft-check",
                    "--draft", str(pipe_dir), "--require-manifest"]
     run_cmd("draft-check PASS (full offline inventory)", check_draft, 0)
+    bench_check = [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "bench-check",
+                   "--draft", str(pipe_dir), "--json"]
+    run_cmd("bench-check PASS (match the blank worksheet to this draft)", bench_check, 0)
+    run_cmd("bench-check rejects a blank worksheet as proof of completion", [*bench_check, "--require-complete"], 1)
     preview = pipe_dir / "sch_plans/P1_preview.svg"
     original = preview.read_bytes()
     try:

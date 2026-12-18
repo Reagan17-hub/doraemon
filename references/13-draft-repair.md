@@ -66,7 +66,9 @@ python scripts/eda_skill.py trial-draft --draft draft --only R1 C1 --max-move-mm
 | `unchanged`，退出码 0 | 原稿已通过本次复验，无需新副本。仍要检查待核实项。 |
 | `discard`，退出码非零 | 没有候选可用。按失败阶段核对源文件、锁定项或验收门槛，修正后再试。 |
 
-`keep` 时，工具将识别到的手工固件和有改动的 `bench_test_log.csv` 单独存入 `preserved/`，记录每份文件的 SHA-256。文件可能含有私有代码或实测数据。传递前核对范围，合并后重新编译和验证。工具不会执行这些文件。受管清单不含测试日志、自定义文件、构建缓存和在线库存结果。额外保存的源文件范围见 [user_files](../scripts/draft_trial.py)，其余自定义文件从原工程取用。
+`keep` 时，工具将识别到的手工固件和有改动的 `bench_test_log.csv` 单独存入 `preserved/`，记录每份文件的 SHA-256。文件可能含有私有代码或实测数据。传递前核对范围，合并后重新编译和验证。工具不会执行这些文件。受管清单不含测试日志、自定义文件、构建缓存和在线库存结果。额外保存的源文件范围见 [user_files](../scripts/draft_support/manual_files.py)，其余自定义文件从原工程取用。
+
+只有手工改动时，`trial-draft --no-move` 也能给出 `manualOnly=true` 的副本，设计文件无需改动。`--require-handoff` 会阻断仍需核对手工文件的交接。直接使用 `pipeline --from-draft` 时，原始手工文件仍在原工程，`localManualFiles` 列出本次检测到的项目。要交付另存的副本时使用试修命令。核对测量值见[实测与复测](./15-bench.md)。
 
 ## 收件时独立复验
 

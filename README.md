@@ -25,6 +25,18 @@ python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json
 
 工程首页支持从需求表点击位号定位物料。BOM 默认搜索全部行，输入 `=R1` 可精确定位位号，包括 `R1,R2` 这样的合并行。每页显示 100 行，打印涵盖全部筛选结果。切换到“报告”可按位号、网络或文件名查找最终交接说明和复验结果。
 
+## 记录实测，比较初测和复测
+
+打开工程首页的“实测工作台”或 `draft/bench_workbench.html`。填写实物板号和记录人，按本版测试计划录入读数。点“开始复测”会先导出初测 JSON，再显示原始读数。完成后单独导出复测 JSON。以下命令中的文件名和测试编号换成实际值。
+
+```sh
+python scripts/eda_skill.py bench-check --draft draft --record initial.json --out-html initial.html
+python scripts/eda_skill.py trial-retest --draft draft --baseline initial.json --record retest.json --only T06 T09 --out-dir comparison --json
+python scripts/eda_skill.py bench-check --draft draft --records records --expected-serials B01 B02 B03 --out-html batch.html --require-complete
+```
+
+对照 `comparison/changes.html` 查看前后读数。仅 `keep` 产生复测副本，局部改善时还要看 `remaining` 和 `reviewItems`。多板核对时，每块板只放一份选定的 JSON 到 `records/`。批次报告会列出重复、清单外和缺交板号，按项目汇总异常。加 `--require-measured` 可要求记录完整并且由记录人声明实物测量。来源和判据仍需另行核实。详见[实测、批次与复测](./references/15-bench.md)。
+
 ## 按版本评审草案
 
 打开 `draft/design_review_checklist.html`，先核对这一版的待确认项和假设，再按分类或状态筛选。填写评审人，记录依据，导出 JSON 留作恢复进度和交接。硬件修订号沿用规格里的 `project.revision`。新概念可以传 `--rev`，未知时省略。

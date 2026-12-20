@@ -1,4 +1,4 @@
 interface:
   display_name: "嘉立创 EDA 设计与复验"
-  short_description: "生成电路板草案，在副本中试修断线和布局，按版本和板号核对交件、实测与复测记录"
-  default_prompt: "使用 $eda-concept-to-fab 检查我的电路板工程，在副本中试修已确认的问题，根据复验结果决定是否保留。若有实测记录，请按板号列出仍需核对的项目。"
+  short_description: "生成电路板草案，在副本中试修并复验，按版本和板号核对工程交接、评审依据和复测结果"
+  default_prompt: "使用 $eda-concept-to-fab 检查我的电路板工程，在副本中试修已确认的问题，根据复验结果决定是否保留，并列出交接前仍需核对的设计、评审和逐板实测事项。"

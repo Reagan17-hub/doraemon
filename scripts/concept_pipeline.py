@@ -32,8 +32,8 @@ import bench_check
 import placement_trial
 import draft_coverage
 import schematic_trial
-from draft_inventory import MANIFEST, draft_assignment, net_rules, policy, recorded, regular, seal, snapshot
-from draft_inventory import inspect_draft, manual_notice, manual_state, revision
+from draft_inventory import MANIFEST, draft_assignment, net_rules, policy, recorded, recorded_bytes, regular, seal, snapshot
+from draft_inventory import inspect_draft, is_source, manual_notice, manual_state, revision
 from draft_support import manual_files
 from pcb_place_planner import mechanical_issues, render_pcb_plan_svg
 from project_audit import draft_files, draft_status
@@ -591,6 +591,18 @@ def main() -> int:
     # A completed draft may still have dangling signals or inaccessible test ports.
     review_md = out_dir / "CONNECTIVITY_REVIEW.md"
     review_json = out_dir / "connectivity_review.json"
+    if evidence:
+        # A review or measurement is bound to the exact bytes. Keep the original
+        # LF/CRLF convention only when local generation reproduces its digest.
+        prior_files = recorded(args.from_draft)[1]
+        for name, actual in draft_files(out_dir).items():
+            expected = prior_files.get(name)
+            if expected and actual != expected and not is_source(name):
+                path = out_dir / name
+                matched = recorded_bytes(path.read_bytes(), expected)
+                if matched is not None:
+                    path.write_bytes(matched)
+        evidence["netlistSha256"] = digest(pre_net_p.read_bytes())
     reviewed = draft_files(out_dir)
     review = subprocess.run(
         [sys.executable, "-X", "utf8", str(SCRIPTS_DIR / "run_gate.py"),
@@ -656,7 +668,7 @@ def main() -> int:
         return 1
 
     # Stage 9: Executive PIPELINE_SUMMARY.md
-    pcb_obj = json.loads(pcb_plan_json.read_text(encoding="utf-8"))
+    pcb_obj = json.loads(pcb_plan_json.read_text(encoding="utf-8-sig"))
     proj_name = (spec_obj.get("project") or {}).get("friendly_name") or out_dir.name
     layers = (spec_obj.get("mechanical_and_stackup") or {}).get("copper_layers", 4)
 
@@ -700,6 +712,8 @@ def main() -> int:
         "",
         "```powershell",
         draft_assignment(Path(out_dir.name) if args.portable else out_dir, portable=args.portable),
+        "# Offline engineering handoff check. Add --out-dir send to prepare a portable handoff.json.",
+        'python scripts/eda_skill.py handoff --draft "$draft" --json',
         "# Preview each sheet build without changing the desktop project",
         *[
             f'python scripts/eda_skill.py invoke run --dry-run --script scripts/eda/build_sch_sheet.js --config-var __SCH_PLAN__ --config-file "$draft/sch_plans/{pf.name}"'

@@ -97,6 +97,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "trial-schematic": ("schematic_trial.py", "Repair editable schematic sheets, recompile and verify endpoints"),
     "coverage":    ("draft_coverage.py", "Recheck functions, pins, netlist, BOM, geometry, wiring and firmware files"),
     "draft-check": ("draft_inventory.py", "Verify draft or trial files. Use --diagnose to locate lost schematic sheets and pins"),
+    "handoff":     ("handoff.py", "Prepare or reopen an offline design handoff with review, board roster and retest evidence"),
     "trial-draft": ("draft_trial.py", "Recover verified pages, pins and exports in a copy, replay edits and recheck the full draft"),
     "trial-placement": ("placement_trial.py", "Repair placement conflicts in a copy and verify geometry and locks"),
     "trial-handoff": ("handoff_trial.py", "Rebuild stale wiring and firmware in a copy, recheck and keep only verified changes"),

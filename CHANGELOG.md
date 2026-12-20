@@ -2,6 +2,14 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.39.0] - 2026-12-19
+### Reproducible engineering handoffs
+- Use `handoff` to check a design, checklist, board roster and selected retests together. Generate a single data file with the editable design inputs and explicitly selected records. Keep operator firmware, filled worksheets and existing HTML outside it.
+- Use `handoff --verify` to independently rebuild the project and compare generated files against the original inventory. Apply stricter receiving criteria or pin the handoff digest, original manifest and revision. Failed checks publish diagnostics only.
+- Open the local report to filter review items and boards, compare before/after readings and see which criteria still need evidence. Separate collaboration, documented review, operator declarations and manufacturing approval.
+- Find decided items with missing notes in the offline review checklist or use `review-ui --require-evidence`. Preserve the existing completion check for older reviews.
+- Preserve recorded line endings on byte-equivalent regenerated deliverables to retain review and bench bindings across hosts. Accept UTF-8 BOM input in multi-sheet checks.
+
 ## [v10.38.0] - 2026-12-18
 ### Bench measurements and verified retests
 - Open the offline worksheet from the project portal to enter readings, review units and I²C responses, import a test plan CSV and resume an in-progress retest. Export identified records for the current design revision.

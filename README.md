@@ -25,6 +25,17 @@ python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json
 
 工程首页支持从需求表点击位号定位物料。BOM 默认搜索全部行，输入 `=R1` 可精确定位位号，包括 `R1,R2` 这样的合并行。每页显示 100 行，打印涵盖全部筛选结果。切换到“报告”可按位号、网络或文件名查找最终交接说明和复验结果。
 
+## 用一个文件交接工程
+
+有完整草案时，用下面的命令在本机演练交接。`send/index.html` 会列出设计结果、评审缺项和逐板异常。检查通过后，只需传递 `send/handoff.json`。收件人可在独立目录用本地技能重建工程。
+
+```sh
+python scripts/eda_skill.py handoff --draft draft --out-dir send --json
+python scripts/eda_skill.py handoff --verify send/handoff.json --out-dir received --json
+```
+
+跨设备时，通过独立渠道核对 `handoffSha256`，收件时加 `--expected-sha256` 和该值。要合并核对评审和实测，在第一条命令加 `--review review.json --records selected --expected-serials B01 B02`。有复测时可加 `--baseline initial.json`。交接文件含所选原文，分享前核对敏感信息。`ok` 只反映本次要求，`--strict` 才同时要求离线设计交接、逐项有依据的评审和完整的实物测量声明。具体见[工程交接与收件重建](./references/16-handoff.md)。
+
 ## 记录实测，比较初测和复测
 
 打开工程首页的“实测工作台”或 `draft/bench_workbench.html`。填写实物板号和记录人，按本版测试计划录入读数。点“开始复测”会先导出初测 JSON，再显示原始读数。完成后单独导出复测 JSON。以下命令中的文件名和测试编号换成实际值。

@@ -100,6 +100,12 @@ def review_panel(root, review=None):
         messages.append("<li>重新生成草案并复验，确认报告与当前原理图、网表、布局和物料清单一致。</li>")
     elif state == "blocked":
         messages.append("<li>打开 CONNECTIVITY_REVIEW.md，核对失败网络和引脚，再在副本里试修。</li>")
+    if state in ("passed", "review") and review.get("coverage"):
+        details += ('<details><summary>交接给同事或换电脑</summary>'
+                    '<p>在技能目录执行下面的命令，把 draft 换成本版草案目录。默认仅检查设计。</p>'
+                    '<code>python scripts/eda_skill.py handoff --draft "draft" --out-dir send --json</code>'
+                    '<p>可用 --review 和 --records 附同版记录。核对分享范围后传递 handoff.json，'
+                    '另行提供摘要。收件时使用 handoff --verify，具体见 send/index.html。</p></details>')
     return (f'<div class="card review" style="border-left:4px solid {color}">'
             f'<h3 style="color:{color}">{title}</h3>'
             f'<div>检查 {review["checks"]} 项　阻断 {len(review["blocking"])} 项　警告 {len(review["warnings"])} 条</div>'

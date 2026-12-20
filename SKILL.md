@@ -3,10 +3,10 @@ name: eda-concept-to-fab
 description: >-
   嘉立创 EDA 专业版 / EasyEDA Pro 硬件设计与审查。用于从需求生成电路板方案、绘制原理图和 PCB、
   定位草案断线和缺页，在副本中恢复原理图、网表和 BOM，试修布局，重放试修并核对收件，
-  按修订版核对设计评审记录，按板号核对实测读数、I²C 扫描、批次和复测结果，
+  按修订版核对评审依据，按板号核对实测读数、I²C 扫描、批次和复测结果，打包工程交接或从 handoff.json 离线重建，
   复验线束脚序、固件引脚、贴片坐标和 Gerber，
   执行增量改版（ECO），生成或核对 PCB 贴片交付包。
-  Use for EasyEDA Pro / JLCEDA Pro board design, file audits, repair trials, bench logs, retests and manufacturing ZIP review.
+  Use for EasyEDA Pro / JLCEDA Pro board design, repair trials, bench logs, retests, design handoffs and manufacturing ZIP review.
 ---
 
 # 电路板设计、复验与交付
@@ -21,6 +21,7 @@ description: >-
 - **已有工程改版 / ECO**　先保存基线，按[改版与复验](./references/08-eco-verification.md)评估影响。比对原理图 Unique ID、锁定网络原有引脚、机械位置、铜层及成本变化。若要变更锁定项，按用户已授权的范围记录具体例外。
 - **审查或对比文件 / Focused review**　直接执行下表中的单项命令。用导出文件即可完成的任务可离线处理。只做审查时报告发现和证据，用户要求修复时进入下方试修流程。
 - **设计评审 / Review checklist**　打开草案内的 `design_review_checklist.html`。按[评审记录与交接](./references/14-design-review.md)核对本版待确认项、依据和评审人。新概念已指定硬件版本时加 `--rev "Rev B"`，已有规格沿用 `project.revision`，未知时留空。
+- **项目交接 / Design handoff**　按[工程交接与收件重建](./references/16-handoff.md)用 `python scripts/eda_skill.py handoff --draft draft --out-dir send --json` 核对工程。收到 `handoff.json` 时用 `handoff --verify handoff.json --out-dir received --json`，有独立摘要加 `--expected-sha256`。只核对时省略 `--out-dir`。允许设计通过后继续协作时加 `--require-handoff`，同时报告 `strictPassed` 和 `strictFailures`。要求设计、评审依据和实物声明都通过才保留时用 `--strict`。
 - **实测记录 / Bench results**　按[实测与复测](./references/15-bench.md)运行 `python scripts/eda_skill.py bench-check --draft draft --record initial.json --json`。多块板用 `--records records --expected-serials B01 B02` 替换 `--record initial.json`。要求实物测量时加 `--require-measured`。核实来源声明、板号、异常和缺项。只需空表时打开 `draft/bench_workbench.html`。不得代填读数、判定或确认来源。
 - **贴片交付或收件复核**　要发厂时用 `trial-release`，已收到 ZIP 时用 `release verify`。按[贴片交付与验包](./references/12-release.md)区分整包一致、审核文件匹配、包内复验和实际投板条件。裸板只查 Gerber 时走单项检查。
 - **术语、计算或工具检索**　`python scripts/eda_skill.py find "LDO发烫"` 按中英文症状检索。用 `list` 查看当前命令，`命令名 --help` 查询参数。查找底层脚本、模板或示例时查阅[工具索引](./references/09-tool-index.md)或[命令示例](./references/00-command-cheatsheet.md)。
@@ -48,7 +49,7 @@ description: >-
 | 定位草案缺页、断线或混版 | `draft-check --draft draft --diagnose --json`。对照 `recovery.pins` 中的原记录与当前接线。文件有差异时退出码为 1 |
 | 在临时目录复验收到的草案或试修目录 | `draft-check --trial repair --recheck --json`。有故障原稿时加 `--original draft` 重放。只收到候选时改用 `--draft repair/candidate --recheck` |
 | 复查草案中的需求、引脚、网表、BOM、机械锁、线束和固件 | `coverage --draft draft --json` |
-| 核对从评审页导出的记录 | `review-ui --draft draft --record review.json --json`。查看 `remaining`，要求填写评审人并处理全部项目时加 `--require-complete` |
+| 核对从评审页导出的记录 | `review-ui --draft draft --record review.json --json`。查看 `remaining` 和 `missingNotes`，要求评完用 `--require-complete`，还需逐项填写依据用 `--require-evidence` |
 | 检查原理图中芯片供电缺口、极性和引脚范围 | `gate --plans P1_plan.json P2_plan.json --strict-warnings --json` |
 | 检查 PCB 快照是否违反设计锁 | `lock-check --lock design_lock.json --snapshot pcb_snapshot.json --json` |
 | 对比 Gerber 铜层、板框及钻孔 | `gerber-diff --before V1.zip --after V2.zip --out-html gerber.html --json` |

@@ -61,6 +61,7 @@ aside .meta{border-top:1px solid var(--edge);padding:14px 4px 0;margin:15px 0 0}
 .cid{font:650 12px/24px ui-monospace,Consolas,monospace;color:#4f6870;background:#eef2f3;border-radius:4px;text-align:center}
 .check{font-size:14px;line-height:1.7;margin:0}
 .note{display:block;width:100%;font-size:13px;line-height:20px;margin-top:8px;padding:4px 7px;min-height:30px;max-height:220px;resize:vertical;background:#f8fafb;border-color:#e2e9ea}
+.item[data-missing=true] .note{border-color:#be8e45;background:#fffaf0}
 .item-options{gap:5px;justify-content:flex-end}.item-options button{font-size:13px;padding:6px 10px;color:var(--soft);font-weight:550}
 .item-options button[aria-pressed=true]{color:white;background:#516873;border-color:transparent}
 .item-options button[data-status=PASS][aria-pressed=true]{background:#00735e}
@@ -147,6 +148,7 @@ const words = {
         'Record your evidence. Manual decisions do not change automated results or replace hardware verification.'],
   resolved:[' 已处理',' reviewed'],all:['全部','All'],allGroups:['全部分类','All sections'],OPEN:['待检查','Open'],
   PASS:['通过','Pass'],FLAG:['有问题','Flag'],NA:['不适用','N/A'],search:['搜索位号、网络或备注','Find a net, item or note'],
+  NOTE:['缺依据','No evidence'],explain:['请补充通过依据或不适用的原因','Explain the decision or why this does not apply'],
   note:['添加证据或备注…','Evidence or note…'],wrong:['导入失败。请核对修订号、设计摘要和检查项。原记录已保留。','Import failed. Check the revision, digest and items. Existing decisions are intact.'],
   replace:['导入会替换本页当前进度。确认已留存所需记录？','Replace the current progress with this record?'],
   loaded:['已导入同版记录。','Matching record imported.'],pending:[' 份手工文件另存，合并和验证前仍需人工确认。',' separate files await human review.'],
@@ -225,7 +227,7 @@ function createRows(){
   $('category').setAttribute('aria-label',t('groups'));
   $('filters').replaceChildren();
   rows.clear();filters.clear();
-  ['all','OPEN','FLAG','PASS','NA'].forEach(key=>{
+  ['all','OPEN','FLAG','PASS','NA','NOTE'].forEach(key=>{
     const b=element('button',t(key)), count=element('span');
     b.append(count);filters.set(key,{b,count});$('filters').append(b);
     b.onclick=()=>{filter=key;refresh()};
@@ -255,8 +257,12 @@ function createRows(){
         note.style.height=Math.min(220,note.scrollHeight+2)+'px';
       }
       note.onfocus=grow;
-      note.oninput=()=>{state.items[id].note=note.value;grow();deferSave()};
-      note.onchange=()=>{save();if($('query').value)refresh()};
+      note.oninput=()=>{
+        const wasBlank=!state.items[id].note.trim();
+        state.items[id].note=note.value;grow();deferSave();
+        if(wasBlank!==!note.value.trim())refresh();
+      };
+      note.onchange=()=>{save();if($('query').value||filter==='NOTE')setTimeout(refresh,0)};
       info.append(element('p',lang?item.text:item.zh,'check'),note);
       const controls=element('div',undefined,'item-options');
       const buttons=['PASS','NA','FLAG'].map(choice=>{
@@ -272,24 +278,30 @@ function createRows(){
       });
       row.append(element('span',id,'cid'),info,controls);
       card.append(row);
-      rows.set(id,{row,buttons,search:[id,item.text,item.zh,section.section,section.zh].join(' ').toLowerCase()});
+      rows.set(id,{row,buttons,note,search:[id,item.text,item.zh,section.section,section.zh].join(' ').toLowerCase()});
       syncRow(id);
     });
     $('sections').append(card);
   });
 }
 function refresh(){
-  const counts={all:items.length,OPEN:0,FLAG:0,NA:0,PASS:0};
+  const counts={all:items.length,OPEN:0,FLAG:0,NA:0,PASS:0,NOTE:0};
   const query=$('query').value.trim().toLowerCase();
   let visible=0;
   cfg.sections.forEach((section,i)=>{
     let done=0,shown=0;
     for(const {id} of section.items){
-      const item=state.items[id], {row,search}=rows.get(id);
+      const item=state.items[id], {row,search,note}=rows.get(id);
       counts[item.status]++;
-      if(item.status==='PASS'||item.status==='NA')done++;
-      const match=(group===-1||group===i)&&(filter==='all'||filter===item.status)&&
-        (!query||search.includes(query)||item.note.toLowerCase().includes(query));
+      const decided=item.status==='PASS'||item.status==='NA';
+      const missing=decided&&!item.note.trim();
+      if(decided)done++;
+      if(missing)counts.NOTE++;
+      row.dataset.missing=String(missing);
+      note.placeholder=t(missing?'explain':'note');
+      const match=note===document.activeElement || ((group===-1||group===i)&&
+        (filter==='all'||filter===item.status||(filter==='NOTE'&&missing))&&
+        (!query||search.includes(query)||item.note.toLowerCase().includes(query)));
       row.hidden=!match;if(match)shown++;
     }
     const host=$('sections').children[i];

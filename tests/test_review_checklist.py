@@ -125,6 +125,23 @@ class ReviewRecords(unittest.TestCase):
             with self.assertRaises(ValueError):
                 inventory.revision({}, rev)
 
+    def test_evidence_can_be_required_without_invalidating_older_decisions(self):
+        path = self.work / "review.json"
+        for item in self.record["items"].values():
+            item["note"] = "原型评审表页码"
+        self.record["items"]["R01"].update(status="NA", note="  ")
+        self.record["items"]["R02"].update(status="PASS", note="")
+        path.write_text(json.dumps(self.record), encoding="utf-8")
+        args = ("--spec", self.path, "--record", path)
+        self.assertTrue(self.cli(*args, "--require-complete")["ok"])
+        result = self.cli(*args, "--require-evidence", expected=1)
+        self.assertFalse(result["documented"])
+        self.assertEqual(result["missingNotes"], ["R01", "R02"])
+        for key in result["missingNotes"]:
+            self.record["items"][key]["note"] = "测试用依据"
+        path.write_text(json.dumps(self.record), encoding="utf-8")
+        self.assertTrue(self.cli(*args, "--require-evidence")["documented"])
+
     def test_finds_review_ui_without_hiding_replay(self):
         for phrase in ("复验草案评审记录", "导入评审工作台进度", "设计检查表", "check review record",
                        "design review checklist"):

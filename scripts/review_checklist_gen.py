@@ -181,7 +181,7 @@ def inspect_record(data, record):
     if not valid_text(record.get("reviewer"), 120):
         raise ValueError("Invalid reviewer")
     counts = Counter()
-    open_items = []
+    open_items, missing_notes = [], []
     for key, template in rows.items():
         item = record["items"][key]
         if (not isinstance(item, dict) or item.get("status") not in ("OPEN", "PASS", "NA", "FLAG")
@@ -190,8 +190,12 @@ def inspect_record(data, record):
         counts[item["status"]] += 1
         if item["status"] in ("OPEN", "FLAG"):
             open_items.append({"id": key, "text": template["zh"], "status": item["status"], "note": item["note"]})
+        elif not item["note"].strip():
+            missing_notes.append(key)
+    complete = not open_items and bool(record["reviewer"].strip())
     return {"reviewer": record["reviewer"], "counts": {k: counts[k] for k in ("OPEN", "FLAG", "PASS", "NA")},
-            "remaining": open_items, "complete": not open_items and bool(record["reviewer"].strip())}
+            "remaining": open_items, "complete": complete, "missingNotes": missing_notes,
+            "documented": complete and not missing_notes}
 
 
 def main():
@@ -203,11 +207,12 @@ def main():
     action.add_argument("--out", type=Path, help="Write a self-contained offline checklist")
     action.add_argument("--record", type=Path, help="Check an exported review JSON against the selected version")
     ap.add_argument("--require-complete", action="store_true", help="Also require a reviewer and no OPEN or FLAG items")
+    ap.add_argument("--require-evidence", action="store_true", help="Require a complete review and a note for each PASS/NA")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     try:
-        if args.require_complete and not args.record:
-            raise ValueError("--require-complete requires --record")
+        if (args.require_complete or args.require_evidence) and not args.record:
+            raise ValueError("--require-complete and --require-evidence require --record")
         if args.draft:
             data = draft_checklist(args.draft)
         else:
@@ -218,7 +223,7 @@ def main():
                   "itemCount": sum(len(g["items"]) for g in data["sections"]), "pendingManualFiles": data["pendingManualFiles"]}
         if args.record:
             result.update(inspect_record(data, inventory.read_record(args.record)))
-            result["ok"] = result["complete"] or not args.require_complete
+            result["ok"] = result["documented"] if args.require_evidence else result["complete"] or not args.require_complete
         else:
             if args.out.exists() or args.out.is_symlink():
                 raise ValueError("Choose a new output file to preserve existing work")
@@ -230,6 +235,10 @@ def main():
         result = {"ok": False, "error": str(exc)}
     print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else
           f"[{'PASS' if result['ok'] else 'FAIL'}] {result.get('error') or result.get('outHtml') or result.get('counts')}")
+    if not args.json and result.get("missingNotes"):
+        print("缺少评审依据 · " + "、".join(result["missingNotes"]))
+    if not args.json and "reviewer" in result and not result["reviewer"].strip():
+        print("尚未填写评审人")
     return int(not result["ok"])
 
 

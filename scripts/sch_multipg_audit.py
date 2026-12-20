@@ -277,11 +277,11 @@ def main() -> int:
 
     loaded: list[tuple[str, dict]] = []
     for p in args.plans:
-        loaded.append((p.name, json.loads(p.read_text(encoding="utf-8"))))
+        loaded.append((p.name, json.loads(p.read_text(encoding="utf-8-sig"))))
 
     parts_geom = None
     if args.parts_geom:
-        parts_geom = json.loads(args.parts_geom.read_text(encoding="utf-8"))
+        parts_geom = json.loads(args.parts_geom.read_text(encoding="utf-8-sig"))
 
     report = audit_multipg(loaded, parts_geom=parts_geom, expect_cross_nets=args.expect_cross_net)
 

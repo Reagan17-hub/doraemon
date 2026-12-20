@@ -80,6 +80,9 @@ CN_SYNONYMS: dict[str, list[str]] = {
     "贴片交付": ["trial-release", "release", "fab-audit"],
     "投板包": ["trial-release", "release"],
     "交给工厂": ["trial-release", "release"],
+    "给工厂贴片": ["trial-release", "release"],
+    "发给工厂": ["trial-release", "release"],
+    "发给板厂": ["trial-release", "release"],
     "代工厂": ["trial-release", "release"],
     "贴片文件": ["jlc-prep", "fab-audit", "cpl"],
     "gerber交付": ["trial-release", "release"],
@@ -135,14 +138,14 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
         action = " verify"
     compact = re.sub(r"\s+", "", q_low)
     plan_query = any(term in compact for term in (
-        "测试计划", "上电计划", "上电检查表", "生成上电测试表", "benchplan", "testplan", "bringupplan",
+        "测试计划", "上电计划", "实测计划", "上电检查表", "生成上电测试表", "benchplan", "testplan", "bringupplan",
     ))
     bench_query = any(term in compact for term in (
-        "实测记录", "实测工作台", "实测表", "实测数据", "上电记录", "上电测试表", "测试读数", "台架记录",
+        "实测记录", "实测工作台", "实测表", "实测数据", "实测结果", "上电记录", "上电测试表", "测试读数", "台架记录",
         "实测csv", "测量记录", "测试日志", "测试记录", "扫描结果", "多板核对", "批量实测", "批次实测",
         "板号清单", "板号重复", "重复板号", "核对板号", "板号串了", "benchlog", "bench_test_log", "benchrecord",
         "benchreading", "benchresult", "measurementlog", "measurementrecord", "benchworksheet", "boardserial",
-    ))
+    )) or ("实测" in compact and not plan_query)
     retest_query = any(term in compact for term in (
         "初测对比", "对比实测", "比较实测", "比较两次测试", "对比两次测试", "comparebench", "comparereadings",
         "comparemeasurements", "compareboardmeasurements", "复验实测副本",
@@ -151,8 +154,21 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     draft_query = "草案" in q_low or "draft" in q_low
     review_query = any(term in compact for term in (
         "评审清单", "评审记录", "评审工作台", "评审进度", "评审表", "审查清单", "审查记录", "设计检查表",
+        "设计评审", "评审依据", "评审缺依据", "评审人", "reviewevidence", "missingreviewnotes",
         "reviewchecklist", "reviewrecord", "reviewworkbench", "reviewprogress", "designreview",
-    ))
+    )) or compact == "评审"
+    # Requests about both the review and physical boards need the combined
+    # check. Keep factory ZIPs and stand-alone trial receipts on their own routes.
+    joint = (review_query or "评审" in compact) and (
+        bench_query or retest_query or "板号" in compact or "bench" in compact or "measurements" in compact)
+    manufacturing = package_query or any(t in compact for t in ("发厂", "贴片", "工厂", "gerber", "pcba"))
+    handoff_query = "handoff.json" in compact or (not manufacturing and (
+        joint or compact in ("交接", "收件复验", "handover") or any(term in compact for term in (
+            "工程交接", "交接工程", "工程移交", "设计交接", "草案交接", "收件重建", "交接档案", "交接文件",
+            "交接包", "交接单", "交接核对", "交接前核对", "团队交接", "严格交接", "一键交接", "交接总览",
+            "交接给同事", "发给同事", "同事打包的工程", "projecthandoff", "designhandoff", "projecthandover",
+            "designhandover", "engineeringhandoff", "senddrafttoteammate",
+        ))))
     trial_review = any(term in compact for term in ("试修报告", "试修目录", "重放试修", "复核试修", "复验试修", "replaytrial"))
     trial_review |= draft_query and any(term in compact for term in ("收件", "复验", "重放", "recheck", "replay"))
     lost_wiring = (draft_query or not any(term in compact for term in ("网表", ".net", "netlist"))) and any(term in compact for term in (
@@ -181,6 +197,8 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
             score += 100
         if name == "release" and action:
             score += 45
+        if name == "handoff" and handoff_query:
+            score += 220
         if name == "review-ui" and review_query:
             score += 110
         if name == "bench-check" and (bench_query or retest_query):

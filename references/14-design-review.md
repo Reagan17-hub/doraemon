@@ -26,6 +26,7 @@
 python scripts/eda_skill.py review-ui --draft draft --out review.html
 python scripts/eda_skill.py review-ui --draft draft --record review.json --json
 python scripts/eda_skill.py review-ui --draft draft --record review.json --require-complete --json
+python scripts/eda_skill.py review-ui --draft draft --record review.json --require-evidence --json
 ```
 
 `scopeSha256` 绑定项目、硬件修订、对应输入文件摘要、检查项和本版发现。设计、文件字节或清单变化都可能导致拒绝导入。检查原始版本后，重新评审变更部分，不要手改摘要或批量代签。
@@ -34,9 +35,10 @@ python scripts/eda_skill.py review-ui --draft draft --record review.json --requi
 | --- | --- |
 | `ok=true` | 记录与本版相符。默认允许尚未评完，继续看 `remaining` 和 `counts` |
 | `complete=true` | 评审人已填写，每项标为通过（`PASS`）或不适用（`NA`）。有待检查（`OPEN`）或问题（`FLAG`）时，`--require-complete` 返回 1 |
+| `documented=true` | 除了满足 `complete`，每个通过或不适用项都写有非空依据。`--require-evidence` 使用此条件。在评审页点击“缺依据”，按 `missingNotes` 补写实际依据，核实内容有效性 |
 | `recheck.handoffPassed=true` | 独立离线复验通过交接条件。实物验证、真实工程 DRC、飞线与生产资料仍需单独核实 |
 
-评审页只记录人工结论，不会改写设计、替人消除自动检查项或验证签名身份。先确认 `recheck.ok`，再读交接状态。
+评审页只记录人工结论，不会改写设计、替人消除自动检查项或验证签名身份。先确认 `recheck.ok`，再读交接状态。需要连同本版设计和逐板记录交接时，按[工程交接与收件重建](./16-handoff.md)操作。
 
 ## 处理单独保留的手工文件
 

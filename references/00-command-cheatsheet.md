@@ -12,6 +12,9 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Review** | Locate lost pins and sheets | `python "$S/eda_skill.py" draft-check --draft ./my_board --diagnose --json` |
 | **Review** | Validate exported decisions against this draft and list open items | `python "$S/eda_skill.py" review-ui --draft ./my_board --record review.json --json` |
 | **Review** | Build a fresh offline checklist for a verified draft | `python "$S/eda_skill.py" review-ui --draft ./my_board --out review.html` |
+| **Review** | Require a named checklist and supporting notes | `python "$S/eda_skill.py" review-ui --draft ./my_board --record review.json --require-evidence --json` |
+| **Handoff** | Check a design, review, latest records and initial readings on a copy | `python "$S/eda_skill.py" handoff --draft ./my_board --review review.json --records selected --baseline initial.json --expected-serials B01 B02 --out-dir send --json` |
+| **Handoff** | [Independently rebuild a received engineering handoff](./16-handoff.md) | `python "$S/eda_skill.py" handoff --verify send/handoff.json --expected-sha256 DIGEST --out-dir received --json` |
 | **Repair** | Restore the identified contacts from recorded evidence | `python "$S/eda_skill.py" trial-draft --draft ./my_board --restore-pins U3-1 --out-dir ./repair-pins --json` |
 | **Review** | Replay a received repair on the original | `python "$S/eda_skill.py" draft-check --trial ./repair-pins --original ./my_board --json` |
 | **Repair** | [Recover a draft in a new directory](13-draft-repair.md) | `python "$S/eda_skill.py" trial-draft --draft ./my_board --out-dir ./repair --no-move --json` |

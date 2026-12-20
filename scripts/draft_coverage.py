@@ -17,6 +17,8 @@ import gen_board_header
 import harness_gen
 from bom_cross_audit import _parse_bom, run_cross_audit
 from draft_inventory import completed, inspect_draft, preview_name, regular
+from draft_support import dxf_check
+from draft_support.mechanics import port_spans, span_label
 from erc_topology_audit import run_erc
 from netlist_audit import parse_protel2
 from netlist_trial import unique_connections
@@ -58,6 +60,28 @@ def check_requirements(spec, model):
     checks = []
     def record(name, state, refs, detail):
         checks.append({"name": name, "status": state, "designators": sorted(refs), "detail": detail})
+
+    gaps = spec.get("project", {}).get("unresolved_requirements", [])
+    if not isinstance(gaps, list) or not all(isinstance(g, str) and g.strip() for g in gaps):
+        raise ValueError("project.unresolved_requirements 必须为非空文本条目组成的列表")
+    for gap in gaps:
+        label, _, detail = gap.partition(" · ")
+        record(label, "review", [], detail or gap)
+    switches = {r for r, v in parts.items() if v == "C692461" or re.fullmatch(r"SW\d+", r, re.I)}
+    for key in spec.get("project", {}).get("excluded_features", []):
+        excluded = {
+            "buttons": ("按键", switches),
+            "user_buttons": ("用户按键", switches - members["NRST"] - members["BOOT0"]),
+            "oled": ("OLED 接口", {r for r, v in parts.items() if v == "C124378"}),
+            "buzzer": ("蜂鸣器", {r for r in parts if r.startswith("BZ")} | members.get("BUZZER_PWM", set())),
+            "charger": ("充电电路", {r for r, v in parts.items() if v == "C16581"}),
+        }
+        if key not in excluded:
+            record(str(key), "review", [], "需核实排除范围。")
+            continue
+        label, refs = excluded[key]
+        record("排除" + label, "missing" if refs else "checked", refs,
+               "检测到被排除的器件或网络" if refs else "未在编译结果中发现对应模板器件")
 
     def match(name, code, expected, extra=None):
         refs = [r for r, part in parts.items() if part == code]
@@ -274,8 +298,6 @@ def review_handoff(root: Path, spec: dict, plans: list[Path], model: dict, place
     py = bringup_fw_gen.generate_micropython(spec)
     ino = bringup_fw_gen.generate_arduino(spec)
     expected = {
-        "board_mech.dxf": build_dxf(spec, placement)[0],
-        "pcb_plan_preview.svg": render_pcb_plan_svg(placement),
         "HARNESS_SPEC.md": harness_gen.render_markdown(title, connectors),
         "harness_pinout.svg": harness_gen.render_svg(title, connectors),
         "BUS_ADDRESS_MAP.md": bus_addr_audit.render_markdown(buses),
@@ -288,6 +310,11 @@ def review_handoff(root: Path, spec: dict, plans: list[Path], model: dict, place
         "firmware/platformio.ini": fw_scaffold_gen.render_platformio_ini(spec),
         "firmware/pins_map.json": spec.get("pin_allocation") or {},
     }
+    try:
+        expected["board_mech.dxf"] = build_dxf(spec, placement)[0]
+        expected["pcb_plan_preview.svg"] = render_pcb_plan_svg(placement)
+    except (ValueError, TypeError, KeyError) as error:
+        issues.append(f"机械文件无法复验 · {error}")
     if fw_scaffold_gen.platformio_target(spec):
         expected["firmware/src/main.cpp"] = fw_scaffold_gen.PLATFORMIO_ENTRY
     else:
@@ -300,6 +327,7 @@ def review_handoff(root: Path, spec: dict, plans: list[Path], model: dict, place
         items.append("firmware/bringup_smoke.ino · " + ino.strip())
 
     matched = []
+    dxf = None
     # Only generated drafts supply a full handoff. A bare editable source is still reviewable.
     full = bool(set(snapshot).intersection(HANDOFF_FILES)) or any(
         (root / name).is_file() for name in ("PIPELINE_SUMMARY.md", "connectivity_review.json"))
@@ -312,16 +340,18 @@ def review_handoff(root: Path, spec: dict, plans: list[Path], model: dict, place
                 continue
             try:
                 actual = (root / name).read_text(encoding="utf-8-sig")
+                if name == "board_mech.dxf":
+                    dxf = dxf_check.inspect(actual, spec, placement)
                 if isinstance(value, dict):
                     actual = json.loads(actual, object_pairs_hook=unique_connections)
                 if actual == value:
                     matched.append(name)
                 else:
                     issues.append(f"{name} · 与当前规格或原理图的生成结果不一致，请在新目录重建后比较，保留手工修改。")
-            except (OSError, ValueError) as exc:
+            except (OSError, ValueError, KeyError, TypeError) as exc:
                 issues.append(f"{name} · 读取失败 · {exc}")
     mismatches = sorted((set(expected) | (set(snapshot) & set(HANDOFF_FILES))) - set(matched))
-    return {"matchedDeliverables": matched, "mismatchedDeliverables": mismatches,
+    return {"matchedDeliverables": matched, "mismatchedDeliverables": mismatches, "mechanicalDxf": dxf,
             "wiredConnectors": connectors, "i2cDevices": buses["i2cDevices"],
             "unverifiedDevices": buses["unverifiedDevices"],
             "reviewItems": items, "artifactIssues": issues}
@@ -390,6 +420,9 @@ def audit(root: Path, *, check_inventory: bool = True) -> dict:
     handoff = review_handoff(root, spec, plans, model, placement, snapshot)
     issues.extend(handoff.pop("artifactIssues"))
     report.update(handoff)
+    revision = (spec.get("project") or {}).get("mechanical_revision") or {}
+    if revision.get("movedPorts"):
+        report["portSpans"] = port_spans(placement, model["nets"], revision["movedPorts"])
     if check_inventory and finished:
         inventory = inspect_draft(root)
         if not inventory["ok"]:
@@ -417,6 +450,15 @@ def markdown(report):
         for item in report["pinIssues"]:
             lines.append("| " + " | ".join(map(cell, [item.get("sheet") or "—", item["endpoint"],
                                                        item["actual"] or "未接", item["expected"], item["lcsc"]])) + " |")
+    if dxf := report.get("mechanicalDxf"):
+        lines.extend(["", "## 机械文件回读", "",
+                      f"板框 {dxf['widthMm']:g} × {dxf['heightMm']:g} mm，安装孔 {dxf['drills']} 个，"
+                      f"禁布圈 {dxf['keepouts']} 个，板边接口 {'、'.join(dxf['ports']) or '无'}。",
+                      "MOUNTING_HOLES 为孔径，HOLE_KEEPOUT 仅标示禁布范围。仍需核对实物、板边开口及封装。"])
+    if report.get("portSpans"):
+        lines.extend(["", "## 接口改位后的走线复核", "",
+                      "仅统计连接两个器件的网络。中心距无法替代实际走线长度，请核对输入保护与回流路径。", ""])
+        lines.extend("- " + span_label(item) for item in report["portSpans"])
     matched = report.get("matchedDeliverables", [])
     if matched:
         lines.extend(["", f"## 已比对 {len(matched)} 份交付文件", "",

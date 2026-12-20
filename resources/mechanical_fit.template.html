@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>机械工作台 · Board fit</title>
+<style>
+:root{--ink:#152e38;--soft:#526771;--paper:#fff;--line:#d9e3e3;--accent:#086c63;--mint:#e0f5ed;--blue:#b1e7ff;--navy:#102c39;--warn:#98391b;--mono:"Cascadia Mono","SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#eef3f3;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+button,select,input,summary{font:inherit;color:inherit}
+button,select,summary{cursor:pointer}
+button,input,select{border:1px solid #bdcdcf;border-radius:7px;padding:8px 12px;background:white;min-height:38px}
+button{font-weight:600;white-space:nowrap}
+button:hover{background:#e1f2ef;border-color:#659f9c}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+button.primary:hover{background:#075953}
+button.mini{padding:4px 9px;min-height:31px;font-size:13px}
+button.del{color:var(--warn);font-size:17px;min-width:30px;padding:0}
+:focus-visible{outline:3px solid #36a5b6;outline-offset:2px}
+input,select{width:100%;min-width:0;padding:7px 8px;font-variant-numeric:tabular-nums}
+input:invalid{border-color:#bb452d}
+input[type=checkbox]{width:16px;min-height:0;height:16px;accent-color:#60dfbc;margin:0}
+input:disabled,select:disabled{background:#eef1f1;color:#62757e}
+h1,h2,p{margin:0}h1{font-size:22px;line-height:1.4}h2,summary{font-size:15px;font-weight:700}
+small,.hint{color:var(--soft);font-size:12.5px}
+code,.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.row,.toolbar,.options{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.row,.toolbar{justify-content:space-between}
+.wrap{max-width:1536px;padding:0 clamp(14px,3vw,42px);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+header .wrap{min-height:84px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-block:14px}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}
+.mark{width:43px;height:43px;flex:none}
+#project{overflow-wrap:anywhere}
+main.wrap{padding-block:22px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(366px,395px);gap:20px;align-items:start}
+.card,aside,.canvas{border:1px solid var(--line);border-radius:14px;background:var(--paper);box-shadow:0 4px 15px #18384305;min-width:0}
+.canvas{background:var(--navy);color:#e9f6f6;overflow:hidden;border-color:var(--navy)}
+.canvas .toolbar{padding:14px 18px;gap:12px}
+.canvas .hint,.canvas small{color:#b1c9d0}
+.toolbar label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px}
+#drawing{position:relative;isolation:isolate;background-color:#0d2431;background-image:radial-gradient(#466577a3 .8px,transparent 1px);background-size:17px 17px;border-block:1px solid #294756}
+#drawing{height:clamp(315px,51vh,650px);overflow:auto;scrollbar-color:#638392 #0d2431}
+#board{width:100%;height:100%;display:block;touch-action:manipulation}
+#zoom{display:flex;align-items:center;gap:5px}
+#zoom button{background:#183947;color:#e6f9fc;border-color:#447082;padding:2px 8px;min-width:31px}
+#zoom button:hover{background:#2b5161}
+#scale{min-width:45px;text-align:center;font:12px var(--mono)}
+#spans{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+#spanList{display:grid;gap:6px;margin-top:9px}
+#spanList button{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;color:var(--accent);border-color:#cae1db;font-size:13px;white-space:normal;text-align:left;overflow-wrap:anywhere}
+#spanList .num{color:var(--ink)}
+#board [data-point]{cursor:crosshair}
+#board [data-point]:focus-visible{outline:0;stroke:white;stroke-width:.3}
+#board [data-point]:hover{stroke:white;stroke-width:.3}
+#ruler{min-height:32px;display:flex;align-items:center;gap:8px;background:#203e4b;color:#d6ebf1;padding:7px 18px;font-size:13px}
+#rulerText{flex:1}
+#ruler button{min-height:24px;color:white;padding:2px 8px;border-color:#58828f;background:transparent}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#c6dbe0;padding:13px 18px}
+.legend span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--c)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);background:white;border:1px solid var(--line);border-radius:12px;margin-top:15px;gap:0}
+.stats div{padding:13px 18px;min-width:0}
+.stats div+div{border-left:1px solid var(--line)}
+.stats b{display:block;font-size:clamp(16px,1.5vw,22px);overflow-wrap:anywhere;letter-spacing:-.04em}
+.stats small{display:block}
+.card{padding:17px 19px;margin-top:15px}
+#state{padding:4px 10px;font-size:12px;font-weight:700;border-radius:20px;background:var(--mint);color:#095246}
+#state.review{color:var(--warn);background:#feebdb}
+#notes{margin:8px 0 0;padding-left:20px;font-size:13px}
+#notes li{margin:3px 0;overflow-wrap:anywhere}
+#notes .warn{color:var(--warn)}
+#alert{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;border-radius:9px;background:var(--navy);color:white;padding:12px 17px;box-shadow:0 5px 20px #0b2c3933;pointer-events:none;z-index:3;overflow-wrap:anywhere}
+#alert:empty{display:none}
+aside section{padding:16px 18px;min-width:0}
+aside section+section{border-top:1px solid var(--line)}
+aside label{display:block;color:var(--soft);font-size:12px}
+aside input,aside select{color:var(--ink);font:14px/1.2 var(--mono);min-height:36px;margin-top:5px}
+.pair,.triple{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:11px}
+.triple{grid-template-columns:repeat(3,minmax(0,1fr))}
+.portrow{display:grid;grid-template-columns:45px 1fr 1.12fr 48px;gap:8px;align-items:end;margin:10px 0}
+.portrow b{padding-bottom:5px;overflow-wrap:anywhere}
+#holes{margin:11px 0;max-height:255px;overflow:auto;scrollbar-width:thin;padding:2px}
+.hole{display:grid;grid-template-columns:26px repeat(4,minmax(0,1fr)) 32px;align-items:center;gap:5px}
+.hole input{padding:5px;margin:3px 0;appearance:textfield;min-width:0}
+.hole input::-webkit-inner-spin-button{appearance:none}
+.hole small{text-align:center}.hole b{font-size:12px}
+#pattern{background:#f2f7f6;padding:10px;border-radius:9px}
+#pattern summary{font-size:13px;color:var(--accent)}
+#pattern .row{margin-top:10px}
+.hint{margin-top:7px}
+#command{padding:13px;background:#eff5f4;font:12px/1.65 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap;border-radius:8px;margin:8px 0}
+#paper{display:none}
+[hidden]{display:none!important}
+@media(min-width:1080px){.stage{position:sticky;top:12px}}
+@media(max-width:960px){.layout{grid-template-columns:1fr}.stats div{padding:10px 12px}.stage{min-width:0}#drawing{height:clamp(280px,55vw,530px)}}
+@media(max-width:520px){main.wrap{padding-block:14px}header .wrap{gap:12px}.brand{align-items:flex-start}.mark{width:35px;height:35px}.options{gap:6px}button{padding:7px 9px;font-size:13px}.stats{grid-template-columns:1fr 1fr}.stats div:nth-child(3){border:0}.canvas .toolbar{padding:12px}.legend{gap:8px}.card,aside section{padding:13px}#drawing{height:280px}.layout{gap:14px}.hole{gap:3px}.hole input{font-size:13px}.portrow{grid-template-columns:36px 1fr 1fr 48px}h1{font-size:19px}}
+@page{size:auto;margin:12mm}
+@media print{body{background:white;color:black}header,main.wrap{display:none}#paper{display:block;font:10pt/1.5 sans-serif}#paper svg{display:block;max-width:none;overflow:visible}#paper p{max-width:165mm;margin:3mm 0}#paper h2{font-size:13pt}#outlinePrint{break-inside:avoid}}
+</style></head>
+<body>
+<header><div class="wrap">
+<div class="brand"><svg class="mark" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="11" fill="#096e64"/><g fill="none" stroke="#dcfff2" stroke-width="1.6"><rect x="8" y="11" width="28" height="22" rx="2"/><circle cx="14" cy="17" r="2"/><circle cx="30" cy="27" r="2"/><path d="M35 17H24L17 25H9M22 5v6m0 22v6"/></g></svg>
+<div><h1>机械工作台</h1><small id="project"></small></div></div>
+<div class="options"><input type="file" accept=".json,application/json" hidden id="file"><button id="load">导入目标</button><button id="reset">还原</button><button id="print">1:1 打印</button><button class="primary" id="save">导出 fit.json</button></div>
+</div></header>
+<main class="wrap"><div class="layout">
+<div class="stage">
+<div class="canvas"><div class="toolbar"><div><b id="view">当前板框</b>　<small>顶视图 · 左下角原点 · mm</small></div>
+<div id="zoom"><button id="smaller" class="mini" aria-label="缩小视图">−</button><span id="scale" aria-live="polite">100%</span><button id="larger" class="mini" aria-label="放大视图">＋</button><button id="whole" class="mini">全图</button></div>
+<div class="options"><label><input type="checkbox" id="ghost" checked>原稿</label><label><input type="checkbox" id="top" checked>顶面</label><label><input type="checkbox" id="bottom" checked>底面</label><label><input type="checkbox" id="refs" checked>位号</label></div></div>
+<div id="drawing"><svg id="board" xmlns="http://www.w3.org/2000/svg" aria-label="带尺寸的电路板正视图"></svg></div>
+<div id="ruler"><span id="rulerText" aria-live="polite">点选两个孔心或器件中心测距</span><button id="clear" class="mini">清除</button></div>
+<div class="legend"><span style="--c:#65ddc5">顶面</span><span style="--c:#85b9fa">底面</span><span style="--c:#ffd28e">板边接口</span><span style="--c:#caacff">孔禁布区</span><span style="--c:#ff907b">冲突</span></div></div>
+<div class="stats">
+<div><small>目标板框 · mm</small><b class="num" id="size"></b></div>
+<div><small>安装孔 · 个</small><b class="num" id="count"></b></div>
+<div><small>最小孔边余量 · mm</small><b class="num" id="web"></b></div>
+<div><small>涉及冲突的位号</small><b class="num" id="risk"></b></div>
+</div>
+<div class="card"><div class="row"><h2>改动预览</h2><span id="state" aria-live="polite"></span></div><ul id="notes"></ul>
+<div id="spans" hidden><h2>接口关联器件</h2><p class="hint">点选网络，在图上量取中心距。仅列出连接两个器件的网络，请在可编辑工程复核实际走线和保护器件位置。</p><div id="spanList"></div></div>
+<p class="hint" id="proof"></p><p class="hint">这里只预览几何变化。保留候选前请用本地技能复验，再核对真实封装、开口、走线和装配间隙。</p></div>
+</div>
+<aside>
+<section><div class="row"><h2>板框与修订</h2><small id="revision"></small></div>
+<div class="triple"><label>宽度 X<input type="number" id="width" min="0.01" step="0.01"></label><label>高度 Y<input type="number" id="height" min="0.01" step="0.01"></label><label>新修订号<input id="newRev" maxlength="80" placeholder="例如 B"></label></div>
+</section>
+<section><div class="row"><h2>安装孔</h2><button id="add" class="mini">＋ 添加孔</button></div>
+<div id="holes"></div>
+<details id="pattern"><summary>按边距生成四角孔</summary>
+<div class="triple"><label>孔心距板边<input type="number" id="inset" min="0.01" step="0.01" placeholder="mm"></label>
+<label>孔径 Ø<input type="number" id="dia" min="0.01" step="0.01" placeholder="mm"></label>
+<label>禁布半径 R<input type="number" id="radius" min="0.01" step="0.01" placeholder="mm"></label></div>
+<div class="row"><small>替换上方孔表</small><button id="corners" class="mini">应用四角孔</button></div></details>
+<p class="hint">孔心从左下角量起。Ø 是钻孔直径，R 是从孔心起算的禁布半径。</p></section>
+<section><h2>板边接口</h2><div id="ports"></div><p class="hint">上下边按 X 坐标定位，左右边按 Y 坐标定位。移动接口需明确范围，已有设计锁会保留。</p></section>
+<section><div class="row"><h2>在副本试修</h2><button id="copy" class="mini">复制命令</button></div><div id="command"></div>
+<p class="hint">从技能目录运行，替换工程路径，输出选新目录。目标文件只含机械参数、版本和原稿摘要。默认不移动其他器件。</p>
+<p id="alert" role="status" aria-live="polite"></p></section>
+</aside></div></main>
+<div id="paper"></div>
+<script type="application/json" id="data">__BOARD_FIT__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), read=id=>$(id).valueAsNumber, col=(el,v)=>el.textContent=v,
+      clone=v=>JSON.parse(JSON.stringify(v)), fmt=v=>Number.isFinite(v)?Number(v.toFixed(3)).toString():'—';
+let toast;
+function say(text){
+  clearTimeout(toast);col($('alert'),text);
+  if(text)toast=setTimeout(()=>col($('alert'),''),5000);
+}
+const data=JSON.parse($('data').textContent),base=data.base, edges={top:'上边',right:'右边',bottom:'下边',left:'左边'},
+      sourceParts=new Map(data.parts.map(p=>[p.designator,p])), holeKeys=['x_mm','y_mm','diameter_mm','keepout_mm'];
+const equal=(x,y)=>x===y || (!!x && !!y && typeof x==='object' && typeof y==='object' && Array.isArray(x)===Array.isArray(y)
+       && Object.keys(x).length===Object.keys(y).length && Object.keys(x).every(k=>Object.hasOwn(y,k)&&equal(x[k],y[k])));
+let t=clone(data.selected||base),picked=[],preview=null;
+const valid=v=>Number.isFinite(v)&&Math.abs(v*100-Math.round(v*100))<1e-7;
+const changed=()=>['board','mounting_holes','ports'].some(k=>!equal(t[k],base[k]));
+const across=edge=>edge==='top'||edge==='bottom';
+const put=(box,tag,text,cls='')=>{const el=document.createElement(tag);if(cls)el.className=cls;col(el,text);box.append(el);return el};
+const field=(row,val,name,disabled,onEdit)=>{
+  const el=put(row,'input','');el.type='number';el.step='0.01';el.min='0.01';el.value=val??'';el.disabled=disabled;
+  el.setAttribute('aria-label',name);el.title=name;el.oninput=()=>{onEdit(el.valueAsNumber);refresh()};return el;
+};
+function inputs(){
+  $('width').value=t.board.width_mm;$('height').value=t.board.height_mm;$('newRev').value=t.newRevision;
+  $('width').disabled=$('height').disabled=data.outlineLocked;
+  $('add').disabled=$('corners').disabled=data.holesLocked;
+  const holes=$('holes'),ports=$('ports');holes.replaceChildren();ports.replaceChildren();
+  if(!t.mounting_holes.length)put(holes,'small','当前没有安装孔，按需要添加。');
+  else {
+    const head=put(holes,'div','','hole');
+    for(const title of ['','X','Y','Ø','R','']) put(head,'small',title);
+  }
+  t.mounting_holes.forEach((h,i)=>{
+    const row=put(holes,'div','','hole'),name='H'+(i+1);
+    put(row,'b',name);
+    holeKeys.forEach((k,j)=>field(row,h[k],name+' '+['X','Y','孔径','禁布半径'][j],data.holesLocked,v=>h[k]=v));
+    const del=put(row,'button','−','del mini');del.setAttribute('aria-label','删除 '+name);del.disabled=data.holesLocked;
+    del.onclick=()=>{t.mounting_holes.splice(i,1);picked=[];inputs()};
+  });
+  t.ports.forEach((p,i)=>{
+    const row=put(ports,'div','','portrow'),part=sourceParts.get(p.designator),fixed=part.fixed||!part.locked;
+    put(row,'b',p.designator);
+    const edge=put(put(row,'label','板边'),'select','');
+    for(const [k,value] of Object.entries(edges)){const op=put(edge,'option',value);op.value=k}
+    edge.value=p.edge;edge.disabled=fixed||!part.mayChangeEdge;
+    edge.onchange=()=>{p.edge=edge.value;inputs()};
+    const axis=across(p.edge)?'X':'Y';
+    field(put(row,'label','中心 '+axis),p.offset_mm,p.designator+' '+axis,fixed,v=>p.offset_mm=v);
+    const center=put(row,'button','居中','mini');center.disabled=fixed;
+    center.onclick=()=>{p.offset_mm=Number(((across(p.edge)?t.board.width_mm:t.board.height_mm)/2).toFixed(2));inputs()};
+  });
+  if(!t.ports.length)put(ports,'small','规格未定义板边接口。');
+  refresh();
+}
+function envelope(p){
+  const a=p.rotation*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));
+  return {...p,dx:(p.w_mm*c+p.h_mm*s)/2,dy:(p.h_mm*c+p.w_mm*s)/2};
+}
+function calculate(){
+  const w=t.board.width_mm,h=t.board.height_mm,holes=t.mounting_holes,errors=[],risks=[],changes=[],affected=new Set(),moved=[],badHoles=new Set();
+  let web=Infinity;
+  const different=changed(),rev=t.newRevision;
+  if(![w,h].every(v=>valid(v)&&v>0))errors.push('请填写大于零的板框尺寸，最多两位小数。');
+  if(different&&(!rev||base.source.revision.toLowerCase()===rev.toLowerCase()))errors.push('修改机械要求时请填写新的修订号。');
+  if(!different&&rev&&rev!==base.source.revision)errors.push('仅改变修订号不能发起机械试修。');
+  if(/[<>|\x60\x00-\x1f\x7f]/u.test(rev)||rev.length>80)errors.push('修订号需为不含特殊符号的单行文本。');
+  if(!equal(t.board,base.board)){
+    changes.push('板框 '+base.board.width_mm+' × '+base.board.height_mm+' → '+fmt(w)+' × '+fmt(h)+' mm');
+    if(data.outlineLocked)errors.push('设计锁已固定板框。');
+  }
+  if(data.holesLocked&&!equal(holes,base.mounting_holes))errors.push('设计锁包含安装孔约束。');
+  if(holes.length>256)errors.push('单份目标最多包含 256 个安装孔。');
+  const req=data.pending,corners=new Set();
+  if(req&&different&&req.count!==null&&holes.length!==req.count)errors.push('原需求指定 '+req.count+' 个安装孔。');
+  if(!equal(holes,base.mounting_holes)){
+    const count=holes.filter((v,i)=>!equal(v,base.mounting_holes[i])).length;
+    changes.push('安装孔 '+base.mounting_holes.length+' → '+holes.length+' 个，其中 '+count+' 行参数有变化。');
+  }
+  holes.forEach((v,i)=>{
+    const {x_mm:x,y_mm:y,diameter_mm:d,keepout_mm:r}=v;
+    const error=msg=>{errors.push('H'+(i+1)+' · '+msg);badHoles.add(i)};
+    if(![x,y,d,r].every(n=>valid(n)&&n>0)){error('需要正数，最多两位小数。');return}
+    if(2*r<d)error('禁布半径小于孔半径。');
+    if(req){
+      if(req.diameter_mm!==null&&d!==req.diameter_mm)error('原需求指定孔径 '+req.diameter_mm+' mm。');
+      if(req.keepout_mm!==null&&r!==req.keepout_mm)error('原需求指定禁布半径 '+req.keepout_mm+' mm。');
+      const dx=Math.min(x,w-x),dy=Math.min(y,h-y);
+      if(req.inset_mm!==null&&(req.corners?[dx,dy]:[Math.min(dx,dy)]).some(v=>Math.abs(v-req.inset_mm)>1e-8))
+        error('原需求指定孔心边距 '+req.inset_mm+' mm。');
+      if(x!==w/2&&y!==h/2)corners.add((x<w/2?'L':'R')+(y<h/2?'B':'T'));
+    }
+    const margin=Math.min(x,y,w-x,h-y)-d/2;
+    web=Math.min(web,margin);
+    if(margin<=0)error('孔壁接触或超出板框。');
+    for(let j=0;j<i;j++){
+      const b=holes[j];
+      if(Math.hypot(x-b.x_mm,y-b.y_mm)<=(d+b.diameter_mm)/2){error('与 H'+(j+1)+' 重叠或相切。');badHoles.add(j)}
+    }
+  });
+  if(req&&req.corners&&different&&holes.length===4&&corners.size!==4)errors.push('原需求指定四角各有一个安装孔。');
+  const ports=new Map(t.ports.map((p,i)=>[p.designator,i]));
+  let parts=data.parts.map(original=>{
+    const p={...original},ref=p.designator;
+    if(ports.has(ref)){
+      const i=ports.get(ref),port=t.ports[i],prior=base.ports[i],edge=port.edge,axis=across(edge)?'x_mm':'y_mm';
+      if(!valid(port.offset_mm)||port.offset_mm<=0)errors.push(ref+' · 请核对接口中心坐标。');
+      if(edge!==prior.edge){
+        if(!p.mayChangeEdge)errors.push(ref+' · 自定义接口需先核对封装与原稿方向，不能直接换边。');
+        p.rotation={left:270,right:90,top:180,bottom:0}[edge];
+        const {dx,dy}=envelope(p);
+        p.x_mm=edge==='left'?dx+.5:w-dx-.5;
+        p.y_mm=edge==='bottom'?dy+.5:h-dy-.5;
+      }else if(edge==='right')p.x_mm+=w-base.board.width_mm;
+      else if(edge==='top')p.y_mm+=h-base.board.height_mm;
+      p[axis]=port.offset_mm;
+      if(!equal(port,prior)||Math.abs(original.x_mm-p.x_mm)>1e-8||Math.abs(original.y_mm-p.y_mm)>1e-8){
+        moved.push(ref);
+        if(p.fixed||!p.locked)errors.push(ref+' · 受设计锁保护或缺少可调整的锚点。');
+        if(!/^[A-Za-z]+[0-9]+$/.test(ref))errors.push('自定义接口位号需要在本地核实。');
+        changes.push(ref+' · '+edges[prior.edge]+' → '+edges[edge]+'，中心 ('+fmt(p.x_mm)+', '+fmt(p.y_mm)+') mm');
+      }
+      p.port=true;
+    }
+    return envelope(p);
+  });
+  const block=(p,why)=>{affected.add(p.designator);if(risks.length<10)risks.push(p.designator+' · '+why)};
+  const gap=.6-1e-9;
+  const sorted=[...parts].sort((a,b)=>(a.x_mm-a.dx)-(b.x_mm-b.dx));
+  sorted.forEach((p,i)=>{
+    const x=p.x_mm,y=p.y_mm;
+    if(Math.min(x-p.dx,y-p.dy,w-x-p.dx,h-y-p.dy)<-1e-9)block(p,'超出板框');
+    holes.forEach((v,j)=>{
+      const dist=Math.hypot(Math.max(0,Math.abs(x-v.x_mm)-p.dx),Math.max(0,Math.abs(y-v.y_mm)-p.dy));
+      if(dist<v.keepout_mm+gap){block(p,'与 H'+(j+1)+' 禁布区间距不足');badHoles.add(j)}
+    });
+    for(let j=i+1;j<sorted.length;j++){
+      const q=sorted[j];if(q.x_mm-q.dx>=x+p.dx+gap)break;
+      if(q.layer===p.layer&&Math.abs(q.y_mm-y)<p.dy+q.dy+gap){
+        block(p,'与 '+q.designator+' 同面间距不足');affected.add(q.designator);
+      }
+    }
+  });
+  return {w,h,web,errors,changes,risks,moved,parts,affected,badHoles,different};
+}
+function svg(parent,tag,attrs,text){
+  const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
+  if(text!==undefined)col(e,text);parent.append(e);return e;
+}
+function draw(scene,print=false){
+  const {w,h,parts,affected,badHoles}=preview,holes=t.mounting_holes;
+  scene.replaceChildren();
+  if(!(Number.isFinite(w)&&Number.isFinite(h)&&w>0&&h>0))return;
+  const scale=print?1:Math.max(w/65,h/41),margin=scale*(print?4:7.8);
+  const width=(print?w:Math.max(w,$('ghost').checked?base.board.width_mm:0));
+  const height=(print?h:Math.max(h,$('ghost').checked?base.board.height_mm:0));
+  const vh=height+2*margin, vw=width+2*margin;
+  scene.setAttribute('viewBox',[-margin,h-height-margin,vw,vh].join(' '));
+  if(print){scene.setAttribute('width',vw+'mm');scene.setAttribute('height',vh+'mm')}
+  const points=[],line=(x1,y1,x2,y2,stroke,weight=.099,dash='none')=>svg(scene,'line',{x1,y1,x2,y2,stroke,'stroke-width':weight*scale,'stroke-dasharray':dash}),
+    text=(x,y,v,color,size=1.26,anchor='middle')=>svg(scene,'text',{x,y,fill:color,'font-family':'Consolas, monospace','font-size':scale*size,'text-anchor':anchor,'dominant-baseline':'middle','pointer-events':'none'},v),
+    outline=(x,y,w,h,stroke,fill,extra={})=>svg(scene,'rect',{x,y,width:w,height:h,stroke,fill,'stroke-width':scale*.15,...extra});
+  function point(el,key,name,x,y){
+    if(print)return;
+    const label=name+' · '+fmt(x)+', '+fmt(y)+' mm';
+    el.dataset.point=key;el.setAttribute('role','button');el.setAttribute('aria-label',label);el.setAttribute('tabindex','0');svg(el,'title',{},label);
+    el.setAttribute('aria-pressed',String(picked.includes(key)));
+    const choose=()=>{
+      picked=picked.length===2||picked[0]===key?[key]:[...picked,key];draw(scene);
+      const next=Array.from(scene.querySelectorAll('[data-point]')).find(p=>p.dataset.point===key);
+      if(next)next.focus({preventScroll:true});
+    };
+    el.onclick=choose;el.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();choose()}};
+    if(picked.includes(key))points.push({key,x,y,name});
+  }
+  outline(0,0,w,h,print?'black':'#71dfc4',print?'white':'#123e42');
+  if(!print){
+    const guide='#8bb6c6',dim='#d4ebf1',m=4*scale;
+    for(const x of [0,w])line(x,-m-scale,x,0,guide);
+    for(const y of [0,h])line(-m-scale,y,0,y,guide);
+    line(0,-m,w,-m,guide);line(-m,0,-m,h,guide);
+    for(const [x,y] of [[0,-m],[w,-m],[-m,0],[-m,h]])line(x-scale*.45,y+scale*.45,x+scale*.45,y-scale*.45,dim,.21);
+    const caption=(x,y,value,angle)=>{
+      const box=outline(x-6*scale,y-1.15*scale,12*scale,2.3*scale,'none','#0d2431');
+      const label=text(x,y,value,dim,1.48);
+      for(const el of [box,label])el.setAttribute('transform','rotate('+angle+' '+x+' '+y+')');
+    };
+    caption(w/2,-m,fmt(w)+' mm',0);caption(-m,h/2,fmt(h)+' mm',-90);
+    text(0,h+2.3*scale,'0,0',guide,1.15);text(w,h+2.3*scale,'X →',guide,1.15);text(-2*scale,0,'Y ↑',guide,1.15);
+    if($('ghost').checked&&preview.different){
+      const s=base.board,attrs={'stroke-dasharray':'.7 .55','pointer-events':'none'};
+      outline(0,h-s.height_mm,s.width_mm,s.height_mm,'#e1edef','none',attrs);
+      for(const hole of base.mounting_holes)svg(scene,'circle',{cx:hole.x_mm,cy:h-hole.y_mm,r:hole.diameter_mm/2,fill:'none',stroke:'#ecefff','stroke-width':.16,...attrs});
+      for(const ref of preview.moved){
+        const p=envelope(sourceParts.get(ref));
+        outline(p.x_mm-p.dx,h-p.y_mm-p.dy,2*p.dx,2*p.dy,'#fff','none',attrs);
+      }
+    }
+  }
+  for(const p of parts){
+    if(print&&!p.port||!print&&!$(p.layer.toLowerCase()).checked||!Number.isFinite(p.x_mm+p.y_mm))continue;
+    const x=p.x_mm,y=h-p.y_mm,bot=p.layer==='Bottom',risk=affected.has(p.designator);
+    const color=print?'#111':risk?'#ff907b':p.port?'#ffd28e':bot?'#85b9fa':'#65ddc5';
+    const box=outline(x-p.w_mm/2,y-p.h_mm/2,p.w_mm,p.h_mm,color,print?'none':color,
+      {transform:'rotate('+(-p.rotation)+' '+x+' '+y+')','fill-opacity':risk?.42:.14,'stroke-dasharray':bot?'.55 .3':'none',rx:print?0:.22});
+    point(box,'p'+p.designator,p.designator,x,p.y_mm);
+    if(print||$('refs').checked||p.port||risk){
+      const fs=print?1.7:Math.min(1.28,1.4*p.dx/(scale*p.designator.length)*2,1.45*p.dy/scale);
+      if(fs>.53||p.port)text(x,y,p.designator,print?'black':risk?'#fff1ed':p.port?'#ffdda7':'#e7fff8',fs);
+    }
+  }
+  holes.forEach((v,i)=>{
+    const {x_mm:x,y_mm:y,diameter_mm:d,keepout_mm:r}=v;
+    if(![x,y,d,r].every(Number.isFinite)||d<=0||r<=0)return;
+    const stroke=print?'black':badHoles.has(i)?'#ff907b':'#caacff';
+    svg(scene,'circle',{cx:x,cy:h-y,r,stroke,'stroke-width':scale*.11,'stroke-dasharray':'.5 .35',fill:'none','pointer-events':'none'});
+    const bore=svg(scene,'circle',{cx:x,cy:h-y,r:d/2,fill:print?'white':'#0b2029',stroke,'stroke-width':scale*.15});
+    point(bore,'h'+i,'H'+(i+1),x,y);
+    for(const el of [line(x-d*.31,h-y,x+d*.31,h-y,stroke),line(x,h-y-d*.31,x,h-y+d*.31,stroke)])el.setAttribute('pointer-events','none');
+    if(!print)text(x,h-y+(y>h/2?1:-1)*(d/2+scale*.9),'H'+(i+1),stroke,1.06);
+  });
+  if(print)return;
+  picked=picked.filter(key=>points.some(p=>p.key===key));
+  for(const p of points)svg(scene,'circle',{cx:p.x,cy:h-p.y,r:1.45*scale,fill:'none',stroke:'#fff','stroke-width':.22*scale,'pointer-events':'none'});
+  const a=points.find(p=>p.key===picked[0]),b=points.find(p=>p.key===picked[1]);
+  let message='点选两个孔心或器件中心测距';
+  if(a)message=a.name+' · ('+fmt(a.x)+', '+fmt(a.y)+') mm　继续选择另一个中心';
+  if(a&&b){
+    line(a.x,h-a.y,b.x,h-b.y,'#fff',.15,'.55 .22').setAttribute('pointer-events','none');
+    const dx=b.x-a.x,dy=b.y-a.y;
+    message=a.name+' → '+b.name+'　中心距 '+fmt(Math.hypot(dx,dy))+' mm　ΔX '+fmt(dx)+'　ΔY '+fmt(dy);
+  }
+  col($('rulerText'),message);
+}
+function printable(){
+  const paper=$('paper');paper.replaceChildren();
+  if(!preview||preview.errors.length){put(paper,'p','尚有目标输入错误，请先核对尺寸和修订号。');return}
+  const {w,h,different,affected}=preview;
+  put(paper,'h2',data.project+'　'+(different?'目标预览 · '+t.newRevision:'原稿 · '+(base.source.revision||'未标版')));
+  put(paper,'p','顶视图 · '+fmt(w)+' × '+fmt(h)+' mm · 左下角为原点 · 实线孔径，虚线禁布圈');
+  const svgBoard=svg(paper,'svg',{id:'outlinePrint',xmlns:'http://www.w3.org/2000/svg'});
+  draw(svgBoard,true);
+  const bar=svg(paper,'svg',{viewBox:'0 0 55 10',width:'55mm',height:'10mm'});
+  svg(bar,'path',{stroke:'black','stroke-width':.16,fill:'none',d:'M2 3h50 M2 1v4 M12 2v2 M22 2v2 M32 2v2 M42 2v2 M52 1v4'});
+  svg(bar,'text',{x:27,y:8,'font-size':3,'text-anchor':'middle'},'50 mm');
+  put(paper,'p','按 100% 原始尺寸打印，关闭适应页面和页眉页脚。请先实测 50 mm 校准线，再对照实物。此图仅供核对。');
+  if(affected.size||data.issues.length)put(paper,'p','存在待复核项，请查阅工作台后再使用。');
+  if(w>170||h>195)put(paper,'p','板框较大，请选择能容纳全图的纸张或横向打印。');
+}
+const zoomLevels=[1,1.5,2,3,4,6];
+let zoomIndex=0;
+function zoomTo(index){
+  const frame=$('drawing'),board=$('board');
+  const center=(offset,view,total)=>(offset+view/2)/Math.max(1,total);
+  const x=center(frame.scrollLeft,frame.clientWidth,board.clientWidth),y=center(frame.scrollTop,frame.clientHeight,board.clientHeight);
+  zoomIndex=Math.max(0,Math.min(index,zoomLevels.length-1));
+  const size=zoomLevels[zoomIndex]*100+'%';
+  board.style.width=board.style.height=size;
+  frame.scrollLeft=x*board.clientWidth-frame.clientWidth/2;
+  frame.scrollTop=y*board.clientHeight-frame.clientHeight/2;
+  col($('scale'),size);$('smaller').disabled=zoomIndex===0;$('larger').disabled=zoomIndex===zoomLevels.length-1;
+}
+$('larger').onclick=()=>zoomTo(zoomIndex+1);$('smaller').onclick=()=>zoomTo(zoomIndex-1);$('whole').onclick=()=>zoomTo(0);
+function showSpans(){
+  const list=$('spanList');list.replaceChildren();
+  const points=new Map(preview.parts.map(p=>[p.designator,p]));
+  for(const span of data.spans){
+    const a=points.get(span.port),b=points.get(span.peer),distance=Math.hypot(a.x_mm-b.x_mm,a.y_mm-b.y_mm);
+    if(!Number.isFinite(distance))continue;
+    const button=put(list,'button','');
+    const before=span.distanceMm.toFixed(2),after=distance.toFixed(2);
+    put(button,'span',span.net+' · '+span.port+' → '+span.peer);
+    put(button,'span',(before===after?'':before+' → ')+after+' mm','num');
+    button.onclick=()=>{
+      $(a.layer.toLowerCase()).checked=$(b.layer.toLowerCase()).checked=true;
+      picked=['p'+span.port,'p'+span.peer];zoomTo(0);draw($('board'));
+      $('drawing').scrollIntoView({block:'center'});
+    };
+  }
+  $('spans').hidden=!list.childElementCount;
+}
+function refresh(){
+  say('');t.board.width_mm=read('width');t.board.height_mm=read('height');t.newRevision=$('newRev').value.trim();
+  preview=calculate();
+  const {w,h,web,errors,changes,risks,affected,different,moved}=preview;
+  $('save').disabled=$('print').disabled=errors.length>0;
+  col($('view'),different?'目标预览':'当前板框');
+  col($('size'),Number.isFinite(w+h)?fmt(w)+' × '+fmt(h):'—');col($('count'),t.mounting_holes.length);
+  col($('web'),Number.isFinite(web)?fmt(web):'—');col($('risk'),affected.size);
+  const warnings=[...errors,...risks,...data.issues];
+  if(data.unplaced.length)warnings.push('尚未放置 '+data.unplaced.join('、'));
+  $('state').classList.toggle('review',!!warnings.length||different);
+  col($('state'),errors.length?'请补全目标':warnings.length?'存在待复核项':different?'目标待试修':'与原稿一致');
+  const notes=$('notes');notes.replaceChildren();
+  for(const msg of warnings.slice(0,8))put(notes,'li',msg,'warn');
+  if(warnings.length>8)put(notes,'li','另有 '+(warnings.length-8)+' 条待核实事项。','warn');
+  for(const msg of changes)put(notes,'li',msg);
+  if(!different)put(notes,'li','尚未修改板框、孔表和接口。可以直接测距或打印。');
+  if(different&&affected.size)put(notes,'li','若允许移动未锁定器件，在试修命令中用 --only 明确可移动的位号。');
+  const ports=moved.filter(ref=>/^[A-Za-z]+[0-9]+$/.test(ref));
+  col($('command'),different?'python scripts/eda_skill.py trial-draft --draft draft --fit fit.json'+
+      (ports.length?' --move-port '+ports.join(' '):'')+' --out-dir trial-fit --json':
+      'python scripts/eda_skill.py fit --draft draft --json');
+  $('copy').disabled=errors.length>0;
+  showSpans();
+  draw($('board'));
+}
+for(const name of ['width','height','newRev'])$(name).oninput=refresh;
+for(const name of ['ghost','top','bottom','refs'])$(name).onchange=()=>draw($('board'));
+$('clear').onclick=()=>{picked=[];draw($('board'))};
+$('reset').onclick=()=>{t=clone(base);picked=[];zoomTo(0);inputs();say('已恢复原稿参数。')};
+$('add').onclick=()=>{
+  if(t.mounting_holes.length>=256)return say('最多 256 个孔。');
+  t.mounting_holes.push({x_mm:null,y_mm:null,diameter_mm:data.pending?.diameter_mm??null,keepout_mm:data.pending?.keepout_mm??null});inputs();
+  $('holes').lastChild.querySelector('input').focus();
+};
+$('corners').onclick=()=>{
+  const x=read('inset'),d=read('dia'),r=read('radius'),{width_mm:w,height_mm:h}=t.board;
+  if(![x,d,r,w,h].every(v=>valid(v)&&v>0)||r<d/2||x<=d/2||2*x+d>=Math.min(w,h))
+    return say('请核对孔径、禁布半径与边距，确保孔不相切且完整位于板内。');
+  t.mounting_holes=[x,h-x].flatMap(b=>[x,w-x].map(a=>({x_mm:Number(a.toFixed(2)),y_mm:Number(b.toFixed(2)),diameter_mm:d,keepout_mm:r})));
+  picked=[];inputs();
+};
+$('save').onclick=()=>{
+  if(preview.errors.length)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(t,null,2)+'\n'],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='fit.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+  say('已导出目标。请使用实际下载文件名运行核对或试修。');
+};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const file=$('file').files[0];if(!file)return;
+  $('file').value='';
+  try{
+    if(file.size>524288)throw Error('文件过大。');
+    const q=JSON.parse(await file.text());
+    const keys=(o,names)=>o&&typeof o==='object'&&!Array.isArray(o)&&equal(Object.keys(o).sort(),[...names].sort());
+    if(!keys(q,Object.keys(base))||q.format!==base.format||!equal(q.source,base.source))
+      throw Error('目标格式、规格或布局与原稿不符。');
+    if(!keys(q.board,Object.keys(base.board))||!Object.values(q.board).every(valid)||typeof q.newRevision!=='string'||
+       !Array.isArray(q.mounting_holes)||q.mounting_holes.length>256||
+       !q.mounting_holes.every(row=>keys(row,holeKeys)&&Object.values(row).every(valid))||
+       !Array.isArray(q.ports)||q.ports.length!==base.ports.length||!q.ports.every((p,i)=>keys(p,Object.keys(base.ports[i]))&&
+         p.designator===base.ports[i].designator&&Object.hasOwn(edges,p.edge)&&valid(p.offset_mm)))throw Error('孔表、接口或板框字段不完整。');
+    t=q;picked=[];zoomTo(0);inputs();say('已载入本版机械目标，原稿未改动。');
+  }catch(e){say('无法导入。'+e.message)}
+};
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('command').textContent);say('命令已复制，请核对路径和授权范围。')}
+  catch{const r=document.createRange();r.selectNodeContents($('command'));getSelection().removeAllRanges();getSelection().addRange(r);say('已选中命令，请手动复制。')}
+};
+$('print').onclick=()=>{printable();window.print()};
+window.addEventListener('beforeprint',printable);
+col($('project'),[data.project,base.source.revision,data.layers?data.layers+' 层':'',data.parts.length+' 个器件'].filter(Boolean).join('　·　'));
+col($('revision'),'原稿 '+(base.source.revision||'未标版'));
+col($('proof'),data.dxf?'生成时已回读原稿 DXF · '+data.dxf.drills+' 个孔 · '+data.dxf.keepouts+' 个禁布圈 · '+data.dxf.ports.length+' 个板边接口':'未核实原稿 DXF');
+if(data.pending){
+  $('pattern').open=data.pending.corners;
+  $('inset').value=data.pending.inset_mm??'';$('dia').value=data.pending.diameter_mm??'';$('radius').value=data.pending.keepout_mm??'';
+}
+inputs();zoomTo(0);
+</script></body></html>

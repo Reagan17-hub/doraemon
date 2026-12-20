@@ -31,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jlc_stock_check import read_text_auto  # noqa: E402
+from draft_support.mechanics import board_geometry, hole  # noqa: E402
 
 
 def _parse_csv_rows(path: Path) -> list[dict]:
@@ -77,18 +78,14 @@ def load_components(
     mech = spec.get("mechanical_and_stackup") or {}
     board_w = float(mech.get("width_mm", 0.0))
     board_h = float(mech.get("height_mm", 0.0))
-    holes: list[dict] = list(mech.get("mounting_holes") or [])
+    holes: list[dict] = [hole(h) for h in mech.get("mounting_holes") or []]
     comps: list[dict] = []
 
     if placement_path and placement_path.exists():
         pl = json.loads(placement_path.read_text(encoding="utf-8-sig"))
         if not proj_name:
             proj_name = str(pl.get("project") or placement_path.parent.name)
-        b = pl.get("board") or {}
-        board_w = float(b.get("width_mm", board_w or 70.0))
-        board_h = float(b.get("height_mm", board_h or 50.0))
-        if pl.get("mounting_holes"):
-            holes = list(pl["mounting_holes"])
+        board_w, board_h, holes = board_geometry(spec, pl)
         for p in pl.get("placements") or []:
             des = str(p.get("designator") or "")
             bm = bom_lut.get(des, {})
@@ -328,7 +325,7 @@ function renderPcb() {{
   (DATA.holes || []).forEach(h => {{
     const hx = flip ? (bw - (h.x_mm || 0)) : (h.x_mm || 0);
     const hy = bh - (h.y_mm || 0);
-    svg += '<circle cx="' + hx + '" cy="' + hy + '" r="' + ((h.drill_mm || 3.2)/2) + '" fill="#020617" stroke="#eab308" stroke-width="0.35" />';
+    svg += '<circle cx="' + hx + '" cy="' + hy + '" r="' + (h.diameter_mm/2) + '" fill="#020617" stroke="#eab308" stroke-width="0.35" />';
   }});
   DATA.components.forEach(c => {{
     if (layerFilter !== 'ALL' && c.layer !== layerFilter) return;

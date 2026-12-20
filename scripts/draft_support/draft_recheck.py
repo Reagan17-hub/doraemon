@@ -8,6 +8,7 @@ import tempfile
 
 import draft_inventory as inventory
 import draft_trial
+from draft_support import fit
 from netlist_audit import parse_protel2
 
 
@@ -43,8 +44,15 @@ def _replay_settings(original, received, receipt, work, reference=None):
     settings.max_move_mm = limit
     settings.require_net = inventory.net_rules(controls["requireNet"])
     inputs = receipt["externalInputs"]
-    if not isinstance(inputs, dict) or set(inputs) - {"design_lock.json", "parts_geom.json", "connections.json"}:
+    if not isinstance(inputs, dict) or set(inputs) - {"design_lock.json", "parts_geom.json", "connections.json", "fit.json"}:
         raise ValueError("未知的外部试修输入")
+    if "fit.json" in inputs:
+        settings.fit = received.parent / "fit.json"
+        settings.move_port = controls["movePorts"]
+        if (not isinstance(settings.move_port, list) or not all(isinstance(v, str) and v for v in settings.move_port)
+                or not (settings.only or settings.no_move) or not inventory.regular(settings.fit)
+                or inventory.sha(settings.fit) != inputs["fit.json"]):
+            raise ValueError("无法核实机械目标或接口移动范围")
     for name, attr in (("design_lock.json", "lock"), ("parts_geom.json", "parts_geom")):
         if name in inputs:
             path = received / name
@@ -114,6 +122,16 @@ def _claims(received, receipt, trial, replayed):
         raise ValueError("报告中的移动或补线与候选重建记录不一致")
     recovery = receipt.get("recovery")
     repair = rebuild.get("repair")
+    if (repair or {}).get("fit") != receipt.get("fit"):
+        raise ValueError("机械改版记录与候选重建摘要不一致")
+    if receipt.get("fit"):
+        record = receipt["fit"]
+        verified = fit.confirm(received, received.parent / "fit.json", record, receipt["sourceFiles"], moves)
+        if (verified != record.get("verifiedDxf") or sorted(receipt["policy"]["movePorts"])
+                != sorted(p["designator"] for p in record["movedPorts"])):
+            raise ValueError("机械文件回读结果或接口范围与试修记录不符")
+        if replayed and record != trial.get("fit"):
+            raise ValueError("无法从原稿重现机械差异")
     if repair is not None:
         restored = [{k: v[k] for k in ("endpoint", "net", "sheet")} for v in (recovery or {}).get("pins", [])]
         if (repair.get("restored") != restored or repair.get("files") != receipt["correctedFiles"]
@@ -265,6 +283,8 @@ def _run(args, result, proof, work):
     count = max(trial["pendingManualFiles"], len(manual))
     proof.update(verified=trial["verified"], comparedFiles=compared, originalCompared=replayed,
                  manualReview=manual, pendingManualFiles=count, handoffPassed=bool(trial["handoffPassed"] and not count))
+    if receipt and receipt.get("fit"):
+        proof["fit"] = receipt["fit"]
     if args.require_handoff and not proof["handoffPassed"]:
         raise ValueError("离线交接仍有待确认项或需单独合并的手工文件")
     proof.update(ok=True, stage="完成")

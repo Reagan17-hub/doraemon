@@ -20,7 +20,7 @@ import time
 import draft_inventory as inventory
 from draft_inventory import variants
 import placement_trial
-from draft_support import manual_files, schematic_recovery
+from draft_support import fit, manual_files, schematic_recovery
 from draft_support.manual_files import copy_checked, inputs
 import schematic_trial
 from draft_coverage import audit, pages, read_json
@@ -150,6 +150,9 @@ def edit_proposals(args, work, copy, evidence, rules, prior):
         evidence["placement"] = {"before": layout, "decision": "unchanged" if layout["ok"] else "discard",
                                  "moves": [], "disabled": True}
         if not layout["ok"]:
+            if evidence.get("fit"):
+                raise ValueError("目标与布局有冲突。机械试修默认固定其他器件，请先核对孔位和设计锁，"
+                                 "获准避让时再用 --only 列明可移动位号")
             raise ValueError("布局未通过，--no-move 禁止移动器件。请核对冲突和锁定位置")
     else:
         try:
@@ -269,6 +272,15 @@ def check_rebuilt(copy, candidate, approved, result, report):
 
 def trial(args, work, publish, report):
     source = args.draft
+    fit_path = getattr(args, "fit", None)
+    ports = getattr(args, "move_port", [])
+    if ports and not fit_path:
+        raise ValueError("--move-port 仅用于 --fit 明确指定的板边接口")
+    if fit_path:
+        if args.use_sheets or args.connections or args.restore_pages or args.restore_pins or args.reference:
+            raise ValueError("机械改版必须单独试修，请先完成原理图或导出恢复")
+        if not args.only:
+            args.no_move = True
     original, manual = inputs(source)
     report["sourceFiles"] = original
     report["userFiles"] = manual
@@ -290,7 +302,7 @@ def trial(args, work, publish, report):
     report["stage"] = "设计依据与约束"
     attachments = {}
     for path, name in ((args.lock, "design_lock.json"), (args.parts_geom, "parts_geom.json"),
-                       (args.connections, "connections.json")):
+                       (args.connections, "connections.json"), (fit_path, "fit.json")):
         if not path:
             continue
         if not inventory.regular(path):
@@ -301,7 +313,7 @@ def trial(args, work, publish, report):
             if current[name] != digest:
                 raise ValueError(f"外部输入与草案中的同名约束不同 · {name}")
         else:
-            target = work if name == "connections.json" else copy
+            target = work if name in {"connections.json", "fit.json"} else copy
             copy_checked(path, target / name, digest)
     report["externalInputs"] = attachments
     normalized = inventory.snapshot(copy)
@@ -332,6 +344,13 @@ def trial(args, work, publish, report):
     # The original manifest describes the source, not the temporarily reconstructed exports.
     # Inspect the actual design without allowing a stale cached review to decide its status.
     report["normalized"] = outcome(audit(copy, check_inventory=False))
+    if fit_path:
+        report["stage"] = "比对机械目标与原稿"
+        if history != "manifest" or report["restoredExports"]:
+            raise ValueError("机械改版需要原始清单和可从原理图重现的导出文件，请先独立恢复草案")
+        rules["movePorts"] = ports
+        report["fit"] = {}
+        fit.apply(copy, work / "fit.json", prior, normalized, ports, report["fit"], save)
     approved = edit_proposals(args, work, copy, report, rules, prior)
     report["stage"] = "独立重建并回放改动"
     candidate = publish / "candidate"
@@ -347,6 +366,18 @@ def trial(args, work, publish, report):
     modified.update(item["name"] for item in report["restoredExports"])
     modified.update(report["before"].get("mismatchedDeliverables", []))
     modified.update(k for k in inventory.CONSTRAINTS if current.get(k) != normalized.get(k))
+    if fit_path:
+        report["stage"] = "从候选回读板框、孔位与接口"
+        moves = report["placement"].get("moves", [])
+        if moves:
+            report["fit"]["portSpans"] = fit.spans(candidate, read_json(candidate / fit.PLAN), report["fit"], moves)
+        report["fit"]["verifiedDxf"] = fit.confirm(candidate, work / "fit.json", report["fit"], original, moves)
+        if report["fit"]["changes"]:
+            modified.update((fit.SPEC, fit.PLAN))
+            layout = placement_trial.audit(read_json(candidate / fit.PLAN), {}, parse_protel2(candidate / "pre_eda.net"), 0.6 - 1e-9)
+            before = placement_trial.audit(read_json(source / fit.PLAN), {}, parse_protel2(source / "pre_eda.net"), 0.6 - 1e-9)
+            if risks := placement_trial.regressions(before["layout"], layout["layout"]):
+                raise ValueError("机械变更新增布局风险 · " + "、".join(risks))
     for path in pages(copy):
         name = inventory.preview_name(path.name)
         if name not in current or (copy / name).read_bytes() not in variants(render_preview_svg(read_json(path)).encode()):
@@ -360,6 +391,16 @@ def trial(args, work, publish, report):
 
     # Keep edited firmware and populated test logs out of the generated build and its executable entry points.
     preserve = manual_files.pending(source, (original, manual), prior, candidate)
+    if fit_path:
+        # Generated pin headers include the specification digest. Compare the old version to
+        # its own generator before classifying them as user edits against a revised spec.
+        for key in ("firmware/board_pins.h", "firmware/board_pins.py"):
+            if key in report["normalized"]["matchedDeliverables"]:
+                preserve.pop(key, None)
+        # The first visual inspection in the worksheet embeds the OLD outline.
+        if manual_files.BENCH_LOG in preserve and manual_files.BENCH_LOG not in manual_files.pending(
+                source, (original, manual), prior):
+            preserve.pop(manual_files.BENCH_LOG)
     report["manualReview"] = preserve
     inherited = result.get("pendingManualFiles", 0)
     report.update(inventory.manual_state(candidate))
@@ -379,6 +420,8 @@ def trial(args, work, publish, report):
         changed = True
     report["stage"] = "核对原件并发布"
     if changed:
+        if fit_path:
+            copy_checked(work / "fit.json", publish / "fit.json", attachments["fit.json"])
         for key, digest in preserve.items():
             copy_checked(source / key, publish / "preserved" / key, digest)
         final = args.out_dir / "candidate"
@@ -425,6 +468,8 @@ def review_page(report):
     links = []
     if kept:
         links.append(("candidate/hardware_portal.html", "打开候选工程"))
+        if report.get("fit"):
+            links.append(("candidate/mechanical_fit.html", "查看机械图"))
         if moved:
             links.append(("placement.html", "查看布局对比"))
         links.append(("candidate/draft_manifest.json", "文件清单"))
@@ -500,6 +545,8 @@ def review_page(report):
     ]
     if recovery and pins:
         fields[0] = ("已还原端点" if recovered else "端点差异", len(pins))
+    if report.get("fit", {}).get("after"):
+        fields[0] = ("实际移动器件" if kept else "计划移动器件", len(moved) + len(report["fit"]["movedPorts"]))
     checks = []
     if verified:
         if placement.get("restoredFromPreview"):
@@ -518,7 +565,7 @@ def review_page(report):
         if policy.get("restorePages"):
             controls.append("找回 " + "、".join(policy["restorePages"]))
         if policy["noMove"]:
-            controls.append("禁止移动器件")
+            controls.append("禁止移动其他器件" if policy.get("movePorts") else "禁止移动器件")
         else:
             allowed = "仅限 " + "、".join(policy["only"]) if policy["only"] else "未锁定器件"
             controls.append(f"同面移动 · {allowed} · 半径上限 {policy['maxMoveMm']:g} mm")
@@ -528,11 +575,19 @@ def review_page(report):
             controls.append("阻断连通性警告")
         if policy["useSheets"]:
             controls.append("按指定的当前规格和图页重编")
+    fit_details = []
+    if report.get("fit", {}).get("after"):
+        mech = report["fit"]
+        controls.append(f"机械改版 · {mech['previousRevision'] or '未标版'} → {mech['newRevision'] or '不变'}")
+        fit_details = fit.describe(mech)
+        if kept:
+            checks.append("已按目标回读 DXF，原理图、网表、BOM 和 SPICE 未改变。新修订需重新评审和实测。")
     if kept:
         checks.append("再次收件时可用 draft-check --trial 核对整个试修目录，包括报告和另存文件。")
     template = Template((SCRIPT_DIR.parent / "resources/draft_review.template.html").read_text(encoding="utf-8"))
     return template.substitute(
         state=kind, label=label, stage=esc(report["stage"]), reason=esc(reason),
+        fit_state="" if fit_details else "hidden", fit_details=items(fit_details),
         controls=esc("　/　".join(controls)), attempted="" if kept else "（未采用）",
         status="passed" if ok and report.get("handoffPassed") else "review" if ok else "failed",
         links="".join(f'<a href="{href}">{text} ↗</a>' for href, text in links),
@@ -563,7 +618,7 @@ def verify_sources(args, report):
     if inputs(args.draft) != (report["sourceFiles"], report["userFiles"]):
         raise ValueError("复验期间原草案已改变，未发布候选")
     for path, name in ((args.lock, "design_lock.json"), (args.parts_geom, "parts_geom.json"),
-                       (args.connections, "connections.json")):
+                       (args.connections, "connections.json"), (getattr(args, "fit", None), "fit.json")):
         if path and (not inventory.regular(path) or inventory.sha(path) != report["externalInputs"][name]):
             raise ValueError(f"复验期间外部输入已改变 · {name}")
     if args.reference:
@@ -591,6 +646,8 @@ def main():
     parser.add_argument("--expected-sha256", help="Independent SHA-256 of the original draft_manifest.json")
     parser.add_argument("--use-sheets", action="store_true", help="Use the verified current specification and sheets as authoritative")
     parser.add_argument("--connections", type=Path, help="Verified net to physical pin additions for trial-schematic")
+    parser.add_argument("--fit", type=Path, help="Apply a mechanical workbench target on a private copy. No other movement by default")
+    parser.add_argument("--move-port", nargs="+", default=[], metavar="REF", help="Allow these specific board-edge anchors to follow --fit. Design and primitive locks stay protected")
     parser.add_argument("--restore-pins", nargs="+", default=[], metavar="REF-PIN",
                         help="Recover precisely these missing endpoints against the original evidence, e.g. U3-1 U3-2")
     parser.add_argument("--restore-pages", nargs="+", default=[], metavar="PAGE",
@@ -610,6 +667,8 @@ def main():
     target = args.out_dir.resolve()
     report = {"ok": False, "decision": "discard", "kind": "draft", "stage": "检查输入"}
     try:
+        if args.no_move and args.move_port:
+            raise ValueError("--no-move 和 --move-port 不能同时使用")
         if args.restore_pins or args.restore_pages:
             if args.connections:
                 raise ValueError("按历史记录还原时不能同时指定 --connections")
@@ -662,6 +721,10 @@ def main():
     else:
         print(f"[{report['decision']}] {report['reason']}")
         print(f"复验记录 · {target / 'changes.html'}")
+        if report.get("fit", {}).get("after"):
+            print("机械目标 · " + ("已复验" if report["decision"] == "keep" else "未采用"))
+            for item in fit.describe(report["fit"]):
+                print("  " + item)
         if recovery := report.get("recovery"):
             for row in recovery["pins"]:
                 print(f"  {row['sheet']} · {row['endpoint']} · 当前 {row['actual'] or '未接'} · 原记录 {row['net'] or '无'}")

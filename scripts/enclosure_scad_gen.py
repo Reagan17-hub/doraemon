@@ -5,7 +5,7 @@ enclosure_scad_gen.py - Parametric 3D-Printable OpenSCAD Enclosure Generator (`e
 Generates a ready-to-slice, two-piece snap-fit 3D enclosure (`enclosure.scad`) directly from
 `design_spec.json` and optional `pcb_placement_plan.json`:
   - Sized automatically to PCB width x height + wall thickness + print clearance
-  - Places internal PCB mounting standoffs aligned with `mounting_holes` (or 4 corner standoffs)
+  - Places internal PCB mounting standoffs only at documented mounting holes
   - Detects edge-mounted connectors (`J*`, `CN*`, `USB*`) from placement coordinates and cuts
     aligned port windows through the exact enclosure wall
   - Detects display blocks (E-Paper / OLED / LCD) and buzzers to optionally add a lid viewing
@@ -21,31 +21,40 @@ import json
 import re
 from pathlib import Path
 
+from draft_support.mechanics import board_geometry, mm, rotated_size
 
-def _detect_edge_ports(placement: dict | None, bw: float, bh: float) -> list[dict]:
+
+def _detect_edge_ports(placement: dict | None, bw: float, bh: float, connectors=()) -> list[dict]:
     if not placement:
         return []
     ports: list[dict] = []
+    declared = {c["designator"]: c for c in connectors}
     for p in placement.get("placements") or []:
         des = str(p.get("designator") or "")
         zone = str(p.get("zone") or "").upper()
-        if not re.match(r"^(J|CON|CN|USB)\d+", des.upper()):
+        if des not in declared and (declared or zone != "EDGE_CONNECTOR"):
             continue
         x = float(p.get("x_mm", 0.0))
         y = float(p.get("y_mm", 0.0))
         w = max(float(p.get("w_mm", 9.0)), 6.0)
         h = max(float(p.get("h_mm", 6.0)), 4.0)
         dists = {"bottom": y, "top": bh - y, "left": x, "right": bw - x}
-        edge = min(dists, key=dists.get)
+        connector = declared.get(des, {})
+        edge = connector.get("edge", min(dists, key=dists.get)).lower()
+        if edge not in dists:
+            raise ValueError(f"{des} · 无效接口板边")
         if dists[edge] <= 12.0:
-            is_usb = "USB" in zone or "TYPE-C" in str(p.get("lcsc", "")).upper() or des.upper() == "J1"
+            is_usb = "USB" in str(connector.get("type", "")).upper() or p.get("lcsc") == "C165948"
+            rw, rh = rotated_size(w, h, float(p.get("rotation", 0)))
+            span = rw if edge in ("top", "bottom") else rh
             ports.append({
                 "designator": des,
                 "edge": edge,
                 "x_mm": round(x, 2),
                 "y_mm": round(y, 2),
-                "cut_w_mm": round(max(10.5, w + 1.5) if is_usb else max(8.0, w + 1.5), 1),
+                "cut_w_mm": round(max(10.5 if is_usb else 8.0, span + 1.5), 1),
                 "cut_h_mm": 4.8 if is_usb else 5.5,
+                "layer": p.get("layer", "Top"),
                 "label": f"{des} ({'USB-C' if is_usb else 'Edge Connector'})",
             })
     return ports
@@ -62,57 +71,45 @@ def build_scad(
     proj = spec.get("project") or {}
     proj_name = proj.get("friendly_name") or proj.get("project_name") or "Hardware Board"
     mech = spec.get("mechanical_and_stackup") or {}
-    bw = float(mech.get("width_mm") or (placement or {}).get("board", {}).get("width_mm") or 70.0)
-    bh = float(mech.get("height_mm") or (placement or {}).get("board", {}).get("height_mm") or 50.0)
-
-    holes = list(mech.get("mounting_holes") or (placement or {}).get("mounting_holes") or [])
-    if not holes:
-        m = 4.0
-        holes = [
-            {"x_mm": m, "y_mm": m, "drill_mm": 2.5},
-            {"x_mm": round(bw - m, 2), "y_mm": m, "drill_mm": 2.5},
-            {"x_mm": m, "y_mm": round(bh - m, 2), "drill_mm": 2.5},
-            {"x_mm": round(bw - m, 2), "y_mm": round(bh - m, 2), "drill_mm": 2.5},
-        ]
-
-    ports = _detect_edge_ports(placement, bw, bh)
+    bw, bh, holes = board_geometry(spec, placement)
+    thickness = mm(mech.get("thickness_mm", 1.6), "thickness_mm", positive=True)
+    ports = _detect_edge_ports(placement, bw, bh, mech.get("edge_connectors") or [])
     corpus = json.dumps(spec.get("functional_blocks") or [], ensure_ascii=False).upper()
     has_display = bool(re.search(r"E-?PAPER|EPAPER|OLED|LCD|DISPLAY|SCREEN", corpus))
     has_buzzer = bool(re.search(r"BUZZER|SPEAKER|AUDIO", corpus))
 
     standoff_lines = []
     for idx, h in enumerate(holes, start=1):
-        hx = round(float(h.get("x_mm", 4.0)), 2)
-        hy = round(float(h.get("y_mm", 4.0)), 2)
-        hd = round(float(h.get("drill_mm", 2.5)), 2)
+        hx, hy, hd = h["x_mm"], h["y_mm"], h["diameter_mm"]
         standoff_lines.append(f"    [{hx}, {hy}, {hd}], // Boss {idx}")
 
     port_blocks = []
     for pt in ports:
         cw = pt["cut_w_mm"]
         ch = pt["cut_h_mm"]
+        z = "port_z" if pt["layer"] != "Bottom" else f"WALL + STANDOFF_H - {ch:.2f} + 0.4"
         if pt["edge"] == "bottom":
             port_blocks.append(
                 f"    // {pt['label']} on BOTTOM wall\n"
-                f"    translate([pcb_ox + {pt['x_mm']} - {cw/2:.2f}, -0.5, port_z])\n"
+                f"    translate([pcb_ox + {pt['x_mm']} - {cw/2:.2f}, -0.5, {z}])\n"
                 f"      cube([{cw:.2f}, WALL + CLEARANCE + 2.0, {ch:.2f}]);"
             )
         elif pt["edge"] == "top":
             port_blocks.append(
                 f"    // {pt['label']} on TOP wall\n"
-                f"    translate([pcb_ox + {pt['x_mm']} - {cw/2:.2f}, outer_d - WALL - CLEARANCE - 1.5, port_z])\n"
+                f"    translate([pcb_ox + {pt['x_mm']} - {cw/2:.2f}, outer_d - WALL - CLEARANCE - 1.5, {z}])\n"
                 f"      cube([{cw:.2f}, WALL + CLEARANCE + 2.0, {ch:.2f}]);"
             )
         elif pt["edge"] == "left":
             port_blocks.append(
                 f"    // {pt['label']} on LEFT wall\n"
-                f"    translate([-0.5, pcb_oy + {pt['y_mm']} - {cw/2:.2f}, port_z])\n"
+                f"    translate([-0.5, pcb_oy + {pt['y_mm']} - {cw/2:.2f}, {z}])\n"
                 f"      cube([WALL + CLEARANCE + 2.0, {cw:.2f}, {ch:.2f}]);"
             )
         else:
             port_blocks.append(
                 f"    // {pt['label']} on RIGHT wall\n"
-                f"    translate([outer_w - WALL - CLEARANCE - 1.5, pcb_oy + {pt['y_mm']} - {cw/2:.2f}, port_z])\n"
+                f"    translate([outer_w - WALL - CLEARANCE - 1.5, pcb_oy + {pt['y_mm']} - {cw/2:.2f}, {z}])\n"
                 f"      cube([WALL + CLEARANCE + 2.0, {cw:.2f}, {ch:.2f}]);"
             )
 
@@ -144,7 +141,7 @@ PART = "assembly"; // Options: "assembly", "base", "lid"
 
 BOARD_W      = {bw:.2f};
 BOARD_H      = {bh:.2f};
-PCB_THICK    = 1.60;
+PCB_THICK    = {thickness:g};
 WALL         = {wall_mm:.2f};
 CLEARANCE    = {clearance_mm:.2f};
 STANDOFF_H   = {standoff_h_mm:.2f};
@@ -161,6 +158,7 @@ pcb_ox  = WALL + CLEARANCE;
 pcb_oy  = WALL + CLEARANCE;
 port_z  = WALL + STANDOFF_H + PCB_THICK - 0.4;
 
+// PCB hole centers and diameters. Verify boss and pilot dimensions against actual hardware.
 MOUNT_HOLES = [
 {chr(10).join(standoff_lines)}
 ];

@@ -29,6 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jlc_stock_check import read_text_auto  # noqa: E402
 from draft_inventory import manual_notice, review_message, revision
+from draft_support.mechanics import current_brief
 from project_audit import draft_status
 
 
@@ -190,7 +191,13 @@ def build_portal(project_dir: Path, *, review=None) -> tuple[str, dict]:
     proj = spec.get("project") or {}
     mech = spec.get("mechanical_and_stackup") or {}
     title = proj.get("friendly_name") or project_dir.name
-    concept = proj.get("concept_summary") or ""
+    concept = html.escape(proj.get("concept_summary") or "")
+    if brief := current_brief(spec):
+        original = (f'<details class="original"><summary>查看最初需求，机械尺寸以本版为准</summary>'
+                    f'<p class="sub">{concept}</p></details>') if concept else ""
+        concept = f'<p class="sub">{html.escape(brief)}</p>' + original
+    else:
+        concept = f'<p class="sub">{concept}</p>'
     board_w, board_h, layers = (html.escape(str(mech.get(key, "-"))) for key in ("width_mm", "height_mm", "copper_layers"))
     if review is None:
         review = draft_status(project_dir)
@@ -264,6 +271,7 @@ def build_portal(project_dir: Path, *, review=None) -> tuple[str, dict]:
 
     tools = "".join(link(*entry) for entry in (
         ("bench_workbench.html", "实测工作台", "Bench measurements and retests"),
+        ("mechanical_fit.html", "机械工作台", "尺寸、安装孔、板边接口与原尺寸打印"),
         ("sch_explorer.html", "网络检索", "Open Schematic Explorer"),
         ("sch_viewer.html", "原理图", "Schematic Viewer"),
         ("ibom.html", "交互 BOM", "Open Interactive iBOM"),
@@ -291,7 +299,7 @@ def build_portal(project_dir: Path, *, review=None) -> tuple[str, dict]:
 
     template = Path(__file__).resolve().parents[1] / "resources" / "project_portal.template.html"
     page = Template(template.read_text(encoding="utf-8")).substitute(
-        title=html.escape(title), concept=html.escape(concept), revision=html.escape(revision(spec) or "未指定"),
+        title=html.escape(title), concept=concept, revision=html.escape(revision(spec) or "未指定"),
         width=board_w, height=board_h, layers=layers, tools=tools, review_button=review_button,
         review=review_panel(project_dir, review), requirements=requirements_panel(project_dir, review, link_refs=ref_index >= 0),
         mcu=html.escape(str((spec.get("pin_allocation") or {}).get("mcu", ""))),

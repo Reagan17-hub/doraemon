@@ -12,6 +12,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from eco_visual_diff import compute_eco_diff, render_diff_html
+from draft_support.mechanics import checked_holes, hole_conflict, rotated_size
 from lock_diff_guard import check_lock
 from netlist_audit import parse_protel2
 from pcb_layout_audit import audit_layout
@@ -32,11 +33,7 @@ def geometry(plan):
         raise ValueError("Provide a complete placement plan with forceUnlock disabled")
     width = number(plan["board"], "width_mm", positive=True)
     height = number(plan["board"], "height_mm", positive=True)
-    holes = []
-    for hole in plan.get("mounting_holes", []):
-        x, y = number(hole, "x_mm"), number(hole, "y_mm")
-        r = number(hole, "keepout_mm", positive=True) if "keepout_mm" in hole else 3.0
-        holes.append((x - r, y - r, x + r, y + r))
+    holes = checked_holes(plan.get("mounting_holes", []), width, height)
     parts = {}
     for item in plan["placements"]:
         ref = item.get("designator")
@@ -53,10 +50,8 @@ def geometry(plan):
 
 
 def rectangle(part):
-    angle = math.radians(part["rotation"] % 180)
-    c, s = abs(math.cos(angle)), abs(math.sin(angle))
-    half_w = (part["w_mm"] * c + part["h_mm"] * s) / 2
-    half_h = (part["w_mm"] * s + part["h_mm"] * c) / 2
+    w, h = rotated_size(part["w_mm"], part["h_mm"], part["rotation"])
+    half_w, half_h = w / 2, h / 2
     x, y = part["x_mm"], part["y_mm"]
     return (x - half_w, y - half_h, x + half_w, y + half_h)
 
@@ -69,7 +64,7 @@ def conflicts(parts, holes, size, gap):
         rect = rects[ref]
         if min(rect[0], rect[1], size[0] - rect[2], size[1] - rect[3]) < -1e-9:
             issues.append(("outside", ref))
-        if any(_rects_overlap(rect, h, gap) for h in holes):
+        if any(hole_conflict(rect, h, gap) for h in holes):
             issues.append(("mounting-hole", ref))
         same_side = seen[part["layer"]]
         for other, other_rect in same_side.items():
@@ -81,14 +76,14 @@ def conflicts(parts, holes, size, gap):
 
 def relocate(ref, parts, holes, size, gap, offsets, acceptable):
     part = parts[ref]
-    obstacles = holes + [rectangle(p) for key, p in parts.items()
-                         if key != ref and p["layer"] == part["layer"]]
+    obstacles = [rectangle(p) for key, p in parts.items() if key != ref and p["layer"] == part["layer"]]
     left, bottom, right, top = rectangle(part)
     for dx, dy in offsets:
         rect = (left + dx, bottom + dy, right + dx, top + dy)
         if min(rect[0], rect[1], size[0] - rect[2], size[1] - rect[3]) < -1e-9:
             continue
-        if not any(_rects_overlap(rect, obstacle, gap) for obstacle in obstacles):
+        if not (any(hole_conflict(rect, h, gap) for h in holes)
+                or any(_rects_overlap(rect, obstacle, gap) for obstacle in obstacles)):
             x, y = part["x_mm"], part["y_mm"]
             part["x_mm"], part["y_mm"] = x + dx, y + dy
             if acceptable():

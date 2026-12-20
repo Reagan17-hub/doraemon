@@ -33,7 +33,7 @@ REPORTS = {
     "sch_net_classes.json", "SCH_NET_CLASSES.md", "sch_net_index.md", "SCH_PINOUT_AUDIT.md",
     "sch_review_pack.md", "sch_viewer.html",
 }
-OPTIONAL = CONSTRAINTS | {"rebuild.json", "firmware/src/main.cpp", "bench_workbench.html"}
+OPTIONAL = CONSTRAINTS | {"rebuild.json", "firmware/src/main.cpp", "bench_workbench.html", "mechanical_fit.html"}
 REQUIRED = (DESIGN | EXPORTS | REPORTS | set(HANDOFF_FILES)) - OPTIONAL
 
 
@@ -366,6 +366,8 @@ def relocate_summary(candidate: Path, final: Path, *, portable=False, trial=None
         restored = [{k: row[k] for k in ("endpoint", "net", "sheet")} for row in recovery.get("pins", [])]
         rebuild["repair"] = {"files": trial["correctedFiles"], "restored": restored,
                              "pages": recovery.get("restorePages", []), "method": recovery.get("method")}
+        if trial.get("fit"):
+            rebuild["repair"]["fit"] = trial["fit"]
         count = trial["pendingManualFiles"]
         if count:
             from hw_release_notes import build_release_notes
@@ -380,8 +382,11 @@ def relocate_summary(candidate: Path, final: Path, *, portable=False, trial=None
 
         change = (total(restored, "restored endpoint") if restored else
                   total(rebuild.get("connections", []), "added endpoint"))
+        ports = (trial.get("fit") or {}).get("movedPorts", [])
+        movements = rebuild.get("moves", []) + ports
+        port_note = " (including " + ", ".join(p["designator"] for p in ports) + ")" if ports else ""
         line = (f"- **Verified repair** — {total(trial['correctedFiles'], 'corrected file')}, {change}, "
-                f"{total(rebuild.get('moves', []), 'moved part')}. [Evidence](rebuild.json)")
+                f"{total(movements, 'moved part')}{port_note}. [Evidence](rebuild.json)")
         text, matched = re.subn(r"(?m)^- \*\*Rebuilt from editable plans\*\*.*$", lambda _: line, text, count=1)
         if not matched:
             raise ValueError("Could not identify the generated rebuild summary")
@@ -413,7 +418,7 @@ def save_trial_receipt(root, report):
     if report["decision"] == "keep":
         report["supportFiles"] = {
             name: sha(root / name) for name in
-            ("changes.html", "placement.html", "candidate/bench_test_log.csv") if regular(root / name)
+            ("changes.html", "placement.html", "candidate/bench_test_log.csv", "fit.json") if regular(root / name)
         }
     (root / "trial.json").write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
                                      encoding="utf-8", newline="\n")
@@ -439,6 +444,15 @@ def inspect_trial(root, expected=None, expected_trial=None):
     required = {"changes.html", "candidate/bench_test_log.csv"}
     if report["kind"] == "draft" and (report.get("placement") or {}).get("decision") == "keep":
         required.add("placement.html")
+    external = report.get("externalInputs", {})
+    if not isinstance(external, dict):
+        raise ValueError("Invalid trial input record")
+    if report.get("fit") is not None or "fit.json" in external:
+        if (report["kind"] != "draft" or not isinstance(report.get("fit"), dict) or not report["fit"]
+                or not isinstance(support, dict) or not isinstance(external.get("fit.json"), str)
+                or support.get("fit.json") != external["fit.json"]):
+            raise ValueError("Missing or inconsistent mechanical target")
+        required.add("fit.json")
     if (not isinstance(digest, str) or not isinstance(manual, dict) or not isinstance(support, dict)
             or set(support) != required):
         raise ValueError("Incomplete trial receipt")

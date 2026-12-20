@@ -9,7 +9,8 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 | [scripts/eda_skill.py](../scripts/eda_skill.py) | Unified single-entrypoint CLI dispatcher (`list`, `pipeline`, `concept`, `sch-gen`, `pcb-place`, `gate`, `eco-plan`, `header`, `release`, `test`) |
 | [`pipeline` · concept_pipeline.py](../scripts/concept_pipeline.py) | One-shot Pre-EDA hardware compiler chaining Concept → Spec → Audits → Multi-Page Sch → Pre-BOM → Review Pack → PCB Plan → Firmware Headers |
 | [`init` · init_project.py](../scripts/init_project.py) | Scaffolds standardized Mode A/B workspace (`evidence/`, `outputs/`, `jlc_smt/`, `eco/`, `design_spec.json`, `design_lock.json`) |
-| [`concept` · concept_to_spec.py](../scripts/concept_to_spec.py) | Compiles a one-sentence Chinese/English hardware idea into a budgeted, pin-muxed `design_spec.json` |
+| [`fit` · board_fit.py](../scripts/board_fit.py) | Compare board, hole and edge-port geometry, inspect DXF layers and export a printable offline workbench. Apply approved targets with `trial-draft --fit`. |
+| [`concept` · concept_to_spec.py](../scripts/concept_to_spec.py) | Compiles a Chinese/English hardware concept or UTF-8 brief into a budgeted, pin-muxed `design_spec.json` |
 | [`invoke` · eda_invoke.py](../scripts/eda_invoke.py) | Cross-platform `lceda-pro` CLI runner (`preflight`, `run`, `doc`), JS config injector, evidence logger & unpacker |
 | [`gate` · run_gate.py](../scripts/run_gate.py) | Input-dependent verification runner (`fab` & `eco`), unpacker, Markdown/HTML/BringUp report, 0–100 score & remediation engine |
 | [`score` · design_review_score.py](../scripts/design_review_score.py) | Transparent 0–100 5-pillar Hardware Readiness & Design-Margin Scorecard (`A+`..`F`) |

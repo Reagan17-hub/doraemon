@@ -25,6 +25,27 @@ python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json
 
 工程首页支持从需求表点击位号定位物料。BOM 默认搜索全部行，输入 `=R1` 可精确定位位号，包括 `R1,R2` 这样的合并行。每页显示 100 行，打印涵盖全部筛选结果。切换到“报告”可按位号、网络或文件名查找最终交接说明和复验结果。
 
+## 按新外壳试改一版
+
+下面的练习从一份新草案开始，无需连接 EDA。也可以把需求原文保存为 UTF-8 文本，用 `--concept-file requirements.txt` 替换 `--concept` 和后面的整段文字。
+
+```sh
+python scripts/eda_skill.py pipeline --concept "做十块双层板，板框 60 × 35 mm，STM32F103，USB-C 仅供电，左边居中。四角安装孔直径 3.2mm，孔心距板边 4mm，禁布直径 7mm。SHT40，外接 SSD1306 地址 0x3C。不要蜂鸣器和按键。" --rev "Rev A" --out-dir shell-a --require-coverage --require-net I2C1_SDA:3 --portable --json
+```
+
+1. 打开 `shell-a/mechanical_fit.html`，依次点 H1 和 H2，原孔距应为 **52 mm**。板框改成 **64 × 38 mm**，修订号填 `Rev B`。
+2. 展开“按边距生成四角孔”，填孔心边距 4.5、孔径 2.7、禁布半径 3.2，点击“应用四角孔”。将 J1 改到右边，点击“居中”。点选 VBUS 核对 J1 到 F1 的中心距。
+3. 导出 `fit.json` 到技能目录。第一条命令只读比较，预期返回 1，表示原稿与目标有差异。确认差异符合要求后，第二条命令只允许 J1 移动。结果为 `keep` 时再运行最后两条命令。
+
+```sh
+python scripts/eda_skill.py fit --draft shell-a --target fit.json --json
+python scripts/eda_skill.py trial-draft --draft shell-a --fit fit.json --move-port J1 --out-dir shell-b --json
+python scripts/eda_skill.py fit --draft shell-b/candidate --target fit.json --json
+python scripts/eda_skill.py draft-check --trial shell-b --original shell-a --json
+```
+
+打开 `shell-b/changes.html` 核对板框、孔表、接口和避让。此例中，新孔距为 **55 mm**，J1 位于右边 Y=19 mm。若不允许换边，省略 `--move-port J1` 会得到 `discard`，只保留诊断。改版后要重新核实保护器件布局、走线、开窗和实物，原版评审与实测不能沿用。详见[机械核对与试修](./references/17-board-fit.md)。
+
 ## 用一个文件交接工程
 
 有完整草案时，用下面的命令在本机演练交接。`send/index.html` 会列出设计结果、评审缺项和逐板异常。检查通过后，只需传递 `send/handoff.json`。收件人可在独立目录用本地技能重建工程。

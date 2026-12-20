@@ -23,6 +23,7 @@ import re
 import sys
 from pathlib import Path
 from draft_inventory import manual_notice, pending_manual, revision
+from draft_support.mechanics import current_brief
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bom_diff import diff_boms  # noqa: E402
@@ -99,8 +100,12 @@ def build_release_notes(
         f"- **Target MCU**: `{mcu}`",
         f"- **PCB** — `{bw} × {bh} mm`, `{layers}` copper layers, thickness (mm) `{thick}`, finish `{finish}`",
     ]
+    brief = current_brief(spec)
+    if brief:
+        lines.append(f"- **机械改版** · {brief}")
     if concept:
-        lines.append(f"- **Product Summary**: {concept}")
+        label = "最初需求，机械尺寸以本版为准" if brief else "Product Summary"
+        lines.append(f"- **{label}** · {concept}")
     if summary_note:
         lines.append(f"- **Revision Notes**: {summary_note}")
     coverage = review.get("coverage")

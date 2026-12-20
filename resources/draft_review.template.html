@@ -60,6 +60,10 @@ th,td{font-size:13px;padding:7px 2px}h2{font-size:17px}code{font-size:12px}
   <h1>$label</h1><p>$reason</p><small>$controls</small><nav aria-label="文件">$links</nav>
 </header>
 <article aria-label="复验统计">$numbers</article>
+<section $fit_state id="mechanical-changes"><h2>板框、孔位与接口$attempted</h2>
+  <p class="notes">按顶视图从左下角量起。Ø 是孔径，R 是禁布半径。下方布局移动另列其他器件的避让。</p>
+  <ul>$fit_details</ul>
+</section>
 <section $recovery_state><h2>$recovery_title · $pin_count 个端点</h2>
   <ul>$proof</ul>
   <table $pin_state class="pin-table"><thead><tr><th>端点与图页</th><th>试修前</th><th>原记录</th><th>保留结果</th></tr></thead>

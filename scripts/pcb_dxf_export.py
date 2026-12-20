@@ -5,7 +5,7 @@ pcb_dxf_export.py - CAD-ready AutoCAD R12 (AC1009) ASCII DXF mechanical interfac
 Generates a clean, 100% standard-library `.dxf` file (in millimeters) directly importable into
 SolidWorks, Fusion 360, FreeCAD, Onshape, and AutoCAD for enclosure & cutout design:
   - Layer `BOARD_OUTLINE`   : Exact closed board contour (with optional corner chamfers)
-  - Layer `MOUNTING_HOLES`  : Exact NPTH mounting-hole circles + 3.0mm keepout rings
+  - MOUNTING_HOLES contains bore circles only. HOLE_KEEPOUT contains clearance rings.
   - Layer `EDGE_CONNECTORS` : Edge-mounted connector envelopes (USB-C, JST, headers) + labels
   - Layer `COMPONENTS_TOP`  : Top-side component courtyards (from `pcb_placement_plan.json`)
   - Layer `COMPONENTS_BOT`  : Bottom-side component courtyards (from `pcb_placement_plan.json`)
@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 from pcb_place_planner import LCSC_SIZE_MM, edge_pose
+from draft_support.mechanics import board_geometry, rotated_size
 
 
 def _dxf_line(layer: str, x1: float, y1: float, x2: float, y2: float) -> list[str]:
@@ -64,8 +65,7 @@ def _dxf_text(layer: str, x: float, y: float, text: str, height: float = 1.4) ->
 
 def build_dxf(spec: dict, placement: dict | None = None, corner_chamfer_mm: float = 0.0) -> tuple[str, dict]:
     mech = spec.get("mechanical_and_stackup") or {}
-    w = float(mech.get("width_mm") or (placement or {}).get("board", {}).get("width_mm") or 70.0)
-    h = float(mech.get("height_mm") or (placement or {}).get("board", {}).get("height_mm") or 50.0)
+    w, h, holes = board_geometry(spec, placement)
     cr = max(0.0, min(float(corner_chamfer_mm), min(w, h) / 4.0))
 
     entities: list[str] = []
@@ -86,12 +86,12 @@ def build_dxf(spec: dict, placement: dict | None = None, corner_chamfer_mm: floa
         counts["outlineSegs"] += 1
 
     # 2. MOUNTING_HOLES
-    for mh in (mech.get("mounting_holes") or []):
-        mx = float(mh.get("x_mm", 0))
-        my = float(mh.get("y_mm", 0))
-        dia = float(mh.get("diameter_mm", 3.2))
+    for mh in holes:
+        mx, my, dia = mh["x_mm"], mh["y_mm"], mh["diameter_mm"]
+        if cr and min(mx, w - mx) + min(my, h - my) <= cr + 2 ** 0.5 * dia / 2:
+            raise ValueError("倒角触及安装孔，请复核板框与孔位")
         entities.extend(_dxf_circle("MOUNTING_HOLES", mx, my, dia / 2.0))
-        entities.extend(_dxf_circle("MOUNTING_HOLES", mx, my, float(mh.get("keepout_mm", 3.0))))
+        entities.extend(_dxf_circle("HOLE_KEEPOUT", mx, my, mh["keepout_mm"]))
         counts["mountingHoles"] += 1
 
     # 3. EDGE_CONNECTORS & COMPONENTS
@@ -102,8 +102,7 @@ def build_dxf(spec: dict, placement: dict | None = None, corner_chamfer_mm: floa
             cy = float(p.get("y_mm", 0))
             cw = float(p.get("w_mm", 2.0))
             ch = float(p.get("h_mm", 2.0))
-            if float(p.get("rotation", 0)) % 180 == 90:
-                cw, ch = ch, cw
+            cw, ch = rotated_size(cw, ch, float(p.get("rotation", 0)))
             zone = str(p.get("zone") or "")
             layer = "EDGE_CONNECTORS" if zone == "EDGE_CONNECTOR" else (
                 "COMPONENTS_BOT" if str(p.get("layer", "")).lower() == "bottom" else "COMPONENTS_TOP"
@@ -148,7 +147,10 @@ def main() -> int:
 
     spec = json.loads(args.spec.read_text(encoding="utf-8-sig"))
     placement = json.loads(args.placement.read_text(encoding="utf-8-sig")) if args.placement else None
-    dxf_text, stats = build_dxf(spec, placement=placement, corner_chamfer_mm=args.corner_chamfer_mm)
+    try:
+        dxf_text, stats = build_dxf(spec, placement=placement, corner_chamfer_mm=args.corner_chamfer_mm)
+    except (ValueError, TypeError, KeyError) as error:
+        ap.error(str(error))
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(dxf_text, encoding="utf-8")

@@ -9,6 +9,9 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 | **Phase 0** | Query authoritative client API doc | `python "$S/eda_invoke.py" doc --class-name SCH_SourcePrimitiveComponent --method-name replace` |
 | **Phase 1–4** | **One-Shot Concept → Full Pre-EDA Pack** | `python "$S/eda_skill.py" pipeline --concept "<one-sentence idea>" --out-dir ./my_board [--online-stock]` |
 | **Review** | Verify the draft inventory | `python "$S/eda_skill.py" draft-check --draft ./my_board --require-manifest --json` |
+| **Board fit** | Inspect dimensions, DXF and connector locations | `python "$S/eda_skill.py" fit --draft ./my_board --out-html fit.html --export original-fit.json --json` |
+| **Board fit** | Compare a [mechanical target](./17-board-fit.md) | `python "$S/eda_skill.py" fit --draft ./my_board --target fit.json --json` |
+| **Board fit** | Try an authorized J1 change on a copy and freeze other parts | `python "$S/eda_skill.py" trial-draft --draft ./my_board --fit fit.json --move-port J1 --out-dir trial-fit --json` |
 | **Review** | Locate lost pins and sheets | `python "$S/eda_skill.py" draft-check --draft ./my_board --diagnose --json` |
 | **Review** | Validate exported decisions against this draft and list open items | `python "$S/eda_skill.py" review-ui --draft ./my_board --record review.json --json` |
 | **Review** | Build a fresh offline checklist for a verified draft | `python "$S/eda_skill.py" review-ui --draft ./my_board --out review.html` |

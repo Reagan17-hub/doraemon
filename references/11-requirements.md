@@ -2,6 +2,8 @@
 
 先逐条对照用户原话和 `design_spec.json`。如果原话有蓝牙、传感器型号、模块接口或电源限制，规格却没有记录，先修订规格并明确假设。自动核对只能检查已进入规格且有对应规则的内容。
 
+多行需求可用 `concept --concept-file requirements.txt --markdown` 先看解析结果。将板框尺寸、安装孔径、沿边坐标、数量和排除项与原文逐个对齐。查看 `project.unresolved_requirements` 中尚未落实的功能。涉及机壳或板边位置时，按[机械核对与试修](./17-board-fit.md)核实板框、钻孔、禁布圈、接口朝向及 DXF。
+
 ## 我该运行哪条命令？
 
 ```sh

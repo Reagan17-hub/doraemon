@@ -184,6 +184,12 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     repair_draft = recover_exports or (draft_query and any(term in q_low for term in (
         "试修", "修复", "恢复", "抢救", "丢失", "损坏", "repair", "recover", "fix",
     )))
+    fit_query = any(term in compact for term in (
+        "fit.json", "机械改版", "板框改版", "调整板框", "更改板框", "板框尺寸", "孔位", "改安装孔", "安装孔位置",
+        "接口换边", "接口位置", "板边接口", "usb换边", "usb-c换边", "外壳适配", "机械工作台", "定位模板",
+        "打印模板", "实尺寸", "1:1打印", "boardfit", "mountingpattern", "fitcheck", "printtoscale",
+    ))
+    fit_edit = fit_query and any(v in compact for v in ("试修", "试改", "改版", "修改", "移动", "换边", "调整", "apply", "trial"))
     expanded_tokens = re.findall(r"[a-z0-9]+", q_low)
     for cn, syns in CN_SYNONYMS.items():
         if cn in q_low:
@@ -209,6 +215,11 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
             score += 160
         if name == "trial-draft" and repair_draft:
             score += 55
+        if fit_query and not (trial_review or lost_wiring):
+            if name == "fit":
+                score += 110
+            if name == "trial-draft" and fit_edit:
+                score += 135
         if name == "draft-check" and trial_review and not (repair_draft or lost_wiring):
             score += 80
         if lost_wiring and name in ("trial-draft", "draft-check"):

@@ -21,6 +21,9 @@ h1{font-size:clamp(20px,2.1vw,28px);line-height:1.35;letter-spacing:-.02em;margi
 h3{font-size:16px;color:var(--blue);margin-bottom:10px}
 .sub,.facts{color:var(--sub);font-size:13px}
 .sub{margin-top:6px;overflow-wrap:anywhere}
+header .original{margin-top:5px;color:var(--blue);font-size:13px}
+header .original summary{cursor:pointer;width:fit-content}
+header .original .sub{padding:8px 12px;white-space:pre-wrap;background:var(--surface);border-left:2px solid var(--line)}
 .facts{margin-top:12px;gap:5px 14px;font-variant-numeric:tabular-nums}
 .facts b{color:var(--text);font-weight:600}
 button,input,a{font:inherit;color:inherit;min-width:0}
@@ -125,7 +128,7 @@ input::placeholder{color:var(--sub)}
   <div class="heading">
     <div class="eyebrow">Hardware Engineering Portal <span class="revision">硬件修订 · $revision</span></div>
     <h1>$title</h1>
-    <p class="sub">$concept</p>
+    $concept
     <div class="facts"><b>$width × $height mm</b><b>$layers 层板</b><span>$bom_count 项物料</span><span>$svg_count 张图纸</span><span>$report_count 份报告</span></div>
   </div>
   <div class="actions">$review_button<button id="print">打印 / PDF</button></div>

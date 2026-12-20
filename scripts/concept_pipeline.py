@@ -29,6 +29,7 @@ import tempfile
 from pathlib import Path
 
 import bench_check
+import board_fit
 import placement_trial
 import draft_coverage
 import schematic_trial
@@ -183,6 +184,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="One-shot end-to-end Pre-EDA hardware compiler")
     src_grp = ap.add_mutually_exclusive_group(required=True)
     src_grp.add_argument("--concept", help="One-sentence Chinese or English product concept")
+    src_grp.add_argument("--concept-file", type=Path, help="Read multiline Chinese or English requirements from a UTF-8 file")
     src_grp.add_argument("--spec", type=Path, help="Existing design_spec.json to compile")
     src_grp.add_argument("--from-draft", type=Path, help="Rebuild from saved editable pages and placement, with connectivity required")
     ap.add_argument("--schematic-trial", type=Path, help="Replay a kept trial-schematic directory with --from-draft")
@@ -224,7 +226,10 @@ def main() -> int:
         return 1
 
     evidence = None
+    new_concept = args.concept is not None or args.concept_file is not None
     try:
+        if args.concept_file and args.concept_file.resolve().is_relative_to(out_dir):
+            return failed("Workspace", "Keep the original requirements outside the new output directory")
         source_inputs = manual_files.inputs(args.from_draft) if args.from_draft else None
         prior = policy(args.from_draft) if args.from_draft else {}
         args.require_net = net_rules(prior.get("requireNet", []), args.require_net)
@@ -279,10 +284,11 @@ def main() -> int:
         print(f"=== eda-concept-to-fab One-Shot Pipeline -> {out_dir} ===")
 
     # Stage 1: Concept -> design_spec.json (or copy existing spec)
-    if args.concept:
+    if new_concept:
+        source = ["--concept-file", str(args.concept_file)] if args.concept_file else ["--concept", args.concept]
         ok = record(
             "1. Concept -> design_spec.json",
-            [sys.executable, str(SCRIPTS_DIR / "concept_to_spec.py"), "--concept", args.concept, "--out", str(spec_path), "--markdown"],
+            [sys.executable, str(SCRIPTS_DIR / "concept_to_spec.py"), *source, "--out", str(spec_path), "--markdown"],
         )
         if not ok:
             return 1
@@ -295,7 +301,7 @@ def main() -> int:
         spec_obj = json.loads(raw_spec.decode("utf-8-sig"))
         if not isinstance(spec_obj, dict) or not spec_obj:
             raise ValueError("Expected a nonempty design specification object")
-        if args.rev is not None and args.concept:
+        if args.rev is not None and new_concept:
             spec_obj["project"]["revision"] = revision(spec_obj, args.rev)
             spec_path.write_text(json.dumps(spec_obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         board_revision = revision(spec_obj)
@@ -689,6 +695,7 @@ def main() -> int:
         "",
         "## Generated Artifacts",
         "",
+        "- [Board fit](mechanical_fit.html) — Compare the outline, hole diameters and connector positions. Export a target for trial-draft --fit.",
         "- `draft_manifest.json` — File digests and review settings. Recheck with `draft-check --draft <path> --require-manifest`.",
         "- `hardware_portal.html` — Single-file zero-CDN interactive hardware engineering portal",
         "- `design_spec.json` — Design inputs, calculated estimates and assumptions",
@@ -729,12 +736,18 @@ def main() -> int:
     # after the last three reports are written and before sealing the draft.
     portal_html = out_dir / "hardware_portal.html"
     bench_html = out_dir / "bench_workbench.html"
+    fit_html = out_dir / "mechanical_fit.html"
     portal_stage = "10. Interactive Hardware Engineering Portal"
     try:
         portal_review = draft_status(out_dir)
         if portal_review.get("coverage") != coverage:
             return failed(portal_stage, "Draft evidence changed while generating the portal")
         bench_html.write_text(bench_check.draft_worksheet(out_dir, portal_review), encoding="utf-8", newline="\n")
+        lock = read_json(out_dir / "design_lock.json") if "design_lock.json" in reviewed else {}
+        gaps = [c["detail"] for c in coverage["checks"] if c["name"] == "安装孔" and c["status"] == "review"]
+        nets = placement_trial.parse_protel2(out_dir / "pre_eda.net")["nets"]
+        fit_html.write_text(board_fit.render(spec_obj, pcb_obj, reviewed, lock, coverage["mechanicalDxf"], nets, issues=gaps),
+                            encoding="utf-8", newline="\n")
         portal_html.write_text(build_portal(out_dir, review=portal_review)[0], encoding="utf-8")
         stages.append({"stage": portal_stage, "ok": True, "summary": portal_html.name})
     except (OSError, ValueError, AttributeError, KeyError, TypeError) as exc:
@@ -781,6 +794,7 @@ def main() -> int:
         "matchedDeliverables": coverage["matchedDeliverables"],
         "mismatchedDeliverables": coverage["mismatchedDeliverables"],
         "coveragePassed": coverage["ok"],
+        "mechanicalDxf": coverage["mechanicalDxf"],
         "missingFunctions": coverage["missingFunctions"],
         "unverifiedFunctions": coverage["unverifiedFunctions"],
         "artifactIssues": coverage["artifactIssues"],
@@ -815,6 +829,7 @@ def main() -> int:
             "pcbPlan": str(pcb_plan_json),
             "pcbSvg": str(pcb_svg),
             "mechDxf": str(board_dxf),
+            "mechanicalFit": str(fit_html),
             "fabNotesMd": str(fab_notes_md),
             "powerTreeMd": str(power_tree_md),
             "powerTreeSvg": str(power_tree_svg),

@@ -25,6 +25,8 @@ import re
 import sys
 from pathlib import Path
 
+from draft_support import concept_constraints as constraints
+from draft_support.concept_constraints import requested_features
 from pcb_place_planner import LCSC_SIZE_MM, edge_pose
 
 MCU_PROFILES = {
@@ -167,7 +169,7 @@ PERIPHERAL_CATALOG = [
         "notes": "Keep thermally isolated from LDO/MCU heat sources; add board cutout slot if precision needed.",
     },
     {
-        "pattern": r"imu|六轴|陀螺仪|lsm6ds|mpu6050|bmi270",
+        "pattern": r"(?<![a-z])imu(?![a-z])|六轴|陀螺仪|lsm6ds|mpu6050|bmi270",
         "name": "6-Axis IMU Sensor",
         "part_model": "LSM6DS3TR-C",
         "lcsc": "C967633",
@@ -211,7 +213,7 @@ PERIPHERAL_CATALOG = [
         "notes": "TP4056 (C16581) + P-MOSFET & SS34 (C8678) USB power-path so load never blocks charge termination.",
     },
     {
-        "pattern": r"按键|button|key|switch|开关",
+        "pattern": r"按键|按钮|button|\bkeys?\b|\bswitch(?:es)?\b|开关",
         "name": "User Tactile Buttons",
         "part_model": "TS-1187A-B-F-B",
         "lcsc": "C692461",
@@ -229,42 +231,9 @@ def _slugify(name: str) -> str:
     return s or "eda-product"
 
 
-def requested_features(concept: str) -> str:
-    """Remove explicitly excluded options without dropping the original request from the spec."""
-    option = (
-        r"\s*(?:外接|板载|配备|添加|使用|a\s+|an\s+)?"
-        r"(?:锂电池?(?:充电)?|电池(?:充电)?|充电|蜂鸣器|按键|温湿度(?:传感器)?|墨水屏|屏幕|显示屏|"
-        r"oled(?:显示屏|\s+display)?|sht(?:30|40)|aht20|bme280|qwiic|buzzer|battery(?:\s+charger)?|lipo|buttons?|display|e-?paper)"
-    )
-    return re.sub(
-        r"(?:不需要|不用|不要|去掉|取消|不带|无需|不含|不加|不装|不接|不使用|不支持|\bwithout\b|\bno\b)"
-        + option + r"(?:\s*(?:和|及|与|、|或|以及|\band\b|\bor\b)" + option + r")*",
-        " ", concept, flags=re.I,
-    )
-
-
-def _board_size(concept: str):
-    """Prefer dimensions with units. Exclude hex addresses and pixel resolutions."""
-    pattern = r"(?<![\d.])(\d+(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:\.\d+)?)(?![\d.])\s*(mm|毫米)?"
-    candidates = []
-    for size in re.finditer(pattern, concept, re.I):
-        if size[3]:
-            return size
-        prefix, suffix = concept[:size.start()], concept[size.end():]
-        if re.match(r"0x[0-9a-f]+", size[0], re.I):
-            continue
-        if re.match(r"px\b|像素|pixels?|分辨率", suffix, re.I) or re.search(r"(?:resolution|分辨率)\s*[:：]?\s*$", prefix, re.I):
-            continue
-        if (size[1], size[2]) in {("128", "64"), ("128", "32")} and re.search(r"oled|ssd1306|sh1106", concept, re.I):
-            if not re.search(r"(?:板框|板子|板尺寸|pcb|board)\s*[:：]?\s*$", prefix, re.I):
-                continue
-        candidates.append(size)
-    return candidates[0] if candidates else None
-
-
 def _oled_address(concept: str) -> list[dict]:
     pattern = (
-        r"(?:oled|ssd1306|sh1106)\s*(?:显示屏|模块|module|display)?\s*[(（]?\s*"
+        r"(?:oled|ssd1306|sh1106)\s*(?:显示屏|模块|module|display)?\s*[(（,，]?\s*"
         r"(?:i[2²]c\s*)?(?:7[- ]?bit|7\s*位)?\s*(?:地址|address|addr|at)?\s*"
         r"(?:为|是|[:：=@])?\s*(0x[0-9a-f]+)(?![a-z0-9])"
     )
@@ -288,24 +257,27 @@ def _oled_address(concept: str) -> list[dict]:
 def compile_spec(concept: str, project_name: str | None = None) -> dict:
     original_concept = concept
     concept = requested_features(concept)
+    excluded = constraints.excluded_features(original_concept, concept)
     assumptions = []
-    # 1. Extract board dimensions (e.g. 70x50mm, 96.5 × 49.5 mm)
-    m_dim = _board_size(concept)
-    width_mm = float(m_dim.group(1)) if m_dim else 65.0
-    height_mm = float(m_dim.group(2)) if m_dim else 45.0
-    if min(width_mm, height_mm) <= 0:
-        raise ValueError("Board dimensions must be positive")
-    usb_x, usb_y, _ = edge_pose({"edge": "top"}, width_mm, height_mm, LCSC_SIZE_MM["C165948"])
-    if not m_dim:
+    gaps = constraints.unimplemented(concept)
+    dimensions = constraints.board_size(concept)
+    width_mm, height_mm = dimensions or (65.0, 45.0)
+    if not dimensions:
         assumptions.append("未指定板框尺寸，草案暂用 65 × 45 mm。")
+    pending_holes = {}
+    holes = constraints.mounting_pattern(concept, width_mm, height_mm, assumptions, gaps, pending_holes)
+    anchor = constraints.connector_anchor(concept, width_mm, height_mm)
+    edge = anchor["edge"]
+    usb_x, usb_y, _ = edge_pose(anchor, width_mm, height_mm, LCSC_SIZE_MM["C165948"])
 
     # 2. Extract copper layers (default 4L for dense/USB/wireless, 2L if explicitly requested)
-    m_lay = re.search(r"(?<!\d)(\d+|[单双两一二四六八十])\s*[- ]?\s*(?:层|layers?|L\b)", concept, re.I)
     layer_counts = {"单": 1, "一": 1, "双": 2, "两": 2, "二": 2, "四": 4, "六": 6, "八": 8, "十": 10}
-    layers = int(layer_counts.get(m_lay[1], m_lay[1])) if m_lay else 4
+    layer_values = {int(layer_counts.get(n, n)) for n in re.findall(
+        r"(?<![\d.])(\d+|[单双两一二四六八十])\s*[- ]?\s*(?:层|layers?|L(?![a-z0-9]))", concept, re.I)}
+    layers = constraints.single(layer_values, "板层数", 4)
     if layers not in {2, 4, 6}:
         raise ValueError(f"不支持自动生成 {layers} 层板，请提供明确的 --spec 和叠层设计。")
-    if not m_lay:
+    if not layer_values:
         assumptions.append("未指定铜层数，草案暂用四层。")
 
     # An assembly side constrains placement, independently of copper layer count.
@@ -332,7 +304,7 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
         target_bom = float(m_usd.group(1) or m_usd.group(2))
     elif m_rmb:
         target_bom = round(float(m_rmb.group(1)) / 7.2, 2)
-    quantity = re.search(r"(?:打样|制作|生产|做|数量|首批)\s*([1-9]\d*)\s*(?:块|片|套)", concept)
+    quantity = constraints.quantity(concept)
 
     # 4. Detect MCU archetype (default CH32V203)
     for token in re.findall(r"(?:stm32[a-z0-9]*|ch32[a-z0-9]*|rp2\d{3}|nrf5\d{4}|esp32(?:[-_ ]?[scph]\d+)?)(?![a-z0-9])", concept, re.I):
@@ -360,15 +332,7 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
         assumptions.append("采用 STM32F103C8T6 的 48 脚封装，3V3 单电源，未设置独立后备电源。")
         if re.search(r"后备电源|后备电池|纽扣电池|备用电池|backup battery|独立\s*VBAT", concept, re.I):
             raise ValueError("独立后备电源需要在 --spec 中明确指定 vbat_net，不能使用默认 3V3 接法。")
-    power_only = bool(re.search(
-        r"(?:usb(?:\s*[- ]?c)?|type[- ]?c)\s*(?:接口|端口)?\s*"
-        r"(?:(?:仅|只)(?:用于|作|用作)?(?:供电|充电|电源)|纯供电|power[- ]only|charge[- ]only)"
-        r"|(?:无需|不要|不需要|禁用)\s*usb\s*(?:数据|通信|通讯)",
-        concept, re.I,
-    ))
-
-    if not power_only and not re.search(r"数据|通讯|通信|传输|data|USB\s*2\.0", concept, re.I):
-        assumptions.append("未明确 USB 用途，暂按 USB-C 供电与数据处理。如只需电源，请明确写“USB-C 仅供电”。")
+    power_only = constraints.usb_mode(concept, assumptions) == "power_only"
 
     # 5. Detect peripherals
     blocks = [
@@ -390,7 +354,8 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
     i2c_devices = []
 
     for per in PERIPHERAL_CATALOG:
-        if re.search(per["pattern"], concept, re.I):
+        description = constraints.without_debug_buttons(concept) if per["name"] == "User Tactile Buttons" else concept
+        if re.search(per["pattern"], description, re.I):
             per = dict(per)
             if per.get("template") == "sensor_i2c_env":
                 requested = re.search(r"sht30|aht20|bme280|sht40[-_][a-z0-9-]+", concept, re.I)
@@ -511,6 +476,9 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
             "project_name": slug,
             "concept_summary": original_concept.strip(),
             "assumptions": assumptions,
+            **({"excluded_features": excluded} if excluded else {}),
+            **({"unresolved_requirements": gaps} if gaps else {}),
+            **({"pending_mounting": pending_holes} if pending_holes else {}),
             "usb_mode": "power_only" if power_only else "data",
             "eda_project_uuid": "",
         },
@@ -557,7 +525,7 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
             "pins": pins,
         },
         "cost_and_sourcing": {
-            **({"board_quantity": int(quantity[1])} if quantity else {}),
+            **({"board_quantity": quantity} if quantity else {}),
             "target_single_board_bom_usd": target_bom,
             "actual_single_board_bom_usd": None,
             "prefer_jlc_basic_passives": True,
@@ -572,9 +540,9 @@ def compile_spec(concept: str, project_name: str | None = None) -> dict:
             **({"assembly_side": sides[0]} if sides else {}),
             "top_face_allocation": [],
             "bottom_face_allocation": [],
-            "edge_connectors": [{"designator": "J1", "type": "USB-C", "edge": "top",
+            "edge_connectors": [{"designator": "J1", "type": "USB-C", "edge": edge,
                                  "x_mm": usb_x, "y_mm": usb_y, "lock": True}],
-            "mounting_holes": [],
+            "mounting_holes": holes,
         },
     }
 
@@ -597,12 +565,24 @@ def render_summary_md(spec: dict) -> str:
     ]
     for b in spec["functional_blocks"]:
         lines.append(f"| {b['name']} | {b['part_model']} | `{b['lcsc_id'] or 'TBD'}` | {', '.join(b['interfaces'])} |")
+    lines.extend(["", "### 机械要求", ""])
+    for port in m.get("edge_connectors", []):
+        lines.append(f"- {port['designator']} · {port['type']} · {port['edge']} · "
+                     f"({port['x_mm']:g}, {port['y_mm']:g}) mm")
+    for n, hole in enumerate(m.get("mounting_holes", []), 1):
+        lines.append(f"- H{n} · ({hole['x_mm']:g}, {hole['y_mm']:g}) mm · "
+                     f"Ø{hole['diameter_mm']:g} mm · 禁布半径 {hole['keepout_mm']:g} mm")
+    for key, title in (("unresolved_requirements", "未落实的要求"), ("assumptions", "待核实的假设")):
+        if values := spec["project"].get(key):
+            lines.extend(["", f"### {title}", "", *["- " + v for v in values]])
     return "\n".join(lines)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Compile a hardware concept into a draft design_spec.json for review")
-    ap.add_argument("--concept", required=True, help="One-sentence hardware product idea (Chinese or English)")
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--concept", help="Short hardware product idea (Chinese or English)")
+    src.add_argument("--concept-file", type=Path, help="UTF-8 hardware requirements, one or more lines")
     ap.add_argument("--name", default=None, help="Optional friendly project name")
     ap.add_argument("--out", type=Path, default=None, help="Write compiled design_spec.json to path")
     ap.add_argument("--markdown", action="store_true", help="Print Markdown decomposition summary")
@@ -610,8 +590,12 @@ def main() -> int:
     args = ap.parse_args()
 
     try:
+        if args.concept_file:
+            if args.out and args.out.resolve() == args.concept_file.resolve():
+                raise ValueError("规格输出不能覆盖需求原文")
+            args.concept = args.concept_file.read_text(encoding="utf-8-sig")
         spec = compile_spec(args.concept, project_name=args.name)
-    except ValueError as error:
+    except (OSError, ValueError, OverflowError) as error:
         if args.json:
             print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False))
         else:

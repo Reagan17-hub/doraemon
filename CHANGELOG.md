@@ -2,6 +2,16 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.40.0] - 2026-12-20
+### Board fit and reproducible enclosure revisions
+
+- Read multi-line UTF-8 briefs with `--concept-file`. Keep board quantities, physical units, display resolution, copper layers and assembly faces separate. Report incomplete mounting patterns and unsupported functions in coverage.
+- Respect excluded functions in the schematic and compiled netlist. Distinguish removing user buttons from removing all physical switches while keeping reset, boot and debug connections.
+- Use `fit` or the offline mechanical workbench to measure centre distances, overlay a new outline, edit circular holes, reposition edge ports, print a calibrated template and exchange a source-bound `fit.json`.
+- Apply `trial-draft --fit` to a private copy. Require explicit connector moves and opt-in relocation of other parts. Respect design locks, preserve manual files and verify unchanged schematic pages, netlist, BOM and SPICE.
+- Separate drills from keepout circles. Read back the generated DXF units, outlines, rotated component envelopes and port labels. Keep hole sizes consistent across the PCB, enclosure and fixture previews.
+- Replay kept trials against the original and surface two-component net distances in the revision report and review checklist. Keep the initial brief distinct from the revised dimensions and require new review and bench evidence.
+
 ## [v10.39.0] - 2026-12-19
 ### Reproducible engineering handoffs
 - Use `handoff` to check a design, checklist, board roster and selected retests together. Generate a single data file with the editable design inputs and explicitly selected records. Keep operator firmware, filled worksheets and existing HTML outside it.

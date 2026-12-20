@@ -28,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from netlist_audit import parse_protel2  # noqa: E402
+from draft_support.mechanics import board_geometry, checked_holes, hole_conflict  # noqa: E402
 
 # Approximate courtyard (w_mm, h_mm) by designator prefix / known LCSC family
 LCSC_SIZE_MM = {
@@ -114,8 +115,13 @@ def mechanical_issues(spec: dict, plan: dict) -> list[str]:
             continue  # Older placement plans do not store the layer count.
         if expected is not None and actual != expected:
             issues.append(f"板框 {key} · 规格 {expected}，布局 {actual}")
-    if plan.get("mounting_holes", []) != mech.get("mounting_holes", []):
-        issues.append("安装孔位置或禁布区与规格不一致")
+    try:
+        width, height = board["width_mm"], board["height_mm"]
+        if (checked_holes(plan.get("mounting_holes", []), width, height)
+                != checked_holes(mech.get("mounting_holes", []), width, height)):
+            issues.append("安装孔位置、孔径或禁布区与规格不一致")
+    except (ValueError, KeyError) as error:
+        issues.append(str(error))
     placed = {p["designator"]: p for p in plan["placements"]}
     side = mech.get("assembly_side")
     if side is not None:
@@ -138,6 +144,8 @@ def mechanical_issues(spec: dict, plan: dict) -> list[str]:
         if part is None:
             issues.append(f"{ref} · 未找到规格中的板边接口")
             continue
+        if part.get("zone") != "EDGE_CONNECTOR":
+            issues.append(f"{ref} · 布局未将规格中的接口标记为板边接口")
         if conn.get("lock", True) is False:
             continue
         if part.get("lock") is not True:
@@ -219,8 +227,8 @@ def plan_placement(
     default_layer: str = "Top",
 ) -> dict:
     mech = spec.get("mechanical_and_stackup") or {}
-    bw = float(mech.get("width_mm") or 70.0)
-    bh = float(mech.get("height_mm") or 50.0)
+    bw, bh, holes = board_geometry(spec)
+    bw, bh = float(bw), float(bh)
     edge_conns = mech.get("edge_connectors") or []
     mounting_holes = mech.get("mounting_holes") or []
     side = mech.get("assembly_side")
@@ -230,13 +238,6 @@ def plan_placement(
         default_layer = side
 
     occupied: dict[str, list[tuple[float, float, float, float]]] = {"Top": [], "Bottom": []}
-    # Reserve mounting hole keepouts (r = 3.0mm on both sides)
-    for mh in mounting_holes:
-        mx, my = float(mh.get("x_mm", 0)), float(mh.get("y_mm", 0))
-        r = float(mh.get("keepout_mm", 3.0))
-        for ly in ("Top", "Bottom"):
-            occupied[ly].append((mx - r, my - r, mx + r, my + r))
-
     placements: dict[str, dict] = {}
 
     def _can_place(x: float, y: float, w: float, h: float, layer: str, edge_margin: float) -> bool:
@@ -245,7 +246,8 @@ def plan_placement(
         if y - h / 2 < edge_margin or y + h / 2 > bh - edge_margin:
             return False
         rect = (x - w / 2, y - h / 2, x + w / 2, y + h / 2)
-        return not any(_rects_overlap(rect, o) for o in occupied[layer])
+        return not (any(hole_conflict(rect, h, 0.6) for h in holes)
+                    or any(_rects_overlap(rect, o) for o in occupied[layer]))
 
     def _commit(des: str, x: float, y: float, w: float, h: float, layer: str, rot: int, zone: str, lock: bool) -> None:
         rw, rh = (h, w) if rot % 180 else (w, h)
@@ -264,6 +266,8 @@ def plan_placement(
         }
 
     def _find_slot_near(tx: float, ty: float, w: float, h: float, layer: str, edge_margin: float) -> tuple[float, float, str] | None:
+        if w + 2 * edge_margin > bw or h + 2 * edge_margin > bh:
+            return None
         # Spiral search outward from target (tx, ty) in 1.0mm steps
         for rad_i in range(0, int(max(bw, bh)) + 10):
             rad = float(rad_i)
@@ -326,8 +330,13 @@ def plan_placement(
             _commit(des, slot[0], slot[1], w, h, slot[2], 0, "CLOCK_XTAL", lock=False)
 
     # 4. USB-C front-end (ESD, PPTC, CC resistors) inward from J1
-    usb_anchor = (placements[edge_placed[0]]["x_mm"], placements[edge_placed[0]]["y_mm"]) if edge_placed else (bw * 0.5, bh - 6.0)
-    usb_inward = (usb_anchor[0], max(6.0, usb_anchor[1] - 8.0) if usb_anchor[1] > bh / 2 else min(bh - 6.0, usb_anchor[1] + 8.0))
+    usb = next((d for d in edge_placed if parts[d]["lcsc"] == "C165948"), next(iter(edge_placed), None))
+    usb_inward = (bw * 0.5, max(6.0, bh - 14.0))
+    if usb:
+        anchor = placements[usb]
+        edge = next(ec.get("edge", "top").lower() for ec in edge_conns if ec["designator"] == usb)
+        dx, dy = {"top": (0, -8), "bottom": (0, 8), "left": (8, 0), "right": (-8, 0)}[edge]
+        usb_inward = (anchor["x_mm"] + dx, anchor["y_mm"] + dy)
     for des in sorted(parts):
         if des in placements:
             continue
@@ -413,7 +422,7 @@ def render_pcb_plan_svg(plan: dict) -> str:
         f'<rect x="{pad}" y="{pad}" width="{bw * scale:.1f}" height="{bh * scale:.1f}" fill="#14532d" stroke="#facc15" stroke-width="3" rx="6"/>',
         f'<text x="{pad}" y="{pad - 12}" font-family="sans-serif" font-size="16" font-weight="bold" fill="#f8fafc">PCB Placement Plan ({bw}x{bh} mm, {len(plan["placements"])} parts)</text>',
     ]
-    for mh in (plan.get("mounting_holes") or []):
+    for mh in checked_holes(plan.get("mounting_holes", []), bw, bh):
         mx, my = sx(float(mh.get("x_mm", 0))), sy(float(mh.get("y_mm", 0)))
         keepout = float(mh.get("keepout_mm", 3.0))
         radius = float(mh.get("diameter_mm", 3.2)) / 2.0

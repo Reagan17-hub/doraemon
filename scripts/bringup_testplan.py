@@ -130,7 +130,9 @@ def generate_testplan(spec: dict) -> dict:
             f"{mcu_vdd * 0.85:.2f}",
             f"{mcu_vdd * 1.05:.2f}",
             "V",
-            "Verify reset button pulls low to < 0.2V and cleanly rebounds on release.",
+            ("Check the reset network against the schematic. No reset button is fitted."
+             if "buttons" in spec.get("project", {}).get("excluded_features", [])
+             else "Verify reset button pulls low to < 0.2V and cleanly rebounds on release."),
             zh=f"复位脚空闲电平 · {p0.get('net', 'NRST')}（{p0.get('mcu_pin', '')}）",
         )
 

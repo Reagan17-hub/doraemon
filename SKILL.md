@@ -1,12 +1,10 @@
 ---
 name: eda-concept-to-fab
 description: >-
-  嘉立创 EDA 专业版 / EasyEDA Pro 硬件设计与审查。用于从需求生成电路板方案、绘制原理图和 PCB、
-  定位草案断线和缺页，在副本中恢复原理图、网表和 BOM，试修布局，重放试修并核对收件，
-  按修订版核对评审依据，按板号核对实测读数、I²C 扫描、批次和复测结果，打包工程交接或从 handoff.json 离线重建，
-  复验线束脚序、固件引脚、贴片坐标和 Gerber，
-  执行增量改版（ECO），生成或核对 PCB 贴片交付包。
-  Use for EasyEDA Pro / JLCEDA Pro board design, repair trials, bench logs, retests, design handoffs and manufacturing ZIP review.
+  嘉立创 EDA 专业版 / EasyEDA Pro 电路板设计、审查与改版。从中英文需求生成原理图、PCB 和固件草案，
+  核对板框、安装孔和接口，按设计锁在副本试修并复验。用于恢复断线、缺页、网表和 BOM，执行 ECO，
+  核对评审依据、板号、实测与复测，离线重建 handoff.json，审查 Gerber 和贴片交付包。
+  Use for EasyEDA Pro / JLCEDA Pro board design, mechanical fit, repair trials, bench logs, design handoffs and manufacturing ZIP review.
 ---
 
 # 电路板设计、复验与交付
@@ -17,7 +15,8 @@ description: >-
 
 使用 Python 3.10+。下文的命令从技能根目录运行。在用户工程中执行时，将 `scripts/eda_skill.py` 和 JS 路径替换为技能目录下的绝对路径，数据路径相对工程解析。引号包住含空格的路径。
 
-- **从想法到方案 / New board**　`python scripts/eda_skill.py pipeline --concept "2层板，USB-C 供电的 STM32F103 温湿度计，带 OLED 显示屏" --out-dir draft`。有规格文件时用 `--spec design_spec.json` 替换 `--concept` 及描述。核实草案中的器件、引脚和预算。需要可编辑工程或生产文件时，继续按[从需求到制板](./references/07-creation-and-fab.md)执行相应阶段。
+- **从想法到方案 / New board**　`python scripts/eda_skill.py pipeline --concept "双层板，USB-C 仅供电，STM32F103 温湿度计，带外接 OLED" --out-dir draft`。多行需求用 `--concept-file requirements.txt`，已有规格用 `--spec design_spec.json`。先核对原话中的必需项、排除项、数量和尺寸，再核对引脚与预算。需要可编辑工程或生产文件时，继续按[从需求到制板](./references/07-creation-and-fab.md)执行。
+- **板框、安装孔和接口 / Board fit**　`python scripts/eda_skill.py fit --draft draft --json` 只读核对。打开 `mechanical_fit.html` 测距、打印或导出机械目标。按[机械核对与试修](./references/17-board-fit.md)处理单位、坐标、缺项和改版。外壳高度另用 `pcb-mech`。
 - **已有工程改版 / ECO**　先保存基线，按[改版与复验](./references/08-eco-verification.md)评估影响。比对原理图 Unique ID、锁定网络原有引脚、机械位置、铜层及成本变化。若要变更锁定项，按用户已授权的范围记录具体例外。
 - **审查或对比文件 / Focused review**　直接执行下表中的单项命令。用导出文件即可完成的任务可离线处理。只做审查时报告发现和证据，用户要求修复时进入下方试修流程。
 - **设计评审 / Review checklist**　打开草案内的 `design_review_checklist.html`。按[评审记录与交接](./references/14-design-review.md)核对本版待确认项、依据和评审人。新概念已指定硬件版本时加 `--rev "Rev B"`，已有规格沿用 `project.revision`，未知时留空。
@@ -62,6 +61,7 @@ description: >-
 
 先用原文件复现故障并保存失败项、锁定项和校验参数。每次试修使用独立目录，原件留作基线。仅允许原样重打包时，给 `trial-release` 同时加 `--baseline old.zip --require-same`。优先使用以下可复验命令。
 
+- **机械改版**　先用 `fit --draft draft --target fit.json --json` 比对原稿。按明确要求运行 `trial-draft --draft draft --fit fit.json --out-dir trial-fit --json`。用 `--move-port J1` 列明获准移动的接口，`--only C9` 单列可避让器件。核对 `fit.verifiedDxf`、`fit.movedPorts`、`fit.portSpans` 和 `placement.moves`，用 `draft-check --trial trial-fit --original draft` 重放。新修订需重新评审和测量。
 - **草案断线或图页丢失**　先读[草案试修与复验](./references/13-draft-repair.md)，运行上述 `--diagnose`。`recovery.status=ready` 且缺失项在授权范围内时，按实际清单运行 `python scripts/eda_skill.py trial-draft --draft draft --restore-pins U3-1 --out-dir repair --json`。整页丢失时用 `--restore-pages P2_plan.json`。默认禁止移位。`review` 时先核实其他编辑和符号引脚，`blocked` 时先解决阻断原因。禁止为消除差异直接用模板覆盖用户图页。
 - **草案导出损坏或有多处问题**　运行 `python scripts/eda_skill.py trial-draft --draft draft --out-dir repair --no-move --json` 恢复网表、BOM 和交付文件。允许移动指定器件时用 `--only R1 C1` 替换 `--no-move`。打开 `repair/changes.html`，只采纳 `keep` 的 `candidate/`。报告 `pendingManualFiles` 和 `handoffPassed`。未经实际核对和用户确认，禁止代填 `--manual-reviewed`。
 - **生成文件过期或缺失**　若 `coverage` 列出 `mismatchedDeliverables`，运行 `python scripts/eda_skill.py trial-handoff --draft draft --out-dir trial-delivery --json`。仅在 `keep` 时查看 `changes.html` 和 `candidate/hardware_portal.html`。用 `draft-check --trial trial-delivery --original draft` 重放。核对 `preserved/` 内的实测表和用户代码，合并后重新验证。见[交接复验说明](./references/11-requirements.md)。

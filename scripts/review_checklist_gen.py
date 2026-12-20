@@ -113,8 +113,19 @@ def build_checklist_items(spec: dict) -> list[dict]:
 
 
 def checklist(spec, title, files, review=None, rebuild=None):
+    from draft_support.mechanics import current_brief, span_label
+
     groups = build_checklist_items(spec)
     coverage = (review or {}).get("coverage") or {}
+    if brief := current_brief(spec):
+        changes = [{"text": "Check the revised outline, drill map and port openings against the enclosure.",
+                    "zh": brief + "。请对照新外壳图纸核对板框、孔位和接口开窗。"}]
+        for item in coverage.get("portSpans", []):
+            changes.append({
+                "text": (f"{item['net']} · {item['port']} to {item['peer']} · {item['distanceMm']:.2f} mm "
+                         "centre spacing. Verify routing, protection placement and return path."),
+                "zh": span_label(item) + "。请复核实际走线、保护器件位置和回流路径。"})
+        groups.insert(0, {"section": "Enclosure revision", "zh": "外壳改版复核", "items": changes})
     notes = list(dict.fromkeys([*(review or {}).get("issues", []), *(review or {}).get("warnings", []),
                                 *coverage.get("artifactIssues", []), *coverage.get("reviewItems", []),
                                 *coverage.get("missingFunctions", []), *coverage.get("unverifiedFunctions", []),

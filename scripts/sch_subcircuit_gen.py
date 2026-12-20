@@ -335,32 +335,44 @@ def gen_decoupling_bank(bx: int, by: int, refs: RefCounter, count: int = 4, rail
     }
 
 
-def gen_swd_reset_boot(bx: int, by: int, refs: RefCounter) -> dict:
+def gen_swd_reset_boot(bx: int, by: int, refs: RefCounter, *, buttons=True) -> dict:
     j_swd = refs.next("J")
-    sw_rst = refs.next("SW")
     r_rst = refs.next("R")
     c_rst = refs.next("C")
-    sw_boot = refs.next("SW")
     r_boot = refs.next("R")
 
-    comps = [
-        {"designator": j_swd,   "lcsc": "C2691448", "x": bx + 80,  "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": r_rst,   "lcsc": "C25744",   "x": bx + 200, "y": by + 280, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": sw_rst,  "lcsc": "C692461",  "x": bx + 200, "y": by + 160, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": c_rst,   "lcsc": "C307331",  "x": bx + 280, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": sw_boot, "lcsc": "C692461",  "x": bx + 380, "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": r_boot,  "lcsc": "C25744",   "x": bx + 380, "y": by + 150, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-    ]
-    conns = [
-        {"net": "NRST",  "from": f"{r_rst}.2",   "to": f"{sw_rst}.1",  "route": "VH"},
-        {"net": "NRST",  "from": f"{sw_rst}.1",  "to": f"{c_rst}.1",   "route": "HV"},
-        {"net": "BOOT0", "from": f"{sw_boot}.4", "to": f"{r_boot}.1",  "route": "VH"},
-    ]
+    def component(ref, code, x, y, rotation=0):
+        return {"designator": ref, "lcsc": code, "x": bx + x, "y": by + y, "rotation": rotation,
+                "anchorParityX": "even10", "anchorParityY": "even10"}
+
+    comps = [component(j_swd, "C2691448", 80, 220), component(r_rst, "C25744", 200, 280, 90),
+             component(c_rst, "C307331", 280, 160, 90), component(r_boot, "C25744", 380, 150, 90)]
+    power = [f"{j_swd}.1", f"{r_rst}.1"]
+    ground = [f"{j_swd}.4", f"{c_rst}.2", f"{r_boot}.2"]
+    extra = {}
+    if buttons:
+        sw_rst, sw_boot = refs.next("SW"), refs.next("SW")
+        comps.insert(2, component(sw_rst, "C692461", 200, 160))
+        comps.insert(4, component(sw_boot, "C692461", 380, 260))
+        power.append(f"{sw_boot}.1")
+        ground.insert(1, f"{sw_rst}.4")
+        conns = [
+            {"net": "NRST", "from": f"{r_rst}.2", "to": f"{sw_rst}.1", "route": "VH"},
+            {"net": "NRST", "from": f"{sw_rst}.1", "to": f"{c_rst}.1", "route": "HV"},
+            {"net": "BOOT0", "from": f"{sw_boot}.4", "to": f"{r_boot}.1", "route": "VH"},
+        ]
+    else:
+        # Keep the reset RC, BOOT0 strap and programming header without physical switches.
+        conns = [{"net": "NRST", "from": f"{r_rst}.2", "to": f"{c_rst}.1", "route": "VH"}]
+        extra["sideStubs"] = [{"comp": r_boot, "dirX": 1, "stubLen": 30, "pins": [{"pin": "1", "net": "BOOT0"}]}]
     buses = [
-        {"net": "3V3", "axis": "H", "fixed": by + 350, "taps": [f"{j_swd}.1", f"{r_rst}.1", f"{sw_boot}.1"], "flag": {"type": "Power", "pos": bx + 240, "dir": 1, "stubLen": 30}},
-        {"net": "GND", "axis": "H", "fixed": by + 80,  "taps": [f"{j_swd}.4", f"{sw_rst}.4", f"{c_rst}.2", f"{r_boot}.2"], "flag": {"type": "Ground", "pos": bx + 240, "dir": -1, "stubLen": 30}},
+        {"net": "3V3", "axis": "H", "fixed": by + 350, "taps": power,
+         "flag": {"type": "Power", "pos": bx + 240, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 80, "taps": ground,
+         "flag": {"type": "Ground", "pos": bx + 240, "dir": -1, "stubLen": 30}},
     ]
     return {
+        **extra,
         "block": {"id": "BLK_DBG", "title": "SWD Debug, NRST RC & BOOT0", "x": bx, "y": by, "width": 460, "height": 420},
         "components": comps,
         "connections": conns,
@@ -1660,6 +1672,8 @@ def compose_sheets(
         by = _snap10(row_top - bh)
         if bname == "mcu_core":
             part = gen_mcu_block(bx, by, refs, spec or {}, parts_geom=parts_geom)
+        elif bname == "swd_reset_boot" and spec and "buttons" in spec.get("project", {}).get("excluded_features", []):
+            part = gen_swd_reset_boot(bx, by, refs, buttons=False)
         elif bname == "sensor_i2c_env" and spec:
             header = any(b.get("qwiic") is True for b in spec.get("functional_blocks", []))
             part = gen_sensor_i2c_env(bx, by, refs, rail=rail, with_header=header)

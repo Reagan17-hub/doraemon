@@ -20,6 +20,8 @@ import json
 import re
 from pathlib import Path
 
+from draft_support.mechanics import board_geometry
+
 
 def _infer_3d_style(des: str, lcsc: str, zone: str, w: float, h: float) -> tuple[float, str, str]:
     """Return (z_height_mm, body_color, top_accent_color)."""
@@ -55,9 +57,7 @@ def build_3d_model(placement_path: Path, spec_path: Path | None = None) -> dict:
     pl = json.loads(placement_path.read_text(encoding="utf-8-sig"))
     spec = json.loads(spec_path.read_text(encoding="utf-8-sig")) if (spec_path and spec_path.exists()) else {}
     proj = (spec.get("project") or {}).get("friendly_name") or pl.get("project") or placement_path.parent.name
-    b = pl.get("board") or {}
-    bw = float(b.get("width_mm") or (spec.get("mechanical_and_stackup") or {}).get("width_mm") or 70.0)
-    bh = float(b.get("height_mm") or (spec.get("mechanical_and_stackup") or {}).get("height_mm") or 50.0)
+    bw, bh, holes = board_geometry(spec, pl)
     thick = float((spec.get("mechanical_and_stackup") or {}).get("thickness_mm", 1.6))
 
     boxes = []
@@ -75,13 +75,13 @@ def build_3d_model(placement_path: Path, spec_path: Path | None = None) -> dict:
             "y": round(float(p.get("y_mm", 0.0)), 2),
             "w": round(w, 2),
             "h": round(h, 2),
+            "rotation": float(p.get("rotation", 0.0)),
             "zh": round(z_h, 2),
             "layer": "Bottom" if str(p.get("layer", "Top")).lower().startswith("b") else "Top",
             "col": col,
             "topCol": top_c,
         })
 
-    holes = list(pl.get("mounting_holes") or (spec.get("mechanical_and_stackup") or {}).get("mounting_holes") or [])
     max_z = max([bx["zh"] for bx in boxes] + [1.6])
     return {
         "project": proj,
@@ -168,10 +168,12 @@ function proj(x, y, z){{
   return {{ sx: cv.width/2 + x1 * base, sy: cv.height/2 - y2 * base, depth: z2 }};
 }}
 
-function addBoxFaces(faces, x0, y0, z0, x1, y1, z1, sideCol, topCol, label){{
+function addBoxFaces(faces, x0, y0, z0, x1, y1, z1, sideCol, topCol, label, angle = 0){{
+  const cx=(x1+x0)/2, cy=(y1+y0)/2, a=angle*Math.PI/180, c=Math.cos(a), s=Math.sin(a);
+  const vertex=(x,y,z)=>proj(cx+(x-cx)*c-(y-cy)*s, cy+(x-cx)*s+(y-cy)*c, z);
   const pts = [
-    proj(x0,y0,z0), proj(x1,y0,z0), proj(x1,y1,z0), proj(x0,y1,z0),
-    proj(x0,y0,z1), proj(x1,y0,z1), proj(x1,y1,z1), proj(x0,y1,z1)
+    vertex(x0,y0,z0), vertex(x1,y0,z0), vertex(x1,y1,z0), vertex(x0,y1,z0),
+    vertex(x0,y0,z1), vertex(x1,y0,z1), vertex(x1,y1,z1), vertex(x0,y1,z1)
   ];
   const quads = [
     [[4,5,6,7], topCol, label],
@@ -184,7 +186,8 @@ function addBoxFaces(faces, x0, y0, z0, x1, y1, z1, sideCol, topCol, label){{
   quads.forEach(([idx, col, lbl]) => {{
     const p = idx.map(i => pts[i]);
     const depth = (p[0].depth + p[1].depth + p[2].depth + p[3].depth) / 4;
-    faces.push({{ p, col, depth, lbl }});
+    const boardZ = !label && (idx[0]===4 && idx[2]===6 || idx[0]===0 && idx[1]===3) ? (idx[0]===4 ? z1 : z0) : null;
+    faces.push({{ p, col, depth, lbl, boardZ }});
   }});
 }}
 
@@ -197,7 +200,7 @@ function draw(){{
   M.components.forEach(c => {{
     const z0 = c.layer === 'Bottom' ? (-t/2 - c.zh) : (t/2);
     const z1 = c.layer === 'Bottom' ? (-t/2) : (t/2 + c.zh);
-    addBoxFaces(faces, c.x - c.w/2, c.y - c.h/2, z0, c.x + c.w/2, c.y + c.h/2, z1, c.col, c.topCol, c.des);
+    addBoxFaces(faces, c.x - c.w/2, c.y - c.h/2, z0, c.x + c.w/2, c.y + c.h/2, z1, c.col, c.topCol, c.des, c.rotation);
   }});
   faces.sort((a, b) => a.depth - b.depth);
   faces.forEach(f => {{
@@ -210,6 +213,15 @@ function draw(){{
     ctx.strokeStyle = 'rgba(15,23,42,0.55)';
     ctx.lineWidth = Math.max(1, devicePixelRatio * 0.7);
     ctx.stroke();
+    if (f.boardZ !== null) M.holes.forEach(h => {{
+      const r = h.diameter_mm/2;
+      ctx.beginPath();
+      for (let i=0; i<40; i++) {{
+        const a=i*Math.PI/20, p=proj(h.x_mm+r*Math.cos(a),h.y_mm+r*Math.sin(a),f.boardZ);
+        if (i===0) ctx.moveTo(p.sx,p.sy); else ctx.lineTo(p.sx,p.sy);
+      }}
+      ctx.closePath(); ctx.fillStyle='#020617'; ctx.fill(); ctx.strokeStyle='#94a3b8'; ctx.stroke();
+    }});
     if (f.lbl && zoomScale >= 0.7){{
       const mx = (f.p[0].sx + f.p[2].sx) / 2, my = (f.p[0].sy + f.p[2].sy) / 2;
       ctx.fillStyle = '#0f172a';

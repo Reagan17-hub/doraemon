@@ -95,7 +95,18 @@ def calc_clearance(voltage_v: float, coated: bool = False, internal: bool = Fals
 
 
 def _collect_design_corpus(spec: dict, plan_paths: list[Path], bom_path: Path | None) -> tuple[str, list[dict]]:
-    chunks = [json.dumps(spec, ensure_ascii=False)]
+    # Raw requests may explicitly exclude equipment. Do not treat a mention in a
+    # negative clause or a digest as proof of an external port.
+    project = dict(spec.get("project") or {})
+    for key in ("excluded_features", "mechanical_revision"):
+        project.pop(key, None)
+    if "concept_summary" in project:
+        from draft_support.concept_constraints import requested_features
+
+        summary = project["concept_summary"]
+        if isinstance(summary, str) and summary.strip():
+            project["concept_summary"] = requested_features(summary)
+    chunks = [json.dumps({**spec, "project": project}, ensure_ascii=False)]
     parts: list[dict] = []
     for pp in plan_paths:
         if pp.exists():

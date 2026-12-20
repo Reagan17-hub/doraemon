@@ -25,6 +25,8 @@ import json
 import math
 from pathlib import Path
 
+from draft_support.mechanics import board_geometry, checked_holes, rotated_size
+
 PROBE_SPECS = {
     "P50-B1": {"receptacle": "R50-2W", "drill_mm": 0.90, "min_pitch_mm": 1.27, "max_current_a": 2.0, "tip": "Spear (via/pad)"},
     "P75-E2": {"receptacle": "R75-2S", "drill_mm": 1.32, "min_pitch_mm": 1.91, "max_current_a": 3.0, "tip": "Conical 90-deg (test pad)"},
@@ -92,12 +94,14 @@ def _bottom_obstacles(placement: dict) -> list[dict]:
             continue
         layer = str(item.get("layer", "Top")).lower()
         if layer.startswith("b"):
+            w, h = rotated_size(max(1.0, float(item.get("w_mm", 2.0))),
+                                max(1.0, float(item.get("h_mm", 1.5))), float(item.get("rotation", 0)))
             obs.append({
                 "designator": des,
                 "x_mm": float(item.get("x_mm", 0.0)),
                 "y_mm": float(item.get("y_mm", 0.0)),
-                "w_mm": max(1.0, float(item.get("w_mm", 2.0))),
-                "h_mm": max(1.0, float(item.get("h_mm", 1.5))),
+                "w_mm": w,
+                "h_mm": h,
             })
     return obs
 
@@ -121,7 +125,7 @@ def _point_hits_obstacle(
     for h in holes:
         hx = float(h.get("x_mm", h.get("x", 0.0)))
         hy = float(h.get("y_mm", h.get("y", 0.0)))
-        hr = float(h.get("dia_mm", h.get("diameter_mm", 3.0))) / 2.0 + pad_r + 1.0
+        hr = max(h["diameter_mm"] / 2.0 + 1.0, h["keepout_mm"]) + pad_r
         if math.hypot(x - hx, y - hy) < hr:
             return (
                 "HOLE_COLLISION",
@@ -150,9 +154,9 @@ def _synthesize_probes(
 
     candidates: list[tuple[float, float]] = []
     y = y_min
-    while y <= y_max + 1e-6:
+    while y <= y_max + 1e-6 and len(candidates) < len(targets):
         x = x_min
-        while x <= x_max + 1e-6:
+        while x <= x_max + 1e-6 and len(candidates) < len(targets):
             hit_type, _ = _point_hits_obstacle(x, y, pad_r, bottom_obs, holes)
             if hit_type is None:
                 candidates.append((round(x, 2), round(y, 2)))
@@ -312,18 +316,13 @@ def generate_scad(project: str, bw: float, bh: float, thick: float, probes: list
         lines.append(f"  [{p['x_mm']:.2f}, {p['y_mm']:.2f}], // {p['id']} ({p['net']})")
     lines.append("];")
 
-    align_holes = holes or [
-        {"x_mm": 3.5, "y_mm": 3.5, "dia_mm": 2.8},
-        {"x_mm": round(bw - 3.5, 2), "y_mm": 3.5, "dia_mm": 2.8},
-        {"x_mm": 3.5, "y_mm": round(bh - 3.5, 2), "dia_mm": 2.8},
-        {"x_mm": round(bw - 3.5, 2), "y_mm": round(bh - 3.5, 2), "dia_mm": 2.8},
-    ]
+    align_holes = checked_holes(holes, bw, bh)
     lines.append("align_pins = [")
     for h in align_holes:
-        hx = float(h.get("x_mm", h.get("x", 3.5)))
-        hy = float(h.get("y_mm", h.get("y", 3.5)))
-        hd = max(1.8, float(h.get("dia_mm", h.get("diameter_mm", 3.0))) - 0.25)
-        lines.append(f"  [{hx:.2f}, {hy:.2f}, {hd:.2f}],")
+        hx, hy, hd = h["x_mm"], h["y_mm"], h["diameter_mm"] - 0.25
+        if hd <= 0:
+            raise ValueError("孔径不足以生成定位销")
+        lines.append(f"  [{hx:g}, {hy:g}, {hd:.4f}],")
     lines.append("];")
 
     lines.extend([
@@ -427,12 +426,9 @@ def main() -> int:
         explicit_probes = raw.get("probes", []) if isinstance(raw, dict) else list(raw)
 
     mech = spec.get("mechanical_and_stackup") or {}
-    board = placement.get("board") or {}
-    bw = float(board.get("width_mm") or mech.get("width_mm") or 70.0)
-    bh = float(board.get("height_mm") or mech.get("height_mm") or 50.0)
+    bw, bh, holes = board_geometry(spec, placement)
     thick = float(mech.get("thickness_mm", 1.6))
     proj = (spec.get("project") or {}).get("friendly_name") or placement.get("project") or "Hardware DUT"
-    holes = list(placement.get("mounting_holes") or mech.get("mounting_holes") or [])
     bottom_obs = _bottom_obstacles(placement)
 
     probes = _extract_probes(spec, placement, explicit_probes, args.min_pitch_mm, args.edge_keepout_mm, bw, bh, bottom_obs, holes)

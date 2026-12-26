@@ -1,3 +1,4 @@
+// @eda-invoke pcb
 /**
  * pcb_stitch_islands.js - Clearance-verified 4-layer inner-plane stitching via helper
  * for `lceda-pro invoke`.
@@ -72,9 +73,8 @@ const isClearForVia = (vx, vy, net) => {
 };
 
 // Inspect current ratlines to identify exact unconnected target-net islands
-const ratlines = (eda.pcb_Drc && typeof eda.pcb_Drc.getRatlines === 'function')
-  ? ((await eda.pcb_Drc.getRatlines()) || [])
-  : [];
+const ratlines = await readRatlines();
+const unresolvedEndpoints = [];
 
 const placed = [];
 const radii = [25, 35, 45, 60];
@@ -85,9 +85,13 @@ for (const rl of ratlines) {
   const net = String(rl.net || rl.netName || '');
   if (!TARGET_NETS.has(net)) continue;
 
-  const sx = Number(rl.startX ?? rl.x1 ?? 0);
-  const sy = Number(rl.startY ?? rl.y1 ?? 0);
-  const layerHint = Number(rl.startLayer ?? 2);
+  const sx = Number(rl.startX ?? rl.x1 ?? rl.start?.x);
+  const sy = Number(rl.startY ?? rl.y1 ?? rl.start?.y);
+  const layerHint = Number(rl.startLayer ?? rl.layer1);
+  if (![sx, sy].every(Number.isFinite) || ![1, 2].includes(layerHint)) {
+    unresolvedEndpoints.push({ net, id: rl.primitiveId });
+    continue;
+  }
 
   let found = null;
   for (const r of radii) {
@@ -119,7 +123,8 @@ if (!DRY_RUN && placed.length > 0) {
 
 const drcDetailed = await eda.pcb_Drc.checkDetailed();
 return {
-  ok: (drcDetailed?.totalCount ?? 0) === 0,
+  ok: drcDetailed?.totalCount === 0 && !unresolvedEndpoints.length,
+  unresolvedEndpoints,
   dryRun: DRY_RUN,
   initialRatlines: ratlines.length,
   stitchedCount: placed.length,

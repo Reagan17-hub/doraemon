@@ -1,3 +1,4 @@
+// @eda-invoke pcb
 /** Build inset copper pours for 2L, 4L and 6L boards via __POUR_CFG__. */
 const cfg = globalThis.__POUR_CFG__ || {};
 const LAYERS = Number(cfg.layers ?? 4);
@@ -153,8 +154,7 @@ try {
   }
   await eda.pcb_PrimitivePour.rebuildAllCopperRegions?.();
   try {
-    const r = await eda.pcb_Drc?.getRatlines?.();
-    ratlinesAfter = Array.isArray(r) ? r.length : null;
+    ratlinesAfter = (await readRatlines()).length;
   } catch (_) {}
   await eda.pcb_Document?.save?.();
 } catch (err) {

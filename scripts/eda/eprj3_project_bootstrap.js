@@ -1,38 +1,46 @@
-// Live JLCEDA Pro `.eprj3` opened-project status & inventory bootstrapper.
-// Run immediately after opening an `.eprj3` project in JLCEDA Pro:
-//   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/eprj3_project_bootstrap.js --save-value eprj3_live_status.json
-const projInfo = (eda.dmt_Project && typeof eda.dmt_Project.getCurrentProjectInfo === 'function')
-  ? (await eda.dmt_Project.getCurrentProjectInfo())
-  : null;
+// Read-only project inventory. A headless CLI session can appear before its project tree.
+// python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/eprj3_project_bootstrap.js --save-value live.json
+const project = eda.dmt_Project;
+if (!project?.getCurrentProjectInfo) return { ok: false, error: 'Project inventory API unavailable' };
+const info = await project.getCurrentProjectInfo();
+// The CLI session can exist before a project is bound. Poll only this state on the host.
+if (!info?.uuid) return { ok: false, code: 'PROJECT_LOADING', error: 'Project not ready. Check the session.' };
+if (project.waitForReady && !await project.waitForReady(info.uuid, 30000))
+  return { ok: false, error: 'Project not ready. Check the working copy and retry.' };
 
-const schPages = (eda.dmt_Schematic && typeof eda.dmt_Schematic.getAllSchematicPagesInfo === 'function')
-  ? ((await eda.dmt_Schematic.getAllSchematicPagesInfo()) || [])
-  : [];
-
-const pcbDocs = (eda.dmt_Pcb && typeof eda.dmt_Pcb.getAllPcbInfo === 'function')
-  ? ((await eda.dmt_Pcb.getAllPcbInfo()) || [])
-  : [];
+const pages = await eda.dmt_Schematic?.getAllSchematicPagesInfo?.();
+const getPcbs = eda.dmt_Pcb?.getAllPcbsInfo ?? eda.dmt_Pcb?.getAllPcbInfo;
+const boards = await getPcbs?.call(eda.dmt_Pcb);
+if (!Array.isArray(pages) || !Array.isArray(boards))
+  return { ok: false, error: 'Schematic or PCB inventory unavailable' };
+const active = await eda.dmt_SelectControl?.getCurrentDocumentInfo?.();
 
 let pcbSummary = null;
-try {
-  if (eda.pcb_PrimitiveComponent && typeof eda.pcb_PrimitiveComponent.getAll === 'function') {
-    const comps = (await eda.pcb_PrimitiveComponent.getAll()) || [];
-    const tracks = (await eda.pcb_PrimitiveLine?.getAll?.()) || [];
-    const vias = (await eda.pcb_PrimitiveVia?.getAll?.()) || [];
-    const pours = (await eda.pcb_PrimitivePour?.getAll?.()) || [];
-    pcbSummary = {
-      components: comps.length,
-      tracks: tracks.length,
-      vias: vias.length,
-      pours: pours.length,
-    };
-  }
-} catch (_) {}
+if (active?.uuid && boards.some(p => p.uuid === active.uuid)) {
+  // Summary is optional. Never translate an unsupported count into a zero.
+  const count = async api => {
+    const rows = await api?.getAll?.();
+    return Array.isArray(rows) ? rows.length : null;
+  };
+  pcbSummary = {
+    components: await count(eda.pcb_PrimitiveComponent),
+    tracks: await count(eda.pcb_PrimitiveLine),
+    vias: await count(eda.pcb_PrimitiveVia),
+    pours: await count(eda.pcb_PrimitivePour),
+  };
+}
+const after = await eda.dmt_SelectControl?.getCurrentDocumentInfo?.();
+if ((await project.getCurrentProjectInfo())?.uuid !== info.uuid ||
+    (active?.parentProjectUuid && active.parentProjectUuid !== info.uuid) || after?.uuid !== active?.uuid ||
+    after?.tabId !== active?.tabId ||
+    (after?.parentProjectUuid && after.parentProjectUuid !== info.uuid))
+  return { ok: false, error: 'Project or active tab changed while reading inventory. Retry on the copy.' };
 
 return {
-  ok: Boolean(projInfo || schPages.length || pcbDocs.length),
-  project: projInfo ? { name: projInfo.friendlyName || projInfo.name || '', uuid: projInfo.uuid || '' } : null,
-  schematicPages: schPages.map((p) => ({ name: p.name || '', uuid: p.uuid || p.schematicPageUuid || '' })),
-  pcbDocuments: pcbDocs.map((p) => ({ name: p.name || '', uuid: p.uuid || '' })),
+  ok: true,
+  activeDocumentUuid: active?.uuid || null,
+  project: { name: info.friendlyName || info.name || '', uuid: info.uuid },
+  schematicPages: pages.map(p => ({ name: p.name || '', uuid: p.uuid || p.schematicPageUuid || '' })),
+  pcbDocuments: boards.map(p => ({ name: p.name || '', uuid: p.uuid || '' })),
   pcbSummary,
 };

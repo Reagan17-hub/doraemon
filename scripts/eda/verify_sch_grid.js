@@ -1,9 +1,10 @@
+// @eda-invoke schematic
 /**
  * verify_sch_grid.js - Pre-DRC schematic hygiene & 10-grid parity checker for `lceda-pro invoke`.
  *
  * Scans every schematic page to catch the top 3 EasyEDA Pro CLI schematic pitfalls early:
  *   1. Off-10-grid pins (`x % 10 !== 0 || y % 10 !== 0`, cause of `NETOBJECTONGRID`).
- *   2. Missing or pseudo (`C99*`) LCSC `Supplier Part` C-numbers.
+ *   2. Missing or malformed LCSC `Supplier Part` C-numbers.
  *   3. Stripped Device/Footprint bindings (v4.1.126 `update()` pitfall).
  */
 const pages = (await eda.dmt_Schematic.getAllSchematicPagesInfo()) || [];
@@ -18,11 +19,11 @@ const isMultipleOf10 = (v) => typeof v === 'number' && Math.abs(v - Math.round(v
 
 for (let i = 0; i < pages.length; i++) {
   const pg = pages[i];
-  const pageUuid = pg.uuid || pg.schematicPageUuid || pg.pageUuid;
   const pageName = pg.name || `P${i + 1}`;
-  const ctx = { schematicPageUuid: pageUuid };
+  const ctx = await sch.open(pg);
+  await sch.sync(ctx);
 
-  const comps = (await eda.sch_SourcePrimitiveComponent.getAll(ctx)) || [];
+  const { parts: comps } = await sch.items();
   for (const c of comps) {
     totalComponents++;
     const pid = c.primitiveId || c.id || '';
@@ -30,7 +31,7 @@ for (let i = 0; i < pages.length; i++) {
     const lcsc = String(c.supplierPart || c['Supplier Part'] || '').trim();
     const fp = String(c.footprint || c.Footprint || c.footprintName || '').trim();
 
-    if (!lcsc || !lcsc.toUpperCase().startsWith('C') || lcsc.toUpperCase().startsWith('C99')) {
+    if (!/^C[0-9]+$/i.test(lcsc)) {
       missingLcsc.push({ pageName, designator: des, lcsc });
     }
     if (!fp) {
@@ -39,7 +40,7 @@ for (let i = 0; i < pages.length; i++) {
 
     if (eda.sch_SourcePin && typeof eda.sch_SourcePin.getGeometry === 'function') {
       try {
-        const geom = await eda.sch_SourcePin.getGeometry({ ...ctx, primitiveId: pid });
+        const geom = sch.check(await eda.sch_SourcePin.getGeometry({ ...ctx, primitiveId: pid }), des);
         const pins = Array.isArray(geom) ? geom : (geom?.pins || []);
         if (!Array.isArray(pins) || pins.length === 0) {
           uncheckedComponents.push({ pageName, designator: des, reason: 'No pin geometry returned' });

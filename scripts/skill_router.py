@@ -191,6 +191,11 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     ))
     fit_edit = fit_query and any(v in compact for v in ("试修", "试改", "改版", "修改", "移动", "换边", "调整", "apply", "trial"))
     expanded_tokens = re.findall(r"[a-z0-9]+", q_low)
+    layout_proposals = any(word in compact for word in (
+        "ai画板", "ai布局", "智能布线", "ai布线", "多版布线", "布线对比", "候选布局", "对比布局", "比较布局",
+        "选版", "多版比较", "布线比选", "对比布线", "过孔上限", "比较走线", "走线对比", "快照对比",
+        "布线方案", "布局比选", "候选板", "layoutcompare", "comparelayout", "comparepcb", "aipcb",
+    ))
     lanqiao_query = any(word in compact for word in (
         "蓝桥杯", "蓝桥嵌入式", "lanqiao", "ct117e", "嵌入式竞赛", "嵌入式真题", "嵌入式省赛", "嵌入式国赛",
     ))
@@ -204,6 +209,8 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
         score = 0
         if name == q_low:
             score += 100
+        if name == "layout-compare" and (layout_proposals or compact in ("快照", "过孔", "pcb快照", "自动布线")):
+            score += 180
         if name == "lanqiao" and lanqiao_query:
             score += 200
         if name == "release" and action:

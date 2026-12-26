@@ -1,3 +1,4 @@
+// @eda-invoke schematic
 /**
  * export_sch_audit.js - Ready-to-run `lceda-pro invoke` schematic verification & audit bundle exporter.
  *
@@ -33,6 +34,7 @@ const blobToBase64 = (blob) =>
   });
 
 const normalizePngB64 = async (res) => {
+  if (res?.ok !== undefined) res = sch.check(res, 'schematic render');
   if (!res) return null;
   if (typeof res === 'string') {
     const idx = res.indexOf(',');
@@ -47,12 +49,10 @@ const normalizePngB64 = async (res) => {
   return null;
 };
 
-await eda.sch_Document.save();
-if (typeof eda.sch_Document.waitForAllDocsConsistent === 'function') {
-  await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 });
-}
-
+await sch.project();
 const pages = (await eda.dmt_Schematic.getAllSchematicPagesInfo()) || [];
+if (!pages.length) return { ok: false, error: 'No schematic pages' };
+const usedNames = new Set();
 const files = {};
 const componentManifest = [];
 const pageSummaries = [];
@@ -60,11 +60,17 @@ const pageSummaries = [];
 for (let i = 0; i < pages.length; i++) {
   const pg = pages[i];
   const pageUuid = pg.uuid || pg.schematicPageUuid || pg.pageUuid;
-  const pageName = (pg.name || `P${i + 1}`).replace(/[^A-Za-z0-9_-]/g, '_');
-  const ctx = { schematicPageUuid: pageUuid };
+  const ctx = await sch.open(pg);
+  await sch.sync(ctx, true);
+  const pageName = pg.name || `P${i+1}`;
+  const stem = pageName.replace(/[^A-Za-z0-9_-]/g, '_') || 'page';
+  let imageName = stem;
+  for (let k = 2; usedNames.has(imageName.toLowerCase()); k++) imageName = stem + '_' + k;
+  usedNames.add(imageName.toLowerCase());
+  const fileName = `${PREFIX}_${imageName}.png`;
 
   // Render page region to PNG for visual self-audit
-  let rendered = false;
+  let rendered = false, renderError;
   try {
     const imgRes = await eda.sch_Document.renderRegion({
       ...ctx,
@@ -74,47 +80,28 @@ for (let i = 0; i < pages.length; i++) {
     });
     const b64 = await normalizePngB64(imgRes);
     if (b64) {
-      files[`${PREFIX}_${pageName}.png`] = { encoding: 'base64', data: b64 };
+      files[fileName] = { encoding: 'base64', data: b64 };
       rendered = true;
     }
   } catch (err) {
-    pageSummaries.push({ pageName, pageUuid, rendered: false, renderError: String(err) });
+    renderError = String(err);
   }
 
   // Collect component Unique ID manifest on this page
-  let pageCompCount = 0;
-  try {
-    if (eda.sch_SourcePrimitiveComponent && typeof eda.sch_SourcePrimitiveComponent.getAll === 'function') {
-      const comps = (await eda.sch_SourcePrimitiveComponent.getAll(ctx)) || [];
-      for (const c of comps) {
-        pageCompCount++;
-        componentManifest.push({
-          pageName,
-          pageUuid,
-          primitiveId: c.primitiveId || c.id || '',
-          designator: c.designator || c.Designator || '',
-          uniqueId: c.uniqueId || c['Unique ID'] || '',
-          name: c.name || c.Name || '',
-          lcsc: c.supplierPart || c['Supplier Part'] || '',
-          x: c.x ?? null,
-          y: c.y ?? null,
-        });
-      }
-    }
-  } catch (_) {
-    // Non-fatal if source API differs across client builds
+  const { parts } = await sch.items();
+  for (const c of parts) {
+    componentManifest.push({ pageName, pageUuid, schematicName: ctx.schematicName,
+      ...c, lcsc: c.supplierPart || '' });
   }
-
-  if (rendered) {
-    pageSummaries.push({ pageName, pageUuid, rendered: true, componentCount: pageCompCount });
-  }
+  pageSummaries.push({ pageName, pageUuid, schematicName: ctx.schematicName,
+    fileName, rendered, renderError, componentCount: parts.length });
 }
 
 // Run Schematic DRC
 const drcResult = await eda.sch_Drc.check(true, false, true);
-const drcPassed = typeof drcResult === 'boolean'
-  ? drcResult
-  : Boolean(drcResult?.drcPassed ?? (drcResult?.violationCount === 0));
+const drcPassed = Array.isArray(drcResult) ? drcResult.length === 0 : drcResult === true;
+const manifestComplete = componentManifest.length > 0 &&
+  componentManifest.every(c => c.designator && c.uniqueId && c.primitiveId);
 
 // Export Protel 2.0 netlist
 let netlistExported = false;
@@ -123,7 +110,7 @@ try {
   if (netFile) {
     const netText = typeof netFile === 'string' ? netFile : await netFile.text();
     files[`${PREFIX}_NET.net`] = { encoding: 'utf8', data: netText };
-    netlistExported = true;
+    netlistExported = !!netText.trim();
   }
 } catch (err) {
   files[`${PREFIX}_NET_error.txt`] = { encoding: 'utf8', data: String(err) };
@@ -145,11 +132,12 @@ files[`${PREFIX}_sch_manifest.json`] = {
 };
 
 return {
-  ok: true,
+  ok: netlistExported && manifestComplete && pageSummaries.every(pg => pg.rendered),
+  manifestComplete,
   prefix: PREFIX,
   pageCount: pages.length,
   pages: pageSummaries,
-  drc: { passed: drcPassed, raw: drcResult },
+  drc: { passed: drcPassed, raw: drcResult, totalCount: Array.isArray(drcResult) ? drcResult.length : null },
   netlistExported,
   componentManifestCount: componentManifest.length,
   files,

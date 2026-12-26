@@ -9,6 +9,7 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 | [scripts/eda_skill.py](../scripts/eda_skill.py) | Unified single-entrypoint CLI dispatcher (`list`, `pipeline`, `concept`, `sch-gen`, `pcb-place`, `gate`, `eco-plan`, `header`, `release`, `test`) |
 | [`pipeline` · concept_pipeline.py](../scripts/concept_pipeline.py) | One-shot Pre-EDA hardware compiler chaining Concept → Spec → Audits → Multi-Page Sch → Pre-BOM → Review Pack → PCB Plan → Firmware Headers |
 | [`init` · init_project.py](../scripts/init_project.py) | Scaffolds standardized Mode A/B workspace (`evidence/`, `outputs/`, `jlc_smt/`, `eco/`, `design_spec.json`, `design_lock.json`) |
+| [`layout-compare` · layout_compare.py](../scripts/layout_compare.py) | [Compare real PCB proposals](./23-jlceda-layout.md) from the same board. Capture, filter, prioritize and inspect the [offline report](../resources/layout-comparison.template.html). |
 | [`fit` · board_fit.py](../scripts/board_fit.py) | Compare board, hole and edge-port geometry, inspect DXF layers and export a printable offline workbench. Apply approved targets with `trial-draft --fit`. |
 | [`lanqiao` · lanqiao.py](../scripts/lanqiao.py) | [Study embedded exam variants](./18-lanqiao.md), compare [techniques and examples](./21-lanqiao-techniques.md), check [CT117E wiring](./19-ct117e.md) and [STM32 behavior](./20-stm32-lab.md), verify local source files and replay a 17P sample trace. |
 | [`concept` · concept_to_spec.py](../scripts/concept_to_spec.py) | Compiles a Chinese/English hardware concept or UTF-8 brief into a budgeted, pin-muxed `design_spec.json` |
@@ -224,7 +225,7 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 | [`live-run` · live_eda_orchestrator.py](../scripts/live_eda_orchestrator.py) | Self-healing end-to-end EasyEDA Pro (`lceda-pro`) live orchestrator chaining sch/PCB build, auto-wire, pour, stitch & DRC retry loops (`--dry-run` supported) |
 | [`auto-swap` · bom_auto_swap.py](../scripts/bom_auto_swap.py) | Pin-compatible LCSC part swapper verifying package & pinout compatibility (KB or `--parts-geom`) before rewriting `sch_page_plan.json` |
 | [`spice-sim` · spice_sim_runner.py](../scripts/spice_sim_runner.py) | SPICE `.cir` netlist verifier (`check-cir`) & `ngspice` + pure-Python analytical RC/analog step simulation bridge (`rc-sim`) |
-| [`eprj3` · eprj3_inspector.py](../scripts/eprj3_inspector.py) | JLCEDA Pro `.eprj3`/`.epro` archive inspector (`inspect`), direct workspace bootstrapper (`bootstrap`) & ECO revision diff (`diff`) |
+| [`eprj3` · eprj3_inspector.py](../scripts/eprj3_inspector.py) | JLCEDA Pro file-project and ZIP archive inspector (`inspect`), direct workspace bootstrapper (`bootstrap`) & ECO revision diff (`diff`) |
 | [`jlc-bridge` · jlc_workbench_bridge.py](../scripts/jlc_workbench_bridge.py) | Native JLCEDA Pro embedded extension workbench (`.eext`) packager (`pack`) & CORS real-time user modification suggestion bridge (`serve`/`list`/`resolve`) |
 
 ## Desktop bridge scripts for schematics
@@ -234,7 +235,7 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 | [scripts/eda/inspect_parts_geometry.js](../scripts/eda/inspect_parts_geometry.js) | Phase 2.3 pre-placement symbol pinout, footprint & 10-grid `odd5`/`even10` parity inspector |
 | [scripts/eda/sch_geometry_lib.js](../scripts/eda/sch_geometry_lib.js) | Construction-time schematic helpers (`alignAnchor`, `buildSplitBus`, `buildHorizontalStaircase`) |
 | [scripts/eda/build_sch_sheet.js](../scripts/eda/build_sch_sheet.js) | Declarative data-driven schematic page builder consuming a linted `sch_page_plan.json` |
-| [scripts/eda/apply_sch_eco.js](../scripts/eda/apply_sch_eco.js) | Surgical Mode B schematic ECO patcher (`replace` preserving `Unique ID` + 1.5s settle + incremental add/remove) |
+| [scripts/eda/apply_sch_eco.js](../scripts/eda/apply_sch_eco.js) | Preview a specific page, check the prior LCSC ID, apply targeted changes and check saved identities |
 | [scripts/eda/verify_sch_grid.js](../scripts/eda/verify_sch_grid.js) | Pre-DRC schematic 10-grid parity, LCSC C-number, and footprint binding verifier |
 | [scripts/eda/audit_sch_aesthetics.js](../scripts/eda/audit_sch_aesthetics.js) | Live schematic readability auditor (stacked flags, symbol overlap, title-block intrusion, stub ratio) |
 | [scripts/eda/sch_auto_annotate_and_clean.js](../scripts/eda/sch_auto_annotate_and_clean.js) | Live multi-page schematic hygiene, safe passive MPN-Name declutter, designator audit & instant `SCH_Drc` gate |
@@ -250,18 +251,18 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 | [scripts/eda/sch_export_pdf_and_bom.js](../scripts/eda/sch_export_pdf_and_bom.js) | One-shot EasyEDA Pro schematic vector PDF, BOM CSV & Protel 2.0 netlist base64 handover exporter |
 | [scripts/eda/sch_mirror_and_orient_audit.js](../scripts/eda/sch_mirror_and_orient_audit.js) | Read-only live EasyEDA Pro schematic stacked-NetFlag & upside-down 180° IC orientation auditor |
 | [scripts/eda/sch_erc_auto_fix.js](../scripts/eda/sch_erc_auto_fix.js) | Safe EasyEDA Pro live schematic 10-mil grid snapper, zero-length wire cleaner & before/after DRC verifier |
-| [scripts/eda/export_sch_audit.js](../scripts/eda/export_sch_audit.js) | Ready-to-run `lceda-pro invoke` schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
+| [scripts/eda/export_sch_audit.js](../scripts/eda/export_sch_audit.js) | Use `eda_skill.py invoke run` for the schematic PNG renderer, `Unique ID` manifest, SCH DRC & netlist exporter |
 
 ## Desktop bridge scripts for PCB and projects
 
 | Command or asset | Purpose |
 | --- | --- |
-| [scripts/eda/snapshot_pcb.js](../scripts/eda/snapshot_pcb.js) | Ready-to-run `lceda-pro invoke` script capturing `pcb_snapshot.json` directly from PCB1 |
+| [scripts/eda/snapshot_pcb.js](../scripts/eda/snapshot_pcb.js) | Capture the active PCB via `invoke run` or use `layout-compare capture` for pad and rule evidence |
 | [scripts/eda/create_pcb_outline.js](../scripts/eda/create_pcb_outline.js) | Declarative PCB board outline (`layerId = 11`), copper layer count & mounting-hole initializer from `design_spec.json` |
 | [scripts/eda/pcb_set_rules.js](../scripts/eda/pcb_set_rules.js) | Declarative JLCPCB 2L/4L PCB DRC rule preset injector (`JLC_4L_STD` / `JLC_2L_STD`) before autorouting |
 | [scripts/eda/apply_pcb_placement.js](../scripts/eda/apply_pcb_placement.js) | Lock-safe declarative PCB placement executor consuming `pcb_placement_plan.json` (`mm -> mil`, auto-lock mechanical parts) |
 | [scripts/eda/pcb_silk_and_orient.js](../scripts/eda/pcb_silk_and_orient.js) | Edge-connector inward-pad orientation verifier (anti-reversed USB-C/JST) & JLCPCB silkscreen DFM checker/auto-fixer |
-| [scripts/eda/pcb_autoroute_clean.js](../scripts/eda/pcb_autoroute_clean.js) | Turnkey 2L/4L `ULTRA_FAST` autorouter with automatic 4L layer-swap workaround, polling & inset inner-plane restore |
+| [scripts/eda/pcb_autoroute_clean.js](../scripts/eda/pcb_autoroute_clean.js) | Native scoped routing with existing stack and copper preserved. The opt-in legacy rebuild can remove inner copper |
 | [scripts/eda/pcb_preroute_matrix.js](../scripts/eda/pcb_preroute_matrix.js) | Deterministic R×C LED/keypad matrix pre-router (locked L1 rows + 12/24mil vias + locked L4 columns before `KEEP` autoroute) |
 | [scripts/eda/pcb_route_critical_nets.js](../scripts/eda/pcb_route_critical_nets.js) | Deterministic pre-router for critical PCB copper traces (45°/orthogonal locked tracks + 12/24mil vias + differential-pair trombone length-tuning) |
 | [scripts/eda/pcb_pour_planes.js](../scripts/eda/pcb_pour_planes.js) | Universal 2L/4L real solid copper pour builder (`Top`/`Bottom`/`In1`/`In2`) with RF antenna keepout pullback & `rebuildAllCopperRegions()` |
@@ -279,7 +280,7 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 | [scripts/eda/pcb_bom_pnp_sync.js](../scripts/eda/pcb_bom_pnp_sync.js) | Read-only live EasyEDA Pro PCB footprint outline-bounds & designator completeness auditor |
 | [scripts/eda/pcb_net_length_report.js](../scripts/eda/pcb_net_length_report.js) | Read-only live EasyEDA Pro PCB per-net copper track length (`mm`) & via-count profiler |
 | [scripts/eda/pcb_drc_summary.js](../scripts/eda/pcb_drc_summary.js) | Read-only live EasyEDA Pro PCB DRC rule-category aggregator & top-offender summary exporter |
-| [scripts/eda/export_fab_bundle.js](../scripts/eda/export_fab_bundle.js) | Ready-to-run `lceda-pro invoke` Gerber/BOM/PnP/PNG/DRC/OrderURL exporter (`ONLINE` & `half_offline`) |
+| [scripts/eda/export_fab_bundle.js](../scripts/eda/export_fab_bundle.js) | Use `eda_skill.py invoke run` for Gerber/BOM/PnP, optional IPC and Protel 2.0 output, PCB render and DRC. Keep the order URL disabled unless requested. |
 | [scripts/eda/eprj3_project_bootstrap.js](../scripts/eda/eprj3_project_bootstrap.js) | Live `lceda-pro invoke` opened `.eprj3` project metadata, schematic sheet list & PCB track/pour inventory reader |
 
 ## Additional references, examples and templates

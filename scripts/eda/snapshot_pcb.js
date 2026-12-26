@@ -1,3 +1,4 @@
+// @eda-invoke pcb
 /**
  * snapshot_pcb.js - Ready-to-run `lceda-pro invoke` read-only PCB snapshotter.
  *
@@ -5,10 +6,17 @@
  * (`board_outline`, `stackup`, `components`, `nets`, `drc`, `summary`), and can also be
  * used to bootstrap an initial `design_lock.json` on an existing project before ECO.
  *
- * Usage (PowerShell):
- *   $res = lceda-pro invoke --session <SID> --file "<skill_dir>/scripts/eda/snapshot_pcb.js" | Out-String | ConvertFrom-Json
- *   $res.value | ConvertTo-Json -Depth 10 | Set-Content "<outDir>/pcb_snapshot.json" -Encoding UTF8
+ * Use invoke run --session ID --script scripts/eda/snapshot_pcb.js --save-value pcb_snapshot.json
+ * or layout-compare capture for the extra per-pad, rule and geometry evidence.
  */
+const capture = globalThis.__LAYOUT_CAPTURE__;
+const target = globalThis.__PCB_TARGET__ ? await pinnedPcb(globalThis.__PCB_TARGET__) : null;
+const active = capture ? await eda.dmt_SelectControl.getCurrentDocumentInfo() : null;
+if (capture && (active?.documentType !== 3 || !active.uuid ||
+    (capture.pcbUuid && capture.pcbUuid !== active.uuid) ||
+    (capture.projectId && capture.projectId !== active.parentProjectUuid))) {
+  throw new Error('Activate the expected PCB before taking a comparison snapshot');
+}
 const MIL_PER_MM = 39.37007874;
 const toMm = (mil) => Math.round((Number(mil || 0) / MIL_PER_MM) * 1000) / 1000;
 
@@ -29,7 +37,7 @@ const extractPolygonPoints = (poly, absorb = absorbPoint) => {
   if (arr[0] === 'R') {
     const [, x, y, w, h, rot = 0] = arr;
     const a = rot * Math.PI / 180;
-    for (const dx of [0, w]) for (const dy of [0, h]) {
+    for (const dx of [0, w]) for (const dy of [0, -h]) {
       absorb(x + dx * Math.cos(a) - dy * Math.sin(a), y + dx * Math.sin(a) + dy * Math.cos(a));
     }
     return;
@@ -112,6 +120,9 @@ const pours = rawPours.map(p => {
   const id = p.getState_PrimitiveId?.() ?? p.primitiveId;
   return {
     net: p.getState_Net?.() ?? p.net ?? '',
+    ...(capture && { boundary_mil: poly?.getSourceStrictComplex?.() ?? poly?.getSource?.() ?? poly,
+      fill: p.getState_PourFillMethod?.() ?? p.pourFillMethod,
+      preserveSilos: p.getState_PreserveSilos?.() ?? p.preserveSilos }),
     layer: Number(p.getState_Layer?.() ?? p.layer),
     name: p.getState_PourName?.() ?? p.getState_Name?.() ?? p.pourName ?? p.name ?? '',
     bbox_mm: bbox ? { x1: toMm(x1), y1: toMm(y1), x2: toMm(x2), y2: toMm(y2) } : null,
@@ -158,7 +169,7 @@ for (const t of linesAll) {
     const wMil = Number(typeof t.getState_LineWidth === 'function' ? t.getState_LineWidth() : (t.lineWidth ?? t.width ?? 0));
     const lenMm = toMm(Math.hypot(x2 - x1, y2 - y1));
     const wMm = toMm(wMil);
-    tracks.push({ net: net ?? '', layer: lid, width_mm: wMil * 0.0254,
+    tracks.push({ net: net ?? '', layer: lid, primitiveLock: t.getState_PrimitiveLock?.() ?? t.primitiveLock, width_mm: wMil * 0.0254,
       length_mm: Math.hypot(x2 - x1, y2 - y1) * 0.0254,
       x1_mm: x1 * 0.0254, y1_mm: y1 * 0.0254, x2_mm: x2 * 0.0254, y2_mm: y2 * 0.0254 });
     if (!net) continue;
@@ -174,7 +185,11 @@ if (eda.pcb_PrimitiveVia && typeof eda.pcb_PrimitiveVia.getAll === 'function') {
   const viasAll = (await eda.pcb_PrimitiveVia.getAll()) || [];
   for (const v of viasAll) {
     const net = typeof v.getState_Net === 'function' ? v.getState_Net() : v.net;
-    vias.push({ net: net ?? '', x_mm: toMm(v.getState_X?.() ?? v.x), y_mm: toMm(v.getState_Y?.() ?? v.y) });
+    vias.push({ net: net ?? '',
+      ...(capture && { drill_mil: v.getState_HoleDiameter?.() ?? v.holeDiameter,
+        diameter_mil: v.getState_Diameter?.() ?? v.diameter, type: v.getState_ViaType?.() ?? v.viaType,
+        primitiveLock: v.getState_PrimitiveLock?.() ?? v.primitiveLock }),
+      x_mm: toMm(v.getState_X?.() ?? v.x), y_mm: toMm(v.getState_Y?.() ?? v.y) });
     if (net) {
       netsSet.add(net);
       ensureNetStat(net).via_count++;
@@ -200,6 +215,10 @@ for (const c of rawComps) {
   components.push({
     designator: des || '',
     primitiveId: pid || '',
+    ...(capture && { uniqueId: c.getState_UniqueId?.() ?? c.uniqueId,
+      supplierPart: c.getState_SupplierId?.() ?? c.supplierId ?? '',
+      footprint: (c.getState_Footprint?.() ?? c.footprint)?.uuid,
+      part: c.getState_ManufacturerId?.() ?? c.manufacturerId ?? '' }),
     layer: Number(layer),
     x_mm: x == null || x === '' ? null : toMm(x),
     y_mm: y == null || y === '' ? null : toMm(y),
@@ -221,30 +240,77 @@ const collectPad = pad => {
   netsSet.add(net);
   padCounts.set(net, (padCounts.get(net) || 0) + 1);
 };
-for (const pad of await eda.pcb_PrimitivePad?.getAll?.() || []) collectPad(pad);
+const allPads = await eda.pcb_PrimitivePad?.getAll?.() || [];
+for (const pad of allPads) collectPad(pad);
+const terminalPads = [], terminalIds = new Set();
+function describe(pad) {
+  const x = pad.getState_X?.() ?? pad.x, y = pad.getState_Y?.() ?? pad.y;
+  if (![x, y].every(Number.isFinite)) throw new Error('Incomplete pad coordinates');
+  return { pin: String(pad.getState_PadNumber?.() ?? pad.padNumber ?? ''),
+    net: pad.getState_Net?.() ?? pad.net ?? '', layer: pad.getState_Layer?.() ?? pad.layer,
+    x_mm: toMm(x), y_mm: toMm(y), shape_mil: pad.getState_Pad?.() ?? pad.pad,
+    hole_mil: pad.getState_Hole?.() ?? pad.hole ?? null, rotation: pad.getState_Rotation?.() ?? pad.rotation };
+}
 for (const component of components) {
   if (!component.primitiveId) continue;
-  for (const pad of await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId?.(component.primitiveId) || []) collectPad(pad);
+  for (const pad of await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId?.(component.primitiveId) || []) {
+    collectPad(pad);
+    if (capture) {
+      terminalIds.add(pad.getState_PrimitiveId?.() ?? pad.primitiveId);
+      terminalPads.push({ ref: component.designator, ...describe(pad) });
+    }
+  }
 }
 
 // 4. DRC detailed summary
 let drc = null;
 try {
   const det = await eda.pcb_Drc.checkDetailed();
-  drc = { totalCount: det?.totalCount ?? null, errorCount: det?.errorCount ?? null, warningCount: det?.warningCount ?? null };
+  drc = { ...(det?.error && { error: String(det.error) }), ...(!cleanPcbDrc(true, det) && { passed: false }),
+    state: det?.state, failedItems: det?.failedItems, totalCount: det?.totalCount ?? null, errorCount: det?.errorCount ?? null, warningCount: det?.warningCount ?? null };
 } catch (err) {
   drc = { error: String(err) };
 }
 
-let ratlines = null;
+let ratlines = null, ratlineError;
 try {
-  const r = await eda.pcb_Drc?.getRatlines?.();
-  ratlines = Array.isArray(r) ? r.length : null;
-} catch (_) {}
+  ratlines = (await readRatlines()).length;
+} catch (err) { ratlineError = String(err); }
 const layers = copperLayerIds.size || 2;
+let layoutEvidence;
+if (capture) {
+  const outline = polylines.map(p => {
+    const poly = p.getState_Polygon?.() ?? p.polygon;
+    return poly?.getSource?.() ?? poly;
+  });
+  const freePads = allPads.filter(p => !terminalIds.has(p.getState_PrimitiveId?.() ?? p.primitiveId)).map(describe);
+  const unsupported = {};
+  for (const kind of ['Arc', 'Fill', 'Region', 'Polyline']) {
+    const objects = await eda['pcb_Primitive' + kind].getAll();
+    const count = objects.filter(o => {
+      const layer = o.getState_Layer?.() ?? o.layer;
+      return copperLayerIds.has(layer) || layer === 12 || (layer === 11 && kind !== 'Polyline') ||
+        kind === 'Region' || !Number.isFinite(layer);
+    }).length;
+    if (count) unsupported[kind] = count;
+  }
+  if (linesAll.some(l => (l.getState_Layer?.() ?? l.layer) === 11)) unsupported.outlineLines = true;
+  const rules = { current: await eda.pcb_Drc.getCurrentRuleConfiguration(),
+    nets: await eda.pcb_Drc.getNetRules(), regions: await eda.pcb_Drc.getRegionRules(),
+    differentialPairs: await eda.pcb_Drc.getAllDifferentialPairs(),
+    lengthGroups: await eda.pcb_Drc.getAllEqualLengthNetGroups() };
+  layoutEvidence = { version: 1, pcbUuid: active.uuid, pads: terminalPads, freePads, outline_mil: outline,
+    copperLayers: [...copperLayerIds].sort((a,b) => a - b), stackup: await eda.pcb_Layer.getStackup(),
+    rules, unsupported };
+  const last = await eda.dmt_SelectControl.getCurrentDocumentInfo();
+  if (last?.tabId !== active.tabId || last?.uuid !== active.uuid ||
+    last?.parentProjectUuid !== active.parentProjectUuid) throw new Error('Active PCB changed during capture');
+}
+if (target) await target.verify();
 return {
+  ...target?.scope, layoutEvidence,
   board: { layers, width_mm: board_outline?.width_mm ?? null, height_mm: board_outline?.height_mm ?? null },
-  ratlines, tracks, vias, pours,
+  ratlines, ratlineError, tracks, vias, pours,
   expected_nets: Array.from(padCounts).filter(([, count]) => count > 1).map(([net]) => net).sort(),
   schema_version: '1.0',
   captured_at: new Date().toISOString(),
@@ -260,7 +326,8 @@ return {
   drc,
   summary: {
     componentCount: components.length,
-    trackCount: linesAll.length,
+    trackCount: capture ? tracks.length : linesAll.length,
+    ...(capture && { viaCount: vias.length }),
     pourCount: pours.length,
     netCount: netsSet.size,
   },

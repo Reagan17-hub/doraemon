@@ -1,3 +1,4 @@
+// @eda-invoke pcb
 /**
  * audit_pcb_rules.js - Read-only pre-export live PCB copper, via, ratline & categorized DRC
  * auditor for `lceda-pro invoke`.
@@ -12,6 +13,7 @@
  *   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/audit_pcb_rules.js --save-value pcb_rules_audit.json
  */
 const cfg = globalThis.__PCB_AUDIT_CFG__ || {};
+const target = await pinnedPcb(cfg);
 const MIN_VIA_HOLE_MIL = Number(cfg.minViaHoleMil ?? 11.5);
 const MIN_VIA_DIA_MIL = Number(cfg.minViaDiaMil ?? 19.5);
 const MIN_TRACK_MIL = Number(cfg.minTrackMil ?? 4.8);
@@ -49,10 +51,7 @@ for (const v of vias) {
 
 let ratlinesCount = null;
 try {
-  if (eda.pcb_Drc && typeof eda.pcb_Drc.getRatlines === 'function') {
-    const r = await eda.pcb_Drc.getRatlines();
-    ratlinesCount = Array.isArray(r) ? r.length : null;
-  }
+  ratlinesCount = (await readRatlines()).length;
 } catch (_) {
   ratlinesCount = null;
 }
@@ -98,12 +97,13 @@ if (ratlinesCount === null) {
 } else if (ratlinesCount > 0) {
   failures.push(`${ratlinesCount} unrouted ratline(s) remain`);
 }
-if (!drcPass || drcDet?.totalCount !== 0) {
+if (!cleanPcbDrc(drcPass, drcDet)) {
   failures.push(`PCB DRC not clean (totalCount=${drcDet?.totalCount ?? 'unknown'})`);
 }
 
+await target.verify();
 return {
-  ok: failures.length === 0,
+  ...target.scope, ok: failures.length === 0,
   tracksByLayer,
   innerSignalTrackCount,
   minTrackWidthMil: Number.isFinite(minTrackWidthMil) ? Math.round(minTrackWidthMil * 100) / 100 : null,
@@ -114,7 +114,7 @@ return {
   minViaDiaMil: Number.isFinite(minViaDiaMil) ? Math.round(minViaDiaMil * 100) / 100 : null,
   ratlinesCount,
   drc: {
-    passed: Boolean(drcPass),
+    passed: cleanPcbDrc(drcPass, drcDet), state: drcDet?.state, failedItems: drcDet?.failedItems,
     totalCount: drcDet?.totalCount ?? null,
     errorCount: drcDet?.errorCount ?? null,
     warningCount: drcDet?.warningCount ?? null,

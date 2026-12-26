@@ -1,0 +1,298 @@
+{
+  "sheetSize": "A4",
+  "pageName": "P1",
+  "createPageIfMissing": false,
+  "titleBlock": {
+    "title": "PulseLab  |  TLC555   /   3V3",
+    "revision": "A"
+  },
+  "autoWireIntraBlock": false,
+  "components": [
+    {
+      "designator": "U1",
+      "lcsc": "C6986",
+      "x": 460,
+      "y": 395,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "odd5"
+    },
+    {
+      "designator": "R1",
+      "lcsc": "C25804",
+      "x": 750,
+      "y": 530,
+      "rotation": 270,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R2",
+      "lcsc": "C23231",
+      "x": 750,
+      "y": 410,
+      "rotation": 270,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R3",
+      "lcsc": "C21190",
+      "x": 250,
+      "y": 390,
+      "rotation": 180,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C1",
+      "lcsc": "C54119025",
+      "x": 750,
+      "y": 290,
+      "rotation": 270,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C2",
+      "lcsc": "C57112",
+      "x": 590,
+      "y": 290,
+      "rotation": 270,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C3",
+      "lcsc": "C14663",
+      "x": 910,
+      "y": 440,
+      "rotation": 270,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C4",
+      "lcsc": "C4747972",
+      "x": 1030,
+      "y": 440,
+      "rotation": 270,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J1",
+      "lcsc": "C49257",
+      "x": 255,
+      "y": 670,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10"
+    }
+  ],
+  "blocks": [
+    {
+      "x": 90,
+      "y": 620,
+      "width": 350,
+      "height": 120,
+      "title": "01   /   Interface     2.54 mm"
+    },
+    {
+      "x": 90,
+      "y": 160,
+      "width": 730,
+      "height": 440,
+      "title": "02   /   Astable timing     TLC555"
+    },
+    {
+      "x": 850,
+      "y": 250,
+      "width": 240,
+      "height": 400,
+      "title": "03   /   Supply bypass"
+    }
+  ],
+  "connections": [
+    {
+      "from": "U1.3",
+      "to": "R3.1",
+      "net": "DRV",
+      "route": "HV"
+    },
+    {
+      "from": "U1.5",
+      "to": "C2.1",
+      "net": "CV",
+      "route": "HV"
+    },
+    {
+      "from": "U1.6",
+      "to": "R2.2",
+      "net": "TIME",
+      "route": "HV"
+    },
+    {
+      "from": "R2.2",
+      "to": "C1.1",
+      "net": "TIME",
+      "route": "HV"
+    },
+    {
+      "from": "U1.7",
+      "to": "R2.1",
+      "net": "DIS",
+      "route": "HVH",
+      "midX": 660
+    },
+    {
+      "from": "R2.1",
+      "to": "R1.2",
+      "net": "DIS",
+      "route": "HV"
+    },
+    {
+      "from": "U1.8",
+      "to": "R1.1",
+      "net": "V3V3",
+      "route": "HVH",
+      "midX": 580
+    }
+  ],
+  "buses": [
+    {
+      "axis": "H",
+      "net": "GND",
+      "fixed": 230,
+      "taps": [
+        "C1.2",
+        "C2.2"
+      ],
+      "flag": {
+        "type": "Ground",
+        "pos": 670,
+        "dir": -1,
+        "stubLen": 20
+      }
+    },
+    {
+      "axis": "H",
+      "net": "V3V3",
+      "fixed": 530,
+      "taps": [
+        "C3.1",
+        "C4.1"
+      ],
+      "flag": {
+        "type": "Power",
+        "pos": 970,
+        "dir": 1,
+        "stubLen": 20
+      }
+    },
+    {
+      "axis": "H",
+      "net": "GND",
+      "fixed": 350,
+      "taps": [
+        "C3.2",
+        "C4.2"
+      ],
+      "flag": {
+        "type": "Ground",
+        "pos": 970,
+        "dir": -1,
+        "stubLen": 20
+      }
+    }
+  ],
+  "sideStubs": [
+    {
+      "comp": "J1",
+      "dirX": -1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V3V3"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        },
+        {
+          "pin": "3",
+          "net": "FOUT"
+        }
+      ]
+    },
+    {
+      "comp": "U1",
+      "dirX": -1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "TIME"
+        },
+        {
+          "pin": "4",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "R3",
+      "dirX": -1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "FOUT"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "x": 480,
+      "y": 710,
+      "text": "PULSE LAB     /     3.3 V    +    GND    +    FOUT"
+    },
+    {
+      "x": 480,
+      "y": 680,
+      "text": "TLC555CDR    |    CMOS timer    |    Rev A"
+    },
+    {
+      "x": 140,
+      "y": 280,
+      "text": "f = 1 / [ ln(2) (R1 + 2 R2) C1 ]"
+    },
+    {
+      "x": 140,
+      "y": 250,
+      "text": "Nominal    988 Hz     /     53.4% HIGH"
+    },
+    {
+      "x": 140,
+      "y": 220,
+      "text": "Use a high-impedance input."
+    },
+    {
+      "x": 880,
+      "y": 590,
+      "text": "C3 close to U1.8"
+    },
+    {
+      "x": 880,
+      "y": 300,
+      "text": "C4.1   +   /   C4.2   -"
+    }
+  ],
+  "restoreValueNames": true
+}

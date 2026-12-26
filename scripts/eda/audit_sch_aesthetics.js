@@ -1,3 +1,4 @@
+// @eda-invoke schematic
 /**
  * audit_sch_aesthetics.js - Live schematic readability & aesthetic self-checker
  * for `lceda-pro invoke`.
@@ -27,19 +28,14 @@ const pageReports = [];
 
 for (let i = 0; i < pages.length; i++) {
   const pg = pages[i];
-  const pageUuid = pg.uuid || pg.schematicPageUuid || pg.pageUuid;
   const pageName = pg.name || `P${i + 1}`;
-  const ctx = { schematicPageUuid: pageUuid };
-
-  const comps = (eda.sch_SourcePrimitiveComponent && typeof eda.sch_SourcePrimitiveComponent.getAll === 'function')
-    ? ((await eda.sch_SourcePrimitiveComponent.getAll(ctx)) || [])
-    : [];
-  const flags = (eda.sch_SourcePrimitiveNetFlag && typeof eda.sch_SourcePrimitiveNetFlag.getAll === 'function')
-    ? ((await eda.sch_SourcePrimitiveNetFlag.getAll(ctx)) || [])
-    : [];
-  const wires = (eda.sch_SourcePrimitiveWire && typeof eda.sch_SourcePrimitiveWire.getAll === 'function')
-    ? ((await eda.sch_SourcePrimitiveWire.getAll(ctx)) || [])
-    : [];
+  const ctx = await sch.open(pg);
+  await sch.sync(ctx);
+  const { parts: comps, flags } = await sch.items();
+  const wires = (await eda.sch_PrimitiveWire.getAll()).map(w => ({
+    net: w.getState_Net?.() ?? w.net,
+    line: w.getState_Line?.() ?? w.line,
+  }));
 
   // 1. Component proximity & title-block intrusion
   let compCollisions = 0;
@@ -123,7 +119,7 @@ for (let i = 0; i < pages.length; i++) {
 }
 
 return {
-  ok: issues.length === 0,
+  ok: pages.length > 0 && pageReports.some(p => p.components) && issues.length === 0,
   pageCount: pages.length,
   pages: pageReports,
   issueCount: issues.length,

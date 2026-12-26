@@ -16,15 +16,15 @@ Use [specification and sourcing](./01-spec-and-sourcing.md) for electrical, mech
 
 Before project access, use the desktop preflight in [SKILL.md](../SKILL.md). Check installed APIs using `invoke doc --class-name SCH_SourcePrimitiveComponent --method-name replace` or the relevant class. On Windows, the wrapper captures GUI client output. For direct PowerShell calls, pipe to `Out-String` if standard output is empty.
 
-In `half_offline` mode check the local project path. In `ONLINE` mode use the active project identity and supported export methods such as `toB64`. Avoid `getProjectsPaths()` in that mode and opening a duplicate window onto the same cloud project. Confirm the working copy has a separate identity before writing. `--dry-run` inspects the proposed invocation only.
+For file projects, save and close the source or use Save As. Preserve the full directory including the `.eprj3` index, `sch/`, `pcb/`, `panel/` and configuration. Follow the [working copy and session checks](./23-jlceda-layout.md). For `ONLINE` projects avoid `getProjectsPaths()` and opening duplicate windows. Verify the loaded project ID, page, PCB UUID and active tab before writing.
 
-For a scripted run, preview the steps before making changes. Adapt the stage, sheet and project paths to the request.
+Use this offline plan to review the proposed stages. `--dry-run` previews the invocation only. Use the individual steps below to check actual geometry and routing scope in the editor.
 
 ```text
 python scripts/eda_skill.py live-run --stage all --spec design_spec.json --sch-plan sch_plans/P1_plan.json --pcb-place pcb_placement_plan.json --dry-run --out-report LIVE_RUN_PLAN.md
 ```
 
-A live run writes to the supplied `--session`. Use a verified working copy and confirm that the planned steps match the actual sheet and board. For incremental changes use the [ECO workflow](./08-eco-verification.md) to preserve unrelated work. Review the final exports and DRC independently of each attempted correction.
+For incremental changes use the [ECO workflow](./08-eco-verification.md) to preserve unrelated work. Review the final exports and DRC independently of each attempted correction.
 
 Read [schematic geometry and electrical rules](./02-schematic-rules.md) before drawing.
 
@@ -38,15 +38,15 @@ Read [schematic geometry and electrical rules](./02-schematic-rules.md) before d
 
 Read [PCB rules and fabrication](./03-pcb-dfm-and-fab.md). Confirm the target board editor and the conversion between millimetres and internal units.
 
-1. For a new outline use [create_pcb_outline.js](../scripts/eda/create_pcb_outline.js) with `__BOARD_SPEC__`. Its default replaces existing layer-11 outline polylines. Check stackup, origin and mounting holes before `pcb_Document.importChanges(undefined, true)`.
-2. Generate `pcb_placement_plan.json` via `pcb-place`. Inspect the SVG, edge openings, antenna and enclosure clearances, crystal paths, decoupling and MLCC edge margin. Check the [placement trial](../SKILL.md) on failed geometry. Use [apply_pcb_placement.js](../scripts/eda/apply_pcb_placement.js) with `__PCB_PLACE__` on the working copy, then reconcile missing and skipped locked parts. Check pad direction and silkscreen via [pcb_silk_and_orient.js](../scripts/eda/pcb_silk_and_orient.js).
+1. Check the linked schematic and review the import preview before updating the target PCB. On a new board with an empty outline, [create_pcb_outline.js](../scripts/eda/create_pcb_outline.js) writes and saves a closed layer-11 path. Supply dimensions, origin, `copper_layers` and any mounting holes in `__BOARD_SPEC__`. The script refuses existing outlines by default. Skip initialization on existing boards. See [outline handling](./03-pcb-dfm-and-fab.md) for replacement limits.
+2. Generate `pcb_placement_plan.json` via `pcb-place`. Inspect the SVG, edge openings, antenna and enclosure clearances, crystal paths, decoupling and MLCC edge margin. Check the [placement trial](../SKILL.md) on failed geometry. Use [apply_pcb_placement.js](../scripts/eda/apply_pcb_placement.js) with `dryRun: true` in `__PCB_PLACE__` on the working copy. Check proposed moves, missing parts and lock conflicts before setting `dryRun` to `false` to apply. Check pad direction and silkscreen via [pcb_silk_and_orient.js](../scripts/eda/pcb_silk_and_orient.js).
 3. Capture [snapshot_pcb.js](../scripts/eda/snapshot_pcb.js) with `--save-value pcb_snapshot.json`. Use `lock init` for a new baseline and reconcile with the existing agreed lock. Keep approved geometry distinct from measurements of a trial.
-4. Route critical nets and repeated structures first. Preserve valid existing copper with `KEEP` and actual design rules. For affected versions, [pcb_autoroute_clean.js](../scripts/eda/pcb_autoroute_clean.js) clears inner pours and tracks during a temporary 4L to 2L layer swap. Limit this workaround to a disposable copy where those inner layers may be rebuilt. Set actual plane nets and layer count. Verify the restored stackup, pours, via clearances and connector slot regions. If needed use [pcb_4layer_finalize.js](../scripts/eda/pcb_4layer_finalize.js) and [pcb_stitch_islands.js](../scripts/eda/pcb_stitch_islands.js) on that copy.
+4. Route and lock critical paths first. [Preview native routing](./23-jlceda-layout.md) with `pcb_autoroute_clean.js` and `__ROUTE_CFG__`. Supply `mode: "native"`, `dryRun: true`, the existing copper count in `targetLayers` and allowed layer IDs in `routeLayers`. Check the project, PCB, nets and initial ratlines before setting `dryRun` to `false`. Native routing keeps existing copper. Plan new pours separately. Verify `complete`, remaining ratlines, detailed DRC, plane continuity, vias and slot clearances after saving and reopening.
 5. Run [audit_pcb_rules.js](../scripts/eda/audit_pcb_rules.js). Check live PCB DRC, zero ratlines, inner-plane rules, trace widths and vias. Refresh the snapshot and run `pcb-route` and `pcb-pour` for routed-net and copper checks. Inspect the rendered PCB and compare it with the expected board.
 
 ## 4. Manufacturing and handover
 
-Save the working board and export [export_fab_bundle.js](../scripts/eda/export_fab_bundle.js) with `__FAB_CFG__`. Use `{"prefix":"V1","includeOrderUrl":false}` when no order URL was requested. Verify `drc.passed` and `drc.totalCount` independently from the invocation status. Check that the Gerber ZIP, BOM and millimetre Pick-and-Place exports, schematic and PCB images, Protel netlist and fresh snapshot belong to the same revision. Use all rendered pages in place of the one-page example.
+Save the working board and export [export_fab_bundle.js](../scripts/eda/export_fab_bundle.js) with `__FAB_CFG__`. Use `{"prefix":"V1","includeOrderUrl":false,"includeConnectivity":true}` when no order URL was requested. Verify `drc.passed`, zero `drc.totalCount` and zero `ratlines` independently from the invocation status. Check that the Gerber ZIP, BOM and millimetre Pick-and-Place exports, schematic and PCB images, Protel netlist and fresh snapshot belong to the same revision. Compare the PCB netlist and IPC-D-356A against the schematic and fabrication layers. Use all rendered pages in place of the one-page example.
 
 ```text
 python scripts/eda_skill.py gate --mode fab --spec design_spec.json --lock design_lock.json --snapshot pcb_snapshot.json --net board.net --fab-bundle fab_bundle.json --images P1.png V1_PCB.png --skip-online-stock --emit-jlc-dir jlc_smt --write-report fab_report.md --write-html dashboard.html --write-bringup bringup.md --write-json gate.json --json

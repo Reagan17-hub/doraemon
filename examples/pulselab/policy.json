@@ -1,0 +1,22 @@
+{
+  "allowMove": [
+    "C3"
+  ],
+  "plane": {
+    "layer": 2,
+    "net": "GND"
+  },
+  "max": {
+    "span:U1.8/C3.1": 2,
+    "vias": 5
+  },
+  "minWidthMm": {
+    "V3V3": 0.24
+  },
+  "minimize": [
+    "length:TIME",
+    "length:DRV",
+    "total",
+    "vias"
+  ]
+}

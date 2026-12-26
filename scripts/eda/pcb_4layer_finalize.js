@@ -1,3 +1,4 @@
+// @eda-invoke pcb
 /**
  * pcb_4layer_finalize.js - Idempotent 4-layer stackup restore, inner plane pour builder,
  * and post-route hygiene verifier for `lceda-pro invoke`.
@@ -97,10 +98,7 @@ const illegalInnerTracks = (tracksByLayer[15] || 0) + (tracksByLayer[16] || 0);
 
 let ratlinesCount = null;
 try {
-  if (eda.pcb_Drc && typeof eda.pcb_Drc.getRatlines === 'function') {
-    const r = await eda.pcb_Drc.getRatlines();
-    ratlinesCount = Array.isArray(r) ? r.length : null;
-  }
+  ratlinesCount = (await readRatlines()).length;
 } catch (_) {
   ratlinesCount = null;
 }

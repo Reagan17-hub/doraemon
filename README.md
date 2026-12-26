@@ -25,6 +25,16 @@ python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json
 
 工程首页支持从需求表点击位号定位物料。BOM 默认搜索全部行，输入 `=R1` 可精确定位位号，包括 `R1,R2` 这样的合并行。每页显示 100 行，打印涵盖全部筛选结果。切换到“报告”可按位号、网络或文件名查找最终交接说明和复验结果。
 
+## AI 画板与嘉立创实画
+
+从[设计方法](./references/22-ai-pcb.md)把功能、关键引脚、可动范围和回流写成可检查的约束。用[嘉立创实作指南](./references/23-jlceda-layout.md)走完副本试画、重开采集、三版比较、丝印和制造层复核。离线体验直接使用 3 份实画快照。
+
+```sh
+python scripts/eda_skill.py layout-compare compare --baseline examples/pulselab/A-auto-far.json --candidate examples/pulselab/B-auto-near.json examples/pulselab/C-critical.json --policy examples/pulselab/policy.json --net examples/pulselab/PulseLab.net --out-html compare.html --out-json compare.json
+```
+
+打开 `compare.html` 切换网络和铜层。示例板用 TLC555 产生标称 988 Hz 的脉冲。三版 DRC 和飞线均为零，按样板约束选 C。把[策略副本](./examples/pulselab/policy.json)中过孔上限从 5 改为 1，改选 B。工具比较的是已采集的几何和检查结果，仍需复核回流、结构和实测电气性能。
+
 ## 蓝桥杯嵌入式研习
 
 用 `lanqiao` 按届次、赛别、组别或主题查题。第 6～17 届资料中有 27 个实作版本和 22 份客观卷，共 49 份试卷。技能收录自编摘要、原文件名、PDF 页码和 81 道自测。原卷、工具链及厂商代码均未打包。
@@ -174,7 +184,7 @@ python scripts/eda_skill.py jlc-bridge serve --port 8766 --queue eda_workbench_q
   - MCU pin-mux collision, 5V-tolerance & bus-completeness audit (`pinmux_audit.py`)
   - Concurrent real-time JLCPCB SMT stock, Basic/Extended cost, alternative search & 1–100 pcs landed cost curves (`jlc_stock_check.py`, `bom_optimizer.py`)
   - Clean A3/A4 editable schematic generation, 10-grid parity check (`verify_sch_grid.js`), high-res `renderRegion` PNG visual audit (`export_sch_audit.js`, `visual_png_audit.py`)
-  - 2/4-layer PCB placement, `ULTRA_FAST` 4L layer-swap workaround & uncut inner planes (`pcb_4layer_finalize.js`), Gerber/BOM/PnP export (`export_fab_bundle.js`)
+  - PCB placement and native route previews on the existing stackup (`pcb_autoroute_clean.js`), Gerber/BOM/PnP export (`export_fab_bundle.js`)
   - Verified `JLC_BOM.csv` and `JLC_CPL.csv` conversions, `SMT_POLARITY_CHECKLIST.md`, a tailored `bringup_checklist.md`, an interactive SVG dashboard (`render_dashboard.py`), SHA-256 inventories and offline recipient checks (`release_pack.py`)
 
 - **Mode B — Surgical Incremental ECO (Phases E1–E5)**
@@ -217,7 +227,7 @@ eda-concept-to-fab/
 │   ├── 00-command-cheatsheet.md         # Phase-indexed CLI quick-reference matrix
 │   ├── 01-spec-and-sourcing.md          # Concept decomposition & live JLC SMT sourcing
 │   ├── 02-schematic-rules.md            # A3/A4 clean schematic & 10-grid parity rules
-│   ├── 03-pcb-dfm-and-fab.md            # 2/4-layer PCB routing, ULTRA_FAST workaround & fab export
+│   ├── 03-pcb-dfm-and-fab.md            # 2/4-layer PCB routing, native previews & fab export
 │   ├── 04-incremental-eco.md            # Surgical ECO & Unique ID / lock regression workflow
 │   ├── 05-circuit-patterns.md           # Sub-circuit checklists & live-verified JLC golden parts
 │   └── 06-troubleshooting-and-recovery.md # Deterministic lceda-pro v4.1.x troubleshooting runbook
@@ -393,9 +403,9 @@ eda-concept-to-fab/
 │   ├── live_eda_orchestrator.py         # Self-healing end-to-end EasyEDA Pro live orchestrator & dry-run planner
 │   ├── bom_auto_swap.py                 # Pin-compatible LCSC part swapper for out-of-stock BOM replacements
 │   ├── spice_sim_runner.py              # SPICE .cir verifier & ngspice + analytical RC/analog simulation bridge
-│   ├── eprj3_inspector.py               # JLCEDA Pro .eprj3 archive inspector, workspace bootstrapper & revision diff
+│   ├── eprj3_inspector.py               # JLCEDA Pro .eprj3 project and archive inspector, workspace bootstrapper & revision diff
 │   ├── jlc_workbench_bridge.py          # Native JLCEDA Pro .eext embedded workbench packager & real-time suggestion bridge
-│   └── eda/                             # Ready-to-run lceda-pro invoke JS bridge scripts
+│   └── eda/                             # JS bridges, load with eda_skill.py invoke run
 │       ├── inspect_parts_geometry.js
 │       ├── sch_geometry_lib.js
 │       ├── build_sch_sheet.js
@@ -460,16 +470,19 @@ eda-concept-to-fab/
 
 以仓库内置真实工程 **[examples/esp32-s3-epaper](./examples/esp32-s3-epaper/)**（`ESP32-S3-WROOM-1-N16R8` 温湿度墨水屏桌搭：`70×50 mm` 4 层板、USB-C + 锂电池充电 + SHT40 + 蜂鸣器、BOM ≤ \$15）为例，完整闭环包含以下 4 个阶段：
 
-### 0. 以嘉立创 EDA CLI 与 `.eprj3` 工程文件为起点（直接接管已有工程）
+### 0. 接手已有嘉立创 EDA 工程
+
+文件式工程的 `.eprj3` 是索引。保存并关闭源工程后复制整个目录，保留 `sch/`、`pcb/`、`panel/` 和配置文件，也可在客户端另存。以下命令针对副本。先按[嘉立创实作指南](./references/23-jlceda-layout.md)核对会话。示例中的 `$sid` 取自预检结果。
 ```bash
-# 1. 离线解析现有 .eprj3 工程归档并自动初始化工作区（BOM、design_spec.json 骨架与实机接管手册）
+# 1. 检查索引及关联文件或归档，在新目录生成工作区骨架。
 python scripts/eda_skill.py eprj3 inspect --file board.eprj3 --out-md EPRJ3_INSPECT.md
 python scripts/eda_skill.py eprj3 bootstrap --file board.eprj3 --out-dir ./workdir
 
-# 2. 在嘉立创 EDA 专业版打开 board.eprj3，通过 lceda-pro CLI 读取实机工程状态并锁定 V1 基线
+# 2. 打开副本并激活目标 PCB。预检后设置 sid，核对工程 ID、PCB 列表及活动文档 UUID。
 python scripts/eda_skill.py invoke preflight
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/eprj3_project_bootstrap.js --save-value ./workdir/eprj3_live_status.json
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/snapshot_pcb.js --save-value ./workdir/pcb_snapshot.json
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/eprj3_project_bootstrap.js --save-value ./workdir/eprj3_live_status.json
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/snapshot_pcb.js --save-value ./workdir/pcb_snapshot.json
+# 先按实板补全规格和锁定项。已有设计锁应保留并核对。
 python scripts/eda_skill.py lock init --snapshot ./workdir/pcb_snapshot.json --spec ./workdir/design_spec.json --out ./workdir/design_lock.json
 ```
 
@@ -486,35 +499,42 @@ python scripts/eda_skill.py sch-signoff --spec ./epaper-desk-widget/design_spec.
   --plans ./epaper-desk-widget/sch_plans/*_plan.json --out-dir ./epaper-desk-widget/sch_signoff
 ```
 
-### 2. EasyEDA Pro CLI / API 实机操作（原理图真实导线 + PCB 真实走线与铺铜）
+### 2. 在嘉立创 EDA 专业版副本上试画
+
+以下分步示例用于新工程。已有板跳过建图和板框初始化，按[增量改版](./references/08-eco-verification.md)核对锁和变更范围。新建板框需要明确填写 `outline.json` 的 `width_mm`、`height_mm`、`copper_layers`、原点与安装孔。脚本会写入并保存第 11 层闭合板框，默认拒绝已有板框。详见[板框与布线](./references/03-pcb-dfm-and-fab.md)。
 ```bash
 # (a) CLI 连通性预检与器件符号 10-grid 奇偶性探查 (LIB_Device.getByLcscIds + LIB_Symbol.getGeometry)
 python scripts/eda_skill.py invoke preflight
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/inspect_parts_geometry.js \
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/inspect_parts_geometry.js \
   --config-var __LCSC_IDS__ --config-json '["C2913202","C165948","C82942"]' --save-value parts_geom.json
 
 # (b) 声明式实机构建原理图（同模块真实正交导线 / HVH-VHV 绕行 / T 型拆段合并 WIRE 组）+ 实机 BFS 连通审计
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/build_sch_sheet.js \
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/build_sch_sheet.js \
   --config-var __SCH_PLAN__ --config-file ./epaper-desk-widget/sch_plans/P1_plan.json
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/sch_intra_module_wire_audit.js
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/export_sch_audit.js --unpack-to outputs/sch/
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/verify_sch_grid.js
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/export_sch_audit.js --config-var __SCH_CFG__ --config-json '{"prefix":"V1"}' --unpack-to outputs/
 
-# (c) PCB 板框、布局、关键网络锁定预布线、ULTRA_FAST KEEP 4L 规避布线与真实内电层/外层铺铜
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/create_pcb_outline.js --config-var __BOARD_SPEC__ --config-file ./epaper-desk-widget/design_spec.json
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/apply_pcb_placement.js --config-var __PCB_PLACE__ --config-file ./epaper-desk-widget/pcb_placement_plan.json
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_autoroute_clean.js --config-var __ROUTE_CFG__ --config-json '{"targetLayers":4,"in1Net":"GND","in2Net":"5V"}'
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_pour_planes.js --config-var __POUR_CFG__ --config-json '{"layers":4,"in1Net":"GND","in2Net":"5V","outerGndPour":true,"rfKeepout":{"edge":"top","depthMm":12}}'
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/audit_pcb_rules.js --save-value pcb_rules_audit.json
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/snapshot_pcb.js --save-value pcb_snapshot.json
+# (c) 核对原理图网表和检查结果，在客户端预览并更新关联的空 PCB。激活该 PCB 后再操作。
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/create_pcb_outline.js --config-var __BOARD_SPEC__ --config-file outline.json
+# 先在放置计划中设 dryRun 为 true。复核 proposed、missing 和 conflicts 后改为 false 再执行。
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/apply_pcb_placement.js --config-var __PCB_PLACE__ --config-file ./epaper-desk-widget/pcb_placement_plan.json
+
+# (d) 先布并锁定关键线。此例为四层板，仅允许外层布线。按实际层数和层 ID 调整。
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/pcb_autoroute_clean.js --config-var __ROUTE_CFG__ --config-json '{"mode":"native","targetLayers":4,"routeLayers":[1,2],"dryRun":true}' --save-value route-preview.json
+
+# 核对工程、PCB、层叠和网络范围后再将 dryRun 改为 false 执行。新铺铜单独规划。
+# 重建铜区，保存重开，检查 complete、剩余飞线、DRC、回流与天线净空。
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/audit_pcb_rules.js --save-value pcb_rules_audit.json
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/snapshot_pcb.js --save-value pcb_snapshot.json
 ```
 
 ### 3. 网表与制造资料输出（Netlist / Gerber / SMT BOM+CPL / SHA-256 发布包）
 ```bash
 # 保存 Gerber、BOM、贴片表与 DRC 记录。另行准备同一版本的 Protel 网表。
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/export_fab_bundle.js \
-  --config-var __FAB_CFG__ --config-json '{"prefix":"V1","includeOrderUrl":false}' --save-value fab_bundle.json --unpack-to outputs/
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/export_fab_bundle.js \
+  --config-var __FAB_CFG__ --config-json '{"prefix":"V1","includeOrderUrl":false,"includeConnectivity":true}' --save-value fab_bundle.json --unpack-to outputs/
 
-# 按现有资料执行检查，保存可与最终交付文件比对的报告
+# 先核对原理图网表、PCB 网表与 IPC-D-356A。使用本修订已经评审的 design_lock.json。
 python scripts/eda_skill.py pcb-pour --snapshot pcb_snapshot.json --spec ./epaper-desk-widget/design_spec.json
 python scripts/run_gate.py --mode fab --spec ./epaper-desk-widget/design_spec.json \
   --lock design_lock.json --snapshot pcb_snapshot.json --net outputs/V1_NET.net \
@@ -550,8 +570,8 @@ python scripts/eda_skill.py eco-run plan --before-plan P1_v1.json --after-plan P
   --before-net outputs/V1_NET.net --lock design_lock.json --snapshot pcb_snapshot.json --out-dir eco_plan/
 
 # 实机执行局部替换（保留 Unique ID）+ 锁定未改铜皮 + 14 维 ECO 回归验证
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/apply_sch_eco.js --config-var __SCH_ECO__ --config-file eco_plan/sch_eco.json
-python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/apply_pcb_locks.js --config-var __ECO_UNLOCK__ --config-file eco_plan/pcb_unlock.json
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/apply_sch_eco.js --config-var __SCH_ECO__ --config-file eco_plan/sch_eco.json
+python scripts/eda_skill.py invoke run --session "$sid" --script scripts/eda/apply_pcb_locks.js --config-var __ECO_UNLOCK__ --config-file eco_plan/pcb_unlock.json
 python scripts/run_gate.py --mode eco --spec spec_v1_1.json --before-spec spec_v1.json \
   --lock design_lock.json --snapshot after_snap.json --net V1_1.net --before-net V1.net \
   --before-manifest before_uid.json --after-manifest after_uid.json --gerber V1_1_Gerber.zip --bom V1_1_BOM.csv --before-bom V1_BOM.csv --pnp V1_1_PnP.csv
@@ -597,7 +617,7 @@ git clone https://github.com/Reagan17-hub/doraemon.git "$env:USERPROFILE\.gemini
 ```
 
 ### Claude Code / Codex / Cursor
-Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). All **167 Python tools** (`166` CLI subcommands) use Python 3.10+ stdlib only (plus **45** ready-to-run EasyEDA Pro JS bridge scripts). Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
+Clone into your agent's skills directory (e.g. `~/.claude/skills/eda-concept-to-fab` or `.agents/skills/eda-concept-to-fab`). Keep the full tree, including `scripts/eda_support/`, `resources/` and `examples/`. The Python tools need only the standard library. Run the EDA bridges with `python scripts/eda_skill.py invoke run` so the required helpers are loaded. Pre-packaged release archives with SHA-256 checksums are also published under [GitHub Releases](https://github.com/Reagan17-hub/doraemon/releases).
 
 ---
 

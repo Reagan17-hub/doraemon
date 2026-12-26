@@ -2,6 +2,14 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.43.0] - 2026-12-26
+### PCB candidates and verified JLCEDA workflows
+
+- Translate AI-assisted design methods into functional requirements, pin-level constraints and explicit engineering trade-offs. Reproduce three PulseLab variants from real JLCEDA Pro snapshots with `layout-compare`. Inspect each rejection, the deciding metric and layer views offline.
+- Read a native file-project index together with its companion documents. Preserve ZIP support. Reuse verified parts after a pre-wiring interruption and check source bindings, real pin positions and saved Unique IDs.
+- Preview placements and scoped native routing on copies. Preserve the existing copper stack by default. Explicitly opt into rebuilding planes, board outlines or the legacy routing workaround. Verify native rectangular and rounded outlines and stop for a stack refresh when needed.
+- Pin fabrication exports to one active PCB. Reject incomplete DRC evidence, unreliable ratline counts, missing required artifacts and inconsistent comparison data. Exercise the composed scripts, candidate decisions and recovery paths with offline regression tests.
+
 ## [v10.42.0] - 2026-12-26
 ### Transferable Lanqiao techniques
 

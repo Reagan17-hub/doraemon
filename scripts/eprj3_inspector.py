@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-eprj3_inspector.py - JLCEDA Pro `.eprj3` Project Archive Inspector, Workspace Bootstrapper & Diff Tool (`eda_skill.py eprj3`).
+eprj3_inspector.py - JLCEDA Pro file project and archive inspector, Workspace Bootstrapper & Diff Tool (`eda_skill.py eprj3`).
 
 Provides a first-class deterministic entrypoint starting directly from an existing JLCEDA Pro `.eprj3` / `.epro`
 project file and `lceda-pro` CLI:
-  - `inspect`:   Validates ZIP archive integrity, parses `project.json`, enumerates schematic sheets (`SHEET/*.esch`),
+  - `inspect`:   Checks the native JSON index with its companion documents, or validates ZIP archive integrity, parses `project.json`, enumerates schematic sheets (`SHEET/*.esch`),
                  PCB docs (`PCB/*.epcb`), symbols/footprints, and extracts Designator + LCSC `C*` part inventory.
   - `bootstrap`: Initializes a ready-to-run `eda-concept-to-fab` workspace directly from an `.eprj3` file
                  (emits `eprj3_manifest.json`, `eprj3_bom.csv`, `design_spec.json` skeleton & `START_CLI_WORKFLOW.md`).
@@ -28,14 +28,196 @@ LCSC_RE = re.compile(r"\b(C\d{4,8})\b")
 DES_RE = re.compile(r'"Designator"\s*[:=,]\s*"?([A-Z]{1,4}\d{1,4})"?', re.IGNORECASE)
 
 
+def _object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate key {key!r}")
+        result[key] = value
+    return result
+
+
+def _folder_files(root: Path):
+    """Only walk known, local project folders. Never interpret paths from metadata."""
+    def checked(path):
+        if path.is_symlink() or path.resolve() != path:
+            raise ValueError(f"Check redirected project path {path.name}")
+        return path
+
+    for sub, types in (("sch", {".esch2": "SCH_PAGE", ".ecfg": "SCH"}),
+                       ("pcb", {".epcb2": "PCB"}), ("panel", {".epan2": "PANEL"})):
+        folder = checked(root / sub)
+        if not folder.is_dir():
+            continue
+        dirs = [folder]
+        if sub == "sch":
+            dirs.extend(checked(d) for d in folder.iterdir() if d.is_dir())
+        for directory in dirs:
+            for path in sorted(directory.iterdir()):
+                if path.suffix.lower() in types and checked(path).is_file():
+                    yield path, types[path.suffix.lower()]
+
+
+def _read_document(path: Path, kind: str, library):
+    """Read v4 document records, separating embedded libraries from placed objects."""
+    doc = current = None
+    meta, records = {}, {}
+    with path.open(encoding="utf-8-sig") as source:
+        for number, line in enumerate(source, 1):
+            if not line.strip():
+                continue
+            try:
+                # The last ecfg META may lack a trailing bar. Empty records are tombstones.
+                h, raw = line.rstrip("\r\n").split("||", 1)
+                head = json.loads(h, object_pairs_hook=_object)
+                typ = head["type"]
+                body = raw.removesuffix("|")
+                value = json.loads(body, object_pairs_hook=_object) if body else None
+                if typ == "DOCHEAD":
+                    current, uid = value["docType"], value["uuid"]
+                    if not isinstance(uid, str) or not uid:
+                        raise ValueError("No document UUID")
+                    if current == kind:
+                        if doc is not None:
+                            raise ValueError("Multiple primary documents")
+                        doc = uid
+                    elif current in ("SYMBOL", "FOOTPRINT"):
+                        library[current].add(uid)
+                elif current == "DEVICE" and typ == "META" and value:
+                    library["DEVICE"][uid] = value.get("attributes", {})
+                elif current == kind:
+                    if typ == "META":
+                        meta = value
+                    elif typ in ("COMPONENT", "ATTR", "LAYER"):
+                        key = typ, head["id"]
+                        if value is None:
+                            records.pop(key, None)
+                        elif not isinstance(value, dict):
+                            raise ValueError("Invalid record")
+                        else:
+                            records[key] = value
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                raise ValueError(f"{path.name} line {number}, check native record ({exc})") from exc
+    if not doc or not isinstance(meta, dict) or not meta:
+        raise ValueError(f"{path.name} is missing a {kind} header or META")
+    return doc, meta, records
+
+
+def _sheet_parts(records, library, page, board, warnings):
+    components = {key: dict(row.get("attrs") or {}) for (t, key), row in records.items() if t == "COMPONENT"}
+    for (typ, _), row in records.items():
+        if typ == "ATTR" and row.get("parentId") in components:
+            components[row["parentId"]][row["key"]] = row.get("value")
+    for attrs in components.values():
+        ref = str(attrs.get("Designator") or "").strip()
+        if not ref:
+            continue  # sheet borders and net flags
+        dev = attrs.get("Device")
+        defaults = library["DEVICE"].get(dev, {})
+        # Only null/missing fields inherit from the embedded device. Never search arbitrary labels.
+        def read(key):
+            raw = attrs.get(key)
+            return str((defaults.get(key) if raw is None else raw) or "").strip()
+        code = read("Supplier Part").upper()
+        if not re.fullmatch(r"C[0-9]+", code):
+            code = ""
+        identity = read("Unique ID")
+        footprint = read("Footprint")
+        if not dev or not defaults or not identity or not footprint:
+            warnings.append(f"{page} {ref} needs live device, footprint and UID verification")
+        if not code:
+            warnings.append(f"{page} {ref} has no LCSC part number")
+        yield {"designator": ref, "lcsc": code, "unique_id": identity,
+               "footprint": footprint, "page": page, "board": board}
+
+
+def inspect_folder(file_path: Path):
+    root = file_path.parent.resolve()
+    if file_path.is_symlink():
+        raise ValueError("Use the original project index in its project directory")
+    index = json.loads(file_path.read_text(encoding="utf-8-sig"), object_pairs_hook=_object)
+    profile = index.get("profile")
+    if not isinstance(profile, dict) or not profile.get("sheets"):
+        raise ValueError("No indexed sheets. Open the full .eprj3 project and save its companion folders")
+    warnings, issues = [], []
+    types = {"SCH_PAGE": "sheets", "PCB": "pcbs", "SCH": "schematics", "PANEL": "panels"}
+    for key in [*types.values(), "boards"]:
+        entries = profile.get(key, {})
+        if not isinstance(entries, dict) or any(not uid or row.get("uuid", uid) != uid for uid, row in entries.items()):
+            raise ValueError(f"Invalid profile.{key}")
+    seen = {kind: {} for kind in types}
+    inventory, layer_counts = [], {}
+    symbols, footprints = set(), set()
+    for path, kind in _folder_files(root):
+        file = path.relative_to(root).as_posix()
+        library = {"SYMBOL": set(), "FOOTPRINT": set(), "DEVICE": {}}
+        uid, meta, records = _read_document(path, kind, library)
+        symbols.update(library["SYMBOL"])
+        footprints.update(library["FOOTPRINT"])
+        if uid in seen[kind]:
+            issues.append(f"Duplicate {kind} UUID in {file}")
+            continue
+        seen[kind][uid] = file
+        row = profile.get(types[kind], {}).get(uid)
+        if row is None:
+            issues.append(f"Unindexed {kind} document {file}. Check companion folders")
+            continue
+        if kind in ("SCH", "PCB"):
+            board = row.get("board") or ""
+            if (meta.get("board") or "") != board or (board and board not in profile.get("boards", {})):
+                issues.append(f"Board association mismatch in {file}")
+        if kind == "SCH_PAGE":
+            parent = row["schematic_uuid"]
+            schematic = profile.get("schematics", {}).get(parent)
+            if not schematic or meta.get("schematic") != parent:
+                issues.append(f"Schematic association mismatch in {file}")
+                continue
+            inventory.extend(_sheet_parts(records, library, file, schematic.get("board") or parent, warnings))
+        elif kind == "PCB":
+            layers = {v["layerId"] for (t, _), v in records.items()
+                      if t == "LAYER" and v.get("use") is True and
+                      v.get("layerType") in ("TOP", "BOTTOM", "SIGNAL", "PLANE")}
+            if {1, 2} <= layers:
+                layer_counts[file] = len(layers)
+            else:
+                warnings.append(f"Verify copper stack for {file} in the editor")
+    for kind, field in types.items():
+        for uid in sorted(profile.get(field, {}).keys() - seen[kind].keys()):
+            issues.append(f"Missing {kind} {uid}. Copy the entire project with sch/, pcb/ and panel/ folders")
+    if not seen["PCB"]:
+        warnings.append("No PCB documents found")
+    counts, refs, by_ref = {}, set(), {}
+    for row in inventory:
+        ref, code = row["designator"], row["lcsc"]
+        refs.add(ref)
+        key = row["board"], ref
+        if key in by_ref:
+            warnings.append(f"Review multipart or duplicate {ref} on {row['page']}")
+            continue
+        by_ref[key] = code
+        if code:
+            counts[code] = counts.get(code, 0) + 1
+    return {"passed": not issues, "file": file_path.name, "format": "file-project",
+            "project_name": index.get("friendlyName") or index.get("name") or file_path.stem,
+            "total_archive_entries": 1 + sum(map(len, seen.values())),
+            "sheets": sorted(seen["SCH_PAGE"].values()), "pcbs": sorted(seen["PCB"].values()),
+            "copper_layers": layer_counts, "symbol_count": len(symbols), "footprint_count": len(footprints),
+            "designators": sorted(refs), "unique_lcsc_codes": sorted(counts),
+            "lcsc_hits": counts, "components": inventory, "issues": issues, "warnings": warnings}
+
+
 def inspect_eprj3(file_path: Path) -> dict:
     issues: list[str] = []
     warnings: list[str] = []
 
-    if not file_path.exists():
+    if not file_path.is_file():
         return {"passed": False, "file": str(file_path), "issues": [f"File not found: {file_path}"], "warnings": []}
     if not zipfile.is_zipfile(file_path):
-        return {"passed": False, "file": str(file_path), "issues": [f"Not a valid ZIP-based .eprj3/.epro archive: {file_path}"], "warnings": []}
+        try:
+            return inspect_folder(file_path)
+        except (ValueError, OSError, AttributeError, KeyError, TypeError, RecursionError) as exc:
+            return {"passed": False, "file": file_path.name, "issues": [f"Check .eprj3 and companions ({exc})"],
+                    "warnings": []}
 
     with zipfile.ZipFile(file_path, "r") as zf:
         bad_member = zf.testzip()
@@ -85,6 +267,7 @@ def inspect_eprj3(file_path: Path) -> dict:
     return {
         "passed": len(issues) == 0,
         "file": file_path.name,
+        "format": "zip-archive",
         "project_name": str(proj_name),
         "total_archive_entries": len(names),
         "sheets": sheets,
@@ -117,18 +300,14 @@ def bootstrap_workspace(file_path: Path, out_dir: Path) -> dict:
         for code in info["unique_lcsc_codes"]:
             w.writerow([code, info["lcsc_hits"].get(code, 1), "Extracted from .eprj3"])
 
-    # 3. design_spec.json skeleton (ready for spec-audit & ECO lock)
+    # Unknown voltage, dimensions, material and process are not engineering defaults.
+    counts = info.get("copper_layers", {})
+    layers = next(iter(counts.values())) if len(info["pcbs"]) == len(counts) == 1 else None
     spec = {
         "project_name": info["project_name"],
         "source_eprj3": file_path.name,
-        "mechanical_and_stackup": {
-            "layers": 4 if len(info["pcbs"]) > 0 else 2,
-            "width_mm": 70.0,
-            "height_mm": 50.0,
-            "thickness_mm": 1.6,
-            "surface_finish": "LeadFree HASL",
-        },
-        "power_budget": {"rails": [{"net": "5V", "voltage_v": 5.0, "typical_ma": 100, "peak_ma": 250}]},
+        "mechanical_and_stackup": {"layers": layers} if layers else {},
+        "power_budget": {"rails": []},
         "extracted_lcsc_parts": info["unique_lcsc_codes"],
         "extracted_designators": info["designators"],
     }
@@ -137,17 +316,20 @@ def bootstrap_workspace(file_path: Path, out_dir: Path) -> dict:
     # 4. Tailored JLCEDA Pro CLI start guide
     guide = f"""# JLCEDA Pro CLI & `.eprj3` Workflow Entry (`{info['project_name']}`)
 
-1. **Open `{file_path.name}` in JLCEDA Pro** and verify CLI session connectivity:
+Keep all companion folders beside the index. Open a working copy. Fill in missing board dimensions, stackup,
+supply rails and process requirements from verified records before using the generated specification.
+
+1. **Open `{file_path.name}` and verify the CLI session**
    ```powershell
    python scripts/eda_skill.py invoke preflight
    ```
-2. **Capture live project state, schematic audit & PCB snapshot**:
+2. **Check the project and select the expected schematic or PCB tab before its respective command**
    ```powershell
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/eprj3_project_bootstrap.js --save-value eprj3_live_status.json
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/sch_intra_module_wire_audit.js --save-value sch_wire_live.json
    python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/snapshot_pcb.js --save-value pcb_snapshot.json
    ```
-3. **Lock baseline before Mode B ECO or run 14-gate Fab Audit**:
+3. **Lock the verified baseline before an ECO**
    ```powershell
    python scripts/eda_skill.py lock init --snapshot pcb_snapshot.json --spec design_spec.json --out design_lock.json
    python scripts/eda_skill.py pcb-pour --snapshot pcb_snapshot.json --spec design_spec.json
@@ -179,10 +361,10 @@ def diff_eprj3(before_path: Path, after_path: Path) -> dict:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="JLCEDA Pro .eprj3 archive inspector, workspace bootstrapper & diff tool")
+    ap = argparse.ArgumentParser(description="JLCEDA Pro .eprj3 index and archive inspector, workspace bootstrapper & diff tool")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p_i = sub.add_parser("inspect", help="Inspect a .eprj3/.epro archive")
+    p_i = sub.add_parser("inspect", help="Inspect a .eprj3 project or .epro archive")
     p_i.add_argument("--file", type=Path, required=True)
     p_i.add_argument("--out-md", type=Path, default=None)
     p_i.add_argument("--json", action="store_true")
@@ -205,7 +387,7 @@ def main() -> int:
             md = [
                 f"# `.eprj3` Project Inspection — {res['project_name']}",
                 "",
-                f"- **Archive**: `{res['file']}` ({res['total_archive_entries']} entries)",
+                f"- **Project** `{res['file']}` ({res['total_archive_entries']} entries)",
                 f"- **Schematics**: `{len(res['sheets'])}` | **PCBs**: `{len(res['pcbs'])}` | **Symbols**: `{res['symbol_count']}` | **Footprints**: `{res['footprint_count']}`",
                 f"- **Extracted Designators**: `{len(res['designators'])}` | **Unique LCSC IDs**: `{len(res['unique_lcsc_codes'])}`",
                 "",
@@ -245,6 +427,8 @@ def main() -> int:
                 f"sheets={len(res.get('sheets', []))} | pcbs={len(res.get('pcbs', []))} | "
                 f"lcsc={len(res.get('unique_lcsc_codes', []))} | des={len(res.get('designators', []))}"
             )
+        for warning in res.get("warnings", []):
+            print(f"  [WARN] {warning}")
         for i in res.get("issues", []):
             print(f"  [FAIL] {i}")
     return 0 if res.get("passed") else 1

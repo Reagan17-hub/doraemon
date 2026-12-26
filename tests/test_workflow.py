@@ -134,24 +134,28 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(eda_invoke.main(), 2)
         self.assertFalse(json.loads(output.getvalue())["ok"])
 
-    def simulate_live(self, replies, expected, stage="sch"):
+    def simulate_live(self, replies, expected, stage="sch", *options):
         # Mock only the client boundary. Actual evidence files, exit codes and retry logic run.
         called = []
+        self.configs = []
         def invoke(cmd, **kwargs):
             script = Path(cmd[cmd.index("--script") + 1]).stem
             called.append(script)
+            self.configs.append(json.loads(cmd[cmd.index("--config-json") + 1]) if "--config-json" in cmd else None)
             value = replies.pop(0)
             Path(cmd[cmd.index("--save-value") + 1]).write_text(json.dumps(value))
             ok = value.get("ok", True)
             return subprocess.CompletedProcess(cmd, int(not ok), json.dumps({"ok": ok, "transportOk": True}), "")
 
         argv = ["live-run", "--stage", stage, "--session", "mock", "--json",
-                "--max-retries", "1", "--evidence-dir", str(self.root)]
+                "--max-retries", "1", "--evidence-dir", str(self.root), *options]
         output = io.StringIO()
         with patch.object(live.subprocess, "run", side_effect=invoke), patch.object(sys, "argv", argv), \
              contextlib.redirect_stdout(output):
             self.assertEqual(live.main(), expected)
         data = json.loads(output.getvalue())
+        self.assertEqual(replies, [])
+        self.assertIs(data["passed"], expected == 0)
         self.assertEqual(data, json.loads((Path(data["evidenceDir"]) / "run.json").read_text()))
         return called
 
@@ -169,18 +173,109 @@ class WorkflowTests(unittest.TestCase):
     def test_indeterminate_audit_stops_without_editing(self):
         self.assertEqual(self.simulate_live([{"ok": False}], 1), ["sch_intra_module_wire_audit"])
 
+    @staticmethod
+    def native_run():
+        props = {"cornerStyle": 0, "existingPrimitiveMode": "keep", "optimization": 1, "layers": [1, 2]}
+        scope = {"ok": True, "projectId": "copy", "pcbUuid": "pcb", "stack": [1, 15, 16, 2],
+                 "props": props, "before": 3}
+        result = {"success": True, "totalNetsCount": 2, "successNetsCount": 2, "failedNets": []}
+        route = dict(scope, result=result, complete=True, ratlinesRemaining=0,
+                     drc={"state": "passed", "totalCount": 0, "failedItems": 0})
+        clean = {"passed": True, "totalCount": 0}
+        good = {"ok": True, "ratlinesCount": 0, "drc": clean}
+        snap = {"ratlines": 0, "drc": clean, "stackup": {"copper_layers": 4}}
+        export = {"ok": True, "ratlines": 0, "drc": clean, "files": {name: {"data": "OK"} for name in
+                  ("V1_Gerber.zip", "V1_BOM.csv", "V1_PickAndPlace.csv")}}
+        return [dict(scope, dryRun=True), route, good, snap, export]
+
+    def test_pcb_native_default_preserves_stack_and_copper(self):
+        spec = self.root / "board.json"
+        spec.write_text(json.dumps({"mechanical_and_stackup": {"layers": 4, "replaceExisting": True}}))
+        calls = self.simulate_live(self.native_run(), 0, "pcb", "--spec", str(spec))
+        self.assertEqual(calls, ["pcb_autoroute_clean", "pcb_autoroute_clean", "audit_pcb_rules",
+                                 "snapshot_pcb", "export_fab_bundle"])
+        plan = {"mode": "native", "targetLayers": 4, "routeLayers": [1, 2], "keepExisting": True, "optimization": 1}
+        self.assertEqual(self.configs[0], dict(plan, dryRun=True))
+        self.assertEqual(self.configs[1], dict(plan, dryRun=False, projectId="copy", pcbUuid="pcb"))
+
+    def test_pcb_already_routed_still_needs_audit_snapshot_and_export(self):
+        preview, _, good, snap, export = self.native_run()
+        preview["before"] = 0
+        calls = self.simulate_live([preview, good, snap, export], 0, "pcb")
+        self.assertEqual(calls, ["pcb_autoroute_clean", "audit_pcb_rules", "snapshot_pcb", "export_fab_bundle"])
+        self.assertIs(self.configs[0]["dryRun"], True)
+        bad = {"ok": False, "ratlinesCount": 0, "drc": {"totalCount": 1, "passed": False}}
+        self.assertEqual(self.simulate_live([preview, bad], 1, "pcb"), calls[:2])
+        self.simulate_live([preview, good, snap, dict(export, ratlines=None)], 1, "pcb")
+
+    def test_pcb_rejects_partial_or_changed_scope_before_export(self):
+        preview, route, *_ = self.native_run()
+        for change in ({"before": False}, {"dryRun": False}, {"stack": [1, 2]}, {"projectId": ""},
+                       {"props": dict(preview["props"], ignoreNets=["GND"])}):
+            with self.subTest(preflight=change):
+                self.simulate_live([dict(preview, **change)], 1, "pcb")
+        for change in ({"complete": False}, {"dryRun": True}, {"pcbUuid": "other"}, {"before": 4},
+                       {"props": dict(route["props"], RoutingNets=["SDA"])}, {"ratlinesRemaining": False},
+                       {"drc": dict(route["drc"], failedItems=1)}, {"drc": {"totalCount": 0}},
+                       {"result": dict(route["result"], successNetsCount=1)},
+                       {"result": dict(route["result"], failedNets=["SDA"])},
+                       {"result": dict(route["result"], totalNetsCount=0, successNetsCount=0)}):
+            with self.subTest(route=change):
+                self.simulate_live([preview, dict(route, **change)], 1, "pcb")
+        self.simulate_live([preview, {"ok": True, "finalState": "done"}], 1, "pcb")
+
+    def test_pcb_plan_never_invokes_editor_or_claims_pass(self):
+        output = io.StringIO()
+        args = ["live-run", "--stage", "pcb", "--dry-run", "--json", "--layers", "2"]
+        with patch.object(live.subprocess, "run") as client, patch.object(sys, "argv", args), \
+             contextlib.redirect_stdout(output):
+            self.assertEqual(live.main(), 0)
+            client.assert_not_called()
+        data = json.loads(output.getvalue())
+        self.assertIsNone(data["passed"])
+        self.assertEqual(data["layers"], 2)
+        self.assertEqual([s["phase"] for s in data["steps"]], [
+            "pcb:route_preflight", "pcb:autoroute", "pcb:rule_audit#1", "pcb:snapshot", "pcb:export_fab"])
+        self.assertIn("condition", data["steps"][1])
+        self.assertTrue(all("--dry-run" in s["cmd"] for s in data["steps"]))
+        self.assertNotIn("evidenceDir", data)
+
+    def test_outline_opt_in_and_explicit_layers(self):
+        spec = self.root / "board.json"
+        args = ["live-run", "--stage", "pcb", "--dry-run", "--create-outline", "--spec", str(spec)]
+        for board in ({}, {"layers": 4, "copper_layers": 2}):
+            spec.write_text(json.dumps(board))
+            with patch.object(sys, "argv", args), contextlib.redirect_stderr(io.StringIO()), \
+                 self.assertRaises(SystemExit) as error:
+                live.main()
+            self.assertEqual(error.exception.code, 2)
+        for flag in ("--create-outline", "--replace-outline"):
+            spec.write_text(json.dumps({"layers": 4, "width_mm": 30, "height_mm": 40, "replaceExisting": True}))
+            created = {"ok": True, "outlineCreated": True, "copperLayers": 4}
+            calls = self.simulate_live([created, *self.native_run()], 0, "pcb", "--spec", str(spec), flag)
+            self.assertEqual(calls[0], "create_pcb_outline")
+            self.assertEqual(self.configs[0]["copper_layers"], 4)
+            self.assertIs(self.configs[0]["replaceExisting"], flag == "--replace-outline")
+            self.simulate_live([dict(created, copperLayers=2)], 1, "pcb", "--spec", str(spec), flag)
+
+    def test_repair_opt_in_does_not_enable_repours(self):
+        preview, route, good, snap, export = self.native_run()
+        bad = {"ok": False, "ratlinesCount": 0, "drc": {"totalCount": 1, "passed": False}}
+        calls = self.simulate_live([preview, route, bad, {"ok": True}, good, snap, export], 0, "pcb", "--repair-pcb")
+        self.assertIn("pcb_clean_drc", calls)
+        self.assertNotIn("pcb_pour_planes", calls)
+
     def test_pcb_requires_clean_recheck_and_matching_snapshot(self):
         ok = {"ok": True}
         bad = {"ok": False, "ratlinesCount": 0, "drc": {"totalCount": 1, "passed": False}}
-        clean = {"passed": True, "totalCount": 0}
-        good = {"ok": True, "ratlinesCount": 0, "drc": clean}
-        start = [{"ok": True, "finalState": "done"}, ok, bad, ok, ok]
-        snap = {"ratlines": 0, "drc": clean, "stackup": {"copper_layers": 4}}
-        export = {"ok": True, "drc": clean, "files": {name: {"data": "OK"} for name in
-                  ("V1_Gerber.zip", "V1_BOM.csv", "V1_PickAndPlace.csv")}}
-        calls = self.simulate_live(start + [good, snap, export], 0, "pcb")
+        _, _, good, snap, export = self.native_run()
+        start = [{"ok": True, "finalState": "done", "targetLayers": 4}, ok, bad, ok, ok]
+        options = ("--legacy-rebuild", "--pour-planes", "--repair-pcb")
+        calls = self.simulate_live(start + [good, snap, export], 0, "pcb", *options)
+        self.assertEqual(self.configs[0]["mode"], "legacy-rebuild")
+        self.assertEqual(calls.count("pcb_pour_planes"), 2)
         self.assertEqual(calls.count("audit_pcb_rules"), 2)
         self.assertEqual(calls.count("pcb_clean_drc"), 1)
         self.assertEqual(calls.count("export_fab_bundle"), 1)
         for tail in ([bad], [good, dict(snap, ratlines=1)], [good, dict(snap, stackup={})]):
-            self.assertNotIn("export_fab_bundle", self.simulate_live(start + tail, 1, "pcb"))
+            self.assertNotIn("export_fab_bundle", self.simulate_live(start + tail, 1, "pcb", *options))

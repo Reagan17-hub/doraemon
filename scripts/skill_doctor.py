@@ -172,19 +172,26 @@ def run_doctor() -> dict:
         errors.append(f"CLI command points to missing script: {mt}")
 
     js_syntax_errors: list[str] = []
-    if node_bin and js_files:
+    from eda_invoke import compose_script
+    sources = {}
+    for jf in [*js_files, SKILL_DIR / "examples/pulselab/route-C.js"]:
+        try:
+            sources[jf.name] = compose_script(jf, None, None)
+        except (ValueError, OSError) as exc:
+            js_syntax_errors.append(f"Missing or invalid EDA script dependency for {jf.name}: {exc}")
+    if node_bin and sources:
         checker = (
             "const fs=require('fs');"
             "const AF=Object.getPrototypeOf(async function(){}).constructor;"
             "const bad=[];"
-            "for(const p of process.argv.slice(1)){"
-            "  try{ new AF(fs.readFileSync(p,'utf8')); }"
+            "for(const [p,body] of Object.entries(JSON.parse(fs.readFileSync(0,'utf8')))){"
+            "  try{ new AF(body); }"
             "  catch(e){ bad.push(p+': '+e.message); }"
             "}"
             "if(bad.length){ console.error(bad.join('\\n')); process.exit(1); }"
         )
         proc = subprocess.run(
-            [node_bin, "-e", checker, *[str(jf) for jf in js_files]],
+            [node_bin, "-e", checker], input=json.dumps(sources),
             capture_output=True,
             text=True,
             encoding="utf-8",

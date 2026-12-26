@@ -1,3 +1,4 @@
+// @eda-invoke pcb
 /**
  * export_fab_bundle.js - Works in BOTH `ONLINE` and `half_offline` JLCEDA Pro modes.
  *
@@ -14,6 +15,7 @@
  */
 const cfg = globalThis.__FAB_CFG__ || {};
 const PREFIX = cfg.prefix || 'Board_Fab';
+const target = await pinnedPcb(cfg);
 const INCLUDE_ORDER_URL = cfg.includeOrderUrl === true;
 
 const blobToBase64 = (blob) =>
@@ -43,14 +45,14 @@ const failures = [];
 try {
   drcOk = await eda.pcb_Drc.check(true, false, false);
   drcDetailed = await eda.pcb_Drc.checkDetailed();
-  const remaining = await eda.pcb_Drc.getRatlines();
+  const remaining = await readRatlines();
   ratlines = Array.isArray(remaining) ? remaining.length : null;
 } catch (err) {
   failures.push(String(err));
 }
 const drc = {
-  passed: drcOk === true && drcDetailed?.totalCount === 0 &&
-    [drcDetailed?.errorCount, drcDetailed?.warningCount].every(n => n == null || n === 0),
+  state: drcDetailed?.state, failedItems: drcDetailed?.failedItems,
+  passed: cleanPcbDrc(drcOk, drcDetailed),
   totalCount: drcDetailed?.totalCount ?? null,
   errorCount: drcDetailed?.errorCount ?? null,
   warningCount: drcDetailed?.warningCount ?? null,
@@ -58,20 +60,22 @@ const drc = {
 if (!drc.passed) failures.push('PCB DRC failed or detailed count is unavailable');
 if (ratlines !== 0) failures.push(`Unrouted ratlines: ${ratlines ?? 'unknown'}`);
 if (failures.length) return {ok: false, prefix: PREFIX, drc, ratlines, failures, files: {}};
-if (await eda.pcb_Document.save() === false) {
+if (await target.call(() => eda.pcb_Document.save()) !== true) {
   return {ok: false, prefix: PREFIX, drc, ratlines, failures: ['PCB save failed'], files: {}};
 }
 
-const gerberFile = await eda.pcb_ManufactureData.getGerberFile(`${PREFIX}_Gerber`);
-const bomXlsx = await eda.pcb_ManufactureData.getBomFile(`${PREFIX}_BOM`, 'xlsx');
-const bomCsv = await eda.pcb_ManufactureData.getBomFile(`${PREFIX}_BOM`, 'csv');
-const pnpXlsx = await eda.pcb_ManufactureData.getPickAndPlaceFile(`${PREFIX}_PickAndPlace`, 'xlsx', 'mm');
-const pnpCsv = await eda.pcb_ManufactureData.getPickAndPlaceFile(`${PREFIX}_PickAndPlace`, 'csv', 'mm');
+const gerberFile = await target.call(() => eda.pcb_ManufactureData.getGerberFile(`${PREFIX}_Gerber`));
+const bomXlsx = await target.call(() => eda.pcb_ManufactureData.getBomFile(`${PREFIX}_BOM`, 'xlsx'));
+const bomCsv = await target.call(() => eda.pcb_ManufactureData.getBomFile(`${PREFIX}_BOM`, 'csv'));
+const pnpXlsx = await target.call(() => eda.pcb_ManufactureData.getPickAndPlaceFile(`${PREFIX}_PickAndPlace`, 'xlsx', 'mm'));
+const pnpCsv = await target.call(() => eda.pcb_ManufactureData.getPickAndPlaceFile(`${PREFIX}_PickAndPlace`, 'csv', 'mm'));
 
 let pcbPngB64 = null;
 try {
-  await eda.dmt_EditorControl.zoomToBoardOutline();
-  const img = await eda.dmt_EditorControl.getCurrentRenderedAreaImage();
+  await target.verify();
+  if (eda.pcb_Document.zoomToBoardOutline) await eda.pcb_Document.zoomToBoardOutline();
+  else await eda.dmt_EditorControl.zoomToBoardOutline();
+  const img = await eda.dmt_EditorControl.getCurrentRenderedAreaImage(target.tabId);
   if (img) pcbPngB64 = await blobToBase64(img);
 } catch (_) {
   pcbPngB64 = null;
@@ -85,6 +89,12 @@ const files = {
   [`${PREFIX}_PickAndPlace.csv`]: { encoding: 'utf8', data: await csvText(pnpCsv) },
   ...(pcbPngB64 ? { [`${PREFIX}_PCB.png`]: { encoding: 'base64', data: pcbPngB64 } } : {}),
 };
+if (cfg.includeConnectivity === true) {
+  const net = await target.call(() => eda.pcb_ManufactureData.getNetlistFile(PREFIX, 'Protel2'));
+  const ipc = await target.call(() => eda.pcb_ManufactureData.getIpcD356AFile(PREFIX));
+  files[PREFIX + '_PCB.net'] = { encoding: 'utf8', data: await net?.text() };
+  files[PREFIX + '_IPC.ipc'] = { encoding: 'utf8', data: await ipc?.text() };
+}
 for (const [name, meta] of Object.entries(files)) {
   if (!meta.data) failures.push(`Empty export: ${name}`);
 }
@@ -93,10 +103,11 @@ if (failures.length) return {ok: false, prefix: PREFIX, drc, ratlines, failures,
 let orderUrl = null;
 if (INCLUDE_ORDER_URL) {
   try {
-    orderUrl = await eda.pcb_ManufactureData.getPcbOrderUrl();
+    orderUrl = await target.call(() => eda.pcb_ManufactureData.getPcbOrderUrl());
   } catch (err) {
     orderUrl = { error: String(err) };
   }
 }
 
-return {ok: true, prefix: PREFIX, drc, ratlines, orderUrl, files};
+await target.verify();
+return {ok: true, ...target.scope, prefix: PREFIX, drc, ratlines, orderUrl, files};

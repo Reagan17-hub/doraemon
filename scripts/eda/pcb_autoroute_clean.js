@@ -1,21 +1,63 @@
-/**
- * pcb_autoroute_clean.js - Turnkey 2L/4L `ULTRA_FAST` autorouting orchestrator for `lceda-pro invoke`.
- *
- * Implements the proven EasyEDA Pro v4.1.x 4-layer `ULTRA_FAST` layer-swap workaround automatically:
- *   1. For 4-layer boards (`targetLayers === 4`): temporarily clears inner pours/tracks on layers
- *      15 & 16 and switches to 2 copper layers so `ULTRA_FAST` routes strictly on L1 (H) & L4 (V)
- *      without mis-mapping Bottom tracks onto layer 16
- *   2. Launches `startAutoRouting` with `optimization: ULTRA_FAST` and `existingPrimitiveMode: KEEP`
- *      (preserving locked pre-routed arrays and locked Mode B ECO tracks)
- *   3. Polls `getAutoJobStatus(jobId)` until completion or timeout
- *   4. Immediately restores `targetLayers` (4L), names `In1` (`GND`) & `In2` (`5V`/`3V3`), pours solid
- *      inset copper regions, rebuilds copper, and reports ratlines & DRC status
- *
- * Configure via `globalThis.__ROUTE_CFG__`:
- *   { targetLayers: 4, in1Net: 'GND', in2Net: '5V', insetMm: 0.5, keepExisting: true, timeoutMs: 180000 }
- */
+// @eda-invoke pcb
+// Use __ROUTE_CFG__ = { targetLayers: 2, routeLayers: [1,2], dryRun: true } first.
+// mode "legacy-rebuild" below can delete and recreate copper. Only for disposable copies.
 const cfg = globalThis.__ROUTE_CFG__ || {};
-const TARGET_LAYERS = Number(cfg.targetLayers ?? 4);
+// Current JLCEDA Pro. Route in the existing stack. Never replace copper, synthesize
+// planes or shrink the stack as a fallback. Keep legacy reconstruction explicitly opt-in.
+if (cfg.mode !== 'legacy-rebuild') {
+  const allowed = new Set(['mode','projectId','pcbUuid','targetLayers','routeLayers','nets','ignoreNets',
+    'keepExisting','optimization','dryRun']);
+  if (!globalThis.__ROUTE_CFG__ || ![undefined, 'native'].includes(cfg.mode) ||
+      Object.keys(cfg).some(key => !allowed.has(key)) || cfg.keepExisting === false)
+    throw new Error('Supply a native route plan. Plane creation and legacy layer rebuild are separate operations.');
+  const active = await requirePcb(cfg);
+  const doc = eda.pcb_Document;
+  if (!doc?.autoRouting) throw new Error('Native autoRouting is unavailable');
+  const stack = (await eda.pcb_Layer.getStackup()).layers.filter(l => l.kind === 'copper').map(l => l.layerId);
+  const layers = cfg.routeLayers ?? [1, 2];
+  const opt = cfg.optimization ?? 1;
+  if (!Number.isInteger(cfg.targetLayers) || cfg.targetLayers !== stack.length ||
+      !Array.isArray(layers) || !layers.length || new Set(layers).size !== layers.length ||
+      layers.some(id => !stack.includes(id)) || ![0, 1, 2].includes(opt))
+    throw new Error('Check targetLayers against the existing stack, routeLayers and optimization');
+  const props = { cornerStyle: 0, existingPrimitiveMode: 'keep', optimization: opt, layers };
+  const names = new Set(await eda.pcb_Net.getAllNetsName());
+  for (const [key, field] of [['nets', 'RoutingNets'], ['ignoreNets', 'ignoreNets']]) {
+    if (cfg[key] === undefined) continue;
+    const nets = cfg[key];
+    if (!Array.isArray(nets) || !nets.length || new Set(nets).size !== nets.length ||
+        nets.some(n => typeof n !== 'string' || !n.trim() || !names.has(n)))
+      throw new Error('Verify every requested network in ' + key);
+    props[field] = nets;
+  }
+  if (cfg.nets?.some(n => cfg.ignoreNets?.includes(n))) throw new Error('Conflicting net lists');
+  const before = (await readRatlines()).length;
+  const scope = { pcbUuid: active.uuid, projectId: active.parentProjectUuid, stack, props, before };
+  if (cfg.dryRun === true) return { ok: true, dryRun: true, ...scope };
+  if (cfg.dryRun !== undefined && cfg.dryRun !== false) throw new Error('dryRun must be boolean');
+  if (!before) throw new Error('No unrouted nets. Check the current copy before routing.');
+  await requirePcb(scope);
+  const result = await doc.autoRouting(props);
+  await requirePcb(scope);
+  const layersAfter = (await eda.pcb_Layer.getStackup()).layers.filter(l => l.kind === 'copper').map(l => l.layerId);
+  if (JSON.stringify(stack) !== JSON.stringify(layersAfter)) throw new Error('Stack changed. Inspect the copy.');
+  if (result?.success !== true || !Number.isInteger(result.totalNetsCount) || result.totalNetsCount < 1 ||
+      result.successNetsCount !== result.totalNetsCount || !Array.isArray(result.failedNets) || result.failedNets.length)
+    return { ok: false, ...scope, result, error: 'Incomplete native routing. Inspect the copy before saving.' };
+  if ((await eda.pcb_PrimitivePour.getAll()).length && !(await eda.pcb_PrimitivePour.rebuildAllCopperRegions())?.length)
+    throw new Error('Verify copper rebuild on the copy');
+  if (!await doc.save()) throw new Error('Save failed. Check this copy before retrying.');
+  const ratlinesRemaining = (await readRatlines()).length;
+  const drc = await eda.pcb_Drc.checkDetailed();
+  await requirePcb(scope);
+  const complete = ratlinesRemaining === 0 && drc?.state === 'passed' &&
+    drc.failedItems === 0 && cleanPcbDrc(true, drc);
+  const ok = complete || Boolean(cfg.nets || cfg.ignoreNets);
+  return { ok, ...scope, result, complete, ratlinesRemaining, drc,
+    ...(ok ? {} : { error: 'Check DRC and remaining ratlines on the working copy' }) };
+}
+if (![2,4].includes(cfg.targetLayers)) throw new Error('Specify the legacy stack explicitly');
+const TARGET_LAYERS = cfg.targetLayers;
 const IN1_NET = String(cfg.in1Net ?? 'GND');
 const IN2_NET = String(cfg.in2Net ?? '5V');
 const INSET_MM = Number(cfg.insetMm ?? 0.5);
@@ -176,7 +218,7 @@ if (targets.length && bbox && eda.pcb_MathPolygon && eda.pcb_PrimitivePour) {
 }
 
 let stitchedViasCreated = 0;
-if (cfg.autoStitchRatlines && stitchBounds && eda.pcb_Drc?.getRatlines &&
+if (cfg.autoStitchRatlines && stitchBounds &&
     eda.pcb_PrimitiveVia?.create && eda.pcb_PrimitiveLine?.create) {
   const read = (p, key, fallback) => p[`getState_${key}`]?.() ?? p[key[0].toLowerCase() + key.slice(1)] ?? fallback;
   const copper = l => l === 1 || l === 2 || (l >= 15 && l <= 46);
@@ -226,11 +268,15 @@ if (cfg.autoStitchRatlines && stitchBounds && eda.pcb_Drc?.getRatlines &&
   const [x1, y1, x2, y2] = stitchBounds;
   const inside = (x, y, r) => x >= x1 + r && y >= y1 + r && x <= x2 - r && y <= y2 - r;
   const endpointKeys = new Set();
-  for (const rl of await eda.pcb_Drc.getRatlines() || []) {
+  for (const rl of await readRatlines()) {
     const net = rl.net ?? rl.netName;
+    if (rl.startLayer == null && rl.layer1 == null || rl.endLayer == null && rl.layer2 == null) {
+      errors.push('Cannot stitch without both endpoint layers: ' + net);
+      continue;
+    }
     for (const [x, y, layer] of [
-      [Number(rl.startX ?? rl.x1), Number(rl.startY ?? rl.y1), Number(rl.startLayer ?? rl.layer1 ?? 2)],
-      [Number(rl.endX ?? rl.x2), Number(rl.endY ?? rl.y2), Number(rl.endLayer ?? rl.layer2 ?? 1)],
+      [Number(rl.startX ?? rl.x1 ?? rl.start?.x), Number(rl.startY ?? rl.y1 ?? rl.start?.y), Number(rl.startLayer ?? rl.layer1)],
+      [Number(rl.endX ?? rl.x2 ?? rl.end?.x), Number(rl.endY ?? rl.y2 ?? rl.end?.y), Number(rl.endLayer ?? rl.layer2 ?? 1)],
     ]) {
       const key = JSON.stringify([net, x, y, layer]);
       if (stitchedViasCreated >= Number(cfg.maxStitchVias ?? 20) || endpointKeys.has(key) ||
@@ -273,10 +319,7 @@ if (cfg.autoStitchRatlines && stitchBounds && eda.pcb_Drc?.getRatlines &&
 
 let ratlines = null;
 try {
-  if (eda.pcb_Drc && typeof eda.pcb_Drc.getRatlines === 'function') {
-    const r = (await eda.pcb_Drc.getRatlines()) || [];
-    ratlines = Array.isArray(r) ? r.length : null;
-  }
+  ratlines = (await readRatlines()).length;
 } catch (_) {}
 
 const drcDet = (eda.pcb_Drc && typeof eda.pcb_Drc.checkDetailed === 'function')

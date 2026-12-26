@@ -35,12 +35,13 @@ const classifyParity = (vals) => {
 const devices = (await eda.lib_Device.getByLcscIds(lcscIds)) || [];
 const byLcsc = {};
 for (const d of devices) {
-  const code = String(d.supplierId || d.lcscId || d.supplierPart || '').toUpperCase();
+  const code = String(d.otherProperty?.['Supplier Part'] || d.attributes?.['Supplier Part'] || d.lcscId || d.supplierPart || d.supplierId || '').trim().toUpperCase();
   if (code) byLcsc[code] = d;
 }
 
 const parts = [];
 const missing = [];
+const issues = [];
 
 for (const rawId of lcscIds) {
   const code = String(rawId).toUpperCase().trim();
@@ -51,6 +52,7 @@ for (const rawId of lcscIds) {
   }
 
   let pins = [];
+  let geometryError;
   let bodyBBox = null;
   const symUuid = dev.symbolUuid || (dev.symbol && dev.symbol.uuid) || null;
   const libUuid = dev.libraryUuid || 'lcsc';
@@ -62,16 +64,21 @@ for (const rawId of lcscIds) {
       pins = rawPins.map((p) => ({
         pinNumber: String(p.pinNumber ?? p.number ?? ''),
         pinName: String(p.pinName ?? p.name ?? ''),
-        electricalType: String(p.electricalType ?? p.pinType ?? ''),
-        dx: Number(p.x ?? p.endX ?? 0),
-        dy: Number(p.y ?? p.endY ?? 0),
+        electricalType: String(p.electricalType ?? p.pinType ?? p.direction ?? ''),
+        dx: p.x ?? p.endX ?? null,
+        dy: p.y ?? p.endY ?? null,
         side: p.side || p.direction || null,
       }));
-    } catch (_) {
-      pins = [];
+    } catch (e) {
+      geometryError = String(e);
     }
   }
 
+  if (!pins.length || pins.some(p => !p.pinNumber || !Number.isFinite(p.dx) || !Number.isFinite(p.dy))) {
+    issues.push({ lcsc: code, reason: geometryError || 'Missing pin numbers or coordinates' });
+  }
+  const footprintUuid = dev.footprintUuid || dev.footprint?.uuid || dev.otherProperty?.Footprint;
+  if (!footprintUuid) issues.push({ lcsc: code, reason: 'Missing footprint binding' });
   const dxs = pins.map((p) => p.dx);
   const dys = pins.map((p) => p.dy);
   parts.push({
@@ -80,7 +87,8 @@ for (const rawId of lcscIds) {
     deviceUuid: dev.uuid || '',
     libraryUuid: libUuid,
     symbolUuid: symUuid,
-    footprintName: dev.footprintName || (dev.footprint && dev.footprint.name) || '',
+    footprintUuid: footprintUuid || '',
+    footprintName: dev.footprintName || dev.footprint?.name || dev.footprint?.displayTitle || dev.otherProperty?.['Supplier Footprint'] || '',
     pinCount: pins.length,
     anchorParityX: classifyParity(dxs),
     anchorParityY: classifyParity(dys),
@@ -90,7 +98,8 @@ for (const rawId of lcscIds) {
 }
 
 return {
-  ok: missing.length === 0,
+  ok: missing.length === 0 && issues.length === 0,
+  issues,
   requestedCount: lcscIds.length,
   resolvedCount: parts.length,
   missingLcscIds: missing,

@@ -75,8 +75,9 @@ def check_docs_and_js(tmp: Path) -> None:
     node = shutil.which("node")
     js_files = sorted((SCRIPTS_DIR / "eda").glob("*.js"))
     assert len(js_files) >= 25, f"Expected >= 25 JS bridge files, found {len(js_files)}"
-    for js in js_files:
-        src = js.read_text(encoding="utf-8")
+    from eda_invoke import compose_script
+    for js in [*js_files, SKILL_DIR / "examples/pulselab/route-C.js"]:
+        src = compose_script(js, None, None)
         if node:
             chk = tmp / f"_chk_{js.name}"
             chk.write_text(f"async function __eda_entry__(eda) {{\n{src}\n}}\n", encoding="utf-8")
@@ -118,8 +119,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-const invoke = (file, eda) => new AsyncFunction('eda',
-  fs.readFileSync(path.join(process.argv[2], file + '.js'), 'utf8'))(eda);
+const invoke = (file, eda) => {
+  const body = fs.readFileSync(path.join(process.argv[2], file + '.js'), 'utf8');
+  const helpers = body.startsWith('// @eda-invoke pcb') ?
+    fs.readFileSync(path.join(process.argv[2], '..', 'eda_support', 'pcb.js'), 'utf8') : '';
+  return new AsyncFunction('eda', helpers + body)(eda);
+};
 const line = (net, layer, startX, startY, endX, endY, lineWidth) =>
   ({ net, layer, startX, startY, endX, endY, lineWidth });
 async function main() {
@@ -226,6 +231,10 @@ async function main() {
   assert.equal(gnd.length, 4);
   assert.ok(gnd.every(({ bbox_mm: b }) => b.x2 <= 10 || b.x1 >= 12 || b.y2 <= 10 || b.y1 >= 12));
   fs.writeFileSync(process.argv[3], JSON.stringify(snapshot));
+  const normalCheck = eda.pcb_Drc.checkDetailed;
+  eda.pcb_Drc.checkDetailed = () => ({state: 'passed', totalCount: 0, failedItems: 0, violations: [{}]});
+  assert.equal((await invoke('snapshot_pcb', eda)).drc.passed, false);
+  eda.pcb_Drc.checkDetailed = normalCheck;
 
   split[1].x1Mm = 28;
   const invalid = await invoke('pcb_pour_planes', eda);
@@ -242,13 +251,20 @@ async function main() {
   eda.pcb_AutoRouting = { startAutoRouting: () => 'job', getAutoJobStatus: () => ({ state: 'done' }) };
   const groundPad = pin(9, 700, 500, 'GND');
   pins.push(groundPad);
-  eda.pcb_Drc.getRatlines = () => vias.some(v => v.net === 'GND' && v.x > 600) ? [] :
-    [{ net: 'GND', startX: groundPad.x, startY: groundPad.y, startLayer: 1 }];
+  const groundLink = { net: 'GND', startX: groundPad.x, startY: groundPad.y, startLayer: 1,
+    endX: 760, endY: 500 };
+  eda.pcb_Drc.getRatlines = () => vias.some(v => v.net === 'GND' && v.x > 600) ? [] : [groundLink];
+  globalThis.__ROUTE_CFG__ = { mode: 'legacy-rebuild', targetLayers: 2, pollMs: 0, autoStitchRatlines: true };
+  const incomplete = await invoke('pcb_autoroute_clean', eda);
+  assert.equal(incomplete.ok, false);
+  assert.match(incomplete.errors.join(' '), /both endpoint layers/);
+  assert.equal(incomplete.stitchedViasCreated, 0);
+  groundLink.endLayer = 2;
   for (const targetLayers of [2, 4]) {
-    globalThis.__ROUTE_CFG__ = { targetLayers, rfKeepout: { edge: 'top', depthMm: 10 }, pollMs: 0,
+    globalThis.__ROUTE_CFG__ = { mode: 'legacy-rebuild', targetLayers, rfKeepout: { edge: 'top', depthMm: 10 }, pollMs: 0,
       autoStitchRatlines: targetLayers === 2 };
     const routed = await invoke('pcb_autoroute_clean', eda);
-    assert.ok(routed.ok && routed.rfKeepoutApplied);
+    assert.ok(routed.ok && routed.rfKeepoutApplied, JSON.stringify(routed));
     assert.equal(routed.stitchedViasCreated, targetLayers === 2 ? 1 : 0);
     assert.equal(routed.ratlinesRemaining, 0);
     for (const p of pours.filter(p => targetLayers === 2 ? p.layer <= 2 : p.layer >= 15)) {
@@ -3562,7 +3578,28 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "live_eda_orchestrator.py"), "--stage", "all", "--spec", str(ex_spec), "--sch-plan", str(ex_p1_plan), "--dry-run", "--out-report", str(live_md)],
         0,
     )
-    assert live_md.exists() and "pcb_pour_planes.js" in live_md.read_text(encoding="utf-8")
+    live_plan = live_md.read_text(encoding="utf-8")
+    assert all(marker in live_plan for marker in ("pcb:route_preflight", "pcb:autoroute", "audit_pcb_rules.js"))
+    assert "create_pcb_outline.js" not in live_plan and "pcb_pour_planes.js" not in live_plan
+
+    pulse = SKILL_DIR / "examples/pulselab"
+    output = tmp / "layout-report.html"
+    comparison = [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "layout-compare", "compare",
+                  "--baseline", str(pulse / "A-auto-far.json"),
+                  "--candidate", str(pulse / "B-auto-near.json"), str(pulse / "C-critical.json"),
+                  "--net", str(pulse / "PulseLab.net"), "--json", "--policy"]
+    result = run_cmd("layout-compare PASS (real placements, routing, pad map and constraints)",
+                     [*comparison, str(pulse / "policy.json"), "--out-html", str(output)])
+    report = json.loads(result.stdout)
+    assert report["selected"] == 2 and report["decisiveMetric"] == "length:TIME"
+    assert report["ranking"] == [2, 1] and "C-critical.json" in output.read_text(encoding="utf-8")
+    policy = report["policy"]
+    strict = tmp / "tight.json"
+    for limit, expected, rc in [(1, 1, 0), (0, None, 1)]:
+        policy["max"]["vias"] = limit
+        strict.write_text(json.dumps(policy), encoding="utf-8")
+        result = run_cmd(f"layout-compare (same snapshots, allowed vias {limit})", [*comparison, str(strict)], rc)
+        assert json.loads(result.stdout)["selected"] == expected
 
     run_cmd(
         "skill_router.py find PASS (Chinese LDO thermal symptom routes to reg-calc/thermal)",

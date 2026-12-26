@@ -1,3 +1,4 @@
+// @eda-invoke pcb
 /**
  * pcb_pre_fab_checklist.js - Read-only final pre-Gerber manufacturing readiness gate for `lceda-pro invoke`.
  *
@@ -12,6 +13,7 @@
  *   python scripts/eda_skill.py invoke run --session <SID> --script scripts/eda/pcb_pre_fab_checklist.js --save-value pre_fab_check.json
  */
 const cfg = globalThis.__PRE_FAB_CFG__ || {};
+const target = await pinnedPcb(cfg);
 const REQUIRE_FIDUCIALS = cfg.requireFiducials === true;
 const MIN_SILK_HEIGHT_MIL = Number(cfg.minSilkHeightMil ?? 28.0);
 const MIN_SILK_STROKE_MIL = Number(cfg.minSilkStrokeMil ?? 5.5);
@@ -23,22 +25,52 @@ const warnings = [];
 const allLines = (eda.pcb_PrimitiveLine && typeof eda.pcb_PrimitiveLine.getAll === 'function')
   ? ((await eda.pcb_PrimitiveLine.getAll()) || [])
   : [];
-const outlineSegs = [];
+const outlineSegs = [], degree = new Map();
 let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-for (const ln of allLines) {
-  const lid = Number(typeof ln.getState_Layer === 'function' ? ln.getState_Layer() : ln.layer);
-  if (lid !== 11) continue;
-  outlineSegs.push(ln);
-  const sx = Number(typeof ln.getState_StartX === 'function' ? ln.getState_StartX() : (ln.startX ?? NaN));
-  const sy = Number(typeof ln.getState_StartY === 'function' ? ln.getState_StartY() : (ln.startY ?? NaN));
-  const ex = Number(typeof ln.getState_EndX === 'function' ? ln.getState_EndX() : (ln.endX ?? NaN));
-  const ey = Number(typeof ln.getState_EndY === 'function' ? ln.getState_EndY() : (ln.endY ?? NaN));
-  for (const x of [sx, ex]) { if (Number.isFinite(x)) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); } }
-  for (const y of [sy, ey]) { if (Number.isFinite(y)) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); } }
+function edge(x, y, u, v) {
+  if (![x,y,u,v].every(Number.isFinite) || (x === u && y === v)) {
+    failures.push('Invalid outline segment');
+    return;
+  }
+  outlineSegs.push([x,y,u,v]);
+  for (const [a,b] of [[x,y],[u,v]]) {
+    const key = a.toFixed(5) + ',' + b.toFixed(5);
+    degree.set(key, (degree.get(key) || 0) + 1);
+    minX = Math.min(minX, a); maxX = Math.max(maxX, a);
+    minY = Math.min(minY, b); maxY = Math.max(maxY, b);
+  }
 }
+for (const ln of allLines) {
+  if ((ln.getState_Layer?.() ?? ln.layer) !== 11) continue;
+  edge(ln.getState_StartX?.() ?? ln.startX, ln.getState_StartY?.() ?? ln.startY,
+       ln.getState_EndX?.() ?? ln.endX, ln.getState_EndY?.() ?? ln.endY);
+}
+const polys = await eda.pcb_PrimitivePolyline?.getAll?.(undefined, 11) || [];
+for (const obj of polys) {
+  if ((obj.getState_Layer?.() ?? obj.layer ?? 11) !== 11) continue;
+  const poly = obj.getState_Polygon?.() ?? obj.polygon;
+  const path = poly?.getSource?.() ?? poly;
+  if (!Array.isArray(path)) { failures.push('Missing outline geometry'); continue; }
+  let xy;
+  if (path[0] === 'R' && !path[5]) {
+    const [,x,y,w,h] = path;
+    xy = [x,y,x+w,y,x+w,y-h,x,y-h,x,y];
+  } else if (path[0] === 'CIRCLE') {
+    const [,x,y,r] = path;
+    xy = [x-r,y,x,y+r,x+r,y,x,y-r,x-r,y];
+  } else {
+    xy = path.filter(v => v !== 'L');
+  }
+  if (xy.length < 8 || xy.length % 2 !== 0 || !xy.every(Number.isFinite)) {
+    failures.push('Verify unsupported or incomplete board contour in EDA');
+    continue;
+  }
+  for (let i = 0; i + 3 < xy.length; i += 2) edge(xy[i],xy[i+1],xy[i+2],xy[i+3]);
+}
+if ([...degree.values()].some(n => n !== 2)) failures.push('Open or branching board outline');
 const boardWmm = Number.isFinite(minX) ? Number(((maxX - minX) * 0.0254).toFixed(2)) : 0;
 const boardHmm = Number.isFinite(minY) ? Number(((maxY - minY) * 0.0254).toFixed(2)) : 0;
-if (outlineSegs.length < 4 || boardWmm <= 0 || boardHmm <= 0) {
+if (outlineSegs.length < 3 || boardWmm <= 0 || boardHmm <= 0) {
   failures.push(`Board outline on layer 11 incomplete (segments=${outlineSegs.length}, bbox=${boardWmm}x${boardHmm}mm)`);
 }
 
@@ -105,8 +137,7 @@ if (pours.length === 0) warnings.push('No copper pours detected on PCB (check GN
 
 let ratlines = null;
 try {
-  const r = await eda.pcb_Drc?.getRatlines?.();
-  ratlines = Array.isArray(r) ? r.length : null;
+  ratlines = (await readRatlines()).length;
 } catch (_) {}
 if (ratlines !== 0) failures.push(`Unrouted ratlines: ${ratlines ?? 'unknown'}`);
 
@@ -115,16 +146,16 @@ try {
   const passed = await eda.pcb_Drc?.check?.(true, false, false);
   const drcDet = await eda.pcb_Drc?.checkDetailed?.();
   drcTotal = drcDet?.totalCount ?? null;
-  if (passed !== true || drcTotal !== 0 ||
-      [drcDet?.errorCount, drcDet?.warningCount].some(n => n != null && n !== 0)) {
+  if (!cleanPcbDrc(passed, drcDet)) {
     failures.push(`PCB DRC failed or incomplete (totalCount=${drcTotal ?? 'unknown'})`);
   }
 } catch (err) {
   failures.push(`PCB DRC unavailable: ${err}`);
 }
 
+await target.verify();
 return {
-  ok: failures.length === 0,
+  ...target.scope, ok: failures.length === 0,
   board: { widthMm: boardWmm, heightMm: boardHmm, outlineSegments: outlineSegs.length },
   components: { total: comps.length, top: topCount, bottom: botCount, duplicateCount: dupDes.length, unannotatedCount: unannotated.length },
   fiducials: fiducialCount,

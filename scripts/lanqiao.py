@@ -12,6 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 from lanqiao_support.sources import sources, verify
+from lanqiao_support.techniques import matches, normalize, read_guide, select_tips
 from lanqiao_support.trace import replay
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,7 +58,7 @@ def select(papers: list[dict], args: argparse.Namespace) -> list[dict]:
     group = _pick(GROUPS, args.group) if args.group is not None else None
     topics = {t.lower(): t for p in papers for t in p["topics"]}
     wanted = {_pick(topics, ALIASES.get(_token(t), t)) for t in args.topic}
-    term = _token(args.search or "")
+    term = normalize(args.search or "")
     code = args.paper.strip().upper() if args.paper is not None else None
     if (args.search is not None and not term) or code == "":
         raise ValueError("检索词和卷号不能为空")
@@ -78,7 +79,7 @@ def select(papers: list[dict], args: argparse.Namespace) -> list[dict]:
             values = [p["id"], *labels(p), p["source"]["file"], *p["topics"], *p["rules"], p["caution"], p["wiring"]]
             if obj:
                 values.extend([obj["source"]["file"], *obj["focus"]])
-            if not any(term in _token(v) for v in values):
+            if not any(matches(v, term) for v in values):
                 continue
         results.append(p)
     if not results:
@@ -111,15 +112,20 @@ def board_notes(papers: list[dict]) -> str:
     return "\n".join(output)
 
 
-def write_html(path: Path, papers: list[dict], *, complete: bool = False) -> None:
+def write_html(path: Path, papers: list[dict], *, complete: bool = False,
+               techniques: list[dict] | None = None, open_tips: bool = False) -> None:
     if path.suffix.lower() != ".html":
         raise ValueError("--out-html 需要一个新的 .html 文件名")
+    if techniques is None:
+        techniques = select_tips(read_guide(json.loads((ASSETS / "papers.json").read_bytes())), papers)
+    # Progress depends on the paper bank, not which teaching notes are visible.
     bank = hashlib.sha256(json.dumps(papers, sort_keys=True).encode()).hexdigest()
     coverage = (f"本页收录 {len(sources(papers))} 份试卷。按实作版本计数，主题可重叠。"
                 "页码按 PDF 顺序。练习与预期由题意推导，非官方答案。")
     if complete:
         coverage = COVERAGE
     payload = {"papers": papers, "coverage": coverage, "bank": bank, "board": board_notes(papers),
+               "techniques": techniques, "openTips": open_tips,
                "labels": {p["id"]: labels(p) for p in papers}}
     page = (ASSETS / "study.template.html").read_text(encoding="utf-8")
     if page.count("__STUDY_DATA__") != 1:
@@ -147,12 +153,22 @@ def run(args: argparse.Namespace) -> dict:
         if args.paper is None:
             args.paper = "17P"
     papers = select(all_papers, args)
-    detailed = len(papers) == 1 or args.detail
+    techniques = None
+    if args.tips is not None or args.out_html:
+        techniques = select_tips(read_guide(all_papers), papers, args.tips or "")
+        if args.tips is not None:
+            matched = {e["paper"] for tip in techniques for e in tip["examples"]}
+            papers = [p for p in papers if p["id"] in matched]
+    detailed = args.detail or (len(papers) == 1 and args.tips is None)
     result = {"coverage": COVERAGE, "summary": summary(papers),
               "papers": papers if detailed else [
                   {k: v for k, v in p.items() if k not in ("rules", "caution", "practice", "objective", "wiring")}
                   | {"objective": {"source": p["objective"]["source"]} if p["objective"] else None}
                   for p in papers]}
+    if args.tips is not None:
+        result["techniques"] = techniques
+        result["summary"]["techniques"] = len(techniques)
+        result["summary"]["examples"] = sum(len(t["examples"]) for t in techniques)
     if args.source:
         result["verification"] = verify(args.source, papers)
     if args.replay:
@@ -164,17 +180,30 @@ def run(args: argparse.Namespace) -> dict:
             raise ValueError("轨迹文件不能超过 1 MiB")
         result["trace"] = replay(json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique))
     if args.out_html and not result.get("verification", {}).get("issues"):
-        write_html(args.out_html, papers, complete=len(papers) == len(all_papers))
+        write_html(args.out_html, papers, complete=len(papers) == len(all_papers),
+                   techniques=techniques, open_tips=args.tips is not None)
         result["html"] = str(args.out_html)
     return result
 
 
-def display(result: dict) -> None:
+def display(result: dict, *, index: bool = False) -> None:
     s = result["summary"]
     print(f"{s['papers']} 个实作版本 · {s['objective']} 份客观卷 · {s['files']} 份试卷 · {s['pages']} 页 · {s['practice']} 道自测")
     print(result["coverage"])
-    print("  ".join(f"{k} {v}" for k, v in s["topics"].items()))
-    for p in result["papers"]:
+    if "techniques" in result:
+        print(f"{s['techniques']} 条关键技巧 · {s['examples']} 个例子 · 以下算例为教学推导")
+        if index:
+            print("用 --tips 两位编号或关键词查看做法、复验及原卷页码。")
+        for t in result["techniques"]:
+            print(f"\n{t['id']}  {t['group']} · {t['title']}")
+            if index:
+                continue
+            print(f"  题眼 · {t['cue']}\n  方法 · {t['method']}\n  复验 · {t['check']}")
+            for e in t["examples"]:
+                print(f"  {e['paper']} {e['part']}第{e['pages']}页 · {e['text']}")
+    else:
+        print("  ".join(f"{k} {v}" for k, v in s["topics"].items()))
+    for p in result["papers"] if "techniques" not in result else ():
         label = f"第{p['edition']}届{p['stage']}" + (p["group"] or "")
         print(f"{p['id']:<8} {label} · {p['title']} · {' / '.join(p['topics'])}")
         if "rules" not in p:
@@ -221,6 +250,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--group", help="大学组 U 或研究生组 G")
     parser.add_argument("--topic", action="append", default=[], help="实作主题，重复参数取交集")
     parser.add_argument("--search", help="按卷名、规则、提示、客观考点查找文字")
+    parser.add_argument("--tips", nargs="?", action="append", const="", metavar="关键词或编号",
+                        help="单独使用列目录。可用 --tips 长按、--paper 17P --tips 或 --tips 10 --tips 12 合并选择")
     parser.add_argument("--detail", action="store_true", help="展开所有命中的卡片，单套默认展开")
     parser.add_argument("--source", type=Path, help="只读比对所选卷的文件夹或 ZIP，按文件名和 SHA-256")
     parser.add_argument("--out-html", type=Path, help="生成所选题目的独立练习页，不覆盖已有文件")
@@ -238,7 +269,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        display(result)
+        index = args.tips == [""] and not any((args.detail, args.paper, args.year, args.stage, args.group,
+                                             args.session, args.topic, args.search))
+        display(result, index=index)
     return int(bool(result.get("verification", {}).get("issues") or result.get("trace", {}).get("mismatches")))
 
 

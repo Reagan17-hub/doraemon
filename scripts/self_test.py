@@ -3575,6 +3575,14 @@ def run_offline_suite(tmp: Path) -> None:
          str(SKILL_DIR / "examples/lanqiao/17P.json"), "--json"],
     )
     assert json.loads(study.stdout)["trace"]["matched"] is True
+    lesson = run_cmd(
+        "lanqiao PASS (transfer threshold rules without mixing sessions)",
+        [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "lanqiao", "--paper", "15P",
+         "--tips", "09", "--json"],
+    )
+    selected = json.loads(lesson.stdout)
+    assert [p["id"] for p in selected["papers"]] == ["15P2"]
+    assert selected["techniques"][0]["examples"][0]["pages"] == "4"
     run_cmd(
         "skill_router.py suite PASS (--profile power on examples/esp32-s3-epaper)",
         [sys.executable, str(SCRIPTS_DIR / "skill_router.py"), "suite", "--profile", "power", "--spec", str(ex_spec)],

@@ -1,5 +1,13 @@
 # 蓝桥杯嵌入式 · 从读题到复验
 
+## 从知识点学会解新题
+
+按[关键技巧](./21-lanqiao-techniques.md)查题眼、方法、复验和跨卷例子。用户已有具体问题时直接解答。用户要练习时先给一个能暴露常见错误的输入，让其预测结果，再解释推导，最后只改变一个条件让其迁移。只取相关技巧，不必把整套题卡都读入。
+
+- **讲原理**　先说输入的单位和成立条件，再给最小算例。比如问“超限怎么写”，先确认灯态、计次数、持续时间或窗口极差，分别查 09、10、11、12。举一个保持高值不变的反例，避免把次数写成循环次数。
+- **写程序**　列出谁更新哪份状态、何时生效、失效后如何恢复。按题面、实现选择、尚待确认分别说明。同名分组卷先列区别。不要把本卷板型、默认值、等号、响应上限或串口行尾迁移到新题。
+- **排错**　先选一组输入，使正确、错误写法的预期不同。读出第一处分歧的原始码、时间戳或状态，在工程副本试修，复验两侧正常点与恢复过程。真机缺席时说明只做到哪一步。
+
 ## 先选任务和卷别
 
 - 用户要备赛，先按下方训练顺序找出薄弱点，给一题输入，等用户作答后再讲推导。要自学资料就提供摘要、预期和可离线打开的练习页。问具体考点只取相关题卡。
@@ -13,6 +21,12 @@
 
 ```sh
 python scripts/eda_skill.py lanqiao
+python scripts/eda_skill.py lanqiao --tips
+python scripts/eda_skill.py lanqiao --tips 09
+python scripts/eda_skill.py lanqiao --tips 输入捕获
+python scripts/eda_skill.py lanqiao --paper 15P2 --tips
+python scripts/eda_skill.py lanqiao --paper 15P --tips 09 --tips 10 --tips 12 --out-html alarms.html
+python scripts/eda_skill.py lanqiao --tips --out-html techniques.html
 python scripts/eda_skill.py lanqiao --paper 11P2 --detail
 python scripts/eda_skill.py lanqiao --year 15 --stage 省赛 --session 2 --json
 python scripts/eda_skill.py lanqiao --topic ADC --topic EEPROM
@@ -22,7 +36,9 @@ python scripts/eda_skill.py lanqiao --paper 17P --replay examples/lanqiao/17P.js
 ```
 
 - `--year` 是届次，支持“第十一届”。`--group` 支持“大学组”“研究生组”。`--topic` 按实作标签取交集，`--search` 在卷号、标题、规则、易错点、客观考点中找文字。单卷自动展开，多卷用 `--detail`。没有 Python 时按卷号查[题卡数据](../resources/lanqiao/papers.json)。
-- `--out-html` 写入新文件，仅包含所选题卡与板卡速查。建议先生成全集，再在页面内过滤。练习进度为自评，保存在浏览器，支持导出和合并同版同范围的进度。禁用本地存储时关闭前先导出。
+- `--tips` 单独使用列目录，指定两位编号、关键词或卷号筛选后显示对应方法。用 `--tips --detail` 展开全部。重复 `--tips` 取并集并按技巧编号去重，每项须在选卷范围内有匹配。若关键词只出现在某条算例，就只返回该例。JSON 的 `techniques[].examples` 通过卷号 `paper`、卷别 `part`、页码 `pages` 定位 `papers` 内对应实作卷或客观卷。
+- 查题用 `--search`，查技巧用 `--tips`。可用“按键消抖”“LED 乱闪”“频率差一倍”等说法。查询单个带单位数值时，V 与 mV、kHz 与 Hz、秒与毫秒可等值匹配。只匹配明确写出的数值，范围中间值不会自动命中。两位纯数字在技巧中按编号处理。
+- `--out-html` 写入新文件，仅包含命中的题卡、技巧、例子和相关板卡速查。带 `--tips` 时打开关键技巧，否则打开考点与边界。建议先生成全集，再在页面内过滤。练习进度为自评，保存在浏览器，支持导出和合并同版同范围的进度。禁用本地存储时关闭前先导出。
 - 可选 `--source "真题文件夹或.zip"` 按文件名和 SHA-256 比对选中版本的试卷，不解压、不执行、不联网。不验证其它附件、材料真伪或答案正确性。缺失、同名多份、内容有变时列差异并暂停导出，按用户版本重新读题。
 - 退出码 0 表示任务执行成功，1 表示文件核对或观测值存在差异，2 表示筛选或输入有误。以 `--json` 读取 `summary`、`papers`、可选的 `verification` 或 `trace`。练习和模型结果均为推导，引用按文件名及 PDF 实际页序，避免当作官方解答。
 

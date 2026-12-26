@@ -29,8 +29,13 @@ python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json
 
 用 `lanqiao` 按届次、赛别、组别或主题查题。第 6～17 届资料中有 27 个实作版本和 22 份客观卷，共 49 份试卷。技能收录自编摘要、原文件名、PDF 页码和 81 道自测。原卷、工具链及厂商代码均未打包。
 
+从[32 条关键技巧](./references/21-lanqiao-techniques.md)查知识点、实现方法和复验输入。135 个例子按原卷与页码定位。比如把电压恰好调到默认下限 1.2 V，第十届省赛两只提醒灯都灭，第十五届省赛第二场的 LD3 则亮。用 `--tips 09` 对照五个边界输入，再到其他题目上用同样的方法检查等号。
+
 ```sh
 python scripts/eda_skill.py lanqiao --paper 11P2 --detail
+python scripts/eda_skill.py lanqiao --tips
+python scripts/eda_skill.py lanqiao --tips "LED 乱闪"
+python scripts/eda_skill.py lanqiao --paper 15P --tips 09 --tips 10 --tips 12 --out-html alarms.html
 python scripts/eda_skill.py lanqiao --topic 测频 --topic ADC
 python scripts/eda_skill.py lanqiao --out-html study.html
 python scripts/eda_skill.py lanqiao --replay examples/lanqiao/17P.json --json
@@ -38,7 +43,9 @@ python scripts/eda_skill.py lanqiao --replay examples/lanqiao/17P.json --json
 
 打开 `study.html`，选卷后切到“闭卷自测”。先独立推算，再查看预期、标记待复习或导出自评。做第十七届时可以复制示例轨迹，填入自己的观测，检查哪一段从哪一个字段开始偏离。示例是离散逻辑练习，硬件波形和响应时间仍需上板验证。详见[学习顺序、收录范围与复验方法](./references/18-lanqiao.md)和[CT117E 新旧板对照](./references/19-ct117e.md)。
 
-[STM32 排障索引](./references/20-stm32-lab.md)按现象列出所附手册的章节和页码。[C99 例程](./examples/lanqiao/measurement.h)演示第十六届分档和第十七届控制边界，可选用 GCC 在电脑上运行断言，不依赖厂商驱动。
+在“关键技巧”中按编号、症状或数值查方法，点“全部技巧”比较其他试卷。多卷 `--tips` 导出页自动进入跨卷视图。查询 `1.2 V` 也能匹配 `1200 mV`。选中一卷后可用本卷的例子和自测继续练习。
+
+[STM32 排障索引](./references/20-stm32-lab.md)按现象列出手册页码和 BSP 源码位置。[测量例程](./examples/lanqiao/measurement.h)演示第十六届分档和第十七届控制边界。[时序例程](./examples/lanqiao/timing.h)演示输入捕获、PWM、定时调度、按键松手和三秒极差。可选用 GCC 在电脑上运行 C99 断言，不依赖厂商驱动。
 
 ## 按新外壳试改一版
 

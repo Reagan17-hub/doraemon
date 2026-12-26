@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import lanqiao
 from lanqiao_support.sources import sources, verify
+from lanqiao_support.techniques import ALIASES, matches, normalize, read_guide, select_tips
 from lanqiao_support.trace import Monitor, replay
 
 PAPERS = json.loads((lanqiao.ASSETS / "papers.json").read_bytes())
@@ -75,6 +76,100 @@ class Lanqiao(unittest.TestCase):
         result = run_cli("lanqiao", "--paper", "15P", "--detail")
         self.assertEqual([p["id"] for p in result["papers"]], ["15P1", "15P2"])
         self.assertIsNone(run_cli("lanqiao", "--paper", "16P2")["papers"][0]["objective"])
+
+    def test_teaching_examples_cover_both_file_kinds(self):
+        tips = read_guide(PAPERS)
+        ids = {t["id"] for t in tips}
+        self.assertEqual(len(tips), len(ids))
+        self.assertFalse(ALIASES.keys() - ids)
+        files = {(p["id"], kind): (p if kind == "实作" else p["objective"])["source"]
+                 for p in PAPERS for kind in ("实作", "客观") if kind == "实作" or p["objective"]}
+        linked = set()
+        for tip in tips:
+            self.assertGreaterEqual(len({e["paper"] for e in tip["examples"]}), 2)
+            for e in tip["examples"]:
+                source = files[e["paper"], e["part"]]
+                start, *end = map(int, e["pages"].split("–"))
+                self.assertTrue(1 <= start <= (end or [start])[0] <= source["pages"])
+                linked.add(source["sha256"])
+        self.assertEqual(linked, {f["sha256"] for f in sources(PAPERS)})
+
+    def test_guide_rejects_wrong_session_part_page_and_missing_check(self):
+        path = self.root / "techniques.md"
+        valid = ("## 计时\n### 01 阈值\n**题眼** 边界\n**方法** 前后各一点\n"
+                 "**复验** 999 和 1000 Hz\n- 16P2 实作第2页 · 有效性\n")
+        path.write_text(valid, encoding="utf8")
+        self.assertEqual(read_guide(PAPERS, path)[0]["examples"][0]["paper"], "16P2")
+        for bad in (valid.replace("16P2", "16P"), valid.replace("实作", "客观"), valid.replace("2页", "2–8页"),
+                    valid.replace("2页", "2–1页"), valid.replace("**复验** 999 和 1000 Hz", ""),
+                    valid + valid, valid.replace("**题眼**", "**未知**")):
+            path.write_text(bad, encoding="utf8")
+            with self.assertRaises(ValueError):
+                read_guide(PAPERS, path)
+
+    def test_technique_filters_narrow_before_file_checks(self):
+        result = run_cli("lanqiao", "--tips", "09", "--year", "10", "--group", "研究生")
+        self.assertEqual([t["id"] for t in result["techniques"]], ["09"])
+        self.assertEqual([e["paper"] for e in result["techniques"][0]["examples"]], ["10P-G"])
+        self.assertEqual([p["id"] for p in result["papers"]], ["10P-G"])
+        dest = self.root / "miss.html"
+        result = run_cli("lanqiao", "--tips", "1649", "--source", self.root, "--out-html", dest, expected=1)
+        self.assertEqual([p["id"] for p in result["papers"]], ["17P"])
+        self.assertEqual(result["verification"]["files"], 2)
+        self.assertFalse(dest.exists())
+        for params in [("--tips", "99"), ("--tips", "  "), ("--tips", "超出收录范围的考点"),
+                       ("--paper", "10P-U", "--tips", "1649")]:
+            self.assertIn("error", run_cli("lanqiao", *params, "--out-html", dest, expected=2))
+            self.assertFalse(dest.exists())
+
+    def test_tip_search_by_number_keyword_and_symptom(self):
+        tips = read_guide(PAPERS)
+        for t in tips:
+            self.assertEqual(select_tips(tips, PAPERS, t["id"]), [t])
+        for term, expected in [("pWm 调频", "07"), ("按键消抖", "14"),
+                               ("I2C", "22"), ("I²C", "22"), ("刷屏时 LED 乱闪", "23"),
+                               ("频率差一倍怎么排查", "31"), ("长按", "14")]:
+            self.assertIn(expected, [t["id"] for t in select_tips(tips, PAPERS, term)])
+        self.assertEqual(select_tips(tips, PAPERS, "I²C"), select_tips(tips, PAPERS, "i2c"))
+
+    def test_technique_quantity_search_and_union(self):
+        for phrase, term in [("初值 1.2、2.4 V", "1200 mV"), ("1649、1650 mV", "1.649 V"),
+                             ("超过 2 秒", "2000ms"), ("400 Hz～20 kHz", "20000 Hz"),
+                             ("800～8000 Hz", "0.80 kHz"), ("0.8 s", "800 毫秒")]:
+            self.assertTrue(matches(phrase, normalize(term)))
+        for phrase, term in [("11.2 V", "1.2 V"), ("4001 Hz", "4 kHz"),
+                             ("1200 mV", "1200 V"), ("8000 Hz", "0 Hz")]:
+            self.assertFalse(matches(phrase, normalize(term)))
+        result = run_cli("lanqiao", "--paper", "15P", "--tips", "1.2 V")
+        self.assertEqual([p["id"] for p in result["papers"]], ["15P2"])
+        self.assertEqual([t["id"] for t in result["techniques"]], ["09"])
+        combined = run_cli("lanqiao", "--paper", "15P", "--tips", "12", "--tips", "10", "--tips", "12")
+        self.assertEqual([t["id"] for t in combined["techniques"]], ["10", "12"])
+        self.assertEqual(combined["summary"]["examples"], 2)
+        phrase = run_cli("lanqiao", "--paper", "15P", "--tips", "超限和突变")
+        self.assertEqual(combined["techniques"], phrase["techniques"])
+        bad = run_cli("lanqiao", "--paper", "15P2", "--tips", "09", "--tips", "12", expected=2)
+        self.assertIn("12", bad["error"])
+
+    def test_export_tips_scoped_without_changing_quiz_progress(self):
+        def export(name, *opts):
+            dest = self.root / (name + ".html")
+            run_cli("lanqiao", "--paper", "15P2", *opts, "--out-html", dest)
+            html = dest.read_text(encoding="utf8")
+            self.assertNotRegex(html, r"15P1|17P|https?://|<script[^>]+src=")
+            return json.loads(re.search(r'id="study" type="application/json">(.*?)</script>', html)[1])
+
+        normal = export("normal")
+        focus = export("focus", "--tips", "09")
+        self.assertFalse(normal["openTips"])
+        self.assertTrue(focus["openTips"])
+        self.assertEqual(normal["papers"], focus["papers"])
+        self.assertEqual(normal["bank"], focus["bank"])
+        self.assertEqual(len(focus["techniques"]), 1)
+        self.assertGreater(len(normal["techniques"]), 1)
+        for item in normal["techniques"]:
+            self.assertEqual({e["paper"] for e in item["examples"]}, {"15P2"})
+        self.assertEqual(focus["techniques"], [t for t in normal["techniques"] if t["id"] == "09"])
 
     def test_filter_intersection_and_unknown(self):
         result = run_cli("lanqiao", "--topic", "adc", "--topic", "UART")

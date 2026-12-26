@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.42.0] - 2026-12-26
+### Transferable Lanqiao techniques
+
+- Learn from 32 methods with 135 worked examples across the 49 indexed paper files. Each method identifies the relevant wording, explains the decision and supplies a way to test it.
+- Use `lanqiao --tips` by number, concept, symptom or quantity. Combine selections and compare only matching examples in the offline viewer. Existing self-assessments remain compatible for an unchanged selection of papers.
+- Check five portable C99 timing examples and trace LCD, GPIO I²C and SysTick behavior through the included references to the supplied BSP versions.
+
 ## [v10.41.0] - 2026-12-26
 ### Lanqiao embedded study and firmware checks
 

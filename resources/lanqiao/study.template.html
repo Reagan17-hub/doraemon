@@ -87,6 +87,31 @@ details ul{padding-left:1.25rem;margin:.5rem 0}
 #content>.row:last-child{margin-top:18px}
 #content .hardware>summary{font-size:1rem}
 .hardware{border-bottom:1px solid var(--line);padding-bottom:.6rem}
+.tip-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:8px}
+.tip-tools input{flex:1 1 180px;width:auto;margin:0;min-width:0}
+.tip-tools .switch{display:flex;border:1px solid var(--line);padding:3px;border-radius:10px;gap:6px}
+.tip-tools button{border:none;min-height:44px;padding-inline:10px;white-space:nowrap}
+.tip-tools button[aria-pressed=true]{color:white;background:#1c55c7}
+#tags .group{font-size:.86rem;min-height:44px;color:var(--brand);padding:6px 10px}
+.tip{border-bottom:1px solid var(--line);margin:0}
+.tip>summary{font-size:1rem;color:var(--ink);padding:14px 0}
+.tip>summary::marker{color:var(--brand)}
+.tip>summary .code{color:var(--brand);margin-inline:3px 9px;font-size:.9em}
+.tip>summary .muted{font-weight:400;margin-left:10px}
+.tip[open]>summary{color:var(--brand);padding-bottom:6px}
+.tip .tip-body{padding:0 0 16px}
+.tip-body p{font-size:1rem;line-height:1.8;margin:.55em 0}
+.tip-body strong{color:var(--brand);margin-right:.65em}
+.tip .check{background:var(--bg);border-radius:8px;padding:10px 14px}
+.tip .check strong{color:var(--good)}
+.tip .example{border-left:3px solid var(--line);padding-left:12px;margin:14px 0 0}
+.tip .example.here{border-color:var(--brand)}
+.tip .example p{margin:.2em 0;font-size:.94rem}
+.tip .example button{font-size:.86rem;padding:4px 10px;color:var(--brand)}
+.tip .compare{margin:6px 0 0}
+.tip .compare summary{padding-block:8px}
+.tip .compare .example{margin:5px 0 16px}
+#tipResults{margin-top:6px}
 .q{border-radius:10px;border:1px solid var(--line);padding:15px 18px;margin:14px 0}
 .q h3{margin:.4em 0;font-size:1rem;font-weight:600}
 .q details{margin:0}
@@ -127,11 +152,20 @@ footer{padding:.7rem .25rem calc(1rem + env(safe-area-inset-bottom));font-size:.
  .note,.q{padding:12px}
  input,select{font-size:1rem;padding:5px 8px}
  #mobile{grid-column:1/-1}
+ .tip>summary .muted{display:block;margin:3px 0 0 50px}
+ .tip-tools{gap:8px}
+ .tip-tools input{flex-basis:100%}
+ .tip-tools .switch{width:100%}
+ .tip-tools button{flex:1;padding:4px}
+}
+@media(max-width:365px){
+ nav.row{display:grid;grid-template-columns:1fr 1fr;gap:8px!important}
+ nav button{border-radius:8px;background:var(--bg)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 @media print{
  body,header,article{background:white;color:black}
- header,aside,nav,button,footer,.skip{display:none!important}
+ header,aside,nav,button,footer,.skip,.tip-tools{display:none!important}
  article,details,.q{border:none;min-height:0}
  .layout,.rule{display:block}
  .rule,.q,.note{break-inside:avoid}
@@ -177,6 +211,7 @@ footer{padding:.7rem .25rem calc(1rem + env(safe-area-inset-bottom));font-size:.
     <div id="tags" class="row"></div>
     <nav class="row" aria-label="研习内容">
      <button data-mode="read" aria-controls="content">考点与边界</button>
+     <button data-mode="tips" aria-controls="content">关键技巧</button>
      <button data-mode="quiz" aria-controls="content">闭卷自测</button>
      <button data-mode="board" aria-controls="content">板卡速查</button>
     </nav>
@@ -212,13 +247,36 @@ const storageKey = "lanqiao.study.v1." + data.bank;
 const questions = p => p.objective ? [...p.practice, p.objective.practice] : p.practice;
 const qid = (p,i) => p.id+"."+i;
 const keys = new Set(papers.flatMap(p=>questions(p).map((_,i)=>qid(p,i))));
-const normalize = x => x.toLowerCase().replace(/\s+/g,"");
+const normalize = x => x.normalize("NFKC").toLowerCase().replace(/\s+/g,"").replace(/−/g,"-");
+// Match the same decimal quantities as lanqiao_support.techniques, without floats.
+function quantity(number,unit){
+  const [whole,part=""]=number.replace(/^-/,"").split(".");
+  const places=["v","khz","s","秒"].includes(unit)?3:0;
+  const base=["mv","v"].includes(unit)?"mv":["khz","hz"].includes(unit)?"hz":"ms";
+  const integral=(whole+part.slice(0,places).padEnd(places,"0")).replace(/^0+/,"")||"0";
+  const rest=part.slice(places).replace(/0+$/,"");
+  return (number.startsWith("-")&&(integral!=="0"||rest)?"-":"")+integral+"."+rest+base;
+}
+function matcher(term){
+  const wanted=term.match(/^(-?[0-9]+(?:\.[0-9]+)?)(mv|v|khz|hz|ms|s|毫秒|秒)$/);
+  if(!wanted)return text=>text.includes(term);
+  const key=quantity(wanted[1],wanted[2]);
+  return text=>{
+    const series=/(?:^|[^0-9.])(-?[0-9]+(?:\.[0-9]+)?(?:[、,~→至–]-?[0-9]+(?:\.[0-9]+)?)*)(mv|v|khz|hz|ms|s|毫秒|秒)(?![a-z])/g;
+    for(const [,values,unit] of text.matchAll(series)){
+      if(values.split(/[、,~→至–]/).some(value=>quantity(value,unit)===key))return true;
+    }
+    return false;
+  };
+}
 const label = p => "第"+p.edition+"届"+p.stage+(p.session?" · 第"+p.session+"场":"")+(p.group?" · "+p.group:"");
-const searchText = new Map(papers.map(p=>[p,normalize([
-  p.id,label(p),...data.labels[p.id],p.source.file,p.title,p.topics.join(" "),...p.rules,p.caution,p.wiring,...(p.objective?.focus||[])
-].join("\n"))]));
+const searchText = new Map(papers.map(p=>[p,[
+  p.id,label(p),...data.labels[p.id],p.source.file,p.title,...p.topics,...p.rules,p.caution,p.wiring,
+  ...(p.objective?[p.objective.source.file,...p.objective.focus]:[])
+].map(normalize)]));
 let marks = {}, visible = papers, current = papers.find(p=>p.id===location.hash.slice(1)) || papers[0];
-let mode="read", onlyReview=false;
+let mode=data.openTips?"tips":"read", onlyReview=false;
+let overview=data.openTips&&!location.hash;
 function validated(input){
   if(!input || input.bank!==data.bank || input.version!==1) throw Error("进度与本页题库版本或所选试卷不一致。");
   const m=input.marks;
@@ -299,6 +357,7 @@ function drawList(){
   }
 }
 function openPaper(p){
+  overview=false;
   current=p;
   if(onlyReview) mode="quiz";
   location.hash=p.id;
@@ -306,9 +365,9 @@ function openPaper(p){
   if($("title").getBoundingClientRect().top<0) $("title").scrollIntoView({block:"center"});
 }
 function refresh(){
-  const term=normalize($("query").value);
+  const term=normalize($("query").value),match=matcher(term);
   const topic=$("topic").value, stage=$("stage").value;
-  visible=papers.filter(p=>(!term||searchText.get(p).includes(term))
+  visible=papers.filter(p=>(!term||searchText.get(p).some(match))
     &&(!topic||p.topics.includes(topic))&&(!stage||p.stage===stage)&&(!onlyReview||counts(p).repeat));
   if(visible.length&&!visible.includes(current)) current=visible[0];
   $("card").hidden=!visible.length;$("empty").hidden=Boolean(visible.length);
@@ -322,7 +381,7 @@ function clearFilters(){
   onlyReview=false;refresh();
 }
 function chooseMode(next){
-  mode=next;render();
+  overview=false;mode=next;render();
   const button=document.querySelector('nav [aria-pressed="true"]');
   button.focus({preventScroll:true});
   if(button.getBoundingClientRect().top<0) $("title").scrollIntoView({block:"start"});
@@ -345,8 +404,82 @@ function read(p,container){
   }else source.append(el("p",p.kind==="综合卷"?"本卷合并电路与程序任务。":"本套未附客观卷。"));
   source.append(el("p","页码按原 PDF 顺序。这里提供自编摘要与定位信息，原题请查自己的文件。","muted"));
   const bar=el("div","","row spread");
-  bar.append(action("开始自测 · "+questions(p).length+" 题",()=>chooseMode("quiz"),"primary"),action("查看板卡",()=>chooseMode("board")));
+  bar.append(action("开始自测 · "+questions(p).length+" 题",()=>chooseMode("quiz"),"primary"),action("学习技巧",()=>chooseMode("tips")),action("查看板卡",()=>chooseMode("board")));
   container.append(source,bar);
+}
+function tips(p,container){
+  const allowed=new Set(visible.map(v=>v.id));
+  const scope=data.techniques.map(t=>({...t,examples:t.examples.filter(e=>allowed.has(e.paper))})).filter(t=>t.examples.length);
+  const local=scope.filter(t=>t.examples.some(e=>e.paper===p.id));
+  const tools=el("div","","tip-tools"),switcher=el("div","","switch");
+  const query=el("input"),status=el("p","","muted"),list=el("div");
+  list.id="tipResults";status.setAttribute("role","status");
+  query.type="search";query.id="tipSearch";query.autocomplete="off";
+  query.placeholder="查技巧、两位编号或例子…";query.setAttribute("aria-label","查找技巧、编号或例子");
+  let all=overview&&visible.length>1;
+  const here=action(p.id+" 本卷 "+local.length,()=>{all=overview=false;updateHeading();draw()});
+  const across=action((visible.length===papers.length?"全部技巧 ":"筛选内 ")+scope.length,
+    ()=>{all=overview=true;updateHeading();draw()});
+  switcher.append(here,across);switcher.hidden=visible.length<2;
+  tools.append(switcher,query);container.append(tools,status,list);
+  function updateHeading(){
+    if(!all){paperHeading();return}
+    $("caption").textContent="跨卷研习  /  "+visible.length+" 个实作版本";
+    $("title").textContent="嵌入式关键技巧";
+    $("paperProgress").hidden=true;
+    $("tags").replaceChildren();
+    for(const group of new Set(scope.map(t=>t.group))){
+      const btn=action(group,()=>{query.value=query.value===group?"":group;draw()},"group");
+      btn.setAttribute("aria-controls","tipResults");$("tags").append(btn);
+    }
+  }
+  function example(e){
+    const row=el("div","","example"+(!all&&e.paper===p.id?" here":""));
+    const meta=el("div","","row spread");
+    meta.append(el("span",e.paper+" · "+e.part+"第"+e.pages+"页","muted"));
+    if((all||e.paper!==p.id)&&!onlyReview){
+      meta.append(action("查看 "+e.paper,()=>{mode="read";openPaper(visible.find(v=>v.id===e.paper))}));
+    }
+    row.append(meta,el("p",e.text));return row;
+  }
+  function draw(){
+    if(all)for(const b of $("tags").children)b.setAttribute("aria-pressed",String(query.value===b.textContent));
+    here.setAttribute("aria-pressed",String(!all));across.setAttribute("aria-pressed",String(all));
+    const term=normalize(query.value),number=/^[0-9]{2}$/.test(term),match=matcher(term);
+    list.replaceChildren();
+    let count=0;
+    for(const t of all?scope:local){
+      if(number&&term!==t.id)continue;
+      const shared=number||!term||[t.title,t.group,t.cue,t.method,t.check].some(x=>match(normalize(x)))
+        ||t.aliases.some(x=>term.includes(normalize(x)));
+      const cases=t.examples.filter(e=>shared||normalize(e.paper)===term||match(normalize(e.text)));
+      if(!cases.length||(!all&&!cases.some(e=>e.paper===p.id)))continue;
+      const item=disclosure(""),title=item.firstElementChild;
+      item.className="tip";item.dataset.tip=t.id;item.open=++count===1;
+      title.append(el("span",t.id,"code"),document.createTextNode(t.title),el("span",t.group,"muted"));
+      const body=el("div","","tip-body");
+      for(const [key,name] of [["cue","题眼"],["method","方法"],["check","复验"]]){
+        const row=el("p","",key);row.append(el("strong",name),document.createTextNode(t[key]));body.append(row);
+      }
+      const others=all?cases:cases.filter(e=>e.paper!==p.id);
+      if(!all)for(const e of cases)if(e.paper===p.id)body.append(example(e));
+      if(others.length){
+        const more=disclosure((all?"真题对照":"对照其他试卷")+" · "+others.length+" 个例子");more.className="compare";
+        more.open=all;
+        for(const e of others)more.append(example(e));
+        body.append(more);
+      }
+      item.append(body);list.append(item);
+    }
+    status.textContent=count?count+" 条技巧 · 页码指向原题，算例和复验为教学推导。":
+      "没有匹配的技巧。"+(!all&&visible.length>1?"试试扩大到其他试卷，或换个关键词。":"试试清空搜索或更换试卷。");
+    if(!count&&term){
+      const bar=el("div","","row");
+      if(!all&&visible.length>1)bar.append(action("在其他试卷中查找",()=>{across.click();query.focus()},"primary"));
+      bar.append(action("清空技巧搜索",()=>{query.value="";draw();query.focus()}));list.append(bar);
+    }
+  }
+  query.oninput=draw;updateHeading();draw();
 }
 function quiz(p,container){
   container.append(el("p",onlyReview?"当前只列待复习题。掌握后将从清单移除。":"先独立推算，再查看预期并自评。再次按下同一标记可以撤销。","muted"));
@@ -398,14 +531,18 @@ function board(container){
     }else if(details&&line)details.append(el("p",line));
   }
 }
-function render(){
-  updateMeter();
+function paperHeading(){
+  $("paperProgress").hidden=false;
   $("caption").textContent=current.id+"  /  "+label(current);
   $("title").textContent=current.title;
   $("tags").replaceChildren(...current.topics.map(t=>el("span",t,"badge")));
+}
+function render(){
+  updateMeter();paperHeading();
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
   const content=$("content");content.replaceChildren();
   if(mode==="quiz")quiz(current,content);
+  else if(mode==="tips")tips(current,content);
   else if(mode==="board")board(content);
   else read(current,content);
 }
@@ -434,7 +571,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>chooseMode(b.da
 window.addEventListener("hashchange",()=>{
   const p=papers.find(p=>p.id===location.hash.slice(1));
   if(p&&p!==current){
-    current=p;
+    current=p;overview=false;
     if(!visible.includes(p))clearFilters();else refresh();
   }
 });

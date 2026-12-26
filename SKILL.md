@@ -4,7 +4,7 @@ description: >-
   嘉立创 EDA 专业版 / EasyEDA Pro 电路板设计、审查与改版。从中英文需求生成原理图、PCB 和固件草案，
   核对板框、安装孔和接口，按设计锁在副本试修并复验。用于恢复断线、缺页、网表和 BOM，执行 ECO，
   核对评审依据、板号、实测与复测，离线重建 handoff.json，审查 Gerber 和贴片交付包。
-  支持蓝桥杯嵌入式真题学习、CT117E / CT117E-M4 竞赛板引脚核对、STM32 竞赛固件调试与边界复验。
+  支持蓝桥杯嵌入式真题、跨卷解题技巧、CT117E / CT117E-M4 引脚核对、STM32 竞赛固件调试与边界复验。
   Use for EasyEDA Pro / JLCEDA Pro board design, mechanical fit, repair trials, bench logs, design handoffs and manufacturing ZIP review.
 ---
 
@@ -16,7 +16,7 @@ description: >-
 
 使用 Python 3.10+。下文的命令从技能根目录运行。在用户工程中执行时，将 `scripts/eda_skill.py` 和 JS 路径替换为技能目录下的绝对路径，数据路径相对工程解析。引号包住含空格的路径。
 
-- **蓝桥杯嵌入式 / Lanqiao**　按[真题学习与复验](./references/18-lanqiao.md)选卷，用 `python scripts/eda_skill.py lanqiao --paper 17P` 查规则、页码和自测。核对[CT117E 板型与跳线](./references/19-ct117e.md)。同名分组卷先列差异。按题面、推导、待确认条件分别作答。已有板卡练习直接走此入口，只有明确要求新板才进入制板流程。
+- **蓝桥杯嵌入式 / Lanqiao**　讲知识点或解陌生题时，从[关键技巧](./references/21-lanqiao-techniques.md)按现象选方法，或运行 `python scripts/eda_skill.py lanqiao --tips 长按`。先指出题目中改变写法的词，再给最小实现和一组能区分对错的输入与预期。换卷重读等号、触发时机和生效条件。查指定真题用[选卷与复验](./references/18-lanqiao.md)，上板按[板型和跳线](./references/19-ct117e.md)与[实作排障](./references/20-stm32-lab.md)核对。已有板卡练习仅在明确要求新板时进入制板流程。
 
 - **从想法到方案 / New board**　`python scripts/eda_skill.py pipeline --concept "双层板，USB-C 仅供电，STM32F103 温湿度计，带外接 OLED" --out-dir draft`。多行需求用 `--concept-file requirements.txt`，已有规格用 `--spec design_spec.json`。先核对原话中的必需项、排除项、数量和尺寸，再核对引脚与预算。需要可编辑工程或生产文件时，继续按[从需求到制板](./references/07-creation-and-fab.md)执行。
 - **板框、安装孔和接口 / Board fit**　`python scripts/eda_skill.py fit --draft draft --json` 只读核对。打开 `mechanical_fit.html` 测距、打印或导出机械目标。按[机械核对与试修](./references/17-board-fit.md)处理单位、坐标、缺项和改版。外壳高度另用 `pcb-mech`。

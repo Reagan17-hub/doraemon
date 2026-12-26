@@ -51,7 +51,7 @@ def crossings(layout, proposed):
 def check_trial_net(layout, net):
     require(not any(p["net"] == net for p in layout.data["pours"]), "Selected net uses copper pours")
     require(not any(p.get("net") == net for p in layout.evidence["freePads"]), "Free pads on target net")
-    require(not (layout.rules["differentialPairs"] or layout.rules["lengthGroups"]),
+    require(not (layout.rules["differentialPairs"] or layout.rules["lengthGroups"] or layout.rules.get("padPairGroups")),
             "Check differential and matched-length constraints in EDA before any local trials")
 
 

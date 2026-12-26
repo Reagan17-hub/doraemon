@@ -299,6 +299,12 @@ if (capture) {
     nets: await eda.pcb_Drc.getNetRules(), regions: await eda.pcb_Drc.getRegionRules(),
     differentialPairs: await eda.pcb_Drc.getAllDifferentialPairs(),
     lengthGroups: await eda.pcb_Drc.getAllEqualLengthNetGroups() };
+  // Retain non-empty pad-pair groups. Empty lists are implicit in older captures.
+  if (typeof eda.pcb_Drc.getAllPadPairGroups === 'function') {
+    const groups = await eda.pcb_Drc.getAllPadPairGroups();
+    if (!groups || typeof groups !== 'object') throw new Error('Cannot verify pad-pair groups');
+    if (Object.keys(groups).length) rules.padPairGroups = groups;
+  }
   layoutEvidence = { version: 1, pcbUuid: active.uuid, pads: terminalPads, freePads, outline_mil: outline,
     copperLayers: [...copperLayerIds].sort((a,b) => a - b), stackup: await eda.pcb_Layer.getStackup(),
     rules, unsupported };

@@ -1,0 +1,235 @@
+{
+  "sheetSize": "A4",
+  "pageName": "P1",
+  "createPageIfMissing": false,
+  "titleBlock": {
+    "title": "PairLab   /   Passive routing coupon",
+    "revision": "A"
+  },
+  "autoWireIntraBlock": false,
+  "components": [
+    {
+      "designator": "J1",
+      "lcsc": "C49257",
+      "x": 305,
+      "y": 560,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10",
+      "hideName": true
+    },
+    {
+      "designator": "J2",
+      "lcsc": "C49257",
+      "x": 665,
+      "y": 560,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10",
+      "hideName": true
+    },
+    {
+      "designator": "J3",
+      "lcsc": "C49257",
+      "x": 305,
+      "y": 300,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10",
+      "hideName": true
+    },
+    {
+      "designator": "J4",
+      "lcsc": "C49257",
+      "x": 665,
+      "y": 300,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10",
+      "hideName": true
+    }
+  ],
+  "blocks": [
+    {
+      "x": 80,
+      "y": 460,
+      "width": 670,
+      "height": 210,
+      "title": "A    /    TEST CHANNEL      +      J1 to J2"
+    },
+    {
+      "x": 80,
+      "y": 200,
+      "width": 670,
+      "height": 210,
+      "title": "B    /    FIXED REFERENCE      +      J3 to J4"
+    },
+    {
+      "x": 780,
+      "y": 200,
+      "width": 310,
+      "height": 470,
+      "title": "CONNECTOR MAP    /    2.54 mm"
+    }
+  ],
+  "sideStubs": [
+    {
+      "comp": "J1",
+      "dirX": -1,
+      "stubLen": 120,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "A_P"
+        },
+        {
+          "pin": "3",
+          "net": "A_N"
+        }
+      ]
+    },
+    {
+      "comp": "J2",
+      "dirX": -1,
+      "stubLen": 120,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "A_P"
+        },
+        {
+          "pin": "3",
+          "net": "A_N"
+        }
+      ]
+    },
+    {
+      "comp": "J3",
+      "dirX": -1,
+      "stubLen": 120,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "B_P"
+        },
+        {
+          "pin": "3",
+          "net": "B_N"
+        }
+      ]
+    },
+    {
+      "comp": "J4",
+      "dirX": -1,
+      "stubLen": 120,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "B_P"
+        },
+        {
+          "pin": "3",
+          "net": "B_N"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "x": 90,
+      "y": 730,
+      "text": "PAIR LAB     /     01       Two channels    +    Shared ground"
+    },
+    {
+      "x": 790,
+      "y": 730,
+      "text": "REV A     /     GEOMETRY STUDY"
+    },
+    {
+      "x": 140,
+      "y": 610,
+      "text": "PORT  01"
+    },
+    {
+      "x": 500,
+      "y": 610,
+      "text": "PORT  02"
+    },
+    {
+      "x": 140,
+      "y": 350,
+      "text": "PORT  03"
+    },
+    {
+      "x": 500,
+      "y": 350,
+      "text": "PORT  04"
+    },
+    {
+      "x": 140,
+      "y": 490,
+      "text": "Vary the copper on A only. Keep all four headers fixed."
+    },
+    {
+      "x": 140,
+      "y": 230,
+      "text": "Check B against its original copper after every edit."
+    },
+    {
+      "x": 810,
+      "y": 590,
+      "text": "Pin 1    /    GND    (square pad)"
+    },
+    {
+      "x": 810,
+      "y": 550,
+      "text": "Pin 2    /    P        positive"
+    },
+    {
+      "x": 810,
+      "y": 510,
+      "text": "Pin 3    /    N        negative"
+    },
+    {
+      "x": 810,
+      "y": 440,
+      "text": "Top     /    Signal pairs"
+    },
+    {
+      "x": 810,
+      "y": 410,
+      "text": "Bottom  /    GND pour"
+    },
+    {
+      "x": 810,
+      "y": 340,
+      "text": "Passive. No termination."
+    },
+    {
+      "x": 810,
+      "y": 300,
+      "text": "No impedance target."
+    },
+    {
+      "x": 810,
+      "y": 260,
+      "text": "Do not connect to a live bus."
+    }
+  ]
+}

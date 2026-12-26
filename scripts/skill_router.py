@@ -123,6 +123,19 @@ def _load_commands() -> dict[str, tuple[str, str]]:
     return dict(eda_skill.COMMANDS)
 
 
+def _pair_query(compact: str) -> bool:
+    text = compact.replace("-", "").replace("_", "")
+    if any(term in text for term in (
+        "pairlab", "pairtrial", "differentialpairrouting", "pairskew", "uncoupledlength",
+        "differentialpairgap", "diffpairgap", "沿途线长差", "局部线长差", "差分走线复验",
+    )):
+        return True
+    return (any(word in text for word in ("差分对", "差分线", "差分走线", "differentialpair", "diffpair"))
+            and any(word in text for word in ("长度", "线长", "等长", "间距", "布线", "极性", "分开",
+                "偏斜", "对内", "试修", "检查", "比对", "复验", "耦合段", "走线", "间隙",
+                "length", "route", "spacing", "uncoupled", "check", "skew", "compare")))
+
+
 def _plane_query(compact: str) -> bool:
     text = compact.replace("-", "").replace("_", "")
     if any(term in text for term in (
@@ -233,6 +246,7 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
         word in compact for word in ("比较", "对比", "比选", "比对", "选版", "多版", "两版", "几版", "哪版", "哪一版"))
     trace_trial = not compare_layouts and _trace_query(compact)
     plane_trial = _plane_query(compact)
+    pair_trial = _pair_query(compact)
     layout_proposals = compare_layouts or any(word in compact for word in (
         "ai画板", "ai布局", "智能布线", "ai布线", "多版布线", "布线对比", "候选布局", "对比布局", "比较布局",
         "选版", "多版比较", "布线比选", "对比布线", "过孔上限", "比较走线", "走线对比", "快照对比",
@@ -255,6 +269,8 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
             score += 235
         if name == "plane-trial" and plane_trial:
             score += 270
+        if name == "pair-trial" and pair_trial:
+            score += 290
         if name == "layout-compare" and (layout_proposals or compact in ("快照", "过孔", "pcb快照", "自动布线")):
             score += 180
         if name == "lanqiao" and lanqiao_query:

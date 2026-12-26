@@ -193,6 +193,8 @@ def check_fill(pour, bottom):
                 ),
                 "Gerber region outside the native rim",
             )
+    # check_fill has matched every subsequent stroke to an unfilled native path.
+    return len(rim)
 
 
 def check_boundary(path, bottom):
@@ -285,7 +287,58 @@ def distance(p, a, b):
     return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
 
 
-def terminals(layout, reference, top, bottom, holes, via_subset):
+def thermal_contacts(bottom, holes, targets, rim_count):
+    """Recognise the four straight thermal spokes on PairLab's rectangular PTHs.
+
+    A pad in a void, or just four lines near a hole, is insufficient. Require a
+    continuous radial path from the plated land across each stroked rim and into
+    the actual region. Do not credit unrelated tracks or a neighbouring pad.
+    """
+    rim, spokes = bottom.strokes[:rim_count], bottom.strokes[rim_count:]
+    if not targets or len(spokes) != len(targets) * 4 or len(targets) > 128:
+        return 0
+    plane = Plane(bottom.rings, bottom.strokes, sorted(holes.items()))
+    for p, land, drill in targets:
+        voids = [ring for ring in bottom.rings[1:] if gb.inside(p, ring)]
+        if len(voids) != 1 or not gb.inside(p, bottom.rings[0]) or land <= drill + 4 * PITCH:
+            return 0
+        sides = {tuple(sorted((a, b))) for a, b in zip(voids[0], voids[0][1:])}
+        directions = set()
+        for a, b, radius, arc, _ in spokes:
+            if a != p:
+                continue
+            if arc or radius <= 4 * PITCH or (a[0] == b[0]) == (a[1] == b[1]):
+                return 0
+            axis = int(a[0] == b[0])
+            sign = 1 if b[axis] > a[axis] else -1
+            if math.dist(a, b) <= drill + radius:
+                return 0
+            # In 4.1.126 the spoke centreline stops at the near edge of the rim
+            # stroke. Its round aperture must bridge from there to the filled side.
+            hit = [
+                (c, r) for c, d, r, centre, _ in rim
+                if not centre and c[axis] == d[axis] and tuple(sorted((c, d))) in sides
+                and min(c[1-axis], d[1-axis]) < p[1-axis] < max(c[1-axis], d[1-axis])
+                and abs((c[axis] - b[axis]) * sign - r) <= 3 * PITCH
+                and radius > r + 3 * PITCH and r > 3 * PITCH
+            ]
+            if len(hit) != 1:
+                return 0
+            c, edge_radius = hit[0]
+            start, end = list(p), list(p)
+            start[axis] += sign * (land + drill) / 2
+            end[axis] = c[axis] + sign * edge_radius / 2
+            if (not gb.inside(end, bottom.rings[0]) or any(gb.inside(end, ring) for ring in bottom.rings[1:])
+                    or any(distance(q, p, end) <= size + PITCH for q, size in holes.items() if q != p)
+                    or plane.segment(start, end, PITCH)[1]):
+                return 0
+            directions.add((axis, sign))
+        if len(directions) != 4:
+            return 0
+    return len(targets)
+
+
+def terminals(layout, reference, top, bottom, holes, via_subset, rim_count=None, details=None):
     pads, vias = list(layout.pads.values()), layout.data["vias"]
     require(
         not layout.evidence["freePads"] and all(p["layer"] in (1, 12) for p in pads),
@@ -302,7 +355,7 @@ def terminals(layout, reference, top, bottom, holes, via_subset):
     require(
         via_subset is None or dict(all_holes[len(through) :]) == via_subset, "Via drill subset mismatch"
     )
-    anchors = 0
+    anchors, targets = 0, []
     for i, (row, (centre, r)) in enumerate(zip(through + vias, all_holes)):
         via = i >= len(through)
         d = row["drill_mil"] if via else row["hole_mil"][1]
@@ -322,6 +375,13 @@ def terminals(layout, reference, top, bottom, holes, via_subset):
         elif gb.inside(p, bottom.rings[0]) and not any(gb.inside(p, ring) for ring in bottom.rings[1:]):
             if all(distance(p, a, b) > r + PITCH for ring in bottom.rings for a, b in zip(ring, ring[1:])):
                 anchors += 1
+        if not via and row["net"] == reference and shape == "R" and centre == p:
+            targets.append((p, min(w, h) / 2, r))
+    if (not anchors and rim_count is not None and not vias
+            and len(targets) == sum(p["net"] == reference for p in through)):
+        anchors = thermal_contacts(bottom, holes, targets, rim_count)
+        if anchors and details is not None:
+            details["thermalAnchors"] = anchors
     require(anchors, "Cannot identify a reference annulus inside this pour")
     return anchors
 
@@ -363,13 +423,14 @@ def load_plane(layout, archive, reference):
     bottom = gb.artwork(layers[gb.BOTTOM], "BottomLayer")
     outline = gb.artwork(layers[gb.OUTLINE], "BoardOutlineLayer")
     require(bottom.rings and bottom.strokes, "Missing plane artwork")
-    check_fill(fill, bottom)
+    rim_count = check_fill(fill, bottom)
     check_boundary(p["boundary_mil"], bottom)
     wire_matches(layout, top, bottom, outline)
     holes = gb.drills(layers[gb.PTH]) if gb.PTH in layers else {}
     via_only = gb.drills(layers[gb.VIA]) if gb.VIA in layers else None
     require(len(holes) * sum(map(len, bottom.rings)) <= 2_000_000, "Too many holes for plane review")
-    anchors = terminals(layout, reference, top, bottom, holes, via_only)
+    details = {}
+    anchors = terminals(layout, reference, top, bottom, holes, via_only, rim_count, details)
     plane = Plane(bottom.rings, bottom.strokes, sorted(holes.items()))
     checked = dict(
         gerberSha256=digest(archive),
@@ -379,6 +440,7 @@ def load_plane(layout, archive, reference):
         drillCount=len(holes),
         contourCount=len(bottom.rings),
         groundAnchors=anchors,
+        **details,
         referenceSha256=sha([vars(plane), bottom.tracks, bottom.vias, bottom.pads]),
     )
     return plane, checked

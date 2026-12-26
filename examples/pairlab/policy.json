@@ -1,0 +1,28 @@
+{
+  "pair": "PAIR_A",
+  "positive": "J1.2/J2.2",
+  "negative": "J1.3/J2.3",
+  "reference": "GND",
+  "widthMm": 0.254,
+  "gapMm": 0.254,
+  "gapToleranceMm": 0.0254,
+  "maxSkewMm": 0.1,
+  "maxLocalMm": 0.1,
+  "maxLengthMm": 35.5,
+  "maxRunMm": 2.9,
+  "maxTotalMm": 5.8,
+  "maxInteriorMm": 0.25,
+  "minOtherGapMm": 0.2,
+  "marginMm": 0.1,
+  "terminalMm": 1.5,
+  "launchMm": [
+    0.508,
+    0.762,
+    1.016,
+    1.143,
+    1.27,
+    1.524,
+    1.778
+  ],
+  "straightExit": true
+}

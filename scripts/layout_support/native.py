@@ -112,6 +112,7 @@ def check_native(index: Path, layout, info):
         entry.pop(key, None)
     protected = []
     pads, parts, lines, pours, vias = {}, {}, Counter(), Counter(), []
+    pair_pins = Counter()
     for (typ, key), row in sorted(records.items()):
         if typ == "POURED":
             require(("POUR", key) in records and has_fill(row), f"Orphaned or empty native fill for {key}")
@@ -120,7 +121,12 @@ def check_native(index: Path, layout, info):
             lines[native_line(row)] += 1
             continue
         protected.append([typ, key, row])
-        if typ == "COMPONENT":
+        if typ == "NET" and row.get("differentialName"):
+            label, net = json.loads(key)
+            require(label == typ and named(net) and named(row["differentialName"])
+                    and type(row.get("isPositiveNet")) is bool, "Invalid native pair member")
+            pair_pins[row["differentialName"], net, row["isPositiveNet"]] += 1
+        elif typ == "COMPONENT":
             parts[key] = row
         elif typ == "VIA":
             vias.append(row)
@@ -144,4 +150,8 @@ def check_native(index: Path, layout, info):
     expected = {(layout.parts[p["ref"]]["primitiveId"], p["pin"]): p["net"]
                 for p in layout.pads.values() if p["net"]}
     require(expected == pads, "Native pad nets differ from snapshot")
+    expected_pairs = Counter((pair["name"], pair[member], positive)
+                             for pair in layout.rules["differentialPairs"]
+                             for member, positive in (("positiveNet", True), ("negativeNet", False)))
+    require(pair_pins == expected_pairs, "Native differential pair or polarity differs from snapshot")
     return digest(canonical([index_data, protected, embedded.hexdigest()]).encode("utf-8"))

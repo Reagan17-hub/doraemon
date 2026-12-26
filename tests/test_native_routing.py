@@ -91,6 +91,8 @@ class NativeRoutingTests(unittest.TestCase):
             ({"ignoreNets": ["missing"]}, "network"),
             ({"nets": ["SDA"], "ignoreNets": ["SDA"]}, "Conflicting"),
             ({"keepExisting": False}, "native route plan"),
+            ({"optimization": 2, "nets": ["SDA"], "dryRun": True}, "engineConfig"),
+            ({"optimization": 2, "ignoreNets": ["GND"]}, "startAutoRouting"),
         ]:
             with self.subTest(plan=plan):
                 run = self.route(plan)

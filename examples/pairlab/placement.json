@@ -1,0 +1,36 @@
+{
+  "placements": [
+    {
+      "designator": "J1",
+      "x_mm": 3.175,
+      "y_mm": 18.796,
+      "rotation": 270,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "J2",
+      "x_mm": 37.465,
+      "y_mm": 18.796,
+      "rotation": 270,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "J3",
+      "x_mm": 3.175,
+      "y_mm": 7.62,
+      "rotation": 270,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "J4",
+      "x_mm": 37.465,
+      "y_mm": 7.62,
+      "rotation": 270,
+      "layer": "Top",
+      "lock": true
+    }
+  ]
+}

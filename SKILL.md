@@ -2,7 +2,7 @@
 name: eda-concept-to-fab
 description: >-
   嘉立创 EDA 专业版 / EasyEDA Pro 电路板设计、审查与改版。从中英文需求生成原理图、PCB 和固件草案，
-  支持 AI 画板、自动布线、多版比较、焊盘路径测量、局部缩线、参考面缺口检测和等长移线，核对板框、安装孔和接口，按设计锁在副本试修并复验。用于恢复断线、缺页、网表和 BOM，执行 ECO，
+  支持 AI 画板、自动布线、多版比较、差分对布线与沿途线长差复核、焊盘路径测量、局部缩线、参考面缺口检测和等长移线，核对板框、安装孔和接口，按设计锁在副本试修并复验。用于恢复断线、缺页、网表和 BOM，执行 ECO，
   核对评审依据、板号、实测与复测，离线重建 handoff.json，审查 Gerber 和贴片交付包。
   支持蓝桥杯嵌入式真题、跨卷解题技巧、CT117E / CT117E-M4 引脚核对、STM32 竞赛固件调试与边界复验。
   Use for EasyEDA Pro / JLCEDA Pro board design, AI PCB layout comparison, mechanical fit, repair trials, bench logs, design handoffs and manufacturing ZIP review.
@@ -13,6 +13,8 @@ description: >-
 先确定本次交付物、输入文件及版本。沿用用户的语言、工程约束和输出格式。按需读取下面的参考文件。仅当缺失的信息会改变电路、机械尺寸、锁定范围或交付结果时再询问。
 
 ## 按任务选择入口
+
+- **差分对布线、对内等长或间距 / Differential pairs**　按[双线联动试修](./references/26-pair-trials.md)先用 `pair-trial list` 核对原生配对、极性和独立网表，再复算沿途累计线长差、平行覆盖和参考地。仅在支持的副本上同步试修两线，保存重开后再选。阻抗与信号质量需单独验证。
 
 使用 Python 3.10+。下文的命令从技能根目录运行。在用户工程中执行时，将 `scripts/eda_skill.py` 和 JS 路径替换为技能目录下的绝对路径，数据路径相对工程解析。引号包住含空格的路径。
 

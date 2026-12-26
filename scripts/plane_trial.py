@@ -9,6 +9,7 @@ import zipfile
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 import trace_trial as trial
 from eda_invoke import resolve_cli_bin
@@ -28,6 +29,22 @@ from layout_support.plane_gerber import MAX_ZIP
 from layout_support.plane_plan import LENGTH_EPS, audit, policy, scan
 from layout_support.plane_review import render, render_scan
 from layout_support.shorten import check_change, track_key
+
+
+@dataclass(frozen=True)
+class TrialMethod:
+    """Geometry-specific parts of a copy, re-open and replay trial."""
+
+    prefix: str
+    policy: Callable
+    audit: Callable
+    render: Callable
+    edit: Callable
+    preserve_length: bool
+
+
+BENDS = TrialMethod("bend-", policy, audit, render,
+                    lambda editor, now, plan, edit: editor.edit(now, plan, edit), True)
 
 
 @dataclass
@@ -78,7 +95,7 @@ def read_capture(binary, index, pcb, key, source, rules, nets):
     return assess(layout, archive, rules, nets, index, source)
 
 
-def comparison(base, changed, edit, plan, rules, nets):
+def comparison(base, changed, edit, plan, rules, nets, method=BENDS):
     trial.assert_scope(base.layout, changed.layout, nets)
     check_change(base.layout, changed.layout, edit)
     require(base.protected == changed.protected, "Changed protected records or native ground geometry")
@@ -86,13 +103,14 @@ def comparison(base, changed, edit, plan, rules, nets):
         base.registration["referenceSha256"] == changed.registration["referenceSha256"],
         "Exported ground geometry changed",
     )
-    result = audit(changed.layout, changed.plane, rules, explore=False)["baseline"]
+    result = method.audit(changed.layout, changed.plane, rules, explore=False)["baseline"]
     expected = next(x for x in plan["positions"] if x["name"] == edit["name"])
     require(
         result["eligible"]
-        and abs(result["lengthMm"] - plan["baseline"]["lengthMm"]) <= LENGTH_EPS
+        and (not method.preserve_length or
+             abs(result["lengthMm"] - plan["baseline"]["lengthMm"]) <= LENGTH_EPS)
         and canonical(result)
-        == canonical({k: v for k, v in expected.items() if k not in ("name", "original")}),
+        == canonical({k: v for k, v in expected.items() if k not in ("name", "original", "launchMm")}),
         "Reopened route differs from the projected position or no longer qualifies",
     )
     return result
@@ -130,7 +148,7 @@ def validate_checks(checks):
     return False
 
 
-def attempt(binary, index, pcb, raw, base, plan, edit, rules, nets):
+def attempt(binary, index, pcb, raw, base, plan, edit, rules, nets, method=BENDS):
     with CopySession(binary, index, pcb).open() as editor:
         now = Layout(index, editor.capture(), "")
         trial.assert_scope(base.layout, now, nets)
@@ -139,7 +157,7 @@ def attempt(binary, index, pcb, raw, base, plan, edit, rules, nets):
             == sorted(map(track_key, base.layout.data["tracks"])),
             "Working copy differs from baseline",
         )
-        receipt = editor.edit(now, plan, edit)
+        receipt = method.edit(editor, now, plan, edit)
     checks = {k: receipt[k] for k in ("before", "after")}
     passed = validate_checks(checks)
     require(receipt.get("saved") is passed and receipt.get("ok") is passed, "Uncertain edit result")
@@ -153,7 +171,7 @@ def attempt(binary, index, pcb, raw, base, plan, edit, rules, nets):
     return checks, result
 
 
-def outcome(base, plan, rules, nets, name, checks, candidates, mode):
+def outcome(base, plan, rules, nets, name, checks, candidates, mode, method=BENDS):
     attempts = []
     edits = plan["shortlist"]
     require(len(checks) == len(edits) == len(candidates), "Incomplete trial evidence")
@@ -164,7 +182,7 @@ def outcome(base, plan, rules, nets, name, checks, candidates, mode):
         require(passed == (changed is not None), "Contradictory trial record")
         item = dict(name=key, status="rejected", checks=control)
         if passed:
-            measured = comparison(base, changed, edit, plan, rules, nets)
+            measured = comparison(base, changed, edit, plan, rules, nets, method)
             path = f"{key}/{Path(name).stem}/{name}"
             item.update(status="verified", measured=measured, project=path, **changed.describe())
             if chosen is None:
@@ -190,13 +208,13 @@ def coverage(evidence, rules):
     return {k: result[k] for k in keys}
 
 
-def assemble(base, plan, rules, nets, name, controls, candidates, mode, net_data, limits):
-    result = outcome(base, plan, rules, nets, name, controls, candidates, mode)
+def assemble(base, plan, rules, nets, name, controls, candidates, mode, net_data, limits, method=BENDS):
+    result = outcome(base, plan, rules, nets, name, controls, candidates, mode, method)
     result["coverage"] = {"before": coverage(base, rules)}
     winner = next((c for c in candidates if c), None)
     if winner:
         result["coverage"]["after"] = coverage(winner, rules)
-    report = render(base.layout, base.plane, rules, plan, result)
+    report = method.render(base.layout, base.plane, rules, plan, result)
     result.update(
         planSha256=digest(trial.encoded(plan)),
         reportSha256=digest(report),
@@ -213,7 +231,7 @@ def persist(root, key, evidence, files, index):
     write(root / (key + ".zip"), evidence.archive)
 
 
-def live(args):
+def live(args, method=BENDS):
     require(not args.project.is_symlink(), "Select an ordinary project index")
     source = args.project.resolve(strict=True)
     root = args.out_dir.resolve()
@@ -229,7 +247,7 @@ def live(args):
         rules = dict(reference=args.reference)
     else:
         limits = args.policy.read_bytes()
-        rules = policy(decode(limits))
+        rules = method.policy(decode(limits))
     binary = resolve_cli_bin(args.cli_bin)
     unopened(binary, source)
     raw = trial.source_files(source)
@@ -249,18 +267,18 @@ def live(args):
         write(root / "verified.net", net_data)
         write(root / "scan.json", trial.encoded(result))
         return result
-    plan = audit(base.layout, base.plane, rules)
+    plan = method.audit(base.layout, base.plane, rules)
     controls, candidates, saved = [], [], []
     for edit in plan["shortlist"]:
         with trial.stage(binary, edit["name"], source, raw) as index:
-            checks, changed = attempt(binary, index, pcb, raw, base, plan, edit, rules, nets)
+            checks, changed = attempt(binary, index, pcb, raw, base, plan, edit, rules, nets, method)
             controls.append(checks)
             candidates.append(changed)
             if changed:
-                comparison(base, changed, edit, plan, rules, nets)
+                comparison(base, changed, edit, plan, rules, nets, method)
                 saved.append((edit["name"], changed, trial.source_files(index)))
     record, report = assemble(
-        base, plan, rules, nets, source.name, controls, candidates, args.action, net_data, limits
+        base, plan, rules, nets, source.name, controls, candidates, args.action, net_data, limits, method
     )
     unopened(binary, source)
     require(initial == trial.fingerprint(trial.source_files(source)), "Original changed during the trial")
@@ -273,10 +291,10 @@ def live(args):
     write(root / "plan.json", trial.encoded(plan))
     write(root / "review.html", report)
     write(root / "trial.json", trial.encoded(record))
-    return verify(root, source, args.net, args.policy)[0]
+    return verify(root, source, args.net, args.policy, method=method)[0]
 
 
-def verify(directory, project=None, net=None, external_policy=None):
+def verify(directory, project=None, net=None, external_policy=None, *, method=BENDS):
     """Rebuild the decision and report from saved native files, without invoking EDA."""
     root = directory.resolve(strict=True)
 
@@ -301,7 +319,7 @@ def verify(directory, project=None, net=None, external_policy=None):
         "Invalid plane trial index",
     )
     net_data, limits = local("verified.net").read_bytes(), local("policy.json").read_bytes()
-    nets, rules = read_pin_map(net_data), policy(decode(limits))
+    nets, rules = read_pin_map(net_data), method.policy(decode(limits))
     if net:
         require(net.read_bytes() == net_data, "External netlist differs")
     if external_policy:
@@ -323,7 +341,7 @@ def verify(directory, project=None, net=None, external_policy=None):
 
     base = load("baseline")
     require(trial.fingerprint(original) == base.hashes, "Baseline changed")
-    plan = audit(base.layout, base.plane, rules)
+    plan = method.audit(base.layout, base.plane, rules)
     require(local("plan.json").read_bytes() == trial.encoded(plan), "Plan differs from recomputation")
     edits = plan["shortlist"]
     require(len(record["attempts"]) == len(edits), "Missing trial results")
@@ -338,10 +356,10 @@ def verify(directory, project=None, net=None, external_policy=None):
         if passed:
             expected.update([key, key + ".json", key + ".zip"])
     require(
-        {p.name for p in root.iterdir() if p.name.casefold().startswith("bend-")} == expected,
+        {p.name for p in root.iterdir() if p.name.casefold().startswith(method.prefix)} == expected,
         "Unexpected or missing candidate evidence",
     )
-    rebuilt, report = assemble(base, plan, rules, nets, name, controls, candidates, mode, net_data, limits)
+    rebuilt, report = assemble(base, plan, rules, nets, name, controls, candidates, mode, net_data, limits, method)
     require(local("review.html").read_bytes() == report, "Report differs from recomputation")
     require(trial.encoded(rebuilt) == blob, "Trial receipt or linked evidence differs from recomputation")
     result = dict(
@@ -371,11 +389,11 @@ def screen(args, e, net_data):
     )
 
 
-def offline(args):
+def offline(args, method=BENDS):
     rules = (
         dict(reference=args.reference)
         if args.action == "scan"
-        else policy(decode(args.policy.read_bytes()))
+        else method.policy(decode(args.policy.read_bytes()))
     )
     net_data = args.net.read_bytes()
     e = assess(Layout.load(args.snapshot), read_archive(args.gerber), rules, read_pin_map(net_data))
@@ -386,7 +404,7 @@ def offline(args):
         if args.out_json:
             write(args.out_json, trial.encoded(result))
         return result
-    plan = audit(e.layout, e.plane, rules, explore=args.action == "plan")
+    plan = method.audit(e.layout, e.plane, rules, explore=args.action == "plan")
     ok = plan["baseline"]["eligible"] or args.action == "plan"
     result = dict(
         ok=ok,
@@ -396,18 +414,18 @@ def offline(args):
         **plan,
     )
     if args.out_html:
-        write(args.out_html, render(e.layout, e.plane, rules, plan, None))
+        write(args.out_html, method.render(e.layout, e.plane, rules, plan, None))
     if args.out_json:
         write(args.out_json, trial.encoded(result))
     return result
 
 
-def run(args):
+def run(args, method=BENDS):
     if args.action in ("scan", "check", "plan"):
-        return offline(args)
+        return offline(args, method)
     if args.action in ("run", "capture"):
-        return live(args)
-    result, report = verify(args.dir, args.project, args.net, args.policy)
+        return live(args, method)
+    result, report = verify(args.dir, args.project, args.net, args.policy, method=method)
     if args.action == "report":
         write(args.out_html, report)
         result["ok"] = True  # report creation, independent of the decision

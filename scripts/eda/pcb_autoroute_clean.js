@@ -16,9 +16,12 @@ if (cfg.mode !== 'legacy-rebuild') {
   const stack = (await eda.pcb_Layer.getStackup()).layers.filter(l => l.kind === 'copper').map(l => l.layerId);
   const layers = cfg.routeLayers ?? [1, 2];
   const opt = cfg.optimization ?? 1;
+  // 4.1.126 only accepts ULTRA_FAST through startAutoRouting. There,
+  // RoutingNets, ignoreNets and layers are ignored. Never silently widen scope.
+  if (opt === 2) throw new Error('ULTRA_FAST requires startAutoRouting with explicit engineConfig. Use optimization 0 or 1 for native scoped routing.');
   if (!Number.isInteger(cfg.targetLayers) || cfg.targetLayers !== stack.length ||
       !Array.isArray(layers) || !layers.length || new Set(layers).size !== layers.length ||
-      layers.some(id => !stack.includes(id)) || ![0, 1, 2].includes(opt))
+      layers.some(id => !stack.includes(id)) || ![0, 1].includes(opt))
     throw new Error('Check targetLayers against the existing stack, routeLayers and optimization');
   const props = { cornerStyle: 0, existingPrimitiveMode: 'keep', optimization: opt, layers };
   const names = new Set(await eda.pcb_Net.getAllNetsName());

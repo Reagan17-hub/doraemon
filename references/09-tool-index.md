@@ -10,6 +10,7 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 | [`pipeline` · concept_pipeline.py](../scripts/concept_pipeline.py) | One-shot Pre-EDA hardware compiler chaining Concept → Spec → Audits → Multi-Page Sch → Pre-BOM → Review Pack → PCB Plan → Firmware Headers |
 | [`init` · init_project.py](../scripts/init_project.py) | Scaffolds standardized Mode A/B workspace (`evidence/`, `outputs/`, `jlc_smt/`, `eco/`, `design_spec.json`, `design_lock.json`) |
 | [`fit` · board_fit.py](../scripts/board_fit.py) | Compare board, hole and edge-port geometry, inspect DXF layers and export a printable offline workbench. Apply approved targets with `trial-draft --fit`. |
+| [`lanqiao` · lanqiao.py](../scripts/lanqiao.py) | [Study embedded exam variants](./18-lanqiao.md), check [CT117E wiring](./19-ct117e.md), verify local source files and replay a 17P sample trace. |
 | [`concept` · concept_to_spec.py](../scripts/concept_to_spec.py) | Compiles a Chinese/English hardware concept or UTF-8 brief into a budgeted, pin-muxed `design_spec.json` |
 | [`invoke` · eda_invoke.py](../scripts/eda_invoke.py) | Cross-platform `lceda-pro` CLI runner (`preflight`, `run`, `doc`), JS config injector, evidence logger & unpacker |
 | [`gate` · run_gate.py](../scripts/run_gate.py) | Input-dependent verification runner (`fab` & `eco`), unpacker, Markdown/HTML/BringUp report, 0–100 score & remediation engine |

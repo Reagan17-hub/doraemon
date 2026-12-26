@@ -1,0 +1,15 @@
+{
+  "paper": "17P",
+  "steps": [
+    {"mv": 300, "hz": 799, "key": "B3", "heldMs": 2000, "observed": {"VoffsetMv": 300, "P": 0.0, "F": 0.0}},
+    {"mv": 1800, "hz": 8000, "ticks": 14, "observed": {"Q": 0, "LD1": false, "P": 5.0}},
+    {"mv": 1800, "hz": 8001, "observed": {"Q": 1, "LD1": true, "F": 40.0}},
+    {"mv": 1800, "hz": 800, "key": "B1", "observed": {"page": "OUTP", "F": 4.0}},
+    {"mv": 1800, "hz": 800, "key": "B3", "ticks": 21, "observed": {"TarD": 5, "D": 5, "LD4": false}},
+    {"mv": 1800, "hz": 800, "key": "B1", "observed": {"page": "PARA", "TarD": 10, "D": 5, "LD4": true}},
+    {"mv": 1800, "hz": 800, "key": "B1", "ticks": 50, "observed": {"page": "MAIN", "D": 10, "LD4": false}},
+    {"mv": 450, "hz": 4001, "ticks": 21, "observed": {"P": 0.5, "F": 20.0, "LD3": false}},
+    {"mv": 450, "hz": 4001, "observed": {"F": 20.0, "LD3": true}},
+    {"mv": 450, "hz": 4000, "observed": {"LD3": false}}
+  ]
+}

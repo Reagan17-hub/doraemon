@@ -2,6 +2,14 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.41.0] - 2026-12-26
+### Lanqiao embedded study and firmware checks
+
+- Find 27 distinct practical variants and the 22 accompanying theory papers by edition, stage, session, group or topic. Each card names the source file and pages. Optionally compare local papers by SHA-256 without extracting the archive.
+- Add a CT117E and CT117E-M4 wiring guide, a training sequence and 81 original practice prompts with worked checks. Export a standalone offline study page with self-assessment and portable progress.
+- Trace STM32 firmware symptoms to the supplied manual editions. Exercise 16P2 conversion and 17P integration, control and rollover timing with optional host-side C99 tests.
+- Replay 17P input samples, compare optional observations and report the first differing fields by time. Keep calibration, flow integration, configuration changes, duty ramps and sustained alarms distinct from board measurements.
+
 ## [v10.40.0] - 2026-12-20
 ### Board fit and reproducible enclosure revisions
 

@@ -3569,6 +3569,12 @@ def run_offline_suite(tmp: Path) -> None:
         [sys.executable, str(SCRIPTS_DIR / "skill_router.py"), "find", "LDO发烫"],
         0,
     )
+    study = run_cmd(
+        "lanqiao PASS (17P calibrated thresholds and timed alerts)",
+        [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "lanqiao", "--replay",
+         str(SKILL_DIR / "examples/lanqiao/17P.json"), "--json"],
+    )
+    assert json.loads(study.stdout)["trace"]["matched"] is True
     run_cmd(
         "skill_router.py suite PASS (--profile power on examples/esp32-s3-epaper)",
         [sys.executable, str(SCRIPTS_DIR / "skill_router.py"), "suite", "--profile", "power", "--spec", str(ex_spec)],

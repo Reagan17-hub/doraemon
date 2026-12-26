@@ -1,4 +1,4 @@
 interface:
   display_name: "嘉立创 EDA 设计与复验"
-  short_description: "生成电路板草案，核对板框、安装孔和接口，在副本试修并复验，按版本和板号核对工程交接与实测"
+  short_description: "电路板设计、机械核对、副本试修与实测交接，支持蓝桥杯嵌入式真题研习及竞赛板调试"
   default_prompt: "使用 $eda-concept-to-fab 检查我的电路板工程，在副本中试修已确认的问题，根据复验结果决定是否保留，并列出交接前仍需核对的设计、评审和逐板实测事项。"

@@ -191,6 +191,9 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     ))
     fit_edit = fit_query and any(v in compact for v in ("试修", "试改", "改版", "修改", "移动", "换边", "调整", "apply", "trial"))
     expanded_tokens = re.findall(r"[a-z0-9]+", q_low)
+    lanqiao_query = any(word in compact for word in (
+        "蓝桥杯", "蓝桥嵌入式", "lanqiao", "ct117e", "嵌入式竞赛", "嵌入式真题", "嵌入式省赛", "嵌入式国赛",
+    ))
     for cn, syns in CN_SYNONYMS.items():
         if cn in q_low:
             expanded_tokens.extend(syns)
@@ -201,6 +204,8 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
         score = 0
         if name == q_low:
             score += 100
+        if name == "lanqiao" and lanqiao_query:
+            score += 200
         if name == "release" and action:
             score += 45
         if name == "handoff" and handoff_query:

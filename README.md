@@ -25,6 +25,21 @@ python scripts/eda_skill.py trial-placement --plan draft/pcb_placement_plan.json
 
 工程首页支持从需求表点击位号定位物料。BOM 默认搜索全部行，输入 `=R1` 可精确定位位号，包括 `R1,R2` 这样的合并行。每页显示 100 行，打印涵盖全部筛选结果。切换到“报告”可按位号、网络或文件名查找最终交接说明和复验结果。
 
+## 蓝桥杯嵌入式研习
+
+用 `lanqiao` 按届次、赛别、组别或主题查题。第 6～17 届资料中有 27 个实作版本和 22 份客观卷，共 49 份试卷。技能收录自编摘要、原文件名、PDF 页码和 81 道自测。原卷、工具链及厂商代码均未打包。
+
+```sh
+python scripts/eda_skill.py lanqiao --paper 11P2 --detail
+python scripts/eda_skill.py lanqiao --topic 测频 --topic ADC
+python scripts/eda_skill.py lanqiao --out-html study.html
+python scripts/eda_skill.py lanqiao --replay examples/lanqiao/17P.json --json
+```
+
+打开 `study.html`，选卷后切到“闭卷自测”。先独立推算，再查看预期、标记待复习或导出自评。做第十七届时可以复制示例轨迹，填入自己的观测，检查哪一段从哪一个字段开始偏离。示例是离散逻辑练习，硬件波形和响应时间仍需上板验证。详见[学习顺序、收录范围与复验方法](./references/18-lanqiao.md)和[CT117E 新旧板对照](./references/19-ct117e.md)。
+
+[STM32 排障索引](./references/20-stm32-lab.md)按现象列出所附手册的章节和页码。[C99 例程](./examples/lanqiao/measurement.h)演示第十六届分档和第十七届控制边界，可选用 GCC 在电脑上运行断言，不依赖厂商驱动。
+
 ## 按新外壳试改一版
 
 下面的练习从一份新草案开始，无需连接 EDA。也可以把需求原文保存为 UTF-8 文本，用 `--concept-file requirements.txt` 替换 `--concept` 和后面的整段文字。

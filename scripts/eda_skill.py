@@ -23,6 +23,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 
 COMMANDS: dict[str, tuple[str, str]] = {
     "init":        ("init_project.py",        "Scaffold Mode A/B workspace & contract JSONs"),
+    "lanqiao":     ("lanqiao.py", "蓝桥杯嵌入式真题与 CT117E · Find Lanqiao embedded papers, study offline and replay 17P traces"),
     "pipeline":    ("concept_pipeline.py",    "One-shot Concept -> Spec, Sch Plans, Pre-BOM, PCB Plan & FW"),
     "concept":     ("concept_to_spec.py",     "Compile one-sentence CN/EN concept -> design_spec.json"),
     "calc":        ("pcb_calc.py",            "IPC-2221 trace/via, crystal, divider & LED calculator"),

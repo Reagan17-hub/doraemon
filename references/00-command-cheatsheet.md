@@ -5,6 +5,9 @@ Or use the unified front-door CLI: `python "$S/eda_skill.py" list` (`concept`, `
 
 | Phase | Goal | Exact Command |
 | --- | --- | --- |
+| **Lanqiao** | Compare embedded exam variants and practice offline | `python "$S/eda_skill.py" lanqiao --paper 11P2 --detail` |
+| **Lanqiao** | Build a [study page](./18-lanqiao.md) for all included sessions | `python "$S/eda_skill.py" lanqiao --out-html study.html` |
+| **Lanqiao** | Replay 17P samples and compare supplied observations | `python "$S/eda_skill.py" lanqiao --replay examples/lanqiao/17P.json --json` |
 | **Phase 0** | Preflight client, mode & sessions | `python "$S/eda_invoke.py" preflight --save-evidence evidence/preflight.json` |
 | **Phase 0** | Query authoritative client API doc | `python "$S/eda_invoke.py" doc --class-name SCH_SourcePrimitiveComponent --method-name replace` |
 | **Phase 1–4** | **One-Shot Concept → Full Pre-EDA Pack** | `python "$S/eda_skill.py" pipeline --concept "<one-sentence idea>" --out-dir ./my_board [--online-stock]` |

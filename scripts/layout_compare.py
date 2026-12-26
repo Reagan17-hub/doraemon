@@ -13,6 +13,7 @@ from pathlib import Path
 import sys
 
 from eda_invoke import call_cli_json, compose_script, drc_check, resolve_cli_bin
+from layout_support.paths import PATH_KEYS, measure, parse_pair
 
 HERE = Path(__file__).resolve().parent
 EPS = 0.0011  # each coordinate in snapshot_pcb is rounded to a micrometre
@@ -135,7 +136,9 @@ def parse_policy(obj):
         limits = obj.get(field, {})
         require(isinstance(limits, dict) and all(named(k) and number(v) and v >= 0 for k, v in limits.items()),
                 f"Invalid limits in {field}")
-    require(type(obj.get("max", {}).get("vias", 0)) is int, "Via count limit must be a nonnegative integer")
+    for name, limit in obj.get("max", {}).items():
+        if name == "vias" or name.startswith("hops:"):
+            require(type(limit) is int, "Via and layer switch limits must be nonnegative integers")
     if "plane" in obj:
         plane = obj["plane"]
         require(isinstance(plane, dict) and set(plane) == {"layer", "net"} and named(plane["net"])
@@ -284,10 +287,22 @@ class Layout:
             "nets": sorted(self.data["nets"]), "pours": sorted(map(canonical, zones)),
         }
 
-    def metrics(self, policy):
+    def metrics(self, policy, paths, failures):
         result = {"total": sum(self.length.values()), "vias": len(self.data["vias"])}
         result.update({"length:" + n: v for n,v in sorted(self.length.items())})
-        for name in [*policy["minimize"], *policy.get("max", {})]:
+        graphs, attempted = {}, set()
+        for name in dict.fromkeys([*policy["minimize"], *policy.get("max", {})]):
+            if name.startswith(PATH_KEYS):
+                metric, pair = name.split(":", 1)
+                if pair not in attempted:
+                    attempted.add(pair)
+                    try:
+                        paths[pair] = measure(self, pair, graphs)
+                    except ValueError as exc:
+                        failures.append(f"Unmeasurable path {pair} — {exc}")
+                if pair in paths:
+                    result[name] = paths[pair]["lengthMm" if metric == "path" else "switches"]
+                continue
             if name.startswith("span:"):
                 a, b = name[5:].split("/")
                 require(a != b and a in self.pads and b in self.pads, f"Unknown or repeated pad in {name}")
@@ -346,11 +361,16 @@ class Layout:
         for name, floor in policy.get("minWidthMm", {}).items():
             if name not in self.width or self.width[name] < floor - 1e-9:
                 failures.append(f"Check trace width for {name} against {floor} mm")
-        metrics = self.metrics(policy)
+        paths = {}
+        metrics = self.metrics(policy, paths, failures)
+        exceeded = []
         for name, limit in policy.get("max", {}).items():
-            if metrics[name] > limit + 1e-9:
-                failures.append(f"{name} {metrics[name]:.6g} > {limit}")
+            if name in metrics and metrics[name] > limit + 1e-9:
+                exceeded.append(name)
+                failures.append(f"{name} {metrics[name]:.15g} > {limit}")
         return {"name": self.path.name, "sha256": self.sha, "eligible": not failures,
+                **({"paths": paths} if paths else {}),
+                **({"exceeded": exceeded} if exceeded else {}),
                 "failures": failures, "moved": moves, "drc": d.get("totalCount") if isinstance(d, dict) else None,
                 "ratlines": s.get("ratlines"), "metrics": {k: round(v, 6) for k,v in metrics.items()}}
 
@@ -359,15 +379,21 @@ class Layout:
                 "vias": self.data["vias"], "tracks": self.data["tracks"]}
 
 
-def compare(layouts, policy, nets=None):
-    require(len(layouts) >= 2, "Supply a baseline and at least one candidate")
-    original = layouts[0]
+def validate_policy_for(original, policy):
+    for name in [*policy["minimize"], *policy.get("max", {})]:
+        if name.startswith(PATH_KEYS):
+            parse_pair(name.split(":", 1)[1], original.pads)
     for ref in policy.get("allowMove", []):
         require(ref in original.parts and not original.parts[ref]["primitiveLock"], f"Unknown or locked part {ref}")
     for name in policy.get("minWidthMm", {}):
         require(name in original.pinmap, f"Unknown width net {name}")
     if plane := policy.get("plane"):
         require(plane["net"] in original.pinmap and plane["layer"] in original.layers, "Unknown reference plane")
+
+def compare(layouts, policy, nets=None):
+    require(len(layouts) >= 2, "Supply a baseline and at least one candidate")
+    original = layouts[0]
+    validate_policy_for(original, policy)
     rows = [layout.evaluate(original, policy, nets) for layout in layouts]
     for i, row in enumerate(rows):
         row["index"] = i
@@ -391,7 +417,8 @@ def compare(layouts, policy, nets=None):
             "policy": policy, "results": rows,
             "ranking": [r["index"] for r in ranked], "decisiveMetric": difference,
             "scope": "Straight trace centre lines, pad centres and captured checks only. Review pours, return paths, "
-                     "silkscreen and fabrication files independently."}
+                     "silkscreen and fabrication files independently. Path metrics use the shortest explicit wire "
+                     "per leg, excluding component interiors, copper fills and via depth."}
 
 
 def render(report, layouts):

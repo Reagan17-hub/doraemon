@@ -138,5 +138,10 @@ Replace placeholders with verified session and document IDs. For a file project 
 | **Smart Ops** | Bilingual tool finder, self-heal live run, swap & SPICE | `python "$S/eda_skill.py" find "LDO发烫"` & `live-run --stage all --spec design_spec.json --dry-run` & `auto-swap` & `spice-sim rc-sim` |
 | **PCB candidates** | [Read active PCB in a copy](./23-jlceda-layout.md) | `python "$S/eda_skill.py" layout-compare capture --session <SID> --project-id <PROJECT_ID> --pcb-uuid <PCB_UUID> --out baseline.json` |
 | **PCB candidates** | [Rank with a verified pin map](./22-ai-pcb.md) | `python "$S/eda_skill.py" layout-compare compare --baseline baseline.json --candidate B.json C.json --net source.net --policy policy.json --out-html compare.html --out-json compare.json` |
+| **Trace trials** | [Screen detours and predict crossings](./24-trace-trials.md) | `python "$S/eda_skill.py" trace-trial scan --snapshot baseline.json --net source.net` |
+| **Trace trials** | Measure a series chain, or use `plan` on a single pair | `python "$S/eda_skill.py" trace-trial measure --snapshot baseline.json --net source.net --pair U1.3/R3.1/R3.2/J1.3` |
+| **Trace trials** | Try both bends in isolated copies | `python "$S/eda_skill.py" trace-trial run --project board/board.eprj3 --net source.net --pair U1.8/C3.1 --out-dir trial` |
+| **Trace trials** | Replay the decision offline | `python "$S/eda_skill.py" trace-trial verify --dir trial --project board/board.eprj3 --net source.net` |
+| **Trace trials** | Review one or more trials with DRC markers | `python "$S/eda_skill.py" trace-trial report --dir trial other-trial --out-html review.html` |
 | **`.eprj3` Entry** | Inspect a file project or archive before workspace setup | `python "$S/eda_skill.py" eprj3 inspect --file board.eprj3 --json` & `python "$S/eda_skill.py" eprj3 bootstrap --file board.eprj3 --out-dir ./workdir` |
 | **JLC Extension** | Pack native JLCEDA `.eext` workbench & suggestion bridge | `python "$S/eda_skill.py" jlc-bridge pack --out jlc_agent_workbench.eext` & `jlc-bridge serve --port 8766` & `jlc-bridge list --pending` |

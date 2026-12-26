@@ -2,7 +2,7 @@
 name: eda-concept-to-fab
 description: >-
   嘉立创 EDA 专业版 / EasyEDA Pro 电路板设计、审查与改版。从中英文需求生成原理图、PCB 和固件草案，
-  支持 AI 画板、自动布线与多版布局布线比较，核对板框、安装孔和接口，按设计锁在副本试修并复验。用于恢复断线、缺页、网表和 BOM，执行 ECO，
+  支持 AI 画板、自动布线、多版比较、焊盘路径测量和局部缩线，核对板框、安装孔和接口，按设计锁在副本试修并复验。用于恢复断线、缺页、网表和 BOM，执行 ECO，
   核对评审依据、板号、实测与复测，离线重建 handoff.json，审查 Gerber 和贴片交付包。
   支持蓝桥杯嵌入式真题、跨卷解题技巧、CT117E / CT117E-M4 引脚核对、STM32 竞赛固件调试与边界复验。
   Use for EasyEDA Pro / JLCEDA Pro board design, AI PCB layout comparison, mechanical fit, repair trials, bench logs, design handoffs and manufacturing ZIP review.
@@ -19,6 +19,7 @@ description: >-
 - **蓝桥杯嵌入式 / Lanqiao**　讲知识点或解陌生题时，从[关键技巧](./references/21-lanqiao-techniques.md)按现象选方法，或运行 `python scripts/eda_skill.py lanqiao --tips 长按`。先指出题目中改变写法的词，再给最小实现和一组能区分对错的输入与预期。换卷重读等号、触发时机和生效条件。查指定真题用[选卷与复验](./references/18-lanqiao.md)，上板按[板型和跳线](./references/19-ct117e.md)与[实作排障](./references/20-stm32-lab.md)核对。已有板卡练习仅在明确要求新板时进入制板流程。
 
 - **AI 画板、自动布线或比较 PCB / Layout candidates**　从[公开方法与判断依据](./references/22-ai-pcb.md)提取功能块、关键焊盘、回流和不可变项。已有板先在同源副本试画，按[嘉立创实作与选版](./references/23-jlceda-layout.md)用 `layout-compare capture` 采集原生证据。有快照就直接 `layout-compare compare`，优先带原理图网表 `--net` 筛除失败版，再按用户优先级逐项比较。未提供网表时明确只核对了快照之间的连接。给出改善、代价和什么条件会改选。仅凭报告不回写工程。
+- **绕线、去耦走线、串阻路径或 xNet 线长 / Trace trials**　按[走线试修与复验](./references/24-trace-trials.md)用 `trace-trial scan` 找绕行，`measure` 量指定焊盘之间的直线段路径和换层，`plan` 标出预期交叉点。只在需要改板且端点与保护范围明确时，用 `run` 对已关闭的文件工程逐份试修，带独立网表。按 `verify` 的结果交付通过的副本和取舍。铜面回流、电气性能另查。
 - **从想法到方案 / New board**　`python scripts/eda_skill.py pipeline --concept "双层板，USB-C 仅供电，STM32F103 温湿度计，带外接 OLED" --out-dir draft`。多行需求用 `--concept-file requirements.txt`，已有规格用 `--spec design_spec.json`。先核对原话中的必需项、排除项、数量和尺寸，再核对引脚与预算。需要可编辑工程或生产文件时，继续按[从需求到制板](./references/07-creation-and-fab.md)执行。
 - **板框、安装孔和接口 / Board fit**　`python scripts/eda_skill.py fit --draft draft --json` 只读核对。打开 `mechanical_fit.html` 测距、打印或导出机械目标。按[机械核对与试修](./references/17-board-fit.md)处理单位、坐标、缺项和改版。外壳高度另用 `pcb-mech`。
 - **已有工程改版 / ECO**　先保存基线，按[改版与复验](./references/08-eco-verification.md)评估影响。比对原理图 Unique ID、锁定网络原有引脚、机械位置、铜层及成本变化。若要变更锁定项，按用户已授权的范围记录具体例外。

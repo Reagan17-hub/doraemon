@@ -1,0 +1,19 @@
+{
+  "minimize": [
+    "path:U1.8/C3.1",
+    "total",
+    "vias"
+  ],
+  "plane": {
+    "layer": 2,
+    "net": "GND"
+  },
+  "max": {
+    "hops:U1.8/C3.1": 0,
+    "path:U1.3/R3.1/R3.2/J1.3": 23,
+    "span:U1.8/C3.1": 2
+  },
+  "minWidthMm": {
+    "V3V3": 0.24
+  }
+}

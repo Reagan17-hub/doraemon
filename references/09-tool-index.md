@@ -9,6 +9,7 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 | [scripts/eda_skill.py](../scripts/eda_skill.py) | Unified single-entrypoint CLI dispatcher (`list`, `pipeline`, `concept`, `sch-gen`, `pcb-place`, `gate`, `eco-plan`, `header`, `release`, `test`) |
 | [`pipeline` · concept_pipeline.py](../scripts/concept_pipeline.py) | One-shot Pre-EDA hardware compiler chaining Concept → Spec → Audits → Multi-Page Sch → Pre-BOM → Review Pack → PCB Plan → Firmware Headers |
 | [`init` · init_project.py](../scripts/init_project.py) | Scaffolds standardized Mode A/B workspace (`evidence/`, `outputs/`, `jlc_smt/`, `eco/`, `design_spec.json`, `design_lock.json`) |
+| [`trace-trial` · trace_trial.py](../scripts/trace_trial.py) | [Scan, measure, plan, try in local copies and replay](./24-trace-trials.md). Includes [screening](../scripts/layout_support/scan.py), [paths](../scripts/layout_support/paths.py), [shortcuts](../scripts/layout_support/shorten.py), [session checks](../scripts/layout_support/editor.py) and [native readback](../scripts/layout_support/native.py). Generate [checked case views](../scripts/layout_support/review.py) with the [trial report template](../resources/trace-trial.template.html). |
 | [`layout-compare` · layout_compare.py](../scripts/layout_compare.py) | [Compare real PCB proposals](./23-jlceda-layout.md) from the same board. Capture, filter, prioritize and inspect the [offline report](../resources/layout-comparison.template.html). |
 | [`fit` · board_fit.py](../scripts/board_fit.py) | Compare board, hole and edge-port geometry, inspect DXF layers and export a printable offline workbench. Apply approved targets with `trial-draft --fit`. |
 | [`lanqiao` · lanqiao.py](../scripts/lanqiao.py) | [Study embedded exam variants](./18-lanqiao.md), compare [techniques and examples](./21-lanqiao-techniques.md), check [CT117E wiring](./19-ct117e.md) and [STM32 behavior](./20-stm32-lab.md), verify local source files and replay a 17P sample trace. |
@@ -257,6 +258,8 @@ Search by command, filename, or subject. Use `python scripts/eda_skill.py list` 
 
 | Command or asset | Purpose |
 | --- | --- |
+| [scripts/eda/open_trial_pcb.js](../scripts/eda/open_trial_pcb.js) | Internal activation of the only linked board in an isolated trial copy |
+| [scripts/eda/shorten_trace.js](../scripts/eda/shorten_trace.js) | Internal guarded trace edit for `trace-trial run`. Use the host command to enforce session ownership, readback and rejection |
 | [scripts/eda/snapshot_pcb.js](../scripts/eda/snapshot_pcb.js) | Capture the active PCB via `invoke run` or use `layout-compare capture` for pad and rule evidence |
 | [scripts/eda/create_pcb_outline.js](../scripts/eda/create_pcb_outline.js) | Declarative PCB board outline (`layerId = 11`), copper layer count & mounting-hole initializer from `design_spec.json` |
 | [scripts/eda/pcb_set_rules.js](../scripts/eda/pcb_set_rules.js) | Declarative JLCPCB 2L/4L PCB DRC rule preset injector (`JLC_4L_STD` / `JLC_2L_STD`) before autorouting |

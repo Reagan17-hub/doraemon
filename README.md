@@ -35,6 +35,17 @@ python scripts/eda_skill.py layout-compare compare --baseline examples/pulselab/
 
 打开 `compare.html` 切换网络和铜层。示例板用 TLC555 产生标称 988 Hz 的脉冲。三版 DRC 和飞线均为零，按样板约束选 C。把[策略副本](./examples/pulselab/policy.json)中过孔上限从 5 改为 1，改选 B。工具比较的是已采集的几何和检查结果，仍需复核回流、结构和实测电气性能。
 
+### 在副本里试修一条线
+
+只想知道哪里绕远了，先离线扫描。指定两个焊盘后查看走法、保留分支和潜在的异网交叉点。
+
+```sh
+python scripts/eda_skill.py trace-trial scan --snapshot examples/pulselab/B-auto-near.json --net examples/pulselab/PulseLab.net
+python scripts/eda_skill.py trace-trial plan --snapshot examples/pulselab/B-auto-near.json --pair U1.8/C3.1 --net examples/pulselab/PulseLab.net
+```
+
+[走线试修指南](./references/24-trace-trials.md)含可重放的 B、D、E 三份快照、交互报告和本地工程命令。在嘉立创实画时，U1.8 到 C3.1 的中心距一直是 1.652 mm，走线却能从 3.373 mm 缩到 1.677 mm。另两条看似更短的 DRV 走法都与 TIME 交叉，飞线为零仍被 DRC 淘汰。用 `trace-trial run` 分开试、保存重开复查，再用 `verify` 核对原生铜线与最终推荐。失败工程不会作为交付候选。用 `trace-trial report --dir trial --out-html review.html` 查看各走法及 DRC 交点。
+
 ## 蓝桥杯嵌入式研习
 
 用 `lanqiao` 按届次、赛别、组别或主题查题。第 6～17 届资料中有 27 个实作版本和 22 份客观卷，共 49 份试卷。技能收录自编摘要、原文件名、PDF 页码和 81 道自测。原卷、工具链及厂商代码均未打包。

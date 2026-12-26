@@ -58,7 +58,7 @@ def _folder_files(root: Path):
                     yield path, types[path.suffix.lower()]
 
 
-def _read_document(path: Path, kind: str, library):
+def _read_document(path: Path, kind: str, library, *, observe=None):
     """Read v4 document records, separating embedded libraries from placed objects."""
     doc = current = None
     meta, records = {}, {}
@@ -96,6 +96,10 @@ def _read_document(path: Path, kind: str, library):
                             raise ValueError("Invalid record")
                         else:
                             records[key] = value
+                if observe is not None:
+                    if current is None:
+                        raise ValueError("Record precedes the document header")
+                    observe(current, uid, head, value)
             except (ValueError, KeyError, TypeError, AttributeError) as exc:
                 raise ValueError(f"{path.name} line {number}, check native record ({exc})") from exc
     if not doc or not isinstance(meta, dict) or not meta:

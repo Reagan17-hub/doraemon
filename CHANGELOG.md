@@ -2,6 +2,13 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.44.0] - 2026-12-26
+### Pad paths and local routing trials
+
+- Measure explicit copper paths, layer transitions and series legs. Screen for detours and same-layer crossings and compare two boards at the same zoom.
+- Try a local shortcut in an isolated JLCEDA file project. Reopen successful edits, check the native trace inventory and protected records, enforce pin maps and limits, and replay the decision offline. Keep failed autosaves out of the result folder. View successful and rejected trial records side by side in an offline case report.
+- Reproduce the PulseLab bypass trial and a rejected output shortcut using [the walkthrough](./references/24-trace-trials.md). Both rejected routes had zero ratlines and a real spacing violation.
+
 ## [v10.43.0] - 2026-12-26
 ### PCB candidates and verified JLCEDA workflows
 

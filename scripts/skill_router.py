@@ -123,6 +123,30 @@ def _load_commands() -> dict[str, tuple[str, str]]:
     return dict(eda_skill.COMMANDS)
 
 
+def _trace_query(compact: str) -> bool:
+    if compact == "路径长度" or any(word in compact for word in (
+        "局部重布", "走线试修", "旁路路径", "去耦走线", "两脚之间", "焊盘对", "引脚间距与走线", "换层次数",
+        "引脚路径", "点到点走线", "串阻路径", "tracetrial", "tracelength", "tracepath", "pinpair",
+        "shortentrace", "shortenroute", "bypasspath",
+    )):
+        return True
+
+    # Allow either word order. Length and end-to-end paths alone can refer to software.
+    if any(word in compact for word in ("端到端测试", "端到端延迟", "多长时间", "脉冲宽度")):
+        return False
+    pins = re.findall(r"[a-z]{1,5}\d+(?:\.[a-z]?\d+|(?:的第?|第)\d+号?脚)", compact)
+    trace = any(word in compact for word in (
+        "走线", "信号线", "复位线", "时钟线", "这条线", "这段线", "这根线", "xnet", "串阻", "串联电阻",
+    )) or len(pins) >= 2
+    board_path = any(word in compact for word in (
+        "pcb", "板上", "全板", "电路板", "焊盘", "引脚", "mcu", "单片机", "芯片", "连接器",
+    )) and any(word in compact for word in ("端到端", "路径", "条线", "线长", "布线", "网络"))
+    return (trace or board_path) and any(word in compact for word in (
+        "缩短", "改短", "拉直", "走短", "短一点", "更短", "绕路", "绕远", "绕了远路", "绕弯", "绕行",
+        "最绕", "太绕", "太长", "多长", "长度", "线长", "多少毫米", "多少mm", "换层",
+    ))
+
+
 def find_tools(query: str, limit: int = 6) -> list[dict]:
     cmds = _load_commands()
     q_low = query.strip().lower()
@@ -191,7 +215,10 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     ))
     fit_edit = fit_query and any(v in compact for v in ("试修", "试改", "改版", "修改", "移动", "换边", "调整", "apply", "trial"))
     expanded_tokens = re.findall(r"[a-z0-9]+", q_low)
-    layout_proposals = any(word in compact for word in (
+    compare_layouts = any(word in compact for word in ("布线", "布局", "ai画板", "快照")) and any(
+        word in compact for word in ("比较", "对比", "比选", "比对", "选版", "多版", "两版", "几版", "哪版", "哪一版"))
+    trace_trial = not compare_layouts and _trace_query(compact)
+    layout_proposals = compare_layouts or any(word in compact for word in (
         "ai画板", "ai布局", "智能布线", "ai布线", "多版布线", "布线对比", "候选布局", "对比布局", "比较布局",
         "选版", "多版比较", "布线比选", "对比布线", "过孔上限", "比较走线", "走线对比", "快照对比",
         "布线方案", "布局比选", "候选板", "layoutcompare", "comparelayout", "comparepcb", "aipcb",
@@ -209,6 +236,8 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
         score = 0
         if name == q_low:
             score += 100
+        if name == "trace-trial" and trace_trial:
+            score += 235
         if name == "layout-compare" and (layout_proposals or compact in ("快照", "过孔", "pcb快照", "自动布线")):
             score += 180
         if name == "lanqiao" and lanqiao_query:

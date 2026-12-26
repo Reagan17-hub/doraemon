@@ -3601,6 +3601,27 @@ def run_offline_suite(tmp: Path) -> None:
         result = run_cmd(f"layout-compare (same snapshots, allowed vias {limit})", [*comparison, str(strict)], rc)
         assert json.loads(result.stdout)["selected"] == expected
 
+    trial = [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "trace-trial"]
+    trace_input = ["--snapshot", str(pulse / "B-auto-near.json"), "--net", str(pulse / "PulseLab.net"), "--json"]
+    result = run_cmd("trace-trial scan (check both straight-line crossings and detours)",
+                     [*trial, "scan", *trace_input])
+    shortlist = json.loads(result.stdout)
+    assert shortlist["checkedPairs"] == 42 and shortlist["candidates"][0]["net"] == "V3V3"
+    result = run_cmd("trace-trial plan (a failed DRC can have zero ratlines)",
+                     [*trial, "plan", *trace_input, "--pair", "U1.3/R3.1"])
+    plans = json.loads(result.stdout)["plan"]["candidates"]
+    assert len(plans) == 2 and all(p["crossings"][0]["net"] == "TIME" for p in plans)
+    result = run_cmd("trace-trial measure (two nets linked by one series resistor)",
+                     [*trial, "measure", *trace_input, "--pair", "U1.3/R3.1/R3.2/J1.3"])
+    chain = json.loads(result.stdout)["measured"]
+    assert len(chain["legs"]) == 2 and abs(chain["lengthMm"] - 22.748668) < 1e-6
+    result = run_cmd("layout-compare paths (two actual shortcuts, identical objectives)",
+                     [*comparison[:4], "--baseline", str(pulse / "B-auto-near.json"), "--candidate",
+                      str(pulse / "D-diagonal-first.json"), str(pulse / "E-diagonal-last.json"),
+                      "--policy", str(pulse / "shorten-policy.json"), "--json", "--net", str(pulse / "PulseLab.net")])
+    local = json.loads(result.stdout)
+    assert local["ranking"] == [1, 2, 0] and local["results"][1]["delta"]["path:U1.8/C3.1"] == -1.696571
+
     run_cmd(
         "skill_router.py find PASS (Chinese LDO thermal symptom routes to reg-calc/thermal)",
         [sys.executable, str(SCRIPTS_DIR / "skill_router.py"), "find", "LDO发烫"],

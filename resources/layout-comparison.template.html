@@ -20,7 +20,10 @@ button,select{min-height:44px;min-width:44px;border:1px solid #b6c6d6;border-rad
 .scroll{overflow:auto;margin-top:12px;max-height:62vh}table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px;text-align:right;white-space:nowrap}th,td{padding:10px 14px;border-bottom:1px solid var(--line)}th:first-child{position:sticky;left:0;background:white;text-align:left;padding-left:4px;max-width:46vw;white-space:normal;overflow-wrap:anywhere}thead th{background:#eef3f7;position:sticky;top:0;z-index:1}thead th:first-child{background:#eef3f7;z-index:2}td{font-family:var(--mono)}td.chosen{background:#ecf9f4;color:#065848;font-weight:700}tr.selected th,tr.selected td{background:#e5ecfd;color:var(--accent)}td.exceeded{color:var(--warn);font-weight:700}th button{border:0;background:transparent;min-height:44px;text-align:left;color:var(--accent);padding:5px;overflow-wrap:anywhere}#limits{margin:8px 0;overflow-wrap:anywhere}.note{line-height:1.8;overflow-wrap:anywhere}.note b{color:var(--ink)}
 @media(max-width:780px){#duo,#summary{grid-template-columns:1fr}main{padding:16px 0}header div{gap:4px}.body,#summary{padding:14px}.controls{gap:8px}.controls label{flex:1;min-width:142px}.controls select{width:100%}.stats{padding:10px;gap:6px 8px}.stats small{margin-left:0}.pairhead{padding:10px}.key{gap:5px 10px}th,td{padding:7px 9px}}
 @media(max-width:520px){.controls label:first-child{flex-basis:100%}.controls label:first-child span{flex-shrink:0}.controls label:not(:first-child){flex:1}.controls select{min-width:0}.pairhead{gap:6px}.pairhead label{flex:0 0 auto}.pairhead select{font-size:14px}}
-#reason,#summary strong{overflow-wrap:anywhere;min-width:0}
+#reason,#order,#summary strong,.stats span,.route-note{overflow-wrap:anywhere;min-width:0}
+.route-note{color:var(--dim);font-size:14px;padding:0 16px 13px}
+#pathInfo{padding:8px 0 0;color:var(--dim);font-size:14px}
+#scopeButton[aria-pressed=true]{background:#e6eefc;color:var(--accent);border-color:#819bcc}
 @media print{main{width:100%}body,header{background:#fff;color:#111}header span,.controls,button#print{display:none}#duo{grid-template-columns:1fr 1fr}section,.card,tr{break-inside:avoid}.scroll{max-height:none;overflow:visible}#matrix{break-inside:auto}table,button{font-size:11px}th,td,th button{padding:2px;min-height:0}.screen{print-color-adjust:exact}}
 </style>
 </head>
@@ -34,9 +37,9 @@ button,select{min-height:44px;min-width:44px;border:1px solid #b6c6d6;border-rad
 <div class="note" id="layerScope"></div>
 <div id="duo"></div>
 <div class="key"><span><i></i>顶层走线</span><span><i class="bottom"></i>其他铜层</span><span><i class="pad"></i>焊盘</span><span>圆环表示过孔或钻孔，虚线只表示焊盘中心距离</span></div>
-<p id="delta" role="status" aria-live="polite"></p></section>
+<p id="delta" role="status" aria-live="polite"></p><p id="pathInfo" hidden></p></section>
 <section class="card body"><h2>逐版检查</h2><div id="limits" class="minor"></div><div id="checks"></div></section>
-<section class="card body" id="matrix"><div class="flex"><h2>全部测量值</h2><span class="minor">点选指标可在上方定位</span></div>
+<section class="card body" id="matrix"><div class="flex"><h2>全部测量值</h2><span class="minor">点选指标可在上方定位　↑ 表示取整前已超限</span></div>
 <div class="scroll" role="region" aria-label="各方案指标，横向滚动查看更多" tabindex="0"><table><thead></thead><tbody></tbody></table></div></section>
 <p class="note"><b>如何读图</b>　此处按焊盘中心与实际直线段绘制俯视示意，缩放时加粗细线。总长包含各铜层的直线段，未计入铺铜和过孔深度。图中不绘制铺铜、板框细节、封装外形及丝印，器件标注仅作定位。选择铜层只改变视图，指标仍按整板统计。</p>
 <p class="note"><b>复验范围</b>　需另查回流路径、敏感回路、差分阻抗、丝印和装配。距离短只能说明焊盘接近，不能证明供电质量。保留候选后请在工程副本中重开复验。</p>
@@ -48,9 +51,11 @@ const {report:r,views}=JSON.parse(document.getElementById("data").textContent);
 const $=s=>document.querySelector(s),rows=r.results,win=r.selected,p=r.policy;
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n};
 const title=i=>i===0?"基线":"候选 "+i;
-const label=k=>k==="total"?"直线段总长":k==="vias"?"过孔数":k.startsWith("length:")?k.slice(7)+" 线长":k.slice(5).split("/").join(" ↔ ")+" 中心距";
+const pathKey=k=>k.startsWith("path:")||k.startsWith("hops:");
+const pathLabel=k=>k.slice(5).split("/").map((v,i)=>i===0?v:(i%2?" → ":"　+　")+v).join("");
+const label=k=>pathKey(k)?pathLabel(k)+(k.startsWith("path:")?" 走线":" 换层"):k==="total"?"直线段总长":k==="vias"?"过孔数":k.startsWith("length:")?k.slice(7)+" 线长":k.slice(5).split("/").join(" ↔ ")+" 中心距";
 const shown=x=>x==null?NaN:Math.floor((Math.round(x*1e6)+500)/1000)/1000;
-const val=(k,x,unit=true)=>x==null?"缺少数据":k==="vias"?x+(unit?" 个":""):shown(x).toFixed(3)+(unit?" mm":"");
+const val=(k,x,unit=true)=>x==null?"缺少数据":k.startsWith("hops:")?x+(unit?" 次":""):k==="vias"?x+(unit?" 个":""):shown(x).toFixed(3)+(unit?" mm":"");
 const metrics=[...new Set([...p.minimize,...Object.keys(p.max||{}),"total","vias",...rows.flatMap(o=>Object.keys(o.metrics))])];
 const opt=(box,v,name)=>{const o=el("option",name);o.value=v;box.append(o)};
 const eligible=rows.filter(row=>row.eligible);
@@ -58,7 +63,7 @@ $("#summary").classList.toggle("reject",win===null);
 $("#decision").textContent=win===null?"本轮没有合格方案":(win===0?"保留基线":"保留 "+title(win));
 const ranked=r.ranking.map(i=>rows[i]);
 let why=eligible.length+" / "+rows.length+" 版满足约束。";
-if(ranked.length>1){const k=r.decisiveMetric;why+=k?"首个拉开差距的指标为 "+label(k)+"，"+val(k,ranked[0].metrics[k])+" 对 "+val(k,ranked[1].metrics[k])+"。":"优先指标相同，沿用输入顺序。"}
+if(ranked.length>1){const k=r.decisiveMetric;why+=k?"首个拉开差距的指标为 "+label(k)+"，"+val(k,ranked[0].metrics[k])+" 对 "+val(k,ranked[1].metrics[k])+"。":"前两名在所选指标上并列，沿用输入顺序。"}
 if(win!==null) why+=" 选中 "+r.selectedFile+"。";
 $("#reason").textContent=why;
 $("#order").textContent="依次取较小值　"+p.minimize.map(label).join(" → ");
@@ -69,27 +74,42 @@ p.plane?"L"+p.plane.layer+" 保留 "+p.plane.net+" 实心铺铜与同网走线":
 "允许平移 "+(p.allowMove?.join("、")||"无")].filter(Boolean).join("　·　");
 metrics.forEach(k=>opt($("#metric"),k,label(k)));if(r.decisiveMetric)$("#metric").value=r.decisiveMetric;opt($("#layer"),"all","全部铜层");
 [...new Set(views.flatMap(v=>v.layers))].sort((a,b)=>a-b).forEach(k=>opt($("#layer"),k,"L"+k));
-const panels=[], base=ranked[1]?.index??(win===0?1:0);
+const focus=el("button","显示全板");focus.id="scopeButton";
+let zoom=true;
+if(metrics.some(pathKey))document.querySelector(".controls").append(focus);
+focus.onclick=()=>{zoom=!zoom;render()};
+const panels=[], base=metrics.some(pathKey)&&win>0?0:ranked[1]?.index??(win===0?1:0);
 for(const [i,idx] of [base,win??1].entries()){
  const card=el("article",undefined,"card"),head=el("div",undefined,"pairhead"),sel=el("select"),lab=el("label"),status=el("span",undefined,"chip");
  rows.forEach(row=>opt(sel,row.index,title(row.index)+" · "+row.name));sel.value=idx;
  lab.append(el("span",i?"右图":"左图"),sel);head.append(lab,status);const wrap=el("div",undefined,"screen"),canvas=el("canvas");
  canvas.setAttribute("role","img");wrap.append(canvas);
- const stats=el("div",undefined,"stats");card.append(head,wrap,stats);$("#duo").append(card);panels.push({sel,status,canvas,stats});
+ const stats=el("div",undefined,"stats"),note=el("p",undefined,"route-note");
+ card.append(head,wrap,stats,note);$("#duo").append(card);panels.push({sel,status,canvas,stats,note});
 }
-function draw(canvas,v,metric){
+function focusBounds(paths){
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+ for(const path of paths)for(const leg of path?.legs||[])for(const t of leg.segments)for(const [x,y] of [t.start,t.end]){
+   x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+ }
+ if(!Number.isFinite(x0))return null;
+ const w=x1-x0,h=y1-y0,margin=Math.max(1.15,.1*Math.max(w,h));
+ return {min_x_mm:x0-margin,max_y_mm:y1+margin,width_mm:w+2*margin,height_mm:h+2*margin};
+}
+function draw(canvas,v,metric,path,box){
  const width=canvas.clientWidth;if(!width)return;
  const height=width/1.8,ratio=Math.min(3,devicePixelRatio||1);
  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
  const g=canvas.getContext("2d");g.scale(ratio,ratio);
- const b=v.bounds,scale=Math.min((width-22)/b.width_mm,(height-22)/b.height_mm);
+ const b=box||v.bounds,scale=Math.min((width-22)/b.width_mm,(height-22)/b.height_mm);
  const x=n=>(width-scale*b.width_mm)/2+(n-b.min_x_mm)*scale,y=n=>(height-scale*b.height_mm)/2+(b.max_y_mm-n)*scale;
- const target=metric.startsWith("length:")?metric.slice(7):null,span=metric.startsWith("span:")?metric.slice(5).split("/"):[];
+ const target=metric.startsWith("length:")?metric.slice(7):null,span=metric.startsWith("span:")||pathKey(metric)?metric.slice(5).split("/"):[];
  const layer=$("#layer").value,include=l=>layer==="all"||String(l)===layer||l===12;
  const hi=n=>!target||target===n;
  const stroke=(a,b,c,d,w,color)=>{g.beginPath();g.moveTo(x(a),y(b));g.lineTo(x(c),y(d));g.lineWidth=w;g.strokeStyle=color;g.stroke()};
- g.fillStyle="#15374a";g.fillRect(x(b.min_x_mm),y(b.max_y_mm),scale*b.width_mm,scale*b.height_mm);
- g.strokeStyle="#7798a9";g.lineWidth=1;g.strokeRect(x(b.min_x_mm),y(b.max_y_mm),scale*b.width_mm,scale*b.height_mm);
+ const board=v.bounds;
+ g.fillStyle="#15374a";g.fillRect(x(board.min_x_mm),y(board.max_y_mm),scale*board.width_mm,scale*board.height_mm);
+ g.strokeStyle="#7798a9";g.lineWidth=1;g.strokeRect(x(board.min_x_mm),y(board.max_y_mm),scale*board.width_mm,scale*board.height_mm);
  g.lineCap="round";
  for(const active of [false,true])for(const t of v.tracks)if(include(t.layer)&&hi(t.net)===active){
    const faint=span.length||metric==="vias"||!active;g.globalAlpha=faint ? .26 : 1;
@@ -118,12 +138,32 @@ function draw(canvas,v,metric){
  }
  for(const q of v.vias){g.globalAlpha=hi(q.net)&&!span.length?1:.35;hole(q.x_mm,q.y_mm,q.drill_mil*.0254*scale/2,metric==="vias"?"#fff44f":"#8df0e2")}
  g.globalAlpha=1;
- if(points.length===2){g.setLineDash([5,5]);stroke(points[0].x_mm,points[0].y_mm,points[1].x_mm,points[1].y_mm,2.4,"#79faff");g.setLineDash([])}
+ if(path){
+  const related=new Set(path.legs.map(leg=>leg.net));
+  g.globalAlpha=.55;
+  for(const t of v.tracks)if(include(t.layer)&&related.has(t.net))
+   stroke(t.x1_mm,t.y1_mm,t.x2_mm,t.y2_mm,Math.max(1.8,scale*t.width_mm),t.layer===1?"#ffb356":"#46e1e9");
+  g.globalAlpha=1;
+  for(const leg of path.legs){
+   for(const t of leg.segments)if(include(t.layer)){
+    const w=Math.max(3.4,scale*t.widthMm);
+    stroke(...t.start,...t.end,w,t.layer===1?"#ffb356":"#46e1e9");
+   }
+   for(const s of leg.transitions)if(include(s.fromLayer)||include(s.toLayer))
+     hole(...s.at,Math.max(3.5,scale*.16),"#ffed77");
+  }
+  for(const q of points){
+   g.beginPath();g.arc(x(q.x_mm),y(q.y_mm),Math.max(3,Math.min(8,scale*.11)),0,Math.PI*2);
+   g.fillStyle="#faffff";g.fill();g.strokeStyle="#064959";g.lineWidth=1.6;g.stroke();
+  }
+ }
+ if(metric.startsWith("span:")&&points.length===2){g.setLineDash([5,5]);stroke(points[0].x_mm,points[0].y_mm,points[1].x_mm,points[1].y_mm,2.4,"#79faff");g.setLineDash([])}
  const marked=[];
  if(centers.size<=35)for(const [ref,arr] of centers){
   const cx=x(arr.reduce((s,q)=>s+q.x_mm,0)/arr.length),cy=y(arr.reduce((s,q)=>s+q.y_mm,0)/arr.length);
-  const txt=ref;
+  let txt=ref;
   g.font="bold 12px Consolas, monospace";g.textBaseline="middle";
+  if(g.measureText(txt).width>width-16)txt=ref.slice(0,Math.max(2,Math.floor((width-32)/12)))+"…";
   const n=g.measureText(txt).width+8;
   const left=Math.max(2,Math.min(width-n-2,cx-n/2));
   for(const off of [-22,22,-39,39,0]){
@@ -136,6 +176,14 @@ function draw(canvas,v,metric){
 }
 function render(){
  const k=$("#metric").value,ids=panels.map(p=>Number(p.sel.value));
+ const isPath=pathKey(k);
+ const paths=ids.map(idx=>isPath?rows[idx].paths?.[k.slice(5)]:null);
+ const box=isPath&&zoom?focusBounds(paths):null;
+ focus.disabled=!isPath||!paths.some(Boolean);
+ focus.setAttribute("aria-pressed",String(!!box));
+ focus.textContent=box?"显示全板":"放大路径";
+ $("#pathInfo").hidden=!isPath;
+ $("#pathInfo").textContent=isPath?"高亮线表示同网显式走线的最短中心线，浅色线保留其他分支。亮点标出指定焊盘，黄环表示路径换层。不同网络分段相加，不计入元件内部、铺铜或孔深。差值先计算再取整。":"";
  for(const [i,panel] of panels.entries()){
   const idx=ids[i],v=views[idx],row=rows[idx],m=row.metrics[k];
   panel.status.className="chip"+(row.eligible?"":" fail");
@@ -144,7 +192,14 @@ function render(){
   const layerName=selected==="all"?"全部铜层":"L"+selected;
   const onLayer=l=>selected==="all"||String(l)===selected||l===12;
   let hint="全板过孔 "+row.metrics.vias;
-  if(k.startsWith("span:")){
+  const route=paths[i];
+  panel.note.hidden=!isPath;
+  if(isPath){
+    hint=route?("换层 "+route.switches+" 次"):"未测得路径";
+    if(route&&!route.legs.some(leg=>leg.segments.some(t=>onLayer(t.layer))))hint="此层无选中线段";
+    panel.note.textContent=route?route.legs.map(leg=>leg.net+"　"+leg.from+" → "+leg.to+"　"+val("path:",leg.lengthMm)+
+      "　·　中心距 "+val("span:",leg.spanMm)+"　·　整网 "+val("length:",row.metrics["length:"+leg.net])+(leg.sameNetPour?"　另查同网铺铜":"")).join("　＋　"):"无法用显式直线段复原路径，需在编辑器复核。"+(box?"此图沿用另一版的放大范围。":"");
+  }else if(k.startsWith("span:")){
     const pins=k.slice(5).split("/");
     const visible=v.pads.filter(q=>pins.includes(q.ref+"."+q.pin)&&onLayer(q.layer)).length;
     if(visible<2)hint="本层可见 "+visible+"/2 个端点，请切回全部铜层";
@@ -155,18 +210,18 @@ function render(){
   }
   panel.stats.replaceChildren(el("span",label(k)),el("strong",val(k,m)),el("small",hint));
   panel.canvas.setAttribute("aria-label",title(idx)+" "+row.name+" · "+layerName+" · 全板 "+label(k)+" "+val(k,m));
-  draw(panel.canvas,v,k);
+  draw(panel.canvas,v,k,route,box);
  }
- $("#layerScope").textContent="当前视图　"+($("#layer").value==="all"?"全部铜层":"L"+$("#layer").value)+"　·　指标按全板统计";
- const [a,b]=ids.map(i=>shown(rows[i].metrics[k])),d=b-a;
+ $("#layerScope").textContent="当前视图　"+($("#layer").value==="all"?"全部铜层":"L"+$("#layer").value)+(box?"　·　两图同一比例放大":"")+"　·　切层不改变指标";
+ const [a,b]=ids.map(i=>rows[i].metrics[k]),d=b-a;
  $("#delta").textContent=ids[0]===ids[1]?"两图显示同一方案。":!Number.isFinite(d)?"缺少指标，不能比较。":
-  "右图相对左图　"+label(k)+(a===b?"相同":(d>0?"增加 ":"减少 ")+val(k,Math.abs(d))+(a>0?"（"+(Math.abs(d)*100/a).toFixed(1)+"%）":""));
+  "右图相对左图　"+label(k)+(a===b?"相同":shown(a)===shown(b)?"在 0.001 mm 精度下相同":(d>0?"增加 ":"减少 ")+val(k,Math.abs(d))+(a>0?"（"+(Math.abs(d)*100/a<.05?"< 0.05":(Math.abs(d)*100/a).toFixed(1))+"%）":""));
  for(const tr of document.querySelectorAll("tbody tr"))tr.classList.toggle("selected",tr.dataset.key===k);
 }
 function failureText(f){
  for(const k of Object.keys(p.max||{}))if(f.startsWith(k+" "))return f.replace(k,label(k));
  const messages=[
-  ["DRC is not confirmed clean","未确认 DRC 通过且问题数为零"],
+  ["Unmeasurable path ","无法复原显式走线路径　"],["DRC is not confirmed clean","未确认 DRC 通过且问题数为零"],
   ["Unrouted connections or unknown ratlines","存在飞线或飞线数量未知"],
   ["Missing copper fill","未确认所有铺铜已填充"],
   ["Netlist mismatch on ","原理图网表与焊盘不符　"],
@@ -185,7 +240,7 @@ function failureText(f){
  return f.replace(/^Expected solid (.*) pour on (L[0-9]+)$/,"$2 需实心铺铜　$1")
    .replace(/^Check trace width for (.*) against (.+) mm$/,"检查 $1 直线段与最小线宽 $2 mm");
 }
-const head=el("tr");head.append(el("th","指标 / mm 或个"));$("thead").append(head);
+const head=el("tr");head.append(el("th","指标 / mm、个或次"));$("thead").append(head);
 for(const row of rows){
  head.append(el("th",title(row.index)+(row.index===win?" · 保留":"")));
  const box=el("article",undefined,"audit"+(row.eligible?"":" fail"));
@@ -198,7 +253,7 @@ for(const k of metrics){
  const tr=el("tr"),h=el("th"),btn=el("button",label(k));tr.dataset.key=k;h.scope="row";h.append(btn);tr.append(h);
  btn.onclick=()=>{$("#metric").value=k;render();$("#metric").focus();$("#metric").scrollIntoView({block:"center"})};
  for(const row of rows){
-   const bad=row.metrics[k]>p.max?.[k]+1e-9;
+   const bad=row.exceeded?.includes(k);
    const td=el("td",val(k,row.metrics[k],false)+(bad?" ↑":""),bad?"exceeded":row.index===win?"chosen":"");tr.append(td);
  }
  $("tbody").append(tr);

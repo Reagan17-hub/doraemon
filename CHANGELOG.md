@@ -2,6 +2,16 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.46.0] - 2026-12-27
+
+### Differential routing and neighbour checks
+
+- Added [PairLab](./references/26-pair-trials.md) and `pair-trial` for declared differential pairs in two-layer JLCEDA Pro projects. Measure endpoint and local mismatch, projected parallel coverage, pad exits, other-net spacing and reference copper. Review evidence offline in an interactive HTML report.
+- Check optional per-neighbour parallel run and total limits. On two native boards with equal lengths and the same closest clearance, the measured overlap was 2.032 mm versus 6.858 mm. A separate control splits 4.318 mm over two shorter intervals.
+- Screen up to 16 launch lengths. Try at most two symmetric fan-ins in isolated copies, recheck native pair polarity, reopen, inspect the manufacturing layers and verify the selected project against the source files. Keep an already eligible input unchanged.
+- Verify a restricted four-spoke thermal connection for rectangular plated ground pads. Protect pad-pair groups and reject unsupported ultra-fast routing options in the scoped synchronous bridge.
+- Bind the exercise inputs to the active teaching copy before creating the schematic, outline or placement. Report pair spacing and neighbour clearance separately on the command line.
+
 ## [v10.45.0] - 2026-12-26
 
 ### Added

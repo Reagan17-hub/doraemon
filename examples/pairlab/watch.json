@@ -1,0 +1,33 @@
+{
+  "gapMm": 0.254,
+  "gapToleranceMm": 0.0254,
+  "launchMm": [
+    0.508,
+    0.762,
+    1.016,
+    1.143,
+    1.27,
+    1.524,
+    1.778
+  ],
+  "marginMm": 0.1,
+  "maxInteriorMm": 0.45,
+  "maxLengthMm": 45,
+  "maxLocalMm": 0.1,
+  "maxRunMm": 2.9,
+  "maxSkewMm": 0.1,
+  "maxTotalMm": 7.5,
+  "minOtherGapMm": 0.2,
+  "negative": "J1.3/J2.3",
+  "pair": "PAIR_A",
+  "parallelWatch": {
+    "maxRunMm": 2.5,
+    "maxTotalMm": 3.0,
+    "withinMm": 0.4
+  },
+  "positive": "J1.2/J2.2",
+  "reference": "GND",
+  "straightExit": true,
+  "terminalMm": 1.5,
+  "widthMm": 0.254
+}

@@ -33,6 +33,8 @@ article{overflow:hidden}article .row{padding:12px 14px}article .row h2{max-width
 #profile{width:100%;height:125px;display:block;touch-action:pan-y}
 #cursor{width:100%;margin:8px 0}#track{flex:1;min-width:120px}#coordinate{font-size:13px}
 #samples{display:flex;gap:8px 24px;flex-wrap:wrap;margin-top:3px}.tab{overflow-x:auto}table{border-collapse:collapse;text-align:right;width:100%;min-width:620px;font-size:13px}th,td{white-space:normal;padding:7px 12px;border-bottom:1px solid #dfe6e4}td:first-child,th:first-child{text-align:left}
+#samples b{overflow-wrap:anywhere;max-width:100%}#exposure{overflow-wrap:anywhere}.tab td:first-child{max-width:17em}
+@media print{#screen .picture>svg{max-height:172px}#curve,#matrix,#parallel{break-inside:avoid}}
 th{font-weight:600;color:var(--muted);background:#f5f8f7}tr:last-child td{border-bottom:0}caption{text-align:left;font-weight:700;margin:4px 0}summary{cursor:pointer;font-size:15px;font-weight:600}
 details p{margin:8px 0}#evidence{font-size:12px}footer{margin-top:16px}.split{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
 @media(max-width:780px){main{width:94%;padding:16px 0 26px}#screen,.split{grid-template-columns:minmax(0,1fr)}.pad{padding:12px}.stats{gap:8px;padding:10px 12px}#targets button{flex:1 1 91px;padding:6px 8px}.picture>svg{height:144px}#screen.full .picture>svg{height:230px}button,select{padding:6px 9px}.legend{font-size:11px}article .row{gap:4px}#profile{height:90px}}
@@ -56,6 +58,10 @@ details p{margin:8px 0}#evidence{font-size:12px}footer{margin-top:16px}.split{di
  </div>
  <div id="screen"></div>
 </section>
+<section id="parallel" class="panel pad" hidden>
+ <div class="row"><h2>与其他网络平行的长度 <small>　L1 · mm</small></h2><button id="focus">放大最长并行段</button></div>
+ <p class="quiet" id="watch"></p><div id="exposure" class="tab" tabindex="0" role="region" aria-label="按网络复核并行长度"></div>
+</section>
 <section class="panel pad" id="curve">
  <div class="row"><h2>沿途累计线长差 <small>　P − N · mm</small></h2><div class="controls"><button id="peak">定位最大差</button><button id="last">看终点</button></div></div>
  <p class="quiet" id="note"></p>
@@ -64,9 +70,9 @@ details p{margin:8px 0}#evidence{font-size:12px}footer{margin-top:16px}.split{di
  <div id="samples"></div>
 </section>
 <section class="panel pad"><h2>判定依据 <small>　单位 mm</small></h2><div id="matrix" class="tab" tabindex="0" role="region" aria-label="判定依据，可横向滚动"></div></section>
-<section class="panel pad"><details id="intervals"><summary>展开区间和折点坐标</summary><p class="quiet">从指定的起点沿铜线计长。两端出线计入窗外长度，通孔端点的单列窗口只用于地铜检查。</p><div id="spans" class="tab"></div></details></section>
+<section class="panel pad"><details id="intervals"><summary>展开区间和折点坐标</summary><p class="quiet">从指定的起点沿铜线计长。两端出线计入窗外长度，通孔端点的单列窗口只用于地铜检查。</p><div id="spans" class="tab" tabindex="0" role="region" aria-label="沿途坐标，可横向滚动"></div></details></section>
 <section class="panel pad"><details><summary>输入依据与复验范围</summary><div id="evidence"></div></details></section>
-<footer class="quiet">同一坐标下的累计铜长差用于定位几何不对称。图中地铜只显示实心区域和孔位，未展开完整阻焊及热焊盘。阻抗、时延、模式转换和实物信号质量需另行验证。</footer>
+<footer class="quiet">同一坐标下的累计铜长差用于定位几何不对称。图中地铜只显示实心区域和孔位，未展开完整阻焊及热焊盘。阻抗、时延、串扰、模式转换和实物信号质量需另行验证。</footer>
 </main>
 <script type="application/json" id="data">@@PLANE@@</script>
 <script>
@@ -85,6 +91,7 @@ function vector(parent,tag,attrs){
 }
 const gains={recommend:'推荐已导出方案',unchanged:'保留原版',reject:'未选中方案',keep:'保留试修副本',preview:'离线筛查'};
 const why={axis:'起止截面不齐或有回折，沿途差未判定',order:'端点次序不一致',width:'宽度不符',noParallel:'没有合格并行段',reference:'参考地铜需复查',length:'单根超长',run:'连续窗外过长',total:'窗外累计超限',interior:'中段分开过长',neighbour:'邻线间距不足',skew:'终点差超限',local:'沿途差超限',minGap:'边距过小',padExit:'起弯早于出焊盘',room:'出线空间不足'};
+why.parallelRun='与邻线连续并行过长';why.parallelTotal='与同一邻线并行累计超限';
 function explain(row){
  const groups=new Map();
  for(const item of row.blocked){
@@ -95,6 +102,7 @@ function explain(row){
  return [...groups].map(([key,which])=>(which.length?which.join('/')+' ':'')+(why[key]||key)).join('　·　');
 }
 const receipt=row=>data.attempts.find(x=>x.name===row.name);
+const watch=r.parallelWatch;
 const passed=row=>row.eligible&&(!receipt(row)||receipt(row).status==='verified');
 const title=row=>row.name||'原版';
 const result=row=>receipt(row)?.status==='verified'?'重开通过':receipt(row)?'原生未通过':
@@ -116,7 +124,7 @@ $('status').textContent=compare?'原生快照与制造层 · 只读比较':optio
 function buttonList(){
  $('targets').replaceChildren();
  options.forEach((row,i)=>{
-   const b=el($('targets'),'button',compare?row.name:row.name+' · '+fixed(row.launchMm,3));
+   const b=el($('targets'),'button',compare?row.name:row.name+' · '+fixed(row.launchMm,3)+' mm');
    b.type='button';b.setAttribute('aria-pressed',i===index);
    el(b,'span',(selected===row.name||data.selection===row.name?'✓ ':'')+(row.blocked.includes('room')?'空间不足':result(row)),passed(row)?'good':'fail');
    b.onclick=()=>{index=i;render();$('targets').children[i].focus({preventScroll:true})};
@@ -126,10 +134,26 @@ function buttonList(){
 const svgLine=(svg,a,b,stroke,width,attrs={})=>vector(svg,'line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke,'stroke-width':width,...attrs});
 const project=p=>[p[0],-p[1]];
 const poly=(svg,points,color,width,extras={})=>vector(svg,'polyline',{points:points.map(p=>project(p).join(',')).join(' '),fill:'none',stroke:color,'stroke-width':width,'stroke-linejoin':'round','stroke-linecap':'round',...extras});
+function longest(){
+ let winner=null;
+ if(watch)for(const row of selectedRows)for(const key of lanes)for(const net of row[key].parallel.neighbours){
+   for(const seg of net.intervals)if(!winner||seg.lengthMm>winner.lengthMm)winner=seg;
+ }
+ return winner;
+}
 function frame(){
  const b=data.bounds;
  if(mode==='full')return [b.min_x_mm-1,-b.max_y_mm-1,b.width_mm+2,b.height_mm+2];
- const pts=selectedRows.flatMap(row=>lanes.flatMap(k=>row[k].points));
+ let pts=selectedRows.flatMap(row=>lanes.flatMap(k=>row[k].points));
+ if(mode==='near'){
+   const hit=longest();
+   if(hit){
+     pts=hit.points;
+     const x=pts.map(p=>p[0]),y=pts.map(p=>p[1]),margin=1.5+watch.withinMm+r.widthMm;
+     return [Math.min(...x)-margin,-Math.max(...y)-margin,Math.max(...x)-Math.min(...x)+2*margin,Math.max(...y)-Math.min(...y)+2*margin];
+   }
+   mode='lane';
+ }
  if(mode!=='lane'){
   const a=lanes.map(k=>data.base[k].points.at(mode==='start'?0:-1));
   const x=(a[0][0]+a[1][0])/2, y=(a[0][1]+a[1][1])/2;
@@ -147,7 +171,9 @@ function picture(card,row,box){
  const b=data.bounds;
  vector(svg,'rect',{x:b.min_x_mm,y:-b.max_y_mm,width:b.width_mm,height:b.height_mm,fill:'#112128',stroke:'#91b8ac','stroke-width':.08});
  if($('ground').checked)vector(svg,'path',{d:data.rings.map(ring=>'M'+ring.map(p=>project(p).join(',')).join('L')+'Z').join(' '),fill:'#184840','fill-rule':'evenodd'});
- if($('other').checked)for(const [x,y,a,b,w] of data.other)poly(svg,[[x,y],[a,b]],'#799c96',w);
+ if($('other').checked)for(const [x,y,a,b,w,net] of data.other){
+   const node=poly(svg,[[x,y],[a,b]],'#87ada8',w);vector(node,'title',{}).textContent=net;
+ }
  const colors=['#6ef1cf','#ffd66e'];
  for(const pad of data.pads){
    const {x_mm:x,y_mm:y,shape_mil:s}=pad;
@@ -160,6 +186,10 @@ function picture(card,row,box){
  }
  lanes.forEach((k,i)=>{
    const lane=row[k];
+   if(watch&&$('other').checked)for(const n of lane.parallel.neighbours)for(const s of n.intervals){
+     const path=poly(svg,s.points,'#cf9fff',Math.max(...lane.widthsMm)*2);
+     vector(path,'title',{}).textContent=lane.net+' / '+n.net+' · '+mm(s.lengthMm);
+   }
    lane.widthsMm.forEach((w,j)=>poly(svg,lane.points.slice(j,j+2),colors[i],w));
    if($('band').checked)for(const part of lane.outside){
      const width=Math.max(...lane.widthsMm);
@@ -171,6 +201,7 @@ function picture(card,row,box){
  const marker=svgLine(svg,[0,0],[0,0],'#fff',1.2,{'vector-effect':'non-scaling-stroke','stroke-dasharray':'3 3'});
  frames.push({row,box,marker});
  const legend=el(wrap,'div',undefined,'legend');
+ if(watch&&$('other').checked){const x=el(legend,'span');el(x,'i').style.background='#cf9fff';x.append('与邻线平行');}
  for(const [key,c] of [[row.positive.net,colors[0]],[row.negative.net,colors[1]],['窗外',null]]){
    if(!c&&!$('band').checked)continue;
    const x=el(legend,'span'),i=el(x,'i');if(c)i.style.background=c;else i.className='dash';x.append(key);
@@ -190,6 +221,12 @@ function card(row,i,box){
    el(item,'b',fixed(v),max===null?(v<r.gapMm-r.gapToleranceMm-1e-9||v>r.gapMm+r.gapToleranceMm+1e-9?'fail':''):(badge(v,max)==='fail'?'fail':''));
  }
  const proof=receipt(row)?.after;
+ if(watch){
+   const longest=Math.max(...lanes.map(k=>row[k].parallel.longestMm));
+   const total=Math.max(...lanes.map(k=>row[k].parallel.worstTotalMm));
+   const label=longest?'邻线并行　连续 '+mm(longest)+'　累计 '+mm(total):'未发现范围内的邻线并行段';
+   el(article,'p',label,'alerts '+(longest>watch.maxRunMm+1e-9||total>watch.maxTotalMm+1e-9?'fail':'good'));
+ }
  const txt=proof?'试修后 DRC '+proof.totalCount+'，飞线 '+proof.ratlines+'。':'';
  el(article,'p',txt+(explain(row)||(ok?'满足本次几何条件。':'未保留本次编辑。')), 'alerts '+(ok?'good':'fail'));
 }
@@ -254,6 +291,19 @@ function table(id,labels,rows){
  for(const values of rows){const tr=el(b,'tr');for(const value of values)el(tr,'td',value);}
 }
 function details(){
+ $('parallel').hidden=!watch;
+ if(watch){
+   $('watch').textContent='同层边距 ≤ '+mm(watch.withinMm)+' 的平行重叠按邻网合并，正反向都计入。每根线对同一邻网的连续上限 '+mm(watch.maxRunMm)+'，累计上限 '+mm(watch.maxTotalMm)+'。这是位置筛查，不能由此推算串扰大小。';
+   $('focus').disabled=!longest();
+   const rows=[];
+   for(const row of selectedRows)for(const key of lanes){
+     const t=row[key], ns=t.parallel.neighbours;
+     if(!ns.length)rows.push([title(row),t.net,'未发现',0,0,0,'—']);
+     for(const n of ns)rows.push([title(row),t.net,n.net,n.intervals.length,fixed(n.longestMm),fixed(n.totalMm),
+       n.longestMm>watch.maxRunMm+1e-9||n.totalMm>watch.maxTotalMm+1e-9?'超限':'通过']);
+   }
+   table('exposure',['方案','走线','邻网','区间数','最长连续','累计','本项'],rows);
+ }
  const limits=[
    ['P / N 线长','每根 ≤ '+fixed(r.maxLengthMm),row=>lanes.map(k=>fixed(row[k].lengthMm)).join(' / ')],
    ['终点差','≤ '+fixed(r.maxSkewMm),row=>fixed(row.skewMm)],
@@ -275,6 +325,8 @@ function details(){
  for(const row of selectedRows)for(const key of lanes){
    const lane=row[key];
    const format=pts=>pts.map(p=>'('+fixed(p[0],5)+', '+fixed(p[1],5)+')').join(' → ');
+   if(watch)for(const net of lane.parallel.neighbours)for(const item of net.intervals)
+     spans.push([title(row)+' / '+lane.net,'平行 · '+net.net,fixed(item.startMm)+' – '+fixed(item.endMm),fixed(item.lengthMm),format(item.points)]);
    for(const [k,sections] of [['间距窗外',lane.outside],['地铜缺口',lane.gaps],['地铜边缘',lane.edgeRisks]]){
      for(const item of sections){
        const note=item.terminal?' · '+item.terminal+' 单列':item.kind?' · '+({start:'起点',end:'终点',interior:'中段',whole:'全程'})[item.kind]:'';
@@ -304,17 +356,22 @@ function render(){
  const test=active();
  selectedRows=[data.base,...(test?.positive?[test]:[])];
  const screen=$('screen');screen.classList.toggle('single',selectedRows.length===1);screen.classList.toggle('full',mode==='full');
- const note=compare?'仅比较同一板上指定差分对，其他直线、过孔、位置、规则和底层参考铜保持一致。':
+ const note=compare?'同一块板上只比较所选差分对。其他直线、过孔、位置、规则和底层参考铜保持一致。':
   data.selected?'试修已在副本上保存、重开并复核。未自动替换原工程。':
   data.stop?data.stop:data.base.eligible?'原版已满足本次条件，无需试修。':
   data.decision==='reject'?'没有候选通过复验，保留原件并检查失败记录。':options.length?'按焊盘出线长度预筛，候选仍需原生试修。':'按指定条件检查现有铜线。';
  $('summary').textContent=(test&&!test.positive?explain(test)+'。':'')+note;
  buttonList();screen.replaceChildren();frames=[];
- const box=frame();selectedRows.forEach((row,i)=>card(row,i,box));
+ const box=frame();
+ for(const b of $('zoom').children)b.setAttribute('aria-pressed',b.dataset.mode===mode);
+ $('focus').setAttribute('aria-pressed',mode==='near');
+ $('focus').textContent=mode==='near'?'返回差分通道':'放大最长并行段';
+ selectedRows.forEach((row,i)=>card(row,i,box));
  details();drawCurve();peak();
 }
-$('zoom').onclick=e=>{if(e.target.dataset.mode){mode=e.target.dataset.mode;for(const b of $('zoom').children)b.setAttribute('aria-pressed',b.dataset.mode===mode);const t=ratio;render();sync(t)}};
-for(const key of ['ground','band','other'])$(key).onchange=()=>{const t=ratio;render();sync(t)};
+$('zoom').onclick=e=>{if(e.target.dataset.mode){mode=e.target.dataset.mode;const t=ratio;render();sync(t)}};
+$('focus').onclick=()=>{mode=mode==='near'?'lane':'near';$('other').checked=true;const t=ratio;render();sync(t)};
+for(const key of ['ground','band','other'])$(key).onchange=()=>{if(mode==='near'&&!$('other').checked)mode='lane';const t=ratio;render();sync(t)};
 $('cursor').oninput=e=>sync(Number(e.target.value)/10000);
 $('profile').onclick=e=>{const box=$('profile').getBoundingClientRect();if(box.width)sync((e.clientX-box.left)/box.width)};
 $('peak').onclick=peak;$('last').onclick=()=>sync(1);

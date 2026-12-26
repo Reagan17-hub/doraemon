@@ -57,6 +57,18 @@ python scripts/eda_skill.py plane-trial plan --snapshot examples/pulselab/plane/
 
 在教学副本的底层地铜刻意留出一处缺口，顶层 FOUT 仍能通过 DRC。移动折点后，板上走线长度保持 12.5741 mm，中段缺铜从 1.9812 mm 降到 0。位置 06 虽然中心线已避开缺口，仍有 0.4497 mm 的路径不满足边缘要求。另一次改电源出线消除了 5 条提示，却让每条相关路径多走 1.3323 mm，没有选它。实际回流和 EMI 仍需独立验证。
 
+### 差分对等长了，为什么还要复查
+
+[PairLab 差分对实画教程](./references/26-pair-trials.md)从同一份嘉立创工程做两组对照。第一组在终点完全等长，沿途最大累计线长差仍有 **0.73647 mm**。第二组连总长和最近邻线间距都相同，但与邻线并行了 **6.858 mm** 和 **2.032 mm**。打开下列离线报告，切换定位最大差、看终点和放大最长并行段。
+
+```powershell
+$p = "examples/pairlab"
+python scripts/eda_skill.py pair-trial compare --snapshot "$p/stagger.json" --gerber "$p/stagger.layers.zip" --candidate "$p/auto1.json" "$p/auto1.layers.zip" --candidate "$p/joined.json" "$p/joined.layers.zip" --net "$p/PairLab.net" --policy "$p/policy.json" --out-html pairs.html
+python scripts/eda_skill.py pair-trial compare --snapshot "$p/nearLong.json" --gerber "$p/nearLong.layers.zip" --candidate "$p/nearShort.json" "$p/nearShort.layers.zip" --candidate "$p/nearSplit.json" "$p/nearSplit.layers.zip" --net "$p/PairLab.net" --policy "$p/watch.json" --out-html neighbours.html
+```
+
+要尝试改线，先按自己的层叠和设计要求填写条件。`pair-trial run` 仅在符合条件的本地双层板副本联动改线，重建地铜、检查飞线与 DRC、保存重开，再复算原生文件和制造层。达标就保留原版，无合格候选就拒绝替换。示例数值仅供复现实验。阻抗、串扰和实际时延还需另验。
+
 ## 蓝桥杯嵌入式研习
 
 用 `lanqiao` 按届次、赛别、组别或主题查题。第 6～17 届资料中有 27 个实作版本和 22 份客观卷，共 49 份试卷。技能收录自编摘要、原文件名、PDF 页码和 81 道自测。原卷、工具链及厂商代码均未打包。

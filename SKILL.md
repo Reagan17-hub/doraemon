@@ -14,13 +14,12 @@ description: >-
 
 ## 按任务选择入口
 
-- **差分对布线、对内等长或间距 / Differential pairs**　按[双线联动试修](./references/26-pair-trials.md)先用 `pair-trial list` 核对原生配对、极性和独立网表，再复算沿途累计线长差、平行覆盖和参考地。仅在支持的副本上同步试修两线，保存重开后再选。阻抗与信号质量需单独验证。
-
 使用 Python 3.10+。下文的命令从技能根目录运行。在用户工程中执行时，将 `scripts/eda_skill.py` 和 JS 路径替换为技能目录下的绝对路径，数据路径相对工程解析。引号包住含空格的路径。
 
 - **蓝桥杯嵌入式 / Lanqiao**　讲知识点或解陌生题时，从[关键技巧](./references/21-lanqiao-techniques.md)按现象选方法，或运行 `python scripts/eda_skill.py lanqiao --tips 长按`。先指出题目中改变写法的词，再给最小实现和一组能区分对错的输入与预期。换卷重读等号、触发时机和生效条件。查指定真题用[选卷与复验](./references/18-lanqiao.md)，上板按[板型和跳线](./references/19-ct117e.md)与[实作排障](./references/20-stm32-lab.md)核对。已有板卡练习仅在明确要求新板时进入制板流程。
 
 - **AI 画板、自动布线或比较 PCB / Layout candidates**　从[公开方法与判断依据](./references/22-ai-pcb.md)提取功能块、关键焊盘、回流和不可变项。已有板先在同源副本试画，按[嘉立创实作与选版](./references/23-jlceda-layout.md)用 `layout-compare capture` 采集原生证据。有快照就直接 `layout-compare compare`，优先带原理图网表 `--net` 筛除失败版，再按用户优先级逐项比较。未提供网表时明确只核对了快照之间的连接。给出改善、代价和什么条件会改选。仅凭报告不回写工程。
+- **差分对、对内等长或邻线并行 / Differential pairs**　按[双线联动试修](./references/26-pair-trials.md)用 `pair-trial list` 核对原生配对、极性和独立网表，再看终点差、沿途累计线长差、间距窗外段及参考地。检查邻线时指定 `parallelWatch`，分别看连续长度和累计长度。只在支持的副本同步试修两线，保存重开后再选。阻抗、串扰及实际时延需另验。
 - **绕线、去耦走线、串阻路径或 xNet 线长 / Trace trials**　按[走线试修与复验](./references/24-trace-trials.md)用 `trace-trial scan` 找绕行，`measure` 量指定焊盘之间的直线段路径和换层，`plan` 标出预期交叉点。只在需要改板且端点与保护范围明确时，用 `run` 对已关闭的文件工程逐份试修，带独立网表。按 `verify` 的结果交付通过的副本和取舍。铜面回流、电气性能另查。
 - **信号跨缝、参考面覆盖或等长移线 / Reference planes**　按[地铜筛查与等长试修](./references/25-reference-planes.md)用 `plane-trial capture` 从已关闭的嘉立创工程副本取得配对快照和 Gerber。已有配对文件时用 `scan` 找坐标，把同一段上的多对告警合并，单列端点和未判定项。用 `plan` 比较折点。需要改板时只对符合条件的两端网 `run`，重开后 `verify`。共用支路逐对核对，不为消警加长电源线。
 - **从想法到方案 / New board**　`python scripts/eda_skill.py pipeline --concept "双层板，USB-C 仅供电，STM32F103 温湿度计，带外接 OLED" --out-dir draft`。多行需求用 `--concept-file requirements.txt`，已有规格用 `--spec design_spec.json`。先核对原话中的必需项、排除项、数量和尺寸，再核对引脚与预算。需要可编辑工程或生产文件时，继续按[从需求到制板](./references/07-creation-and-fab.md)执行。

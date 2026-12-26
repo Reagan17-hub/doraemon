@@ -42,6 +42,20 @@
 2. 在受支持的双层板上按[嘉立创参考面试验](./25-reference-planes.md)采集铜区和制造层。把“中心有没有铜”和“全线宽还有多少边缘余量”分开，保留每个避空区间的坐标与长度。端点规则须按本板确认。不能把缺口宽度直接当作 `ret-path` 所需的回流绕行长度。
 3. 参考 [Quilter 候选过滤](https://docs.quilter.ai/candidate-review/filtering)和[逐版核对](https://docs.quilter.ai/candidate-review/candidate-details)，先排除触碰硬条件的位置，再对同长度方案检查邻线间距、拐点数和重开证据。记录没选的方案。若只是消掉同一端点的多条提示，先比较所有受影响支路的线长，再决定是否接纳。
 
+### 差分对先配对，再查局部，再查邻网
+
+一个可执行的任务可以写成“只在副本改 PAIR_A。正端从 J1.2 到 J2.2，负端从 J1.3 到 J2.3。保留 B 通道、排针、板框和地铜。按已确认的间距和线长条件比较，交付重开前后的差异”。按[PairLab 的实画样例](./26-pair-trials.md)把数值写进策略，保留失败的原始输入。
+
+| 从公开资料学到的检查 | 在嘉立创里的落点 |
+| --- | --- |
+| [DeepPCB Cooper](https://docs.deeppcb.com/concepts/cooper) 把配对与约束问题提前暴露。[Quilter](https://docs.quilter.ai/physics-constraints/differential-pairs) 要求核对识别出的正负网络 | `list` 将原生配对和独立网表逐脚核对，`run` 另核原生 NET 记录。两线只有相似后缀时先回查原理图 |
+| [Flux 局部改线](https://docs.flux.ai/reference/route-with-flux)和[长度与偏斜调节](https://docs.flux.ai/reference/length-and-skew-tuning)区分可改范围、长度、时间 | 固定非目标走线，只联动改一对。把 mm 和 ps 分开。没有传播模型时只报几何差，不把铜长换算为时延 |
+| [Quilter 的间距检查](https://docs.quilter.ai/physics-rule-checks-prcs/uncoupled-spacing)以投影距离筛查失配区间 | 本工具自行定义同向平行直线的有限覆盖，逐根列最长、累计和中间分离段，阈值由板级策略给出。投影仅为筛查近似 |
+| [TI 高速布局指南第 2.3、2.4 节](https://www.ti.com/lit/an/spraar7j/spraar7j.pdf#page=6)讨论失配端附近的补偿和连续参考平面 | 同时报告终点和沿途最大差，回到最大差附近核对走线与地铜。中段错开时在末端补蛇形可能仍留下局部不对称 |
+| [Altium Parallel Segment](https://www.altium.com/documentation/altium-designer/pcb/design-rule-types/high-speed)同时考虑相邻走线的距离和并行长度 | `parallelWatch` 对同层、同一邻网的重叠区间去重，查最长连续、累计及坐标。位置告警只说明需要进一步检查 |
+
+[DeepPCB 评测预印本](https://arxiv.org/abs/2612.22897)把自动设计规则检查和具体工程目标分别评估。这里引用的是研究基准，和上表的商业产品分开看。PairLab 也保留了 DRC 与飞线均为零，仍因局部线长差、间距或邻线并行长度而淘汰的案例。
+
 ## 选对指标
 
 | 现象或目标 | 先看哪里 | 复验和限制 |
@@ -49,7 +63,7 @@
 | 旁路电容看起来很近 | 从芯片电源焊盘到电容供电脚，再从电容地脚沿过孔、参考面和地脚闭合 | `span:U1.8/C3.1` 量中心距，`path:U1.8/C3.1` 和 `hops:U1.8/C3.1` 查绕行和换层。另看颈缩、地铜割裂和返回路径。必要时测电源纹波 |
 | 采样、定时节点受干扰 | 分出高阻敏感节点和开关沿快的输出，检查穿越、平行段、测试点与回流 | `length:TIME` 累加整网直线段，分支多时另量关键两脚的实际路径。无波形就不声称噪声或抖动已改善 |
 | 大电流供电 | 查最坏电流、铜厚、温升、压降、连接器额定值、最窄处及换层孔 | `minWidthMm` 只检查直线段。对焊盘颈缩、热焊盘和过孔另算，不用全网平均宽度代替 |
-| 高速总线或差分对 | 查实际层叠、参考面、阻抗目标、回流切换、对内偏斜和接口极性 | 保持原约束。用原生等长组、阻抗计算、仿真或实测复验。整网线长排名不能证明时序和阻抗 |
+| 高速总线或差分对 | 查实际层叠、参考面、阻抗目标、回流切换、对内偏斜和接口极性 | 支持的双层几何先用 [pair-trial](./26-pair-trials.md)。保留原约束，用原生等长组、阻抗计算、仿真或实测复验。整网线长排名不能证明时序和阻抗 |
 | 丝印、装配或结构 | 标出 1 脚、正负、接口方向、外壳和装配工具空间。检查板边和底面镜像 | 导出原生视图，按实物方向比对。用 [fit](./17-board-fit.md) 核对机械尺寸，另查高度与插拔 |
 
 混合信号板先按电流路径理解分区，复核跨缝、参考面和回流。参阅 [ADI 混合信号布局指南](https://www.analog.com/en/resources/analog-dialogue/articles/what-are-the-basic-guidelines-for-layout-design-of-mixed-signal-pcbs.html)。不要直接沿用样板的两层、地层、2 mm 或 5 孔设定。

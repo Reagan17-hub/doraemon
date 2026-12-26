@@ -102,7 +102,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "handoff":     ("handoff.py", "Prepare or reopen an offline design handoff with review, board roster and retest evidence"),
     "trial-draft": ("draft_trial.py", "Recover verified pages, pins and exports in a copy, replay edits and recheck the full draft"),
     "plane-trial": ("plane_trial.py", "地铜缺口与等长移线 · Check Gerber reference coverage and slide a bend in JLCEDA copies"),
-    "pair-trial":  ("pair_trial.py", "差分对间距与沿途线长差 · Check differential pair gap and local skew, trial symmetric fan-in on copies"),
+    "pair-trial":  ("pair_trial.py", "差分对间距、沿途线长差与邻线并行长度 · Check pair gap, local skew and adjacent runs, trial on copies"),
     "trace-trial": ("trace_trial.py", "焊盘对走线测量与副本试修 · Measure paths and trial shorter 45-degree traces in local JLCEDA copies"),
     "layout-compare": ("layout_compare.py", "AI 画板与多版布局布线复验 · Capture real PCB snapshots and compare constraints, critical nets, vias and trade-offs"),
     "trial-placement": ("placement_trial.py", "Repair placement conflicts in a copy and verify geometry and locks"),

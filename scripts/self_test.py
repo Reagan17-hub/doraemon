@@ -3643,6 +3643,35 @@ def run_offline_suite(tmp: Path) -> None:
         else:
             assert screen["baseline"]["eligible"] and screen["baseline"]["rawGapMm"] > 1
 
+    pair_tool = [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "pair-trial"]
+    pair_lab = pulse.parent / "pairlab"
+    for action, example, status in (("list", "wide", 0), ("plan", "wide", 0),
+                                    ("check", "fast10", 1), ("check", "tuned", 0),
+                                    ("compare", "nearLong", 0)):
+        cmd = [*pair_tool, action, "--snapshot", str(pair_lab / (example + ".json")),
+               "--net", str(pair_lab / "PairLab.net"), "--json"]
+        if action != "list":
+            policy_name = "watch.json" if action == "compare" else "policy.json"
+            cmd.extend(["--gerber", str(pair_lab / (example + ".layers.zip")),
+                        "--policy", str(pair_lab / policy_name)])
+        if action == "compare":
+            for name in ("nearSplit", "nearShort"):
+                cmd.extend(["--candidate", str(pair_lab / (name + ".json")),
+                            str(pair_lab / (name + ".layers.zip"))])
+        measured = json.loads(run_cmd(f"pair-trial {action} ({example})", cmd, status).stdout)
+        if action == "list":
+            assert [row["pair"] for row in measured["pairs"]] == ["PAIR_A", "PAIR_B"]
+        elif action == "plan":
+            assert measured["registration"]["thermalAnchors"] == 4
+            assert [row["name"] for row in measured["shortlist"]] == ["pair-02", "pair-03"]
+        elif action == "compare":
+            assert measured["selectedFile"] == "nearShort"
+            assert measured["positions"][0]["blocked"] == ["negative.parallelTotal"]
+        elif example == "fast10":
+            assert measured["baseline"]["localSkewMm"] is None and "axis" in measured["baseline"]["blocked"]
+        else:
+            assert measured["baseline"]["eligible"] and measured["baseline"]["localSkewMm"] < 1e-8
+
     run_cmd(
         "skill_router.py find PASS (Chinese LDO thermal symptom routes to reg-calc/thermal)",
         [sys.executable, str(SCRIPTS_DIR / "skill_router.py"), "find", "LDO发烫"],

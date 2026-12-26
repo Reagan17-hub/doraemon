@@ -128,12 +128,13 @@ def _pair_query(compact: str) -> bool:
     if any(term in text for term in (
         "pairlab", "pairtrial", "differentialpairrouting", "pairskew", "uncoupledlength",
         "differentialpairgap", "diffpairgap", "沿途线长差", "局部线长差", "差分走线复验",
+        "差分对邻线", "邻线并行长度", "pairparallel", "parallelwatch",
     )):
         return True
     return (any(word in text for word in ("差分对", "差分线", "差分走线", "differentialpair", "diffpair"))
             and any(word in text for word in ("长度", "线长", "等长", "间距", "布线", "极性", "分开",
                 "偏斜", "对内", "试修", "检查", "比对", "复验", "耦合段", "走线", "间隙",
-                "length", "route", "spacing", "uncoupled", "check", "skew", "compare")))
+                "平行", "并行", "伴行", "parallel", "length", "route", "spacing", "uncoupled", "check", "skew", "compare")))
 
 
 def _plane_query(compact: str) -> bool:

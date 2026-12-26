@@ -7,6 +7,9 @@ const read = active.call;
 const check = (ok, message) => { if (!ok) throw Error(message); };
 check(cfg.dryRun === undefined || typeof cfg.dryRun === 'boolean', 'Set dryRun to a boolean');
 check(['preview','apply','prepare'].includes(cfg.action ?? 'preview'), 'Check action');
+const sample = cfg.sample ?? (cfg.action==='prepare' ? 'open' : 'wide');
+const samples = ['wide','tight','skew','slot','stagger','nearLong','nearShort','nearSplit','nearFar'];
+check(cfg.action==='prepare' ? sample==='open' : samples.includes(sample), 'Choose a built-in PairLab control');
 const project = await read(() => eda.dmt_Project.getCurrentProjectInfo());
 check(project?.uuid === active.scope.projectId && project.friendlyName === 'PairLab', 'Use a fresh PairLab only');
 const pts = {J1:[125,740],J2:[1475,740],J3:[125,300],J4:[1475,300]};
@@ -50,8 +53,31 @@ for (const [name,y,other] of [['B_P',300,260],['B_N',200,240]]) {
   const path = [[125,y],[175,y],[215,other],[1385,other],[1425,y],[1475,y]];
   for (let i=1;i<path.length;i++) segments.push([name,...path[i-1],...path[i],true]);
 }
-if (cfg.action!=='prepare') {
-  segments.push(['A_P',125,740,1475,740,false],['A_N',125,640,1475,640,false]);
+// The controls intentionally include geometries that pass the editor DRC but miss a design goal.
+function channel(top) {
+  const y=top ? 740 : 640;
+  if (sample==='wide') return [[125,y],[1475,y]];
+  const sign=top ? 1 : -1, h=y-40*sign;
+  const points=[[125,y],[175,y],[215,h]];
+  if (sample==='skew' && top) points.push([480,h],[490,h+10],[780,h+10],[790,h]);
+  if (sample==='stagger') {
+    const x=top ? 400 : 1000;
+    points.push([x,h],[x+35,h+35*sign],[x+125,h+35*sign],[x+160,h]);
+  }
+  if (sample==='slot') points.push([750,h],[760,h+10*sign],[840,h+10*sign],[850,h]);
+  if (sample.startsWith('near')) {
+    const end=({nearShort:780,nearLong:970,nearSplit:960,nearFar:970})[sample];
+    const v=top ? 8 : 0, low=(sample==='nearFar' ? 310 : 280)+(top ? 20 : 0);
+    const d=h-low;
+    points.push([300+v,h],[300+d+v,low]);
+    if (sample==='nearSplit') points.push([785-v,low],[810-v,low+25],[850+v,low+25],[875+v,low]);
+    points.push([end-v,low],[end+d-v,h]);
+  }
+  return [...points,[1385,h],[1425,y],[1475,y]];
+}
+if (cfg.action!=='prepare') for (const net of ['A_P','A_N']) {
+  const path=channel(net==='A_P');
+  for (let i=1;i<path.length;i++) segments.push([net,...path[i-1],...path[i],false]);
 }
 const marks = [[800,888,'P A I R   L A B',55],[800,799,'A   /   TEST',36],
                [800,518,'TOP    +    GND  BELOW',36],[800,360,'B   /   FIXED',36],
@@ -59,7 +85,7 @@ const marks = [[800,888,'P A I R   L A B',55],[800,799,'A   /   TEST',36],
 for (const [x,y] of Object.values(pts)) {
   for (const [k,code] of ['G','P','N'].entries()) marks.push([x===125?245:1355,y+(1-k)*100,code,38]);
 }
-const preview = { ...active.scope, padCount:12, segments:segments.length, markings:marks.length };
+const preview = { ...active.scope, sample, padCount:12, segments:segments.length, markings:marks.length };
 if (!cfg.action || cfg.action==='preview' || cfg.dryRun!==false) return {ok:true,preview:true,...preview};
 check(['apply','prepare'].includes(cfg.action) && cfg.projectId===active.scope.projectId &&
       cfg.pcbUuid===active.scope.pcbUuid, 'Missing PairLab preview IDs');

@@ -43,8 +43,9 @@ class TrialMethod:
     preserve_length: bool
 
 
-BENDS = TrialMethod("bend-", policy, audit, render,
-                    lambda editor, now, plan, edit: editor.edit(now, plan, edit), True)
+BENDS = TrialMethod(
+    "bend-", policy, audit, render, lambda editor, now, plan, edit: editor.edit(now, plan, edit), True
+)
 
 
 @dataclass
@@ -107,8 +108,10 @@ def comparison(base, changed, edit, plan, rules, nets, method=BENDS):
     expected = next(x for x in plan["positions"] if x["name"] == edit["name"])
     require(
         result["eligible"]
-        and (not method.preserve_length or
-             abs(result["lengthMm"] - plan["baseline"]["lengthMm"]) <= LENGTH_EPS)
+        and (
+            not method.preserve_length
+            or abs(result["lengthMm"] - plan["baseline"]["lengthMm"]) <= LENGTH_EPS
+        )
         and canonical(result)
         == canonical({k: v for k, v in expected.items() if k not in ("name", "original", "launchMm")}),
         "Reopened route differs from the projected position or no longer qualifies",
@@ -359,7 +362,9 @@ def verify(directory, project=None, net=None, external_policy=None, *, method=BE
         {p.name for p in root.iterdir() if p.name.casefold().startswith(method.prefix)} == expected,
         "Unexpected or missing candidate evidence",
     )
-    rebuilt, report = assemble(base, plan, rules, nets, name, controls, candidates, mode, net_data, limits, method)
+    rebuilt, report = assemble(
+        base, plan, rules, nets, name, controls, candidates, mode, net_data, limits, method
+    )
     require(local("review.html").read_bytes() == report, "Report differs from recomputation")
     require(trial.encoded(rebuilt) == blob, "Trial receipt or linked evidence differs from recomputation")
     result = dict(

@@ -71,6 +71,30 @@ python scripts/eda_skill.py layout-compare capture --session $sid --project-id $
 
 在嘉立创显示实际铺铜，确认层叠、屏蔽区、通孔避空与地网连接。若要核对顶层信号下方的地铜，用[配对导出与等长移线](./25-reference-planes.md)。`layout-compare capture` 留下的普通快照缺少同次导出的实际铜区与钻孔，不能直接拿来判定跨缝。两份候选长度相同也要检查避空位置，试修后关闭再开，重新核对制造层。
 
+### 差分对与自动布线的实试记录
+
+先在[网络面板](https://prodocs.lceda.cn/cn/pcb/side-panel-left-net/index.html)核对配对和极性，再按[双线试修](./26-pair-trials.md)采集。客户端的[差分对等长调节](https://prodocs.lceda.cn/cn/pcb/route-differential-pair-equal-length-tuning/index.html)可以同时增加两线长度，原有对内差可能保留。若只是一侧过短，先定位失配端。若两端等长而中间不同，查看同一截面的累计长度和回流，不能只往终点加线。
+
+本机 4.1.126 在 PairLab 的 `prepare` 副本保留 B 通道 10 段锁线、两个原生配对和底层 GND，A 剩 2 条飞线。每次从同一份副本开始，只改变下列变量。结果与该版本、工程和参数有关。
+
+- **常规**　`pcb_autoroute_clean.js` 的 `__ROUTE_CFG__` 用 `{"targetLayers":2,"routeLayers":[1],"nets":["A_P","A_N"],"optimization":0,"dryRun":true}`，再补本副本 `projectId` 和 `pcbUuid`。先预览，确认后显式设为 `false`。分别以 0 和 1 调用，重开后的最小对内边距约 0.152 和 0.160 mm。1 的终点差为零，沿途仍差 0.13835 mm。两种设置都未达到本例的间距要求。
+- **极速**　实试直接把 2 交给常规 `autoRouting` 返回参数错误。常规桥接脚本现会在写入前拦下此值。确需极速时参照[作业 API](https://prodocs.lceda.cn/cn/api/reference/pro-api.pcb_document.startautorouting.html)和[引擎配置](https://prodocs.lceda.cn/cn/api/reference/pro-api.ipcb_autorouteengineconfig.html)。先激活本副本 PCB，核对本机 `doc api`。使用 `startAutoRouting`、`optimization:2` 和 `existingPrimitiveMode:"keep"`。该模式不使用常规顶层参数 `RoutingNets`、`ignoreNets`、`cornerStyle`、`layers`。仅用 `skipPairs` 排除配对时，两网仍可能按单端处理，需同时核对 `skipNets`。
+
+本例的 `engineConfig` 如下。[差分对类](https://prodocs.lceda.cn/cn/api/reference/pro-api.ipcb_autoroutepairclass.html)的长度字段以 **mil** 填写。先核对本板的层、网名和已有铜，换板时不要照搬排除列表。
+
+```json
+{
+  "layers": [{"id": 1, "dir": "H"}],
+  "skipNets": ["GND", "B_P", "B_N"],
+  "skipPairs": ["PAIR_B"],
+  "pairClasses": [{"name": "LANE", "pairs": ["PAIR_A"], "layers": [1], "width": 10, "gap": 10, "guard": 8}]
+}
+```
+
+按同一 `jobId` 查询 `getAutoJobStatus`，确认 `completed`、无错误且 `partial=false`。本板先用上述设置，再加入 `pair.maxTermDist=125`，第三次在第二次基础上加 `grid.pitch=2`。三次作业都完成，重铺、保存重开后飞线和 DRC 为零。前两次有小回折，第三次为直线，最近边距均约 2.286 mm。配置传入的 10 mil 不能替代实际走线测量。只有重开后通过独立网表、非目标铜和逐项条件的副本才进入评审。
+
+另从第二次的输入各复制一份，每份只改一项。一份在 `engineConfig` 加 `"extraPairs":[{"name":"PAIR_A","p":"A_P","n":"A_N"}]`，另一份把 `pairClasses[0].pairs` 改成 `["A_P"]`，按正网名匹配。两份均完成，保存重开后飞线和 DRC 为零。逐条对比网络、图层、线宽、端点和锁，14 段与第二次完全一致。本例已经声明原生差分对，重复指定配对或换匹配名称均未缩小间距。该结论仅适用于这块板和这组参数。
+
 ## 4. 从空白工程复画 PulseLab
 
 这是教学用的 3.3 V TLC555 脉冲源。以[TI TLC555 Rev. K 数据手册](https://www.ti.com/lit/ds/symlink/tlc555.pdf)第 6.3.2、7.3、7.4 节为依据。U1 为 [TLC555CDR](https://www.lcsc.com/product-detail/C6986.html)，J1 为[三针接口](https://www.lcsc.com/product-detail/C49257.html)。核实库版本、封装和引脚后再画。不要仅按“555”从其他型号套用参数。

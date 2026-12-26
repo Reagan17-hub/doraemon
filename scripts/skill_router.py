@@ -123,6 +123,20 @@ def _load_commands() -> dict[str, tuple[str, str]]:
     return dict(eda_skill.COMMANDS)
 
 
+def _plane_query(compact: str) -> bool:
+    text = compact.replace("-", "").replace("_", "")
+    if any(term in text for term in (
+        "地铜缺口", "参考面缺口", "参考面覆盖", "参考平面覆盖", "跨分割", "走线跨缝", "参考面中断",
+        "回流中断", "回流断点", "信号跨缝", "地平面开槽", "等长移线", "等长挪线", "移拐点",
+        "planetrial", "groundplaneoverlap", "returnpathdiscontinuity", "referencesplit",
+        "planecoverage", "interruptedreturnpath", "crossingaplanesplit",
+    )):
+        return True
+    return (any(term in text for term in ("走线","信号","时钟","地铜","铺铜","参考面","地平面","参考平面"))
+            and any(term in text for term in ("下面有没有地", "下方有地", "下方有没有地", "断开", "跨缝",
+                "跨过缝","跨槽","跨过槽","跨越分割","跨过分割","缺口","连续性","连续吗","覆盖不足","跨空洞")))
+
+
 def _trace_query(compact: str) -> bool:
     if compact == "路径长度" or any(word in compact for word in (
         "局部重布", "走线试修", "旁路路径", "去耦走线", "两脚之间", "焊盘对", "引脚间距与走线", "换层次数",
@@ -218,6 +232,7 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     compare_layouts = any(word in compact for word in ("布线", "布局", "ai画板", "快照")) and any(
         word in compact for word in ("比较", "对比", "比选", "比对", "选版", "多版", "两版", "几版", "哪版", "哪一版"))
     trace_trial = not compare_layouts and _trace_query(compact)
+    plane_trial = _plane_query(compact)
     layout_proposals = compare_layouts or any(word in compact for word in (
         "ai画板", "ai布局", "智能布线", "ai布线", "多版布线", "布线对比", "候选布局", "对比布局", "比较布局",
         "选版", "多版比较", "布线比选", "对比布线", "过孔上限", "比较走线", "走线对比", "快照对比",
@@ -238,6 +253,8 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
             score += 100
         if name == "trace-trial" and trace_trial:
             score += 235
+        if name == "plane-trial" and plane_trial:
+            score += 270
         if name == "layout-compare" and (layout_proposals or compact in ("快照", "过孔", "pcb快照", "自动布线")):
             score += 180
         if name == "lanqiao" and lanqiao_query:

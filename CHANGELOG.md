@@ -2,6 +2,16 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.45.0] - 2026-12-26
+
+### Added
+
+- Added `plane-trial` for registered L1 signal and L2 reference coverage on supported JLCEDA Pro file projects. Inspect actual fill, Gerber rims, thermal spokes and plated holes. Report centre gaps, whole-width margin and through-hole endpoints separately.
+- Added offline board and bend reviews with searchable pad pairs, shared warning locations, explicit unresolved paths, matching coordinates and print views. Mixed trace widths are read per segment.
+- Trial up to two equal-length bend positions on independent local copies. Recheck DRC and ratlines, save, reopen, compare native records and bottom copper, then replay the decision offline.
+- Added [a worked JLCEDA lesson](./references/25-reference-planes.md) and five paired examples. In the controlled notch case the 12.5741 mm FOUT path cleared a 1.9812 mm gap. A separate shared power detour removed five alerts but lengthened each affected path by 1.3323 mm and was declined.
+- Documented a separate top legend export with a verified mark plan, including the rejected variant that lost polarity markings.
+
 ## [v10.44.0] - 2026-12-26
 ### Pad paths and local routing trials
 

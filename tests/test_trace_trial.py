@@ -48,17 +48,21 @@ def pcb_file(layout, change=None):
                     centerX=v["x_mm"]/.0254, centerY=v["y_mm"]/.0254,
                     holeDiameter=v["drill_mil"], viaDiameter=v["diameter_mil"])
     for i, p in enumerate(layout.data["pours"]):
-        uid = f"zone{i}"
+        export = layout.data.get("planeExport", {}).get("pour", {})
+        uid = export.get("id", f"zone{i}")
+        fills = [dict(f, path=f["path"] if isinstance(f["path"][0], list) else [f["path"]])
+                 for f in export.get("fills", [])]
         text += rec("POUR", uid, netName=p["net"], layerId=p["layer"], name=p["name"],
-                    path=[p["boundary_mil"]], pourType={"pourType": p["fill"].upper()}, keepIsland=p["preserveSilos"])
-        text += rec("POURED", json.dumps(["POURED", uid]), pourFill=[
+                    path=[p["boundary_mil"]], pourType={"pourType": p["fill"].upper(), "fineness": 8},
+                    keepIsland=p["preserveSilos"])
+        text += rec("POURED", json.dumps(["POURED", uid]), pourFill=fills or [
             dict(id="fill", strokeWidth=0, fill=True, path=[[3, 3, "L", 3, 67, 97, 67, 97, 3, 3, 3]])])
     text += rec("RULE", "keep", spacing=10 if change != "rules" else 5)
     return text
 
 
-def native_project(folder):
-    layout = Layout.load(EX/"B-auto-near.json")
+def native_project(folder, layout=None):
+    layout = layout or Layout.load(EX/"B-auto-near.json")
     uid = layout.evidence["pcbUuid"]
     profile = dict(boards={"board": {}}, pcbs={uid: dict(board="board")},
                    schematics={"sch": dict(board="board")}, sheets={"sheet": dict(schematic_uuid="sch")})

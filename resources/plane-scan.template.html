@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>参考面筛查 · DORAEMON PCB</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#103738;background:#f3f6f5;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;--border:#cbdad7;--ink:#123236;--teal:#006e61}
+body,h1,h2,p{margin:0}button,input,select{font:inherit;color:inherit;border:1px solid #a7bfba;border-radius:7px;padding:8px 12px;background:white}
+button,select{cursor:pointer}button:hover{background:#e6f6ef}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #078170;outline-offset:3px}
+header{background:var(--ink);color:#f1fffe}
+header div,main{margin:auto;width:min(1230px,94%)}header div,.bar,.filters,.key{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header div,.bar{justify-content:space-between}
+header div{padding:15px 0;font-size:13px}header b{letter-spacing:.09em;color:#bcf5df}
+main{padding:24px 0 45px}
+h1{font-size:clamp(24px,3.5vw,36px);letter-spacing:.015em;line-height:1.3}
+h2{font-size:18px;letter-spacing:.02em}
+small,.hint,#subtitle{color:#4d686c;font-size:13px}
+#subtitle{margin-top:8px}
+.metrics,.review{display:grid;gap:14px;margin:18px 0}
+.metrics{grid-template-columns:repeat(4,1fr)}
+.metrics div,article,aside,.records{background:#fff;border-radius:12px;border:1px solid var(--border);min-width:0}
+.metrics div{display:grid;gap:3px;padding:14px 20px}
+.metrics b{font:700 27px/1.2 Consolas,monospace}
+.attention{color:#a84223}.calm{color:var(--teal)}.caution{color:#996411}
+.review{grid-template-columns:minmax(0,1.85fr) minmax(278px,1fr)}
+article{overflow:hidden}.bar.pad,aside,.records,.key{padding:16px 18px}
+#map{display:block;background:#10282f;width:100%;aspect-ratio:1.64;height:auto}
+.key{font-size:13px;gap:17px;padding-bottom:6px}.key i{display:inline-block;width:13px;height:10px;margin-right:5px;border-radius:2px;box-shadow:inset 0 0 0 1px #0002}
+#cursor{padding:0 18px 12px;display:block;font:13px/1.8 Consolas,monospace;color:#47716d}
+#places{display:grid;gap:8px;margin:12px 0 16px;overflow:auto;max-height:294px;padding:3px}
+#places button{display:flex;justify-content:space-between;text-align:left;gap:10px;align-items:center;padding:10px 12px;overflow-wrap:anywhere}
+#places button[aria-pressed=true]{background:#113d3d;color:#fff;border-color:transparent}
+#places button small{color:inherit;font-size:12px}
+#places button b{font:700 16px/1.4 Consolas,monospace}
+#places button span:last-child{text-align:right;white-space:nowrap}
+#focus{border-top:1px solid var(--border);padding-top:13px;overflow-wrap:anywhere}
+#focus p{margin-top:6px;font-size:14px}
+#focus p:nth-of-type(n+4){font-family:Consolas,monospace;color:#49706b;font-size:13px}
+#focus strong{font-size:16px}
+#action{margin-top:16px;background:#f0f7f4;border-left:3px solid #29967f;padding:11px;font-size:14px}
+.records{margin-bottom:16px}
+.filters{margin-bottom:10px;gap:10px}
+.filters h2{margin-right:auto}
+#search{min-width:0;width:230px;max-width:100%}
+.table{max-height:410px;overflow:auto;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5}
+th{position:sticky;top:0;background:#eef4f2;z-index:1;color:#335955;font-weight:600}
+th,td{text-align:left;padding:9px 12px;white-space:nowrap;border-bottom:1px solid #e6edeb;font-variant-numeric:tabular-nums}
+td:nth-child(n+4),th:nth-child(n+4){text-align:right}
+td[colspan]{text-align:left;white-space:normal;min-width:280px}
+tr.active{background:#fff3db}tr:hover{background:#f4f8f7}
+details{margin-top:13px;font-size:13px}summary{cursor:pointer;font-weight:650}code{display:block;overflow-wrap:anywhere;white-space:pre-wrap;margin:8px 0}
+#subtitle,#action,.hint{overflow-wrap:anywhere}
+@media(max-width:850px){.review{grid-template-columns:1fr}.metrics div{padding:12px}#places{grid-template-columns:repeat(2,minmax(0,1fr))}.metrics{gap:8px}}
+@media(max-width:610px){.metrics{grid-template-columns:1fr 1fr}.metrics b{font-size:23px}.bar.pad,aside,.records,.key{padding:13px}#places{grid-template-columns:1fr}.filters h2{width:100%}#search{width:100%}#map{aspect-ratio:1.3}header div{font-size:12px}.key{gap:10px}#cursor{font-size:12px}.bar.pad{gap:6px}button,select{font-size:14px}}
+@page{size:A4 landscape;margin:9mm}
+@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact;background:#fff}header,#print,#zoom,#cursor,.records,details{display:none}main{width:100%;padding:0}h1{font-size:24px}.metrics{margin:12px 0}.metrics div{padding:8px 12px}.review{grid-template-columns:1.8fr 1fr;margin:12px 0}#map{aspect-ratio:1.72}#places{max-height:120px;margin:5px 0;padding:1px}#places button:not([aria-pressed=true]){display:none}#focus p,#action,.hint{font-size:12px}#action{margin-top:9px}aside,.key,.bar.pad{padding:12px}}
+</style>
+<header><div><b>DORAEMON　/　PCB</b><span>嘉立创 EDA 专业版　·　离线复核</span></div></header>
+<main>
+<section class="bar"><div><h1>参考面筛查</h1><p id="subtitle"></p></div><button id="print">打印当前视图</button></section>
+<section class="metrics" aria-label="检查摘要" id="stats"></section>
+<div class="review">
+<article><div class="bar pad"><h2 id="heading">整板位置</h2><button id="zoom" aria-pressed="false">放大选区</button></div>
+<canvas id="map" aria-label="按线路坐标叠加底层地铜、钻孔与顶层连线"></canvas>
+<div class="key"><span><i style="background:#146d62"></i>参考面</span><span><i style="background:#92deff"></i>选中网络</span><span><i style="background:#ff785d"></i>中心缺口</span><span><i style="background:#ffcf5e"></i>边缘不足</span></div>
+<output id="cursor">指向图中位置查看坐标。单位 mm</output></article>
+<aside><div class="bar"><h2>按同一段走线合并</h2><small id="count"></small></div>
+<div id="places" role="group" aria-label="复查位置"></div>
+<div id="focus" aria-live="polite"></div><p id="action"></p></aside>
+</div>
+<section class="records">
+<div class="filters"><h2>焊盘对明细</h2>
+<select id="filter" aria-label="按检查结论筛选"><option value="all">全部焊盘对</option><option value="review">有提示</option><option value="unknown">未判定</option><option value="clear">覆盖通过</option></select>
+<input type="search" id="search" aria-label="按网络或焊盘搜索" placeholder="搜索网络或焊盘">
+<button id="reset">重置筛选</button></div>
+<p id="results" class="hint" role="status"></p>
+<div class="table" tabindex="0" role="region" aria-label="检查结果，窄屏可左右滚动">
+<table><thead><tr><th>网络</th><th>焊盘对</th><th>参考面</th><th>走线长 mm</th><th>总缺口 mm</th><th>中心缺口 mm</th><th>边缘不足 mm</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="hint">总缺口包含端点。最后两列不计入符合条件的通孔端点区间。中心缺口与边缘不足可能重叠，同一段线也可能被多个焊盘对共用。请勿叠加这些长度。</p>
+</section>
+<p class="hint" id="limits"></p>
+<details><summary>核对快照、Gerber 与网表的 SHA-256</summary><code id="hash"></code></details>
+</main>
+<script type="application/json" id="plane">@@PLANE@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const {result:r,ground:g,bounds:b,tracks,snapshot}=JSON.parse($("plane").textContent);
+const mm=x=>x>0&&x<.0001?"<0.0001":x.toFixed(4);
+const xy=p=>"("+p.map(mm).join(", ")+")";
+const say=(key,t)=>$(key).textContent=t;
+function add(parent,tag,txt,cls){
+ const el=document.createElement(tag);
+ if(txt!=null)el.textContent=txt;if(cls)el.className=cls;
+ parent.append(el);return el;
+}
+say("subtitle","L1 "+(r.signal||"信号")+" / L2 "+r.reference+"　·　"+r.registration.topTracks+" 段顶层走线　·　"+r.registration.drillCount+" 个钻孔");
+say("count","共 "+r.groups.length+" 处");
+say("limits","筛查范围限于可还原的顶层中心线路径。边缘检查含每侧 "+r.marginMm+" mm 余量，通孔端点窗口 "+r.terminalMm+" mm。未判定的路径须回到工程核对。这次筛查不检查与邻线的距离，也不能证明实际回流、电气性能或可投产性。");
+say("hash","快照  "+snapshot+"\nGerber  "+r.registration.gerberSha256+"\n网表  "+r.netSha256);
+for(const [name,value,cls] of [["已检查 / 全部",r.checkedPairs+" / "+r.totalPairs,""],["需复查的焊盘对",r.flaggedPairs,r.flaggedPairs?"attention":"calm"],["合并后的位置",r.groups.length,r.groups.length?"attention":"calm"],["未判定的焊盘对",r.unresolvedPairs,r.unresolvedPairs?"caution":"calm"]]){
+ const box=add($("stats"),"div");add(box,"small",name);add(box,"b",value,cls);
+}
+const allRows=[...r.rows.filter(row=>row.state!=="clear"),...r.unresolved.map(row=>({...row,state:"unknown"})),...r.rows.filter(row=>row.state==="clear")];
+const labels={gap:"中心缺口",edge:"边缘不足",clear:"覆盖通过",unknown:"未判定"};
+let selected=r.groups[0],zoom=false,view;
+const active=new Set();
+function table(){
+ const kind=$("filter").value,q=$("search").value.trim().toLowerCase(),cols=$("rows");
+ cols.replaceChildren();
+ let count=0;
+ const frag=document.createDocumentFragment();
+ for(const v of allRows){
+  if(kind==="review"?v.state==="unknown"||v.state==="clear":kind!=="all"&&v.state!==kind)continue;
+  if(q&&!(v.net+" "+(v.pair||"")).toLowerCase().includes(q))continue;
+  count+=v.pairs||1;
+  const row=add(frag,"tr",null,active.has(v.pair)?"active":"");
+  add(row,"td",v.net);add(row,"td",v.pair||"整网 "+v.pairs+" 对");add(row,"td",labels[v.state],{gap:"attention",edge:"caution",clear:"calm"}[v.state]);
+  if(v.state==="unknown")add(row,"td",v.reason).colSpan=4;
+  else for(const key of ["lengthMm","rawGapMm","gapMm","riskMm"])add(row,"td",mm(v[key]));
+ }
+ cols.append(frag);say("results","显示 "+count+" 对，原始清单 "+r.totalPairs+" 对。浅黄色行与上方选区对应。");
+}
+$("filter").onchange=table;$("search").oninput=table;
+$("reset").onclick=()=>{$("filter").value="all";$("search").value="";table()};
+function pick(spot){
+ selected=spot;active.clear();
+ for(const row of $("places").children)row.setAttribute("aria-pressed","false");
+ const el=$("focus");el.replaceChildren();
+ if(spot){
+  const i=r.groups.indexOf(spot);$("places").children[i].setAttribute("aria-pressed","true");
+  for(const pair of spot.pairs)active.add(pair);
+  add(el,"strong",spot.net+"　"+labels[spot.state]);
+  add(el,"p","涉及 "+spot.pairs.length+" 对焊盘，区间长 "+mm(spot.lengthMm)+" mm。");
+  if(spot.gaps.length)add(el,"p","其中中心缺口 "+spot.gaps.map(v=>mm(v.lengthMm)).join("、")+" mm。");
+  add(el,"p",spot.pairs.slice(0,8).join("　")+(spot.pairs.length>8?"　…":""));
+  add(el,"p","区间 "+xy(spot.points[0])+" → "+xy(spot.points.at(-1))+" mm");
+  for(const hit of spot.gaps)add(el,"p","缺口 "+xy(hit.points[0])+" → "+xy(hit.points.at(-1))+" mm");
+  say("action",spot.pairs.length>1?"先核对共用走线与通孔的避空。改动会影响多对焊盘，需逐对复查。":"在嘉立创中复查对应坐标，再用 plane-trial plan 比较折点。移动前核对端点、走线间距和长度预算。");
+ }else{
+  add(el,"strong",r.checkedPairs?"已检查的路径未发现区间提示":"本次没有可判定路径");
+  add(el,"p",r.unresolvedPairs?"仍有 "+r.unresolvedPairs+" 对未判定，见明细。":"端点仍需单独复核。");
+  say("action","按网络在原板检查地铜连通和换层。几何覆盖不能判断真实电流分布。");
+ }
+ table();paint();
+}
+for(const [i,spot] of r.groups.entries()){
+ const btn=add($("places"),"button");
+ const name=add(btn,"span");
+ add(name,"b",String(i+1).padStart(2,"0")+"  "+spot.net);add(name,"br");
+ add(name,"small",(spot.gaps.length?"含中心缺口":"边缘不足")+" · "+spot.pairs.length+" 对");
+ const metric=add(btn,"span");add(metric,"small","区间 ");add(metric,"b",mm(spot.lengthMm));add(metric,"small"," mm");
+ btn.onclick=()=>pick(spot);
+}
+const canvas=$("map"),ctx=canvas.getContext("2d");
+function paint(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;if(w<30||h<30)return;
+ const res=Math.min(3,window.devicePixelRatio||1);
+ canvas.width=Math.round(w*res);canvas.height=Math.round(h*res);
+ const box=[b.min_x_mm,b.min_y_mm,b.max_x_mm,b.max_y_mm];
+ if(zoom&&selected){
+  const xs=selected.points.map(p=>p[0]),ys=selected.points.map(p=>p[1]);
+  const pad=Math.max(1.4,Math.min(5,selected.lengthMm*.6));
+  box.splice(0,4,Math.min(...xs)-pad,Math.min(...ys)-pad,Math.max(...xs)+pad,Math.max(...ys)+pad);
+ }
+ const scale=Math.min((w-26)/(box[2]-box[0]),(h-26)/(box[3]-box[1]));
+ const dx=w/2-scale*(box[2]+box[0])/2,dy=h/2+scale*(box[1]+box[3])/2;
+ view={dx,dy,scale};ctx.scale(res,res);ctx.save();ctx.translate(dx,dy);ctx.scale(scale,-scale);
+ ctx.lineCap=ctx.lineJoin="round";
+ function path(points){ctx.moveTo(...points[0]);for(let j=1;j<points.length;j++)ctx.lineTo(...points[j])}
+ function line(points,width,c){ctx.beginPath();path(points);ctx.strokeStyle=c;ctx.lineWidth=width;ctx.stroke()}
+ const color="#146d62";ctx.fillStyle=color;ctx.beginPath();
+ for(const ring of g.rings){path(ring);ctx.closePath()}
+ ctx.fill("evenodd");ctx.strokeStyle=color;
+ for(const [a,q,r,c,s] of g.strokes){
+  ctx.beginPath();ctx.lineWidth=2*r;
+  if(c)ctx.arc(...c,Math.hypot(a[0]-c[0],a[1]-c[1]),Math.atan2(a[1]-c[1],a[0]-c[0]),Math.atan2(q[1]-c[1],q[0]-c[0]),s<0);
+  else path([a,q]);
+  ctx.stroke();
+ }
+ ctx.strokeStyle="#86b1ad";ctx.lineWidth=1/scale;ctx.strokeRect(b.min_x_mm,b.min_y_mm,b.width_mm,b.height_mm);
+ for(const [p,radius] of g.holes){ctx.beginPath();ctx.arc(...p,radius,0,2*Math.PI);ctx.fillStyle="#071c25";ctx.fill()}
+ for(const [x,y,a,q,width,net] of tracks)line([[x,y],[a,q]],Math.max(.9/scale,width),net===selected?.net?"#92deff":"#bae4e34f");
+ for(const item of r.groups){
+  const active=item===selected;
+  if(active)line(item.points,Math.max(8/scale,.54),"#0f333b");
+  line(item.points,Math.max((active?5:3)/scale,.24),"#ffcf5e");
+  for(const gap of item.gaps)line(gap.points,Math.max((active?5:3)/scale,.24),"#ff785d");
+ }
+ ctx.restore();
+ if(selected){
+  const p=selected.points[0];
+  const x=p[0]*scale+dx,y=dy-p[1]*scale;
+  const txt=String(r.groups.indexOf(selected)+1).padStart(2,"0")+" · "+selected.net;
+  ctx.font="bold 13px Consolas,monospace";ctx.textAlign="center";
+  const labelW=Math.min(w-14,ctx.measureText(txt).width+18);
+  const lx=Math.min(w-6-labelW/2,Math.max(6+labelW/2,x)),ly=y>47?y-30:y+30;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(lx,ly);ctx.strokeStyle="#fdf8d4";ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle="#fff3cd";ctx.fillRect(lx-labelW/2,ly-12,labelW,23);
+  ctx.fillStyle="#0b3135";ctx.fillText(txt,lx,ly+4,labelW-12);
+ }
+ say("heading",zoom?"选区位置":"整板位置");
+}
+say("zoom","放大选区");$("zoom").hidden=!selected;
+$("zoom").onclick=()=>{
+ zoom=!zoom;$("zoom").setAttribute("aria-pressed",String(zoom));say("zoom",zoom?"返回整板":"放大选区");paint()
+};
+canvas.onpointermove=e=>{if(view)say("cursor","X "+mm((e.offsetX-view.dx)/view.scale)+" mm　 Y "+mm((view.dy-e.offsetY)/view.scale)+" mm")};
+canvas.onpointerleave=()=>say("cursor","指向图中位置查看坐标。单位 mm");
+$("print").onclick=()=>window.print();
+pick(selected);
+new ResizeObserver(paint).observe(canvas);window.addEventListener("beforeprint",paint);window.addEventListener("afterprint",paint);
+</script>
+</html>

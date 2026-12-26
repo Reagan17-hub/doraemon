@@ -46,6 +46,17 @@ python scripts/eda_skill.py trace-trial plan --snapshot examples/pulselab/B-auto
 
 [走线试修指南](./references/24-trace-trials.md)含可重放的 B、D、E 三份快照、交互报告和本地工程命令。在嘉立创实画时，U1.8 到 C3.1 的中心距一直是 1.652 mm，走线却能从 3.373 mm 缩到 1.677 mm。另两条看似更短的 DRV 走法都与 TIME 交叉，飞线为零仍被 DRC 淘汰。用 `trace-trial run` 分开试、保存重开复查，再用 `verify` 核对原生铜线与最终推荐。失败工程不会作为交付候选。用 `trace-trial report --dir trial --out-html review.html` 查看各走法及 DRC 交点。
 
+### DRC 通过后，信号下方还有地铜吗？
+
+[跟着嘉立创样板做一次复验](./references/25-reference-planes.md)。从 Skill 根目录运行下面两条命令，打开 `coverage.html` 看整板位置，打开 `bends.html` 比较 17 种走法。无需安装 EDA 或上传工程，输出请用新文件名。
+
+```powershell
+python scripts/eda_skill.py plane-trial scan --snapshot examples/pulselab/plane/notch.json --gerber examples/pulselab/plane/notch.layers.zip --net examples/pulselab/PulseLab.net --reference GND --margin-mm 0.10 --terminal-mm 1.50 --out-html coverage.html
+python scripts/eda_skill.py plane-trial plan --snapshot examples/pulselab/plane/notch.json --gerber examples/pulselab/plane/notch.layers.zip --net examples/pulselab/PulseLab.net --policy examples/pulselab/plane/policy.json --out-html bends.html
+```
+
+在教学副本的底层地铜刻意留出一处缺口，顶层 FOUT 仍能通过 DRC。移动折点后，板上走线长度保持 12.5741 mm，中段缺铜从 1.9812 mm 降到 0。位置 06 虽然中心线已避开缺口，仍有 0.4497 mm 的路径不满足边缘要求。另一次改电源出线消除了 5 条提示，却让每条相关路径多走 1.3323 mm，没有选它。实际回流和 EMI 仍需独立验证。
+
 ## 蓝桥杯嵌入式研习
 
 用 `lanqiao` 按届次、赛别、组别或主题查题。第 6～17 届资料中有 27 个实作版本和 22 份客观卷，共 49 份试卷。技能收录自编摘要、原文件名、PDF 页码和 81 道自测。原卷、工具链及厂商代码均未打包。

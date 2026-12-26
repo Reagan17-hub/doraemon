@@ -1,0 +1,542 @@
+#!/usr/bin/env python3
+"""Compare ground coverage and try equal-length bends in isolated JLCEDA file projects."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import zipfile
+import zlib
+from dataclasses import dataclass
+from pathlib import Path
+
+import trace_trial as trial
+from eda_invoke import resolve_cli_bin
+from layout_compare import (
+    Layout,
+    canonical,
+    decode,
+    digest,
+    read_pin_map,
+    require,
+    write,
+)
+from layout_support import plane_binding as binding
+from layout_support.editor import CopySession, unopened
+from layout_support.native import check_native
+from layout_support.plane_gerber import MAX_ZIP
+from layout_support.plane_plan import LENGTH_EPS, audit, policy, scan
+from layout_support.plane_review import render, render_scan
+from layout_support.shorten import check_change, track_key
+
+
+@dataclass
+class Evidence:
+    layout: Layout
+    archive: bytes
+    plane: object
+    registration: dict
+    protected: tuple | None = None
+    hashes: dict | None = None
+
+    def describe(self):
+        return dict(snapshotSha256=self.layout.sha, files=self.hashes, registration=self.registration)
+
+
+def read_archive(path):
+    require(path.is_file() and path.stat().st_size <= MAX_ZIP, "Use a paired ZIP up to 32 MiB")
+    return path.read_bytes()
+
+
+def assess(layout, archive, rules, nets, index=None, source=None):
+    trial.check_source(layout, nets)
+    plane, meta = binding.load_plane(layout, archive, rules["reference"])
+    evidence = Evidence(layout, archive, plane, meta)
+    if index is not None:
+        files = trial.source_files(index)
+        _, info = trial.identity(index, files)
+        trial.verify_bindings(layout, info)
+        evidence.protected = (
+            check_native(index, layout, info),
+            binding.native_plane(index, info, layout, plane),
+        )
+        evidence.hashes = trial.checked_files(index, source)
+        require(evidence.hashes == trial.fingerprint(files), "Project changed while reading")
+    return evidence
+
+
+def read_capture(binary, index, pcb, key, source, rules, nets):
+    with CopySession(binary, index, pcb).open() as editor:
+        snap = editor.capture()
+        export = editor.invoke(
+            "export_plane", "__PLANE_EXPORT__", dict(net=rules["reference"], **editor.scope)
+        )
+        require(export.get("projectId") == editor.scope["projectId"], "Unexpected export project")
+        paired, archive = binding.bind(snap, export)
+    data = (canonical(paired) + "\n").encode("utf8")
+    layout = Layout(Path(key + ".json"), paired, digest(data))
+    return assess(layout, archive, rules, nets, index, source)
+
+
+def comparison(base, changed, edit, plan, rules, nets):
+    trial.assert_scope(base.layout, changed.layout, nets)
+    check_change(base.layout, changed.layout, edit)
+    require(base.protected == changed.protected, "Changed protected records or native ground geometry")
+    require(
+        base.registration["referenceSha256"] == changed.registration["referenceSha256"],
+        "Exported ground geometry changed",
+    )
+    result = audit(changed.layout, changed.plane, rules, explore=False)["baseline"]
+    expected = next(x for x in plan["positions"] if x["name"] == edit["name"])
+    require(
+        result["eligible"]
+        and abs(result["lengthMm"] - plan["baseline"]["lengthMm"]) <= LENGTH_EPS
+        and canonical(result)
+        == canonical({k: v for k, v in expected.items() if k not in ("name", "original")}),
+        "Reopened route differs from the projected position or no longer qualifies",
+    )
+    return result
+
+
+def validate_checks(checks):
+    require(
+        isinstance(checks, dict)
+        and set(checks) == {"before", "after"}
+        and all(
+            isinstance(row, dict)
+            and isinstance(row.get("violations"), list)
+            and len(row["violations"]) <= 8
+            for row in checks.values()
+        )
+        and trial.clean_gate(checks["before"]),
+        "Expected a clean initial native check",
+    )
+    row = checks["after"]
+    if trial.clean_gate(row):
+        return True
+    require(
+        row.get("ok") is False
+        and row.get("state") in ("passed", "failed")
+        and all(type(row.get(k)) is int and row[k] >= 0 for k in ("totalCount", "failedItems", "ratlines"))
+        and (
+            row["state"] == "failed"
+            or row["totalCount"]
+            or row["failedItems"]
+            or row["ratlines"]
+            or row["violations"]
+        ),
+        "Incomplete or ambiguous DRC and ratline receipt",
+    )
+    return False
+
+
+def attempt(binary, index, pcb, raw, base, plan, edit, rules, nets):
+    with CopySession(binary, index, pcb).open() as editor:
+        now = Layout(index, editor.capture(), "")
+        trial.assert_scope(base.layout, now, nets)
+        require(
+            sorted(map(track_key, now.data["tracks"]))
+            == sorted(map(track_key, base.layout.data["tracks"])),
+            "Working copy differs from baseline",
+        )
+        receipt = editor.edit(now, plan, edit)
+    checks = {k: receipt[k] for k in ("before", "after")}
+    passed = validate_checks(checks)
+    require(receipt.get("saved") is passed and receipt.get("ok") is passed, "Uncertain edit result")
+    if not passed:
+        return checks, None
+    require(
+        receipt.get("added") == len(edit["add"]) and receipt.get("removed") == len(edit["remove"]),
+        "Missing or additional edits",
+    )
+    result = read_capture(binary, index, pcb, edit["name"], raw, rules, nets)
+    return checks, result
+
+
+def outcome(base, plan, rules, nets, name, checks, candidates, mode):
+    attempts = []
+    edits = plan["shortlist"]
+    require(len(checks) == len(edits) == len(candidates), "Incomplete trial evidence")
+    chosen = None
+    for edit, control, changed in zip(edits, checks, candidates):
+        key = edit["name"]
+        passed = validate_checks(control)
+        require(passed == (changed is not None), "Contradictory trial record")
+        item = dict(name=key, status="rejected", checks=control)
+        if passed:
+            measured = comparison(base, changed, edit, plan, rules, nets)
+            path = f"{key}/{Path(name).stem}/{name}"
+            item.update(status="verified", measured=measured, project=path, **changed.describe())
+            if chosen is None:
+                chosen = path
+        attempts.append(item)
+    decision = "keep" if chosen else "unchanged" if plan["baseline"]["eligible"] else "reject"
+    return dict(
+        version=1,
+        action=mode,
+        decision=decision,
+        selectedProject=chosen,
+        index=name,
+        baseline=base.describe(),
+        attempts=attempts,
+    )
+
+
+def coverage(evidence, rules):
+    result = scan(
+        evidence.layout, evidence.plane, rules["reference"], rules["marginMm"], rules["terminalMm"]
+    )
+    keys = ("totalPairs", "checkedPairs", "unresolvedPairs", "flaggedPairs", "groups")
+    return {k: result[k] for k in keys}
+
+
+def assemble(base, plan, rules, nets, name, controls, candidates, mode, net_data, limits):
+    result = outcome(base, plan, rules, nets, name, controls, candidates, mode)
+    result["coverage"] = {"before": coverage(base, rules)}
+    winner = next((c for c in candidates if c), None)
+    if winner:
+        result["coverage"]["after"] = coverage(winner, rules)
+    report = render(base.layout, base.plane, rules, plan, result)
+    result.update(
+        planSha256=digest(trial.encoded(plan)),
+        reportSha256=digest(report),
+        netSha256=digest(net_data),
+        policySha256=digest(limits),
+    )
+    return result, report
+
+
+def persist(root, key, evidence, files, index):
+    require(evidence.hashes == trial.fingerprint(files), "Copy modified before publication")
+    trial.copy_project(root / key / Path(index).stem, index, files)
+    write(root / (key + ".json"), (canonical(evidence.layout.data) + "\n").encode("utf8"))
+    write(root / (key + ".zip"), evidence.archive)
+
+
+def live(args):
+    require(not args.project.is_symlink(), "Select an ordinary project index")
+    source = args.project.resolve(strict=True)
+    root = args.out_dir.resolve()
+    require(
+        not root.exists()
+        and not root.is_relative_to(source.parent)
+        and not any(d.exists() and d.samefile(source.parent) for d in root.parents),
+        "Choose a fresh output folder outside the project",
+    )
+    net_data = args.net.read_bytes()
+    nets = read_pin_map(net_data)
+    if args.action == "capture":
+        rules = dict(reference=args.reference)
+    else:
+        limits = args.policy.read_bytes()
+        rules = policy(decode(limits))
+    binary = resolve_cli_bin(args.cli_bin)
+    unopened(binary, source)
+    raw = trial.source_files(source)
+    pcb, _ = trial.identity(source, raw)
+    initial = trial.fingerprint(raw)
+    require(initial == trial.fingerprint(trial.source_files(source)), "Source changed while reading")
+    with trial.stage(binary, "baseline", source, raw) as copy:
+        base = read_capture(binary, copy, pcb, "baseline", raw, rules, nets)
+        require(base.hashes == initial, "Baseline changed on open")
+    if args.action == "capture":
+        result = screen(args, base, net_data)
+        unopened(binary, source)
+        require(initial == trial.fingerprint(trial.source_files(source)), "Original changed during capture")
+        root.mkdir(parents=True, exist_ok=False)
+        write(root / "baseline.json", (canonical(base.layout.data) + "\n").encode("utf8"))
+        write(root / "baseline.zip", base.archive)
+        write(root / "verified.net", net_data)
+        write(root / "scan.json", trial.encoded(result))
+        return result
+    plan = audit(base.layout, base.plane, rules)
+    controls, candidates, saved = [], [], []
+    for edit in plan["shortlist"]:
+        with trial.stage(binary, edit["name"], source, raw) as index:
+            checks, changed = attempt(binary, index, pcb, raw, base, plan, edit, rules, nets)
+            controls.append(checks)
+            candidates.append(changed)
+            if changed:
+                comparison(base, changed, edit, plan, rules, nets)
+                saved.append((edit["name"], changed, trial.source_files(index)))
+    record, report = assemble(
+        base, plan, rules, nets, source.name, controls, candidates, args.action, net_data, limits
+    )
+    unopened(binary, source)
+    require(initial == trial.fingerprint(trial.source_files(source)), "Original changed during the trial")
+    # Do not publish a trial project until all copies have closed and the complete set has been checked.
+    root.mkdir(parents=True, exist_ok=False)
+    write(root / "policy.json", limits)
+    write(root / "verified.net", net_data)
+    for key, case, files in [("baseline", base, raw), *saved]:
+        persist(root, key, case, files, source.name)
+    write(root / "plan.json", trial.encoded(plan))
+    write(root / "review.html", report)
+    write(root / "trial.json", trial.encoded(record))
+    return verify(root, source, args.net, args.policy)[0]
+
+
+def verify(directory, project=None, net=None, external_policy=None):
+    """Rebuild the decision and report from saved native files, without invoking EDA."""
+    root = directory.resolve(strict=True)
+
+    def local(rel):
+        path = root / rel
+        require(
+            path.resolve() == path and path.is_relative_to(root) and path.is_file(),
+            f"Missing or redirected {rel}",
+        )
+        return path
+
+    blob = local("trial.json").read_bytes()
+    record = decode(blob)
+    name, mode = record["index"], record["action"]
+    require(
+        isinstance(name, str)
+        and Path(name).name == name
+        and not any(c in name for c in "\\/:")
+        and name.lower().endswith(".eprj3")
+        and Path(name).stem not in (".", "..")
+        and mode == "run",
+        "Invalid plane trial index",
+    )
+    net_data, limits = local("verified.net").read_bytes(), local("policy.json").read_bytes()
+    nets, rules = read_pin_map(net_data), policy(decode(limits))
+    if net:
+        require(net.read_bytes() == net_data, "External netlist differs")
+    if external_policy:
+        require(external_policy.read_bytes() == limits, "External policy differs")
+
+    def index(key):
+        return local(f"{key}/{Path(name).stem}/{name}")
+
+    original = trial.source_files(index("baseline"))
+    if project:
+        require(
+            trial.fingerprint(trial.source_files(project)) == trial.fingerprint(original),
+            "External project differs",
+        )
+
+    def load(key):
+        view = Layout.load(local(key + ".json"))
+        return assess(view, read_archive(local(key + ".zip")), rules, nets, index(key), original)
+
+    base = load("baseline")
+    require(trial.fingerprint(original) == base.hashes, "Baseline changed")
+    plan = audit(base.layout, base.plane, rules)
+    require(local("plan.json").read_bytes() == trial.encoded(plan), "Plan differs from recomputation")
+    edits = plan["shortlist"]
+    require(len(record["attempts"]) == len(edits), "Missing trial results")
+    controls, candidates = [], []
+    expected = set()
+    for edit, item in zip(edits, record["attempts"]):
+        key = edit["name"]
+        checks = item["checks"]
+        passed = validate_checks(checks)
+        controls.append(checks)
+        candidates.append(load(key) if passed else None)
+        if passed:
+            expected.update([key, key + ".json", key + ".zip"])
+    require(
+        {p.name for p in root.iterdir() if p.name.casefold().startswith("bend-")} == expected,
+        "Unexpected or missing candidate evidence",
+    )
+    rebuilt, report = assemble(base, plan, rules, nets, name, controls, candidates, mode, net_data, limits)
+    require(local("review.html").read_bytes() == report, "Report differs from recomputation")
+    require(trial.encoded(rebuilt) == blob, "Trial receipt or linked evidence differs from recomputation")
+    result = dict(
+        ok=rebuilt["decision"] in ("keep", "unchanged"),
+        decision=rebuilt["decision"],
+        pair=rules["pair"],
+        baseline=plan["baseline"],
+        stop=plan["stop"],
+        coverage=rebuilt["coverage"],
+        selectedProject=rebuilt["selectedProject"],
+        attempts=rebuilt["attempts"],
+        replayed=True,
+        checkedOriginal=bool(project),
+        checkedNetlist=bool(net),
+        checkedPolicy=bool(external_policy),
+    )
+    return result, report
+
+
+def screen(args, e, net_data):
+    return dict(
+        ok=True,
+        decision=args.action,
+        registration=e.registration,
+        netSha256=digest(net_data),
+        **scan(e.layout, e.plane, args.reference, args.margin_mm, args.terminal_mm, args.signal),
+    )
+
+
+def offline(args):
+    rules = (
+        dict(reference=args.reference)
+        if args.action == "scan"
+        else policy(decode(args.policy.read_bytes()))
+    )
+    net_data = args.net.read_bytes()
+    e = assess(Layout.load(args.snapshot), read_archive(args.gerber), rules, read_pin_map(net_data))
+    if args.action == "scan":
+        result = screen(args, e, net_data)
+        if args.out_html:
+            write(args.out_html, render_scan(e.layout, e.plane, result))
+        if args.out_json:
+            write(args.out_json, trial.encoded(result))
+        return result
+    plan = audit(e.layout, e.plane, rules, explore=args.action == "plan")
+    ok = plan["baseline"]["eligible"] or args.action == "plan"
+    result = dict(
+        ok=ok,
+        decision="plan" if args.action == "plan" else "clear" if ok else "review",
+        registration=e.registration,
+        netSha256=digest(net_data),
+        **plan,
+    )
+    if args.out_html:
+        write(args.out_html, render(e.layout, e.plane, rules, plan, None))
+    if args.out_json:
+        write(args.out_json, trial.encoded(result))
+    return result
+
+
+def run(args):
+    if args.action in ("scan", "check", "plan"):
+        return offline(args)
+    if args.action in ("run", "capture"):
+        return live(args)
+    result, report = verify(args.dir, args.project, args.net, args.policy)
+    if args.action == "report":
+        write(args.out_html, report)
+        result["ok"] = True  # report creation, independent of the decision
+    return result
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Inspect L1 routes over L2 ground. Slide equal-length bends on copies."
+    )
+    subs = parser.add_subparsers(required=True, dest="action")
+    docs = dict(
+        scan="Find pad pairs with interrupted bottom ground under top traces",
+        check="Read paired evidence and check one routed signal",
+        plan="Preview equal-length bends without an editor",
+        capture="Export a paired snapshot and Gerber from a copy. No edits.",
+        run="Trial the two best eligible positions on independent copies",
+        verify="Replay the original decision with no EDA calls",
+        report="Verify and save the offline HTML at a new path",
+    )
+    for action, doc in docs.items():
+        p = subs.add_parser(action, help=doc, description=doc)
+        replay = action in ("verify", "report")
+        p.add_argument("--net", type=Path, required=not replay, help="Independent schematic netlist")
+        if action in ("scan", "capture"):
+            p.add_argument("--reference", required=True, help="Actual ground net on L2")
+            p.add_argument("--signal", help="Optional signal to inspect")
+            p.add_argument("--margin-mm", type=float, default=0.0)
+            p.add_argument("--terminal-mm", type=float, default=0.0)
+        else:
+            p.add_argument(
+                "--policy", type=Path, required=not replay, help="Signal, reference and trial limits"
+            )
+        p.add_argument("--json", action="store_true")
+        if action in ("scan", "check", "plan"):
+            p.add_argument("--snapshot", type=Path, required=True)
+            p.add_argument("--gerber", type=Path, required=True)
+            p.add_argument("--out-json", type=Path)
+            p.add_argument("--out-html", type=Path)
+        else:
+            p.add_argument("--project", type=Path, required=not replay, help="Original .eprj3 index")
+            if replay:
+                p.add_argument("--dir", type=Path, required=True)
+                if action == "report":
+                    p.add_argument("--out-html", type=Path, required=True)
+            else:
+                p.add_argument("--out-dir", type=Path, required=True)
+                p.add_argument("--cli-bin")
+    args = parser.parse_args(argv)
+    try:
+        result = run(args)
+    except (
+        OSError,
+        KeyError,
+        IndexError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        ArithmeticError,
+        RuntimeError,
+        zipfile.BadZipFile,
+        zlib.error,
+    ) as exc:
+        result = dict(ok=False, decision="stop", error=str(exc))
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, allow_nan=False, indent=2))
+    elif result["decision"] == "stop":
+        print("stop", result["error"])
+    elif result["decision"] in ("capture", "scan"):
+        print(
+            result["decision"],
+            result["reference"],
+            "已检查",
+            result["checkedPairs"],
+            "对，需复查",
+            result["flaggedPairs"],
+            "对，未判定",
+            result["unresolvedPairs"],
+            "对",
+        )
+        print("按同网相同折线区间汇总", len(result["groups"]), "处")
+        for region in result["groups"]:
+            print(
+                region["net"],
+                region["pairs"][0],
+                "等" if len(region["pairs"]) > 1 else "",
+                len(region["pairs"]),
+                "对",
+                f"缺口合计 {sum(g['lengthMm'] for g in region['gaps']):.4f} mm，"
+                f"含边缘不足 {region['lengthMm']:.4f} mm",
+                region["points"],
+            )
+        for item in result["unresolved"][:8]:
+            print("未判定", item["net"], item.get("pair", ""), item["reason"])
+        print("焊盘对可能共用一段线，长度不能直接相加。请按网络和缺口坐标复查。")
+    else:
+        print(result["decision"], result["pair"], result.get("selectedProject") or "")
+        row = result["baseline"]
+        print(
+            f"基线走线 {row['lengthMm']:.4f} mm，中心缺口 {row['gapMm']:.4f} mm，含边缘不足区间 {row['riskMm']:.4f} mm"
+        )
+        for g in row["gaps"]:
+            print(
+                "端点单列 " + g["terminal"] if g["terminal"] else "需复查", g["points"], g["lengthMm"], "mm"
+            )
+        if result.get("stop"):
+            print(result["stop"])
+        if result.get("positions"):
+            print(
+                "预筛",
+                len(result["positions"]),
+                "个位置，优先试修",
+                *[p["name"] for p in result["shortlist"]],
+            )
+        for item in result.get("attempts", []):
+            print(
+                item["name"],
+                item["status"],
+                "DRC",
+                item["checks"]["after"]["totalCount"],
+                "飞线",
+                item["checks"]["after"]["ratlines"],
+            )
+        if result.get("coverage", {}).get("after"):
+            after = result["coverage"]["after"]
+            print("选中版仍提示", len(after["groups"]), "处，未判定", after["unresolvedPairs"], "对。")
+        print("几何复核，端点另查。未测量实际回流与电气性能。")
+    return 2 if result["decision"] == "stop" else 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

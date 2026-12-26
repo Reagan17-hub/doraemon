@@ -86,4 +86,4 @@ python scripts/eda_skill.py trace-trial report --dir trial --out-html review.htm
 - 查看 `trial.json` 的 `decision` 和 `selectedProject`，按相对路径打开**另存的副本**。每个方向有 `*-audit.json`，其中 `temporaryFilesChanged` 是临时目录文件是否发生过可观察变化。无合格走法时不提供错误工程。至少有一份保存重开的候选时生成 `compare.html` 和 `compare.json`。无法形成走法时，保留基线、理由和无候选回执。输入或启动失败时可能没有回执，不能宣称已完成复验。
 - `verify --dir trial` 离线重算并核对记录、原生工程和比较报告。可加外部原件、网表和策略独立比对。请用打包时同版 Skill，先复验后复制再开板。哈希能发现不一致，不能代替签名。离线复算不会重新执行 EDA 的 DRC。
 - `run` 和 `verify` 退出 0 表示 `keep`，1 表示未选中新版，包括 `unchanged`、`reject`、`no-trial` 或 `unknown`，2 表示输入、客户端或证据异常。离线 `scan`、`measure`、`plan` 成功返回 0，只代表筛查、测量或规划完成。不可测路径不进入排名。
-- 在原生视图查地铜缺口、换层回流、焊盘出线和相邻敏感信号。参考 [Flux EMC 复核项目](https://docs.flux.ai/flux/reference/emc-design-review)。最终复核丝印、孔、装配和制造输出。走线缩短只证明几何变化，纹波、环路阻抗、EMI、时序与实物工作情况仍须另验。
+- 在原生视图查地铜缺口、换层回流、焊盘出线和相邻敏感信号。参考 [Flux EMC 复核项目](https://docs.flux.ai/flux/reference/emc-design-review)。最终复核丝印、孔、装配和制造输出。走线缩短只证明几何变化，纹波、环路阻抗、EMI、时序与实物工作情况仍须另验。 双层单地铜板还可用 [plane-trial](./25-reference-planes.md) 对照制造层，等长挪动折点避开缺口。缩短版若新增跨缝，保留原版再查。

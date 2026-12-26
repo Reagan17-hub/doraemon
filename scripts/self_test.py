@@ -3622,6 +3622,27 @@ def run_offline_suite(tmp: Path) -> None:
     local = json.loads(result.stdout)
     assert local["ranking"] == [1, 2, 0] and local["results"][1]["delta"]["path:U1.8/C3.1"] == -1.696571
 
+    plane = [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), "plane-trial"]
+    samples = pulse / "plane"
+    for action, example, status in (("scan", "mixed", 0), ("plan", "notch", 0),
+                                    ("check", "edge", 1), ("check", "bridge", 0)):
+        limits = (["--reference", "GND", "--terminal-mm", "1.5", "--margin-mm", "0.1"]
+                  if action == "scan" else ["--policy", str(samples / "policy.json")])
+        result = run_cmd(f"plane-trial {action} ({example})",
+                         [*plane, action, "--snapshot", str(samples / (example + ".json")),
+                          "--gerber", str(samples / (example + ".layers.zip")),
+                          "--net", str(pulse / "PulseLab.net"), "--json", *limits], status)
+        screen = json.loads(result.stdout)
+        if example == "mixed":
+            assert screen["checkedPairs"] == 22 and screen["unresolvedPairs"] == 5
+        elif example == "notch":
+            assert screen["baseline"]["gapMm"] == 1.9812
+            assert [row["name"] for row in screen["shortlist"]] == ["bend-03", "bend-04"]
+        elif example == "edge":
+            assert screen["baseline"]["blocked"] == ["edge"] and screen["baseline"]["gapMm"] == 0
+        else:
+            assert screen["baseline"]["eligible"] and screen["baseline"]["rawGapMm"] > 1
+
     run_cmd(
         "skill_router.py find PASS (Chinese LDO thermal symptom routes to reg-calc/thermal)",
         [sys.executable, str(SCRIPTS_DIR / "skill_router.py"), "find", "LDO发烫"],

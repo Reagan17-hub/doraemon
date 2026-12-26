@@ -118,6 +118,8 @@ class CopySession:
         cfg = {**self.scope, "copyName": self.index.stem, "net": net, "layer": plan["layer"],
                "widthMm": plan["widthMm"], "add": proposal["add"], "remove": proposal["remove"],
                "source": [t for t in layout.data["tracks"] if t["net"] == net]}
+        if plan.get("mode") == "slide":
+            cfg["slide"] = True
         result = self.invoke("shorten_trace", "__TRACE_TRIAL__", cfg)
         if result.get("ok") is True:
             check(all(result.get(k) == v for k,v in self.scope.items()), "Wrong project after edit")

@@ -67,6 +67,10 @@ python scripts/eda_skill.py layout-compare capture --session $sid --project-id $
 
 最后一行前确认 `activeDocumentUuid` 是目标 `pcbDocuments` 条目。采集不切换标签、不保存、不修板。旧版单纯 `snapshot_pcb.js` 的库存快照缺少逐焊盘、规则和层叠证据，应在目标板上重新采集。
 
+### 布完后确认参考面
+
+在嘉立创显示实际铺铜，确认层叠、屏蔽区、通孔避空与地网连接。若要核对顶层信号下方的地铜，用[配对导出与等长移线](./25-reference-planes.md)。`layout-compare capture` 留下的普通快照缺少同次导出的实际铜区与钻孔，不能直接拿来判定跨缝。两份候选长度相同也要检查避空位置，试修后关闭再开，重新核对制造层。
+
 ## 4. 从空白工程复画 PulseLab
 
 这是教学用的 3.3 V TLC555 脉冲源。以[TI TLC555 Rev. K 数据手册](https://www.ti.com/lit/ds/symlink/tlc555.pdf)第 6.3.2、7.3、7.4 节为依据。U1 为 [TLC555CDR](https://www.lcsc.com/product-detail/C6986.html)，J1 为[三针接口](https://www.lcsc.com/product-detail/C49257.html)。核实库版本、封装和引脚后再画。不要仅按“555”从其他型号套用参数。

@@ -1,0 +1,8 @@
+{
+  "pair": "R3.2/J1.3",
+  "reference": "GND",
+  "marginMm": 0.1,
+  "terminalMm": 1.5,
+  "minTraceGapMm": 0.18,
+  "maxLengthMm": 12.6
+}

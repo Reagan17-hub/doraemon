@@ -36,6 +36,12 @@
 - 参考 [Altium 已选走线优化](https://www.altium.com/documentation/altium-designer/pcb/routing/interactive)，把可变范围收窄到指定支路。保留线宽、锁、层、过孔、焊盘和已接分支。用 [嘉立创实试记录](./24-trace-trials.md)核对重开后的原生线段和独立网表。
 - 按 [Flux 的 EMC 检查思路](https://docs.flux.ai/flux/reference/emc-design-review)回看跨缝、回流过孔和高频电流环路。几何短、DRC 干净仍不能排除这些风险。
 
+### 把回流问题落实到可复查的坐标
+
+1. [Quilter 的回流中断检查](https://docs.quilter.ai/physics-rule-checks-prcs/interrupted-return-path)会区分走线投影与焊盘、过孔附近的避空。[Flux 的 EMC 复核](https://docs.flux.ai/flux/reference/emc-design-review)把跨越分割与缺少换层回流通道分别检查。先认清实际层叠和参考网络。走线换层时逐段查相邻的参考面和回流通道，不能把同一张地铜投影用到底。
+2. 在受支持的双层板上按[嘉立创参考面试验](./25-reference-planes.md)采集铜区和制造层。把“中心有没有铜”和“全线宽还有多少边缘余量”分开，保留每个避空区间的坐标与长度。端点规则须按本板确认。不能把缺口宽度直接当作 `ret-path` 所需的回流绕行长度。
+3. 参考 [Quilter 候选过滤](https://docs.quilter.ai/candidate-review/filtering)和[逐版核对](https://docs.quilter.ai/candidate-review/candidate-details)，先排除触碰硬条件的位置，再对同长度方案检查邻线间距、拐点数和重开证据。记录没选的方案。若只是消掉同一端点的多条提示，先比较所有受影响支路的线长，再决定是否接纳。
+
 ## 选对指标
 
 | 现象或目标 | 先看哪里 | 复验和限制 |

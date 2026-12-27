@@ -2,6 +2,16 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.48.0] - 2026-12-27
+
+### Series resistor placement, branches and width repairs
+
+- Added [SeriesLab](./references/28-series-trials.md) and `series-trial`. Build six two-layer controls on copies in JLCEDA Pro or compare the included native readbacks offline. The example separates source and receiver lengths even when the total remains 18.75028 mm.
+- Trace an explicit route through named pads, distinguish inline contacts from branches, measure continuous and cumulative width excursions and locate the offending coordinates in an offline HTML report. Cross-check supported JLCEDA IPC-D-356A records against the full snapshot.
+- Screen multiple signal paths against the same saved candidate. The two partial successes in SeriesLab give no match until one physical layout satisfies both sets of limits.
+- Screen authorised resistor translations or widen one bounded top-layer segment. Save only on independent copies. Verify the reopened native lines, placement, ground, artwork, DRC and ratlines before choosing an output. A real automatic merge reverted on reopen. The verified straight-line replacement preserves both endpoints and shortens the out-of-window interval from 3.048 mm to zero.
+- Share two-lead planning and export checks with LoopLab. Distinguish single-step floating-point coordinate drift from actual copper changes, reject unmodelled group metadata for SeriesLab edits and preserve previous successful reopen records.
+
 ## [v10.47.0] - 2026-12-27
 
 ### Bypass capacitor placement and save verification

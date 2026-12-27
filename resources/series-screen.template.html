@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>同板路径筛选</title>
+<style>
+:root{color-scheme:light;--ink:#172e34;--muted:#50666a;--line:#d6dfdd;--ok:#07675b;--bad:#94381f;--paper:#f3f5f2;--blue:#32628b}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1300px;margin:auto;padding:22px clamp(13px,3.5vw,55px) 38px}
+header,nav,.line,.key{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px}
+header{padding-bottom:14px;border-bottom:1px solid #abbebb}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,2.5vw,32px)}h2{font-size:20px}h3{font-size:16px}
+small,footer,p,#via,details{font-size:13px;color:var(--muted)}p{margin:7px 0}
+button,summary{font:inherit;color:inherit;cursor:pointer}button{padding:.4rem .72rem;border:1px solid var(--line);background:white;border-radius:5px}
+button:hover,summary:hover{color:var(--ok);border-color:var(--ok)}
+button:focus-visible,summary:focus-visible{outline:3px solid #2264ab;outline-offset:2px}
+button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
+button:disabled{opacity:.52;cursor:default}
+#verdict{font-size:clamp(18px,2vw,24px);font-weight:650;margin:20px 0 5px;overflow-wrap:anywhere}
+#paths{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0 19px}
+#paths div{padding:6px 12px;border-left:3px solid #7a9697;background:#e6edeb;font:14px/1.6 Consolas,"Microsoft YaHei",monospace;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;align-items:start}
+section,aside{background:white;min-width:0;padding:clamp(12px,1.7vw,23px);border:1px solid var(--line);border-radius:8px}
+nav,.key{justify-content:flex-start}nav{font-size:13px;margin-bottom:12px}
+.wrap{overflow:auto}table{width:100%;border-spacing:0;font-size:14px}
+th,td{border-bottom:1px solid #e5ebe9;text-align:center;white-space:nowrap;padding:8px}
+thead th{color:var(--muted);font-size:12px;background:var(--paper)}
+th:first-child{text-align:left;position:sticky;left:0;background:white}
+thead th:first-child{background:var(--paper)}
+tbody th{padding:1px 2px}
+tbody button{display:block;text-align:left;width:100%;padding:.5rem .55rem;border:0;background:inherit;overflow-wrap:anywhere;white-space:normal;max-width:175px;border-radius:4px}
+tbody tr{cursor:pointer}tbody tr.active,tbody tr.active th{background:#e5f3ed}
+tbody tr:hover td{background:#edf3f0}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.pill{display:inline-block;font-size:13px;font-weight:bold;background:#e2f2ec;padding:2px 7px;border-radius:4px;white-space:nowrap}
+.pill.bad{background:#fbeadf}
+#choice,h3,#via,details,code{overflow-wrap:anywhere}
+article{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+article .line{align-items:flex-start}
+.bar{display:flex;gap:1px;height:10px;background:#e9edec;border-radius:2px;overflow:hidden;margin:13px 0 8px}
+.leg{background:#147b6b}.leg:nth-child(even){background:var(--blue)}
+.key{font-size:13px;column-gap:16px;overflow-wrap:anywhere}
+.key span:before{content:"";display:inline-block;width:9px;height:9px;background:#147b6b;margin-right:5px}
+.key span:nth-child(even):before{background:var(--blue)}
+dl{margin:8px 0 0}
+dl>div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--line);padding:5px 0;align-items:baseline}
+dt{font-size:13px}dd{margin:0;text-align:right;overflow-wrap:anywhere;font:14px/1.5 Consolas,monospace}
+footer,details{border-top:1px solid var(--line);margin-top:19px;padding-top:12px}
+summary{font-weight:600}code{display:block;font:12px/1.5 Consolas,monospace}
+@media(max-width:825px){.grid{grid-template-columns:minmax(0,1fr)}main{padding-top:12px}nav{gap:5px}nav button{padding:.35rem .52rem}.wrap{max-height:306px}thead th{position:sticky;top:0;z-index:2}thead th:first-child{z-index:3}tbody button{max-width:115px}td,th{padding:7px 5px}}
+@media print{main{padding:0}body{background:white}.wrap{overflow:visible;max-height:none}nav{display:none}.grid{display:block}article,tr{break-inside:avoid}aside{margin-top:18px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>同板路径筛选</h1><small>JLCEDA PRO　/　快照与制造层　·　mm</small></header>
+<div id="verdict"></div>
+<p>每行是一块板。只有同一行的路径全部符合，才会列入结果。路径编号按要求文件排列。</p>
+<div id="paths"></div>
+<div class="grid">
+<section>
+<nav aria-label="筛选候选"></nav>
+<div class="wrap"><table aria-label="各版逐项结果"><thead></thead><tbody></tbody></table></div>
+<p>点版本名查看各段实量。筛选只改变可见行。切回「全部」可对照未入选的版本。</p>
+</section>
+<aside aria-live="polite">
+<div class="line"><h2 id="choice"></h2><span id="status"></span></div>
+<p id="via"></p>
+<div id="details"></div>
+<details><summary>核对原始文件摘要 · SHA-256</summary><div id="hash"></div></details>
+</aside>
+</div>
+<footer>横条按该路径在全部候选中的最大长度绘制。显示数值可能取整，判定使用原始读数。只量显式铜线，未计算器件内部、孔壁、阻抗和时延。参考地连续性和整板状态需要单独检查。筛选未写入工程。</footer>
+</main>
+<script type="application/json" id="source">@@PLANE@@</script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), data=JSON.parse($('#source').textContent);
+const boards=data.candidates, req=data.requirements;
+function el(parent,tag,text,cls){
+  const v=document.createElement(tag);if(text!==undefined)v.textContent=text;
+  if(cls)v.className=cls;parent.append(v);return v;
+}
+const fmt=n=>Number(n.toFixed(6)).toString();
+const tag=(parent,ok)=>el(parent,'span',ok?'符合':'待查','pill '+(ok?'ok':'bad'));
+const passes=req.map((_,i)=>boards.filter(b=>b.checks[i].ok).length);
+const max=req.map((_,i)=>Math.max(...boards.map(b=>b.checks[i].lengthMm)));
+$('#verdict').className=data.ok?'ok':'bad';
+$('#verdict').textContent=data.ok?'同时符合 '+data.matched.length+' / '+boards.length+'　'+data.matched.join('、'):
+  (passes.every(n=>n>0)?'各路径都有达标版本，但没有一块板同时达标。':'没有一块板同时达标。');
+req.forEach((r,i)=>el($('#paths'),'div','P'+(i+1)+'　'+r.pair+'　'+passes[i]+'/'+boards.length));
+const heading=el($('thead'),'tr');
+for(const h of ['版本',...req.map((_,i)=>'P'+(i+1)),'同板'])el(heading,'th',h).scope='col';
+function details(b){
+  const reg=b.registration;
+  $('#choice').textContent=b.name;
+  $('#status').replaceChildren();tag($('#status'),b.ok);
+  $('#via').textContent='已配准 '+reg.pads+' 个焊盘、'+reg.drillCount+' 个孔，参考网 '+data.reference+
+    (b.ipc?'。IPC 已核 '+b.ipc.tracks+' 段。':'。未配 IPC。')+
+    (b.moved.length?' 相对首版移动或旋转 '+b.moved.join('、')+'。':'');
+  const d=$('#details');d.replaceChildren();
+  b.checks.forEach((c,i)=>{
+    const article=el(d,'article'),line=el(article,'div',undefined,'line'),r=req[i];
+    el(line,'h3','P'+(i+1)+'　'+c.pair);tag(line,c.ok);
+    const bar=el(article,'div',undefined,'bar'),key=el(article,'div',undefined,'key');
+    bar.setAttribute('aria-hidden','true');
+    c.legs.forEach(leg=>{
+      el(bar,'span',undefined,'leg').style.width=(max[i]?100*leg.lengthMm/max[i]:0)+'%';
+      el(key,'span',leg.net+'　'+fmt(leg.lengthMm));
+    });
+    const list=el(article,'dl');
+    function metric(title,name,value,bound){
+      const failed=c.failures.includes(name);
+      const div=el(list,'div',undefined,failed?'bad':'');
+      el(div,'dt',title+(failed?' · 超限':''));
+      const text=fmt(value);
+      const precise=bound!==undefined && (Number(text)>bound)!==failed;
+      const reading=precise?String(value):text;
+      const symbol=failed?' > ':Number(reading)>bound?' ≈ ':' ≤ ';
+      el(div,'dd',reading+(bound===undefined?'':symbol+String(bound)));
+    }
+    if(r.maxSourceMm!==undefined)metric('首段','maxSourceMm',c.legs[0].lengthMm,r.maxSourceMm);
+    if(r.maxLoadMm!==undefined)metric('负载段','maxLoadMm',c.legs[c.legs.length-1].lengthMm,r.maxLoadMm);
+    metric('主路合计','maxLengthMm',c.lengthMm,r.maxLengthMm);
+    metric('最长支线','maxStubMm',c.longestStubMm,r.maxStubMm);
+    if(c.width){
+      const w=c.width;
+      metric('连续越界最长','maxRunMm',w.longestRunMm,r.window.maxRunMm);
+      metric('累计越界','maxTotalMm',w.totalMm,r.window.maxTotalMm);
+      el(article,'p','线宽窗口 '+r.window.minWidthMm+'–'+r.window.maxWidthMm+' mm，实量 '+fmt(w.minWidthMm)+'–'+fmt(w.maxWidthMm)+' mm，越界占 '+fmt(w.percent)+'%。');
+    }
+    if(c.inlinePads.length)el(article,'p','主路经过 '+c.inlinePads.join('、'));
+    if(c.branchPads.length)el(article,'p','支线焊盘 '+c.branchPads.join('、'));
+    if(c.danglingCount)el(article,'p','发现无焊盘末端 '+c.danglingCount+' 处','bad');
+  });
+  const hash=$('#hash');hash.replaceChildren();
+  for(const [name,v] of [['快照',b.snapshotSha256],['Gerber',b.gerberSha256],['路径要求',data.requirementsSha256],['原理图网表',data.netSha256],['IPC',b.ipc?.ipcSha256]]){
+    if(v){el(hash,'p',name);el(hash,'code',v)}
+  }
+}
+let chosen=boards.find(b=>b.ok)||boards[0];
+const groups=[['全部',boards],['符合',boards.filter(b=>b.ok)],['待查',boards.filter(b=>!b.ok)]];
+function show(group){
+  const view=groups[group][1],body=$('tbody');
+  if(!view.includes(chosen))chosen=view[0];
+  body.replaceChildren();
+  document.querySelectorAll('nav button').forEach((v,i)=>v.setAttribute('aria-pressed',String(i===group)));
+  const rows=[];
+  function select(b){
+    chosen=b;
+    for(const [item,tr,button] of rows){
+      tr.classList.toggle('active',item===chosen);
+      button.setAttribute('aria-pressed',String(item===chosen));
+    }
+    details(chosen);
+  }
+  view.forEach(b=>{
+    const tr=el(body,'tr'),th=el(tr,'th');th.scope='row';
+    const button=el(th,'button',b.name);rows.push([b,tr,button]);
+    tr.onclick=()=>select(b);
+    b.checks.forEach(c=>el(tr,'td',c.ok?'符合':'待查',c.ok?'ok':'bad'));
+    tag(el(tr,'td'),b.ok);
+  });
+  select(chosen);
+  const wrap=$('.wrap'),active=$('tbody .active');
+  wrap.scrollTop=active.offsetTop-body.offsetTop;
+}
+groups.forEach(([label,items],i)=>{
+  const btn=el($('nav'),'button',label+' '+items.length);btn.disabled=!items.length;btn.onclick=()=>show(i);
+});
+show(0);
+</script>
+</body>
+</html>

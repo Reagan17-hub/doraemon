@@ -11,8 +11,10 @@ from pathlib import Path
 
 import plane_trial as copper
 from layout_compare import Layout, decode, digest, read_pin_map, require, write
+from layout_support import bypass_geometry as geo
 from layout_support import bypass_plan as bypass
 from layout_support.editor import sessions
+from layout_support.lead_evidence import compare_exports, inspect_export
 from layout_support.plane_review import TEMPLATE, fill_template
 from trace_trial import encoded
 
@@ -35,25 +37,9 @@ def edit_cap(editor, layout, plan, edit):
     return receipt
 
 
-def inspect_export(layout, archive, rules):
-    from layout_support.bypass_legend import inspect
-
-    result = inspect(archive, rules["minTextGapMm"])
-    require(result["maskOpenings"] == len(layout.pads), "Top mask and pad count differ")
-    if "printProfile" in rules:
-        from layout_support.bypass_print import lettering
-
-        check = lettering(archive, rules["printProfile"])
-        # Translating an existing label cannot enlarge its font. Do not publish
-        # a "repair" for undersized text or a different count of connected marks.
-        require(check["clear"], "Review mark count, height and stroke with legend --print-profile first")
-        result["lettering"] = {k: v for k, v in check.items() if k != "marks"}
-    return dict(legend=result, exportPassed=result["clear"])
-
-
 def render(layout, plane, rules, plan, record):
     names = plan["pair"].split("/")
-    _, _, _, fixed = bypass.geo.leads(layout, names)
+    _, _, _, fixed = geo.leads(layout, names)
     record = record or {}
     data = dict(
         rules=rules,
@@ -145,52 +131,7 @@ def inventory(layout, raw, rail, reference):
 
 
 def compare(args):
-    raw, limits = args.net.read_bytes(), args.policy.read_bytes()
-    nets, rules = read_pin_map(raw), bypass.policy(decode(limits))
-    files = [(args.snapshot, args.gerber), *args.candidate]
-    require(2 <= len(files) <= 17, "Compare one to sixteen paired exports")
-    require(len({f.stem.casefold() for f, _ in files}) == len(files), "Use distinct snapshot names")
-
-    def load(snap, gerber):
-        return copper.assess(Layout.load(snap), copper.read_archive(gerber), rules, nets, method=METHOD)
-
-    first = load(*files[0])
-    plan = bypass.audit(first.layout, first.plane, rules, explore=False)
-    for i, (snap, archive) in enumerate(files):
-        if i:
-            ev = load(snap, archive)
-            bypass.check_translation(first, ev, rules, nets)
-            row = bypass.audit(ev.layout, ev.plane, rules, explore=False)["baseline"]
-            plan["positions"].append(row)
-        else:
-            ev = first
-            row = plan["baseline"]
-        row.update(
-            name=snap.stem,
-            snapshotSha256=ev.layout.sha,
-            gerberSha256=ev.registration["gerberSha256"],
-            legend=ev.registration["legend"],
-        )
-        if not ev.accepted():
-            row["eligible"] = False
-            row["failures"].append("minTextGapMm")
-    rows = [plan["baseline"], *plan["positions"]]
-    ranking = sorted((row for row in rows if row["eligible"]), key=lambda row: bypass.rank(row, rules))
-    winner = ranking[0]["name"] if ranking else None
-    decision = "reject" if not ranking else "unchanged" if winner == files[0][0].stem else "recommend"
-    result = dict(
-        **plan,
-        ok=bool(ranking),
-        decision=decision,
-        selectedFile=winner,
-        registration=first.registration,
-        comparison={"ranking": [r["name"] for r in ranking], "priorities": plan["priorities"]},
-        netSha256=digest(raw),
-        policySha256=digest(limits),
-    )
-    if args.out_html:
-        write(args.out_html, render(first.layout, first.plane, rules, plan, result))
-    return result
+    return compare_exports(args, METHOD, bypass.rank)
 
 
 def run(args):

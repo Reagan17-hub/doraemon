@@ -1,4 +1,4 @@
-"""Measure a pair of explicit L1 leads and guard the neighbours of a translated capacitor."""
+"""Measure a pair of explicit L1 leads and guard the neighbours of a translated part."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ def origin(part):
     result = tuple(round(x / 0.00254) for x in point(part))
     require(
         all(abs(v * 0.00254 - x) <= 0.00050001 for v, x in zip(result, point(part))),
-        "Expected a capacitor on the editor's .1 mil grid",
+        "Expected a part on the editor's .1 mil grid",
     )
     return result
 
@@ -36,7 +36,7 @@ def shift(pt, delta):
     return tuple(a + b for a, b in zip(pt, delta))
 
 
-def leads(layout, names):
+def leads(layout, names, *, exact=False):
     """An IC pad may also feed the board. Nothing else may depend on a removed segment."""
     paths, rows, widths, indices = [], [], [], set()
     for seq, (a, b) in enumerate((names[:2], names[2:])):
@@ -65,11 +65,12 @@ def leads(layout, names):
         segments = [layout.data["tracks"][s.index] for s in walk]
         w = segments[0]["width_mm"]
         require(
-            all(not t["primitiveLock"] and abs(t["width_mm"] - w) < 1e-9 for t in segments),
+            all(not t["primitiveLock"] and (t["width_mm"] == w if exact else abs(t["width_mm"] - w) < 1e-9)
+                for t in segments),
             "Each lead must be unlocked and have a constant width on " + net,
         )
         paths.append(tuple(n[1:] for n in nodes))
-        widths.append(round(w, 9))
+        widths.append(w if exact else round(w, 9))
         indices.update(s.index for s in walk)
         rows.extend(segments)
     require(len(rows) == len(indices), "Repeated lead segment")
@@ -164,7 +165,7 @@ def ray(a, b, anchor):
 
 
 class Neighbours:
-    """Conservative local geometry. IC fan-out can stay, never use a shared capacitor lead."""
+    """Conservative local geometry. IC fan-out can stay, never use a shared part lead."""
 
     def __init__(self, layout, names, lands, fixed):
         self.names = names

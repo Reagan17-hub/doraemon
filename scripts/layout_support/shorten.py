@@ -8,12 +8,19 @@ from __future__ import annotations
 from collections import Counter
 import math
 
+from layout_compare import line_key
+
 from .paths import GRID, NetGraph, intersections, parse_pair, point, require, xy
 
 
 def track_key(t):
     ends = sorted((xy(t, "1"), xy(t, "2")))
     return (t["net"], t["layer"], t["primitiveLock"], round(t["width_mm"] * GRID), *ends)
+
+
+def exact_key(t):
+    """Retain sub-grid edits and locks independently of the path-finding grid."""
+    return line_key(t), t["primitiveLock"]
 
 
 def line(layer, net, width, a, b):
@@ -113,11 +120,11 @@ def propose(layout, pair, graph=None):
                 candidates=candidates)
 
 
-def check_change(before, after, candidate):
+def check_change(before, after, candidate, *, key=track_key):
     """A successful DRC alone does not prove that only the intended traces changed."""
-    expected = Counter(map(track_key, before.data["tracks"]))
-    removed = Counter(map(track_key, candidate["remove"]))
+    expected = Counter(map(key, before.data["tracks"]))
+    removed = Counter(map(key, candidate["remove"]))
     require(not (removed - expected), "Planned source tracks are missing")
-    expected = expected - removed + Counter(map(track_key, candidate["add"]))
-    require(expected == Counter(map(track_key, after.data["tracks"])),
+    expected = expected - removed + Counter(map(key, candidate["add"]))
+    require(expected == Counter(map(key, after.data["tracks"])),
             "Copper differs from the proposed edit. Inspect splits, merges and neighbouring traces.")

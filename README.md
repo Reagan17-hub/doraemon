@@ -35,6 +35,18 @@ python scripts/eda_skill.py layout-compare compare --baseline examples/pulselab/
 
 打开 `compare.html` 切换网络和铜层。示例板用 TLC555 产生标称 988 Hz 的脉冲。三版 DRC 和飞线均为零，按样板约束选 C。把[策略副本](./examples/pulselab/policy.json)中过孔上限从 5 改为 1，改选 B。工具比较的是已采集的几何和检查结果，仍需复核回流、结构和实测电气性能。
 
+### 总长相同，串联电阻放哪一端？
+
+[SeriesLab 实画教程](./references/28-series-trials.md)从 8 个器件的原理图开始，在嘉立创 EDA 专业版画出 50.8 × 20.32 mm 双层板。将 R2 移近已确认的驱动端，源侧走线从 **16.48714 mm** 缩至 **1.88214 mm**。负载侧相应增加，两段合计仍为 **18.75028 mm**。`series-trial screen` 还能同时检查输入支线和输出路径。12 份实画对照中，只有 `combined` 同时满足[本例的限制](./examples/serieslab/requirements.json)。
+
+```sh
+python scripts/eda_skill.py series-trial compare --snapshot examples/serieslab/far.json --gerber examples/serieslab/far.layers.zip --candidate examples/serieslab/middle.json examples/serieslab/middle.layers.zip --candidate examples/serieslab/near.json examples/serieslab/near.layers.zip --net examples/serieslab/SeriesLab.net --policy examples/serieslab/policy.json --out-html sites.html
+```
+
+打开 `sites.html` 点选不同位置，叠加原板或查看参考地。按源端策略选 `near`，改用放宽分段上限的 `balanced.json` 会选 `middle`。`compare` 只读已有结果。对真实工程可先 `plan` 再 `run`，按 `verify` 复验通过的副本交付。
+
+[更多实画对照](./examples/serieslab/README.md)还覆盖在线焊盘与 T 形支线、同一最小线宽的长短窄段、单段改宽和 IPC-D-356A 逐段核对。一次 8 → 10 mil 修改在编辑器内显示成功，重开后仍是 8 mil。试修流程拦截了这份副本，重新按原端点画线并复验后，连续越界长度从 3.048 mm 降为 0。限值属于示例，信号完整性需另验。
+
 ### 电容离芯片很近，走线也短吗？
 
 [LoopLab 实画教程](./references/27-bypass-trials.md)用嘉立创 EDA 专业版绘制一块 30.48 × 20.32 mm 的双层缓冲板。两份板的电容位置完全相同，供电线却分别长 **2.098 mm** 和 **8.334 mm**，两份都通过编辑器 DRC。打开离线报告，选择 `near` 和 `hook` 看两条实际路径。

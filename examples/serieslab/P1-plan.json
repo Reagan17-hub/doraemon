@@ -1,0 +1,402 @@
+{
+  "sheetSize": "A4",
+  "pageName": "P1",
+  "createPageIfMissing": false,
+  "titleBlock": {
+    "title": "SeriesLab    /    3V3 logic paths",
+    "revision": "A"
+  },
+  "autoWireIntraBlock": false,
+  "components": [
+    {
+      "designator": "U1",
+      "lcsc": "C7836",
+      "x": 460,
+      "y": 530,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "U2",
+      "lcsc": "C7836",
+      "x": 730,
+      "y": 530,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C1",
+      "lcsc": "C14663",
+      "x": 430,
+      "y": 400,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C2",
+      "lcsc": "C14663",
+      "x": 700,
+      "y": 400,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R1",
+      "lcsc": "C25804",
+      "x": 170,
+      "y": 400,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R2",
+      "lcsc": "C23140",
+      "x": 540,
+      "y": 240,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J1",
+      "lcsc": "C49257",
+      "x": 205,
+      "y": 530,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J2",
+      "lcsc": "C49257",
+      "x": 995,
+      "y": 530,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10"
+    }
+  ],
+  "blocks": [
+    {
+      "x": 60,
+      "y": 350,
+      "width": 230,
+      "height": 300,
+      "title": "01     /     INPUT"
+    },
+    {
+      "x": 310,
+      "y": 350,
+      "width": 250,
+      "height": 300,
+      "title": "02     /     DRIVER"
+    },
+    {
+      "x": 580,
+      "y": 350,
+      "width": 250,
+      "height": 300,
+      "title": "03     /     RECEIVER"
+    },
+    {
+      "x": 850,
+      "y": 350,
+      "width": 240,
+      "height": 300,
+      "title": "04     /     OUTPUT"
+    },
+    {
+      "x": 310,
+      "y": 170,
+      "width": 520,
+      "height": 155,
+      "title": "05     /     SERIES   LINK"
+    }
+  ],
+  "sideStubs": [
+    {
+      "comp": "J1",
+      "dirX": -1,
+      "stubLen": 80,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "IN"
+        },
+        {
+          "pin": "3",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "U1",
+      "dirX": -1,
+      "stubLen": 80,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "IN"
+        },
+        {
+          "pin": "3",
+          "net": "GND"
+        },
+        {
+          "pin": "4",
+          "net": "DRV"
+        },
+        {
+          "pin": "5",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "U2",
+      "dirX": -1,
+      "stubLen": 80,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "LINK"
+        },
+        {
+          "pin": "3",
+          "net": "GND"
+        },
+        {
+          "pin": "4",
+          "net": "OUT"
+        },
+        {
+          "pin": "5",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "J2",
+      "dirX": -1,
+      "stubLen": 80,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "OUT"
+        },
+        {
+          "pin": "3",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "R1",
+      "dirX": -1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "IN"
+        }
+      ]
+    },
+    {
+      "comp": "R1",
+      "dirX": 1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "comp": "R2",
+      "dirX": -1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "DRV"
+        }
+      ]
+    },
+    {
+      "comp": "R2",
+      "dirX": 1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "LINK"
+        }
+      ]
+    },
+    {
+      "comp": "C1",
+      "dirX": -1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "C1",
+      "dirX": 1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "comp": "C2",
+      "dirX": -1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "C2",
+      "dirX": 1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ]
+    }
+  ],
+  "noConnects": [
+    "U1.1",
+    "U2.1"
+  ],
+  "notes": [
+    {
+      "x": 68,
+      "y": 740,
+      "text": "S E R I E S L A B      /      3.3 V     LOGIC     PATHS"
+    },
+    {
+      "x": 68,
+      "y": 700,
+      "text": "J1.2      >      U1.2      |      U1.4      >      R2.1      /      R2.2      >      U2.2      |      U2.4      >      J2.2"
+    },
+    {
+      "x": 80,
+      "y": 590,
+      "text": "J1    /    0 to 3.3 V"
+    },
+    {
+      "x": 80,
+      "y": 460,
+      "text": "Idle LOW    /    10k"
+    },
+    {
+      "x": 330,
+      "y": 590,
+      "text": "U1    /    A  to  Y"
+    },
+    {
+      "x": 330,
+      "y": 460,
+      "text": "C1    /    U1.5 to U1.3"
+    },
+    {
+      "x": 600,
+      "y": 590,
+      "text": "U2    /    A  to  Y"
+    },
+    {
+      "x": 600,
+      "y": 460,
+      "text": "C2    /    U2.5 to U2.3"
+    },
+    {
+      "x": 873,
+      "y": 590,
+      "text": "J2    /    High Z load"
+    },
+    {
+      "x": 873,
+      "y": 460,
+      "text": "Shared VCC    /    GND"
+    },
+    {
+      "x": 873,
+      "y": 423,
+      "text": "Pin 1     GND"
+    },
+    {
+      "x": 873,
+      "y": 398,
+      "text": "Pin 2     IN or OUT"
+    },
+    {
+      "x": 873,
+      "y": 373,
+      "text": "Pin 3     +3.3 V"
+    },
+    {
+      "x": 80,
+      "y": 265,
+      "text": "One supply at J1.3"
+    },
+    {
+      "x": 80,
+      "y": 225,
+      "text": "J2.3 shares VCC."
+    },
+    {
+      "x": 332,
+      "y": 238,
+      "text": "U1.4    >"
+    },
+    {
+      "x": 688,
+      "y": 238,
+      "text": ">    U2.2"
+    },
+    {
+      "x": 332,
+      "y": 190,
+      "text": "33 ohm example. Check actual load and edges."
+    },
+    {
+      "x": 873,
+      "y": 265,
+      "text": "Pin 1 NC on both ICs."
+    },
+    {
+      "x": 873,
+      "y": 225,
+      "text": "C1 + C2    /    100 nF"
+    }
+  ],
+  "restoreValueNames": true
+}

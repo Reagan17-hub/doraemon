@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>焊盘路径复核</title>
+<style>
+:root{color-scheme:light;--ink:#172e34;--muted:#51696e;--line:#d9e0de;--g:#086d61;--b:#215488;--bg:#f4f5f2;--warn:#963718}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.62 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1340px;margin:auto;padding:24px clamp(14px,3.6vw,54px) 36px}
+header,.between,.tools,.mode,.legend,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+header{border-bottom:1px solid #bac9c7;padding-bottom:14px}
+.cap{font:700 12px/1.5 Consolas,monospace;letter-spacing:.12em;color:var(--g)}
+.mark{vertical-align:middle;margin-right:10px}
+button{font:inherit;cursor:pointer;line-height:1.2;background:white;color:inherit;border:1px solid #c7d5d0;border-radius:7px;padding:9px 12px}
+button:hover{background:#e6f4ee}button[aria-pressed=true]{background:#153e44;border-color:#153e44;color:white}
+button:focus-visible,summary:focus-visible{outline:3px solid #d77816;outline-offset:3px}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3.2vw,35px);letter-spacing:-.03em;line-height:1.28;margin:21px 0 5px}
+h2{font-size:18px}code,.id,.num{font-family:Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
+.small,small{font-size:13px;color:var(--muted)}#result{margin:6px 0 19px;font-size:16px;overflow-wrap:anywhere}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.cards>div,.panel,aside,.listing{background:white;border:1px solid var(--line);border-radius:11px;min-width:0}
+.cards>div{padding:14px 18px;position:relative}.cards .num{font-size:clamp(21px,2.4vw,31px);font-weight:600;display:block;line-height:1.4}
+.cards .num small{font:400 13px system-ui;margin-left:5px} .cards p{font-size:13px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(275px,28%);gap:14px;align-items:start}
+aside,.panel,.listing{padding:17px 19px}#chosen{font-size:16px;overflow-wrap:anywhere}.tools,.legend{justify-content:flex-start;font-size:13px}
+.mode{gap:5px}.mode button{font-size:13px;padding:8px 10px}#drawing{margin:14px 0 10px;position:relative}
+#view{background:#112d34;display:block;width:100%;height:clamp(258px,27vw,338px);border-radius:8px;touch-action:pan-y}
+.legend{gap:15px;font-size:13px;color:#344d51}
+.legend i{display:inline-block;height:4px;width:19px;vertical-align:middle;border-radius:2px;margin-right:6px}
+.legend span{white-space:nowrap}.tag{color:var(--g);display:inline-block;background:#e2f5eb;border-radius:5px;padding:3px 8px;font-weight:600;font-size:13px}
+.tag.warn{background:#ffecdf;color:var(--warn)}.tag.idle{background:#eef2f5;color:#475e6b}
+hr{border:none;border-top:1px solid var(--line);margin:14px 0}
+#note{margin-top:12px;font-size:14px;overflow-wrap:anywhere}
+#checks{margin-top:6px}#checks>div{padding:8px 0;border-bottom:1px solid #eaf0ed;display:flex;align-items:start;gap:11px;justify-content:space-between;font-size:13px}
+#checks strong{font-size:14px;overflow-wrap:anywhere;text-align:right}.warn{color:var(--warn)}
+#clue{margin-top:12px;font-size:13px;overflow-wrap:anywhere}
+.listing{margin-top:14px}#list{overflow-x:auto;margin-top:10px}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:14px}
+td,th{padding:9px 10px;border-bottom:1px solid #e4ebe8;white-space:nowrap}
+th{font-size:13px;color:var(--muted);font-weight:500;background:#f6f8f7}
+td:first-child,th:first-child,td:last-child,th:last-child{text-align:left}
+td:first-child button{background:none;border:0;padding:5px;font-weight:700;color:var(--g);font-family:Consolas,monospace}
+td:last-child{white-space:normal;min-width:160px}
+tbody tr{cursor:pointer}tbody tr:hover{background:#f5f9f7}tr.active{background:#e8f5f0!important}
+tr.active td:first-child{box-shadow:inset 3px 0 var(--g)}
+.split{display:flex;height:9px;min-width:105px;gap:2px;margin-bottom:3px}
+.split span{border-radius:2px;min-width:1px}#where{display:grid;gap:5px;margin-top:8px}#where button{text-align:left;overflow-wrap:anywhere;font-size:13px}
+details{border-top:1px solid #ced9d6;margin:20px 0 8px;padding-top:12px}summary{cursor:pointer;font-weight:600}
+details div{font-size:13px;overflow-wrap:anywhere;margin:8px 0}footer{color:var(--muted);font-size:13px;margin-top:16px}
+#pair{overflow-wrap:anywhere}.inline{font-size:13px;margin-right:8px}.title{gap:12px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.cards{gap:7px}.cards>div{padding:10px}.listing,aside,.panel{padding:14px}#checks{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}}
+@media(max-width:620px){.cards{grid-template-columns:1fr 1fr}.layout{gap:10px}main{padding-top:14px}#checks{display:block}.mode button{padding:9px 8px}#view{height:235px}#result{font-size:14px}#list{margin-inline:-9px}th,td{padding:7px 8px}.cap{font-size:11px}.legend{gap:7px 12px}h2{font-size:16px}}
+@media print{body{background:white;font-size:10pt}main{padding:0}.layout{grid-template-columns:2fr 1fr}.cards{grid-template-columns:repeat(4,1fr)}#print,.mode,.tools{display:none}#view{height:230px}#list{overflow:visible}tr,.panel,aside{break-inside:avoid}#checks{display:block}td,th{padding:4px;font-size:11px}.split{min-width:60px}.cards>div{padding:8px}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+@media(max-width:620px){header{display:grid;grid-template-columns:1fr auto}#pair{grid-row:2;grid-column:1/-1}#print{font-size:13px;padding:7px 10px}#listHint{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="cap"><svg class="mark" width="31" height="24" viewBox="0 0 31 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 18H10L21 6H27M4 6H12M20 18H27"/><circle cx="4" cy="18" r="2.8" fill="white"/><circle cx="27" cy="6" r="2.8" fill="white"/></svg>PCB &nbsp; / &nbsp; ROUTE REVIEW</span><span id="pair" class="id"></span><button id="print">打印本页</button></header>
+<h1 id="title"></h1><p id="result"></p>
+<div class="cards" id="cards" aria-live="polite"></div>
+<div class="layout">
+<section class="panel">
+<div class="between title"><h2 id="chosen"></h2><div id="modes" class="mode" aria-label="视图范围"></div></div>
+<div id="drawing"><svg id="view" role="img" aria-label="板上铜线与指定路径"></svg></div>
+<div class="between"><div class="legend" id="legend"></div><div class="tools" id="tools"></div></div>
+<p id="note"></p>
+</section>
+<aside><div class="between"><h2>检查结果</h2><span id="status" class="tag"></span></div><div id="checks"></div>
+<p id="clue"></p><div id="where"></div></aside>
+</div>
+<section class="listing">
+<div class="between"><h2 id="listTitle"></h2><span class="small" id="listHint">点击一行查看对应位置，长度单位均为 mm</span></div>
+<div id="list"><table><thead id="heading"></thead><tbody id="rows"></tbody></table></div>
+</section>
+<details><summary>本次证据与适用范围</summary><div id="details"></div></details>
+<footer>按显式铜线中心线测量。未计器件内部和孔壁长度，阻抗、反射及实际时延需另验。</footer>
+</main>
+<script id="data" type="application/json">@@PLANE@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), D=JSON.parse($('data').textContent);
+const add=(to,tag,text,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;to.append(e);return e};
+const set=(id,text)=>{$(id).textContent=text}, fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toFixed(d)).toFixed(d):'—';
+const label=(n)=>({sourceMm:'源端线长',loadMm:'负载线长',totalMm:'两段合计',worstMm:'较长一段',sourceGapMm:'源端焊盘净距',maxSourceMm:'源端线长超限',maxSourceGapMm:'源端焊盘净距超限',maxLoadMm:'负载线长超限',maxTotalMm:'合计超限',maxStubMm:'最长支线超限',maxRunMm:'连续越界过长',minClearanceMm:'局部间距不足',minFootprintGapMm:'器件间距不足',minTextGapMm:'丝印间距不足',dangling:'有无焊盘末端','source lacks continuous ground coverage':'源端参考地不连续','load lacks continuous ground coverage':'负载参考地不连续','Possible shared copper outside the IC terminal':'可能共用铜线','Lead curls back into its own copper':'走线回折接触'}[n]||n);
+const path=D.kind==='path', trial=!path, rules=D.rules||{}, windowRule=D.window, pair=path?D.pair:rules.pair;
+const rows=path?D.items:[D.baseline,...D.positions], ids=rows.map((r,i)=>r.name||(i?'方案 '+i:'原板'));
+const actual=trial&&!!D.baseline.name, realised=trial&&['keep','unchanged','reject'].includes(D.decision);
+const winner=trial&&D.selection?(actual?D.selection:D.selection.split('/')[0]):'';
+const planned=trial?D.shortlist[0]:null, activeTrial=trial&&(winner||(D.decision==='plan'?planned:null));
+const colors=['#61e5c2','#87baff','#ffb95b','#ff7e72'], ink=['#086f5e','#285eaa','#9d5005','#aa361c'];
+let current=path?Math.max(0,rows.findIndex(r=>!r.ok)):Math.max(0,ids.indexOf(activeTrial));
+let view=0, overlay=false, plane=false, focus=null;
+if(D.widthOnly&&D.decision==='keep')current=1;
+function button(parent,text,click,on){
+ const b=add(parent,'button',text);
+ b.type='button';if(on!==undefined)b.setAttribute('aria-pressed',String(on));b.onclick=click;return b;
+}
+function attempt(row){return trial?D.attempts.find(a=>a.name===row.name):null}
+function state(row,i){
+ const a=attempt(row);
+ if(D.widthOnly&&i){
+   if(row.status==='verified')return ['复验保留',''];
+   if(row.status==='rejected')return ['编辑器未通过','warn'];
+   if(row.status==='review')return ['出图需复核','warn'];
+   return [row.failures.length?'未达标':'仅预筛',row.failures.length?'warn':'idle'];
+ }
+ if(D.widthOnly&&D.decision==='unchanged')return ['保留原板',''];
+ if(path)return [row.ok?'已测量':'需复核',row.ok?'':'warn'];
+ if(a?.status==='rejected')return ['编辑器未通过','warn'];
+ if(a?.status==='review')return ['出图需复核','warn'];
+ if(!row.eligible)return ['未达标','warn'];
+ if(winner===ids[i])return [actual?'建议选用':'复验保留',''];
+ if(a?.status==='verified')return ['复验通过',''];
+ if(realised&&i===0&&D.decision==='unchanged')return ['保留原板',''];
+ if(actual||i===0)return ['已达标',''];
+ if(!realised&&D.shortlist.includes(row.name))return ['优先试画','idle'];
+ return ['仅预筛','idle'];
+}
+function reasons(r){
+ const a=D.widthOnly&&r.status!=='baseline'?{status:r.status,checks:D.checks}:attempt(r);
+ if(a?.status==='rejected')return 'DRC '+a.checks.after.totalCount+' 项，飞线 '+a.checks.after.ratlines+' 条';
+ if(a?.status==='review')return '出图后丝印间距不足';
+ return r.failures.map(k=>k.startsWith('ground:')?k.slice(7)+' 参考地余量不足':path&&k==='maxTotalMm'?'线宽累计越界过长':label(k)).join('、');
+}
+function metric(name,value,unit,caption,color){
+ const box=add($('cards'),'div');add(box,'div',name,'small');
+ const v=add(box,'span',value,'num');if(color)v.style.color=color;
+ if(unit)add(v,'small',unit);add(box,'p',caption);
+}
+function check(title,value,bad=false){
+ const e=add($('checks'),'div');add(e,'span',title);add(e,'strong',value,bad?'warn':'');
+}
+function delta(v){return Math.abs(v)<1e-8?'不变':(v>0?'+':'−')+fmt(Math.abs(v))+' mm'}
+const title=trial?'源端串阻 · '+rules.source.split('/')[1].split('.')[0]:windowRule?'主路线宽与越界区间':'主路、支线与途经焊盘';
+set('title',title);document.title=title+' | '+pair;
+set('pair',pair.split('/').map((p,i)=>(i?(i%2?' → ':'  /  '):'')+p).join(''));
+$('print').onclick=()=>window.print();
+let result;
+if(D.widthOnly){
+ const stop={'Limits already met':'现有走线已满足所列上限。','Need exactly one out-of-window segment on the authorised net':'需要确认一段可单独修改的超限走线。','Check segment lock, starting width and maximum authorised length':'核对锁定状态、原宽与许可长度。','Projected width or reference margin does not qualify':'预计线宽或参考面余量无法达标。'}[D.stop];
+ result=D.decision==='keep'?'已复验并保留 '+D.selectedProject+'。只改变一段线宽。':D.decision==='reject'?'未保留候选。'+(stop||'请检查原生复验结果。'):D.decision==='unchanged'?'原板满足条件，未改动。':D.decision==='clear'?'原板满足所列上限。':D.decision==='review'?'原板需复核。未写入工程。':stop||'仅预筛这一段线宽，未写入工程。';
+}else if(path){
+ const failed=rows.filter(r=>!r.ok).length;
+ result=rows.length+' 份快照均已核对独立网表。'+(failed?failed+' 份需复核。':'所列检查完成。')+(D.reference?'已逐份核对配套制造层。':'未提供制造层。')+(rows.every(r=>r.ipc)?'IPC 逐段核对通过。':'');
+}else if(actual){
+ result=winner?'按'+label(rules.priority)+'优先，建议选用 '+winner+'。未写入工程。':'没有满足全部条件的副本。';
+}else if(realised){
+ result=winner?'复验通过，保留 '+D.selection+'。原板未改动。':D.decision==='unchanged'?'原板已达标，保留原板。':'没有通过复验的候选，原板未改动。';
+}else{
+ result=D.decision==='plan'?'已预筛 '+D.screened+' 种路径组合，'+(planned?'优先试画 '+D.shortlist.join('、')+'。':'没有更合适的位置。')+'未写入工程。':'已按供给的策略和出图核对原板。';
+}
+set('result',result);
+set('listTitle',path?'同路径对照':actual?'保存后的实测对照':D.decision==='plan'?'获准位置预筛':'原板与候选');
+function table(){
+ const head=add($('heading'),'tr');
+ const columns=trial?['方案','源端','负载','合计','两段占比','器件间距','结论']:windowRule?['快照','主线','最窄','最长越界','累计越界','越界比例','结论']:['快照','主线','支线数','最长支线','支线合计','主路途经','结论'];
+ columns.forEach(t=>add(head,'th',t));
+ rows.forEach((r,i)=>{
+   const tr=add($('rows'),'tr'), cell=add(tr,'td'), a=button(cell,ids[i],()=>choose(i));
+   a.onclick=ev=>{ev.stopPropagation();choose(i)};tr.onclick=()=>choose(i);
+   const w=r.width,t=r.route;
+   const cells=trial?[r.sourceMm,r.loadMm,r.totalMm,null,r.footprintGapMm]:windowRule?[t.lengthMm,w.minWidthMm,w.longestRunMm,w.totalMm,fmt(w.percent,2)+'%']:[t.lengthMm,String(t.stubCount),t.longestStubMm,t.branchMm,t.inlinePads.join('、')||'—'];
+   cells.forEach(c=>{
+     const td=add(tr,'td');
+     if(c===null){const bar=add(td,'div',null,'split');[r.sourceMm,r.loadMm].forEach((v,j)=>{const part=add(bar,'span');part.style.background=ink[j];part.style.flexGrow=String(v)});bar.title='源端占 '+fmt(r.sourceMm/r.totalMm*100,1)+'%'}
+     else td.textContent=typeof c==='number'?fmt(c):c;
+   });
+   const s=state(r,i), d=add(tr,'td');add(d,'span',s[0],'tag '+s[1]);if(reasons(r))add(d,'div',reasons(r),'small');
+ });
+}
+function redraw(){
+ const svg=$('view');svg.replaceChildren();
+ const r=rows[current], legs=path?r.route.legs:r.legs;
+ const node=(type,attrs,parent=svg)=>{const el=document.createElementNS(svg.namespaceURI,type);for(const [key,val]of Object.entries(attrs))el.setAttribute(key,val);parent.append(el);return el};
+ const group=node('g',{transform:'scale(1,-1)'});
+ function line(points,color,w,extra={}){
+    node('polyline',{points:points.map(p=>p.join(',')).join(' '),fill:'none',stroke:color,'stroke-width':w,'stroke-linejoin':'round','stroke-linecap':'round',...extra},group);
+ }
+ function circle(at,r,fill,extra={}){node('circle',{cx:at[0],cy:at[1],r,fill,...extra},group)}
+ function land([[x,y],[kind,w,h]],color,opacity=1){
+    node('rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:kind==='C'?w/2:.06,fill:color,opacity},group);
+ }
+ let coords=[], labels=new Map();
+ if(trial){
+    const b=D.board;
+    node('rect',{x:b.min_x_mm,y:b.min_y_mm,width:b.width_mm,height:b.height_mm,rx:.14,fill:'#13373e',stroke:'#8ba3a1','stroke-width':.05},group);
+    if(plane)node('path',{d:D.rings.map(ring=>'M'+ring.map(p=>p.join(' ')).join('L')+'Z').join(' '),'fill-rule':'evenodd',opacity:.23,fill:'#79e79b'},group);
+    for(const t of D.tracks)line([[t.x1_mm,t.y1_mm],[t.x2_mm,t.y2_mm]],'#467478',t.width_mm);
+    for(const p of Object.values(D.pads))land(p,'#729298',.9);
+    for(const [p,rad] of D.holes)circle(p,rad,'#07191e',{stroke:'#a3baba','stroke-width':.04});
+    if(overlay&&current){
+      for(const [k,p] of Object.entries(rows[0].lands))if(p[0].join()!=r.lands[k][0].join())land(p,'#f7edcc',.37);
+      for(const l of rows[0].legs)line(l.points,'#f7edcc',l.widthMm+.14,{'stroke-dasharray':'.22 .26',opacity:.36});
+    }
+    for(const [i,l] of legs.entries()){
+      const col=colors[i];line(l.points,col,l.widthMm);coords.push(...l.points);
+      for(const k of l.pins){const pad=r.lands[k];land(pad,col);labels.set(k,pad[0])}
+    }
+    if(view===1)coords=legs[0].points;
+    if(view===2)coords=[[b.min_x_mm,b.min_y_mm],[b.max_x_mm,b.max_y_mm]];
+ }else{
+    const outside=new Set((r.width?.runs||[]).flatMap(run=>run.tracks));
+    for(const [i,l]of legs.entries()){
+      for(const [segments,color]of [[l.segments,colors[i%2]],[l.branchSegments,colors[2]]]){
+        for(const t of segments){
+          const stroke=segments===l.segments&&outside.has(t.track)?colors[3]:color;
+          line([t.start,t.end],stroke,t.widthMm,t.layer!==1?{'stroke-dasharray':'.28 .16'}:{});
+          coords.push(t.start,t.end);
+        }
+      }
+      for(const [name,points] of Object.entries(l.padLocations)){
+        const p=points[0].at;labels.set(name,p);
+        circle(p,.35,l.branchPads.includes(name)?colors[2]:colors[i%2]);
+      }
+      for(const change of [...l.transitions,...l.branchTransitions])circle(change.at,.19,'#132d32',{stroke:'#dfeae1','stroke-width':.08});
+      for(const tip of l.stubs)if(tip.dangling)circle(tip.tip.at,.23,colors[3]);
+    }
+    if(view===1)coords=legs[0].segments.flatMap(s=>[s.start,s.end]);
+ }
+ if(focus)coords=focus;
+ let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
+ for(const [x,y] of coords){left=Math.min(left,x);right=Math.max(right,x);low=Math.min(low,y);high=Math.max(high,y)}
+ const sw=svg.clientWidth||700, sh=svg.clientHeight||295, gutter=trial&&view===2?1.1:1;
+ const scale=Math.max((right-left+gutter*2)/Math.max(sw-72,80),(high-low+gutter*2)/Math.max(sh-95,60),5/sw);
+ const cx=(right+left)/2,cy=(high+low)/2, w=sw*scale,h=sh*scale;
+ svg.setAttribute('viewBox',[cx-w/2,-cy-h/2,w,h].join(' '));
+ if(focus)for(const point of [focus[0],focus.at(-1)])circle(point,scale*10,'none',{stroke:'#fff','stroke-width':scale*1.5});
+ const positions=[[],[],[],[]];
+ if(!(trial&&view===2))for(const [name,[x,y]]of labels){
+    if(Math.abs(x-cx)>.49*w||Math.abs(y-cy)>.49*h)continue;
+    const font=12.5*scale, pad=Math.min(w*.43,(name.length+1)*font*.31);
+    const tx=Math.max(cx-w*.5+pad,Math.min(cx+w*.5-pad,x));
+    let lane=positions.findIndex(group=>group.every(([a,b])=>a>tx+pad||b<tx-pad));
+    if(lane<0)continue;
+    positions[lane].push([tx-pad,tx+pad]);
+    const top=lane%2===0,ty=-cy+(top?-1:1)*(h*.5-(Math.floor(lane/2)*19+20)*scale);
+    node('line',{x1:x,y1:-y,x2:tx,y2:ty+(top?9:-9)*scale,stroke:'#aac5c0','stroke-dasharray':3*scale+' '+3*scale,'stroke-width':scale,opacity:.7});
+    const t=node('text',{x:tx,y:ty,'text-anchor':'middle','dominant-baseline':'central','font-size':font,fill:'#f5fffe','font-family':'Consolas,monospace'});t.textContent=name;
+ }
+ const mm=Math.pow(10,Math.floor(Math.log10(scale*sw/5)));
+ const tick=[5,2,1].find(v=>v*mm<=scale*sw/5)*mm;
+ const x=cx-w*.5+12*scale,y=-cy+h*.5-12*scale;
+ if((trial&&view===2)||sw>520){
+   node('path',{d:'M'+x+' '+(y-scale*4)+'v'+scale*4+'h'+tick+'v'+(-4*scale),stroke:'#adc4c6','stroke-width':scale*1.5,fill:'none'});
+   node('text',{x:x+tick/2,y:y-7*scale,fill:'#cadedd','font-size':11*scale,'text-anchor':'middle'}).textContent=tick+' mm';
+ }
+}
+function controls(){
+ $('modes').replaceChildren();$('tools').replaceChildren();$('legend').replaceChildren();
+ const toggle=(i)=>{view=i;focus=null;controls();redraw()};
+ const options=trial?['关键路径','放大源端','整板']:rows[current].route.legs.length>1?['完整路径','首段']:['完整路径'];
+ options.forEach((name,i)=>button($('modes'),name,()=>toggle(i),view===i&&!focus));
+ if(trial){
+   if(current)button($('tools'),'叠加原板',()=>{overlay=!overlay;controls();redraw()},overlay);
+   button($('tools'),'底层铜区',()=>{plane=!plane;controls();redraw()},plane);
+ }else if(focus)button($('tools'),'返回全图',()=>toggle(0));
+ const t=rows[current].route;
+ const legend=trial?['源端','负载']:[t.legs.length===2?t.legs[0].net:t.legs.length>2?'奇数段':'主线',t.legs.length===2?t.legs[1].net:t.legs.length>2?'偶数段':'',t.stubCount?'支线':'',windowRule?'线宽越界':t.danglingCount?'无焊盘末端':''];
+ legend.forEach((name,i)=>{if(!name)return;const tag=add($('legend'),'span');add(tag,'i').style.background=ink[i];tag.append(name)});
+}
+function jump(text,coords){
+ button($('where'),text,()=>{focus=coords;controls();redraw();$('drawing').scrollIntoView({block:'nearest'})});
+}
+function describeTrial(r,i){
+ const a=attempt(r), names=pair.split('/'), registered=i===0?D.registration:a?.registration;
+ const old=rows[0];
+ metric('驱动脚至串阻',fmt(r.sourceMm),'mm',names[0]+' → '+names[1],ink[0]);
+ metric('串阻至接收脚',fmt(r.loadMm),'mm',names[2]+' → '+names[3],ink[1]);
+ metric('两段合计',fmt(r.totalMm),'mm',i?'较原板 '+delta(r.totalMm-old.totalMm):'仅计两段显式铜线');
+ metric('器件间距下界',fmt(r.footprintGapMm),'mm','要求 ≥ '+fmt(rules.minFootprintGapMm)+' mm',r.footprintGapMm<rules.minFootprintGapMm?ink[3]:null);
+ const fields=[['sourceMm','maxSourceMm','源端线长'],['sourceGapMm','maxSourceGapMm','源端焊盘净距'],['loadMm','maxLoadMm','负载线长'],['totalMm','maxTotalMm','两段总长'],['clearanceMm','minClearanceMm','局部间距'],['footprintGapMm','minFootprintGapMm','器件间距']];
+ for(const [metric,k,title] of fields){
+    const bad=r.failures.includes(k), upper=k.startsWith('max');
+    const digits=bad&&fmt(r[metric])===fmt(rules[k])?8:3;
+    check(title,fmt(r[metric],digits)+(upper?(bad?' > ':' ≤ '):(bad?' < ':' ≥ '))+fmt(rules[k],digits),bad);
+ }
+ check('参考地余量要求',fmt(rules.marginMm)+' mm');
+ const lg=r.legend||registered?.legend;
+ if(lg){
+    const gap=Math.min(lg.textToMask.lowerBoundMm,lg.textToGraphics.lowerBoundMm);
+    check('出图丝印间距',fmt(gap)+' mm',!lg.clear);
+    if(lg.lettering)check('最小字高 / 笔画',fmt(lg.lettering.minHeightMm)+' / '+fmt(lg.lettering.minStrokeMm));
+ }
+ if(a)check('原生 DRC / 飞线',a.checks.after.totalCount+' / '+a.checks.after.ratlines,a.status==='rejected');
+ else if(actual||i===0)check('快照 DRC / 飞线','0 / 0');
+ else check('出图及 DRC','尚未复验');
+ set('clue',reasons(r)||'按'+label(rules.priority)+'优先。器件间距按焊盘外包框估算，装配庭院和高度需另核。');
+ set('note',(i?'相对原板，源端 '+delta(r.sourceMm-old.sourceMm)+'，负载侧 '+delta(r.loadMm-old.loadMm)+'。':'原板为比较基准。')+
+ '电阻中心在 ('+r.centerMil.join(', ')+') mil。'+(i&&!actual&&a?.status!=='verified'?'此图为预筛几何。':''));
+ add($('details'),'div','快照 SHA-256  '+(r.snapshotSha256||a?.snapshotSha256||(i?'无已保存快照':D.snapshot)),'id');
+ if(r.gerberSha256||registered?.gerberSha256)add($('details'),'div','制造层 SHA-256  '+(r.gerberSha256||registered.gerberSha256),'id');
+ add($('details'),'div','先检查独立网表、局部间距、参考地覆盖与出图，再按 '+D.priorities.map(label).join(' → ')+' 比较。预筛仅使用已知几何。底层视图展示参考地轮廓，不模拟电流分布。');
+}
+function describePath(r){
+ const w=r.width, t=r.route;
+ metric('主线合计',fmt(t.lengthMm),'mm',t.legs.length+' 段 · '+t.switches+' 次换层',ink[0]);
+ if(w){
+    metric('最窄线宽',fmt(w.minWidthMm,4),'mm','最宽 '+fmt(w.maxWidthMm,4)+' mm');
+    metric('连续越界最长',fmt(w.longestRunMm),'mm',w.runCount+' 个区间',ink[2]);
+    metric('累计越界长度',fmt(w.totalMm),'mm','主线占比 '+fmt(w.percent,2)+'%',ink[3]);
+    check('线宽区间',w.window.minWidthMm+' – '+w.window.maxWidthMm+' mm');
+    check('连续上限',fmt(w.window.maxRunMm)+' mm',r.failures.includes('maxRunMm'));
+    check('累计上限',fmt(w.window.maxTotalMm)+' mm',r.failures.includes('maxTotalMm'));
+ }else{
+    metric('从岔点到最远末端',fmt(t.longestStubMm),'mm',t.stubCount+' 条支线',ink[2]);
+    metric('支线合计',fmt(t.branchMm),'mm','共用段只计一次');
+    metric('主路途经焊盘',t.inlinePads.length+'','个',t.inlinePads.join('、')||'不含指定端点');
+ }
+ if(D.widthOnly){
+  check('允许改宽 · '+D.policy.net,D.policy.fromMil+' → '+D.policy.toMil+' mil');
+  check('最长允许修改',fmt(D.policy.maxChangeMm)+' mm');
+  if(current&&D.checks)check('原生 DRC / 飞线',D.checks.after.totalCount+' / '+D.checks.after.ratlines,!D.checks.after.ok);
+  if(current&&D.removed)check('重开核对线段',D.removed+' → '+D.added);
+ }
+ if(D.limits.maxStubMm!=null)check('支线上限',fmt(D.limits.maxStubMm)+' mm',r.failures.includes('maxStubMm'));
+ if(D.limits.maxSourceMm!=null)check('首段上限',fmt(D.limits.maxSourceMm)+' mm',r.failures.includes('maxSourceMm'));
+ for(const l of t.legs)check(l.net,fmt(l.lengthMm,5)+' mm');
+ check('支线焊盘',t.branchPads.join('、')||'无');check('无焊盘末端',t.danglingCount+' 个',t.danglingCount>0);
+ check('配套制造层',r.gerberSha256?'已核对':'未提供');
+ if(r.ipc){
+  check('IPC 焊盘 / 未接脚',r.ipc.pads+' / '+r.ipc.noConnects);
+  check('IPC 线段 / 过孔',r.ipc.tracks+' / '+r.ipc.vias);
+  check('IPC 坐标步长',r.ipc.gridMm+' mm');
+ }
+ set('clue',reasons(r)||(r.name==='预测'?'仅展示预计几何，请核对实际检查结果。':'当前所列检查未发现超限。未设定的条件不参与判断。'));
+ set('note',(w?'越界区间随主路径测量，遇到串联器件、换层或合格段时分开。':'主路内的焊盘不另计引线。分支从实际岔点沿线测至末端。')+'虚线表示其他铜层。'+(r.moved?.length?'相对首版位置或角度改变的器件有 '+r.moved.join('、')+'。':''));
+ const pos=p=>'('+fmt(p[0],5)+', '+fmt(p[1],5)+')';
+ for(const run of w?.runs||[])jump(run.net+' · L'+run.layer+' · '+fmt(run.lengthMm)+' mm　'+pos(run.start)+' → '+pos(run.end),run.points);
+ for(const l of t.legs)for(const s of l.stubs)jump((s.pads.join('、')||'无焊盘末端')+' · '+fmt(s.lengthMm)+' mm　'+pos(s.root.at)+' → '+pos(s.tip.at),s.points.map(p=>p.at));
+ for(const [k,v] of [['快照',r.snapshotSha256],['网表',D.netSha256],['制造层',r.gerberSha256],['线宽策略',D.windowSha256],['IPC',r.ipc?.ipcSha256]])if(v)add($('details'),'div',k+' SHA-256  '+v,'id');
+ if(r.ipc)add($('details'),'p','IPC 按导出精度检查显式走线、焊盘和过孔，未检验板框、焊膏或飞针可达性。主路长度仍按快照中心线计算。');
+ add($('details'),'div','此页逐份检查同板快照与网表。表中每版独立测量，不表示其他布局、锁定项、丝印或器件均相同。支线与主线的投影可能重合。');
+}
+function choose(i){
+ current=i;focus=null;view=0;
+ for(const key of ['checks','details','cards','where'])$(key).replaceChildren();
+ [...$('rows').children].forEach((tr,k)=>{tr.classList.toggle('active',i===k);tr.querySelector('button').setAttribute('aria-pressed',String(i===k))});
+ set('chosen',ids[i]+'　·　'+(trial?'顶层走线':'焊盘路径'));
+ const r=rows[i],[text,cls]=state(r,i);
+ set('status',text);$('status').className='tag '+cls;
+ if(trial)describeTrial(r,i);else describePath(r);
+ controls();redraw();
+}
+table();choose(current);
+window.addEventListener('resize',redraw);
+window.addEventListener('beforeprint',redraw);
+window.addEventListener('afterprint',redraw);
+</script>
+</body>
+</html>

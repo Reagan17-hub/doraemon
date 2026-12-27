@@ -174,6 +174,24 @@ def _plane_query(compact: str) -> bool:
                 "跨过缝","跨槽","跨过槽","跨越分割","跨过分割","缺口","连续性","连续吗","覆盖不足","跨空洞")))
 
 
+def _series_query(compact: str) -> bool:
+    q = compact.replace("-", "").replace("_", "")
+    if any(k in q for k in ("seriestrial", "serieslab", "源端串阻", "串阻试位", "串阻摆位", "线宽越界长度",
+                             "ipcd356", "ipc网表核对", "ipc走线", "ipc线段", "同板路径筛选", "同板筛选",
+                             "线宽超限长度", "widthspan", "seriesresistorplacement", "sourcetermination")):
+        return True
+    link = any(k in q for k in ("串联电阻", "串阻", "串联端接", "串联终端", "seriesresistor", "xnet"))
+    if link and any(k in q for k in ("源端", "驱动端", "放哪", "靠近", "位置", "挪", "平移", "移到", "负载侧",
+                                     "支路", "两段", "输出端", "离输出", "多远", "source", "driver",
+                                     "位置优化", "placement", "move", "distance", "howfar")):
+        return True
+    pcb = any(k in q for k in ("pcb", "电路板", "焊盘", "走线", "网络", "线宽", "测试点", "铜线", "引脚",
+                                "driver", "trace", "route", "xnet", "串阻", "信号", "jlceda"))
+    return pcb and any(k in q for k in ("支线", "残线", "支桩", "支路长度", "岔点", "stub", "窄段", "颈缩长度",
+                                         "线宽出窗", "线宽越界", "线宽异常段", "neckdown", "narrowsection",
+                                         "窄线加宽", "越界线宽", "分支长度", "多条路径同时", "同时满足多条路径"))
+
+
 def _trace_query(compact: str) -> bool:
     if compact == "路径长度" or any(word in compact for word in (
         "局部重布", "走线试修", "旁路路径", "去耦走线", "两脚之间", "焊盘对", "引脚间距与走线", "换层次数",
@@ -269,6 +287,7 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     compare_layouts = any(word in compact for word in ("布线", "布局", "ai画板", "快照")) and any(
         word in compact for word in ("比较", "对比", "比选", "比对", "选版", "多版", "两版", "几版", "哪版", "哪一版"))
     trace_trial = not compare_layouts and _trace_query(compact)
+    series_trial = _series_query(compact)
     plane_trial = _plane_query(compact)
     pair_trial = _pair_query(compact)
     bypass_trial = _bypass_query(compact, compare_layouts)
@@ -299,6 +318,8 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
             score += 100
         if name == "trace-trial" and trace_trial:
             score += 235
+        if name == "series-trial" and series_trial:
+            score += 300
         if name == "plane-trial" and plane_trial:
             score += 270
         if name == "pair-trial" and pair_trial:

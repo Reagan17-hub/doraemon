@@ -119,8 +119,20 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def trace_coordinate(value):
+    # Pro can reread e.g. 4.810759999999999 as 4.81076 mm after saving.
+    # Only snap a float within one representable step of a grid point.
+    # Keep off-grid geometry and widths exact, even below the path grid.
+    on_grid = round(value, 7)
+    if abs(on_grid - value) <= min(math.ulp(value), 1e-11):
+        return float(on_grid)
+    return value
+
+
 def line_key(track):
-    ends = sorted([(track["x1_mm"], track["y1_mm"]), (track["x2_mm"], track["y2_mm"])])
+    ends = sorted(
+        (trace_coordinate(track[f"x{i}_mm"]), trace_coordinate(track[f"y{i}_mm"])) for i in (1, 2)
+    )
     return canonical([track["net"], track["layer"], ends, track["width_mm"]])
 
 

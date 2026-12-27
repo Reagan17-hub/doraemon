@@ -1,11 +1,19 @@
 // @eda-invoke pcb
-// Internal to bypass-trial. Only the host creates and owns the temporary file project.
-const cfg = globalThis.__BYPASS_TRIAL__;
+// Shared by bypass-trial and series-trial. The host owns the temporary project.
+const series = globalThis.__SERIES_TRIAL__ !== undefined;
+const cfg = series ? globalThis.__SERIES_TRIAL__ : globalThis.__BYPASS_TRIAL__;
+const mobile = series ? cfg?.resistor : cfg?.cap;
+const first = series ? cfg?.driver : cfg?.ic;
+const last = series ? cfg?.receiver : first;
 const check = (ok, message) => { if (!ok) throw Error(message); };
 const pair = v => Array.isArray(v) && v.length===2 && v.every(Number.isFinite);
-check(cfg?.projectId && cfg.pcbUuid && cfg.copyName && cfg.cap?.primitiveId && cfg.ic?.primitiveId &&
-      cfg.cap.designator?.toUpperCase().startsWith('C') && cfg.cap.supplierPart &&
-      cfg.cap.primitiveLock===false && cfg.ic.primitiveLock===true &&
+check(cfg?.projectId && cfg.pcbUuid && cfg.copyName && mobile?.primitiveId &&
+      first?.primitiveId && last?.primitiveId && first.primitiveLock===true && last.primitiveLock===true &&
+      (!series || (globalThis.__BYPASS_TRIAL__===undefined && cfg.ref===mobile.designator &&
+       new Set([mobile,first,last].map(p=>p.designator)).size===3 &&
+       new Set([mobile,first,last].map(p=>p.primitiveId)).size===3)) &&
+      mobile.designator?.toUpperCase().startsWith(series?'R':'C') && mobile.supplierPart &&
+      mobile.primitiveLock===false &&
       pair(cfg.originMil) && pair(cfg.targetMil) && pair(cfg.offsetMil) &&
       cfg.offsetMil.every((d,i)=>Math.abs(d)<=5000 && Math.abs(d*10-Math.round(d*10))<1e-7 &&
         Math.abs(cfg.originMil[i]+d-cfg.targetMil[i])<1e-7) &&
@@ -13,7 +21,7 @@ check(cfg?.projectId && cfg.pcbUuid && cfg.copyName && cfg.cap?.primitiveId && c
       Array.isArray(cfg.nets) && cfg.nets.length===2 && cfg.nets.every(Boolean) &&
       cfg.nets[0]!==cfg.nets[1] && Array.isArray(cfg.remove) && cfg.remove.length>=2 &&
       cfg.remove.length<=48 && Array.isArray(cfg.add) && cfg.add.length>=2 && cfg.add.length<=6,
-      'Incomplete bypass trial');
+      'Incomplete two-lead trial');
 const tab=await pinnedPcb(cfg), run=tab.call;
 const project=await run(()=>eda.dmt_Project.getCurrentProjectInfo());
 check(project?.uuid===cfg.projectId && project.friendlyName===cfg.copyName,'Wrong trial copy');
@@ -39,8 +47,7 @@ const gate=async()=>{
 async function terminals(moved) {
   const devices=await run(()=>parts.getAll());
   const coords=[];
-  for (const part of [cfg.ic,cfg.cap]) {
-    const cap=part===cfg.cap;
+  for (const part of new Set([first,mobile,last])) {
     const list=devices.filter(c=>c.getState_Designator()===part.designator);
     const c=list[0];
     check(list.length===1 && c.getState_PrimitiveId()===part.primitiveId &&
@@ -48,16 +55,18 @@ async function terminals(moved) {
           c.getState_SupplierId()===part.supplierPart && c.getState_UniqueId()===part.uniqueId &&
           Math.abs((c.getState_Rotation()-part.rotation+720)%360)<.00001,'Component identity or pose changed');
     const pins=await run(()=>parts.getAllPinsByPrimitiveId(part.primitiveId));
-    if (cap) {
+    if (part===mobile) {
       const [x,y]=moved ? cfg.targetMil : cfg.originMil;
       check(pins.length===2 && Math.abs(c.getState_X()-x)<1e-6 && Math.abs(c.getState_Y()-y)<1e-6,
-            'Read back the two-pad capacitor location');
+            'Read back the two-pad part location');
     }
-    for(const i of cap ? [1,2]:[0,3]) {
+    const indices=part===mobile ? [1,2] : first===last ? [0,3] : part===first ? [0] : [3];
+    for(const i of indices) {
       const expected=cfg.pins[i];
       const match=pins.filter(p=>String(p.getState_PadNumber())===expected.pin);
       const p=match[0];
       check(expected.ref===part.designator && match.length===1 &&
+            (!series || (expected.layer===1 && expected.net===cfg.nets[i>>1])) &&
             p.getState_Layer()===1 && p.getState_Net()===cfg.nets[i>>1],'Wrong pad or net');
       coords[i]=[p.getState_X(),p.getState_Y()].map(v=>tick(v*.0254));
     }
@@ -105,14 +114,26 @@ confirmLeads(cfg.add,future);
 const inventory=await current(), remove=new Set(cfg.remove.map(key));
 const rows=inventory.filter(t=>remove.has(key(t))), ids=rows.map(t=>t.id);
 const untouched=inventory.filter(t=>!remove.has(key(t)));
-check(ids.every(Boolean) && new Set(ids).size===ids.length && keys(rows)===keys(cfg.remove),
+async function verifySeriesNets() {
+  const pads=await run(()=>eda.pcb_PrimitivePad.getAll());
+  check(cfg.nets.every(net=>pads.filter(p=>p.getState_Net()===net).length===2),
+        'Check all contacts on the series path');
+  const vias=await run(()=>eda.pcb_PrimitiveVia.getAll());
+  check(vias.every(v=>!cfg.nets.includes(v.getState_Net())),'Via on the series path');
+}
+if (series) {
+  check(untouched.every(t=>!cfg.nets.includes(t.net)),'Other copper on the series path');
+  await verifySeriesNets();
+}
+check(ids.every(Boolean) && new Set(ids).size===ids.length &&
+      untouched.every(t=>!ids.includes(t.id)) && keys(rows)===keys(cfg.remove),
       'Original leads have changed');
 await tab.verify();
-await pcbGroup('Bypass trial / '+cfg.cap.designator,async()=>{
+await pcbGroup((series?'Series':'Bypass')+' trial / '+mobile.designator,async()=>{
   check(await run(()=>lines.delete(ids)),'Cannot remove original leads');
   if(cfg.offsetMil.some(Boolean)) {
     const [x,y]=cfg.targetMil;
-    check(await run(()=>parts.modify(cfg.cap.primitiveId,{x,y})),'Cannot translate the capacitor');
+    check(await run(()=>parts.modify(mobile.primitiveId,{x,y})),'Cannot translate the part');
   }
   check(JSON.stringify(await terminals(true))===JSON.stringify(future),'Pad offsets changed');
   for(const t of cfg.add)
@@ -123,6 +144,10 @@ await pcbGroup('Bypass trial / '+cfg.cap.designator,async()=>{
 check((await run(()=>pours.rebuildAllCopperRegions()))?.length,'Check ground fill');
 const after=await gate();
 if(!after.ok) return {ok:false,before,after,saved:false};
+if(series) {
+  await verifySeriesNets();
+  check(JSON.stringify(await terminals(true))===JSON.stringify(future),'Series terminals changed');
+}
 check(keys(await current())===keys([...untouched,...cfg.add]),'Unexpected copper change');
 check(await run(()=>eda.pcb_Document.save()),'Save failed');
 return {ok:true,before,after,saved:true,...tab.scope,removed:ids.length,added:cfg.add.length};

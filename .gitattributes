@@ -7,3 +7,5 @@
 *.yaml text eol=lf
 *.png binary
 *.zip binary
+# Preserve fixed-width native export records and their evidence hashes.
+examples/serieslab/*.ipc binary

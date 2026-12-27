@@ -1,0 +1,18 @@
+{
+  "mode": "widthOnly",
+  "pair": "U1.4/R2.1/R2.2/U2.2",
+  "net": "DRV",
+  "reference": "GND",
+  "fromMil": 8,
+  "toMil": 10,
+  "maxChangeMm": 3.1,
+  "window": {
+    "minWidthMm": 0.24,
+    "maxWidthMm": 0.27,
+    "maxRunMm": 1,
+    "maxTotalMm": 1.5
+  },
+  "marginMm": 0.1,
+  "minTextGapMm": 0.2,
+  "printProfile": {"expectedMarks": 60, "minHeightMm": 1, "minStrokeMm": 0.15}
+}

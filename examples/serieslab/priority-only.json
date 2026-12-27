@@ -1,0 +1,20 @@
+{
+  "source": "U1.4/R2.1",
+  "load": "R2.2/U2.2",
+  "sourceNet": "DRV",
+  "loadNet": "LINK",
+  "resistorPart": "C23140",
+  "reference": "GND",
+  "priority": "worstMm",
+  "offsetsMil": [[-575,0],[-520,0],[-280,0],[-600,0],[-575,-60],[-700,0]],
+  "chamferMil": 12,
+  "maxSourceMm": 4,
+  "maxSourceGapMm": 3,
+  "maxLoadMm": 18,
+  "maxTotalMm": 19,
+  "minFootprintGapMm": 0.65,
+  "minClearanceMm": 0.18,
+  "marginMm": 0.1,
+  "minTextGapMm": 0.2,
+  "printProfile": {"expectedMarks": 60, "minHeightMm": 1, "minStrokeMm": 0.15}
+}

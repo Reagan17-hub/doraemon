@@ -28,7 +28,7 @@ from layout_support.native import check_native
 from layout_support.plane_gerber import MAX_ZIP
 from layout_support.plane_plan import LENGTH_EPS, audit, policy, scan
 from layout_support.plane_review import render, render_scan
-from layout_support.shorten import check_change, track_key
+from layout_support.shorten import check_change, exact_key, track_key
 
 
 @dataclass(frozen=True)
@@ -44,6 +44,16 @@ class TrialMethod:
     translation: Callable | None = None
     check_translation: Callable | None = None
     inspect_export: Callable | None = None
+    resolve_change: Callable | None = None
+    strict_lines: bool = False
+
+    @property
+    def line_key(self):
+        return exact_key if self.strict_lines else track_key
+
+    def delta(self, before, after, edit):
+        """Choose a predeclared physical edit. All methods still check the entire copper inventory."""
+        return self.resolve_change(before, after, edit) if self.resolve_change else edit
 
 
 BENDS = TrialMethod(
@@ -87,7 +97,7 @@ def assess(layout, archive, rules, nets, index=None, source=None, *, method=BEND
         movable = method.translation(rules) if method.translation else None
         require(not movable or method.check_translation, "Missing placement checks")
         evidence.protected = (
-            check_native(index, layout, info, translate=movable),
+            check_native(index, layout, info, translate=movable, strict_lines=method.strict_lines),
             binding.native_plane(index, info, layout, plane),
         )
         evidence.hashes = trial.checked_files(index, source)
@@ -119,7 +129,7 @@ def comparison(base, changed, edit, plan, rules, nets, method=BENDS):
         method.check_translation(base, changed, rules, nets, edit)
     else:
         trial.assert_scope(base.layout, changed.layout, nets)
-    check_change(base.layout, changed.layout, edit)
+    check_change(base.layout, changed.layout, method.delta(base.layout, changed.layout, edit), key=method.line_key)
     # An excluded export has no published project. Replay its paired layers and
     # require the same failing screen. A selectable project always needs both native bindings.
     excluded_archive = (method.inspect_export and not changed.accepted()
@@ -182,8 +192,8 @@ def attempt(binary, index, pcb, raw, base, plan, edit, rules, nets, method=BENDS
         now = Layout(index, editor.capture(), "")
         trial.assert_scope(base.layout, now, nets)
         require(
-            sorted(map(track_key, now.data["tracks"]))
-            == sorted(map(track_key, base.layout.data["tracks"])),
+            sorted(map(method.line_key, now.data["tracks"]))
+            == sorted(map(method.line_key, base.layout.data["tracks"])),
             "Working copy differs from baseline",
         )
         receipt = method.edit(editor, now, plan, edit)
@@ -192,11 +202,14 @@ def attempt(binary, index, pcb, raw, base, plan, edit, rules, nets, method=BENDS
     require(receipt.get("saved") is passed and receipt.get("ok") is passed, "Uncertain edit result")
     if not passed:
         return checks, None
-    require(
-        receipt.get("added") == len(edit["add"]) and receipt.get("removed") == len(edit["remove"]),
-        "Missing or additional edits",
-    )
     result = read_capture(binary, index, pcb, edit["name"], raw, rules, nets, method)
+    delta = method.delta(base.layout, result.layout, edit)
+    require(
+        all(type(receipt.get(k)) is int for k in ("removed", "added"))
+        and receipt["added"] == len(delta["add"]) and receipt["removed"] == len(delta["remove"]),
+        f"Missing or additional edits. Editor removed/added {receipt.get('removed')}/{receipt.get('added')}, "
+        f"expected {len(delta['remove'])}/{len(delta['add'])} after reopen",
+    )
     return checks, result
 
 
@@ -212,6 +225,9 @@ def outcome(base, plan, rules, nets, name, checks, candidates, mode, method=BEND
         item = dict(name=key, status="rejected", checks=control)
         if passed:
             measured = comparison(base, changed, edit, plan, rules, nets, method)
+            if method.resolve_change:
+                delta = method.delta(base.layout, changed.layout, edit)
+                item.update(removed=len(delta["remove"]), added=len(delta["add"]))
             path = f"{key}/{Path(name).stem}/{name}"
             if changed.accepted():
                 item.update(status="verified", measured=measured, project=path, **changed.describe())

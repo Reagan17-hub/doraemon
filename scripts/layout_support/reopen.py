@@ -6,6 +6,8 @@ import json
 from collections import Counter, defaultdict
 from math import dist, fsum, gcd
 
+from layout_compare import line_key
+
 from .paths import GRID, require
 from .shorten import track_key
 
@@ -47,6 +49,30 @@ def spans(previous, current):
     return lost, added
 
 
+def subgrid_changes(before, after):
+    """A change in width or position can leave the quantised span inventory identical."""
+    differences = defaultdict(Counter)
+    for sign, view in ((1, before), (-1, after)):
+        for trace in view.data["tracks"]:
+            differences[track_key(trace)][line_key(trace)] += sign
+    rows = []
+    for key, counts in sorted(differences.items()):
+        left, right = +counts, -counts
+        if not left or not right:
+            continue
+
+        def variants(counter):
+            result = []
+            for encoded in sorted(counter):
+                _, _, endpoints, width = json.loads(encoded)
+                result.append(dict(endpointsMm=endpoints, widthMm=width, count=counter[encoded]))
+            return result
+
+        rows.append(dict(net=key[0], layer=key[1], locked=key[2],
+                         before=variants(left), after=variants(right)))
+    return rows
+
+
 def reopen(before, after, nets):
     """Compare identity, policy-free hard checks and visible copper. No edit or inferred session history."""
     require(
@@ -58,8 +84,11 @@ def reopen(before, after, nets):
     prior, now = [Counter(map(track_key, v.data["tracks"])) for v in (before, after)]
     removed, created = prior - now, now - prior
     lost, added = spans(removed, created)
-    split = bool(removed or created) and not (lost or added)
+    precise = subgrid_changes(before, after)
+    split = bool(removed or created) and not (lost or added or precise)
     problems = list(dict.fromkeys([*original["failures"], *changed["failures"]]))
+    if precise:
+        problems.append("Sub-grid trace or width changed. Check subgridChanges")
     if removed or created:
         problems.append(
             "Segment boundaries changed" if split else "Visible trace spans or attributes changed"
@@ -96,6 +125,7 @@ def reopen(before, after, nets):
         removedPrimitives=sum(removed.values()),
         addedPrimitives=sum(created.values()),
         segmentationOnly=split,
+        **({"subgridChanges": precise} if precise else {}),
         missing=lost,
         added=added,
         missingMm=length(lost),

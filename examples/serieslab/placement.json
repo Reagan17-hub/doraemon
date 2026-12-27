@@ -1,0 +1,68 @@
+{
+  "placements": [
+    {
+      "designator": "J1",
+      "x_mm": 2.54,
+      "y_mm": 10.16,
+      "rotation": 90,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "J2",
+      "x_mm": 48.26,
+      "y_mm": 10.16,
+      "rotation": 90,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "U1",
+      "x_mm": 13.97,
+      "y_mm": 10.16,
+      "rotation": 180,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "U2",
+      "x_mm": 36.83,
+      "y_mm": 9.21004,
+      "rotation": 180,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "C1",
+      "x_mm": 14.56944,
+      "y_mm": 13.208,
+      "rotation": 180,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "C2",
+      "x_mm": 37.42944,
+      "y_mm": 12.25804,
+      "rotation": 180,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "R1",
+      "x_mm": 7.62,
+      "y_mm": 7.62,
+      "rotation": 270,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "R2",
+      "x_mm": 32.512,
+      "y_mm": 9.21004,
+      "rotation": 0,
+      "layer": "Top",
+      "lock": false
+    }
+  ]
+}

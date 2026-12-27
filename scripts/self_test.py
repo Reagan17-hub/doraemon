@@ -3730,6 +3730,65 @@ def run_offline_suite(tmp: Path) -> None:
                             "--after", loop / (after + ".json")], int(loss > 0))
         assert result["missingMm"] == loss and result["addedMm"] == 0
 
+    link = SKILL_DIR / "examples" / "serieslab"
+    verified = ["--net", link / "SeriesLab.net"]
+    for policy, winner in (("policy", "near"), ("priority-only", "spaced"), ("balanced", "middle")):
+        result = loop_case("series-trial", f"{policy} (same total, different source lengths)", [
+            "compare", *verified, "--policy", link / (policy + ".json"),
+            "--snapshot", link / "far.json", "--gerber", link / "far.layers.zip",
+            "--candidate", link / "spaced.json", link / "spaced.layers.zip",
+            "--candidate", link / "middle.json", link / "middle.layers.zip",
+            "--candidate", link / "near.json", link / "near.layers.zip",
+        ])
+        assert result["selectedFile"] == winner
+        assert all(row["totalMm"] == result["baseline"]["totalMm"] for row in result["positions"])
+    result = loop_case("series-trial", "inline or dogleg (same main path)", [
+        "path", *verified, "--snapshot", link / "inline.json", link / "dogleg.json",
+        "--pair", "J1.2/U1.2", "--max-stub-mm", "2",
+    ], 1)
+    direct, bend = result["items"]
+    assert direct["route"]["inlinePads"] == ["R1.1"] and direct["route"]["stubCount"] == 0
+    assert bend["failures"] == ["maxStubMm"] and bend["route"]["branchPads"] == ["R1.1"]
+    result = loop_case("series-trial", "short versus long neck", [
+        "path", *verified, "--snapshot", link / "neck20.json", link / "neck120.json",
+        "--pair", "U1.4/R2.1/R2.2/U2.2", "--window", link / "width.json",
+    ], 1)
+    assert [r["width"]["totalMm"] for r in result["items"]] == [0.508, 3.048]
+    result = loop_case("series-trial", "bounded width repair", [
+        "plan", *verified, "--snapshot", link / "neck120.json", "--gerber", link / "neck120.layers.zip",
+        "--policy", link / "repair-width.json",
+    ])
+    assert result["shortlist"] and result["positions"][0]["width"]["totalMm"] == 0
+    assert len(result["shortlist"][0]["merge"]["remove"]) == 3
+    result = loop_case("series-trial", "reopened 10 mil and stepped 9.5 mil", [
+        "path", *verified, "--snapshot", link / "widened.json", link / "step95.json",
+        "--pair", "U1.4/R2.1/R2.2/U2.2", "--window", link / "width.json",
+    ])
+    assert all(item["width"]["totalMm"] == 0 for item in result["items"])
+    result = loop_case("series-trial", "independent JLCEDA IPC export", [
+        "path", *verified, "--snapshot", link / "near.json", "--gerber", link / "near.layers.zip",
+        "--reference", "GND", "--pair", "U1.4/R2.1/R2.2/U2.2", "--ipc", link / "near.ipc",
+    ])
+    witness = result["items"][0]["ipc"]
+    assert [witness[k] for k in ("pads", "noConnects", "vias", "tracks")] == [24, 2, 2, 34]
+    result = loop_case("series-trial", "combined inline and near-source control", [
+        "path", *verified, "--snapshot", link / "combined.json", "--gerber", link / "combined.layers.zip",
+        "--reference", "GND", "--pair", "J1.2/U1.2", "--ipc", link / "combined.ipc", "--max-stub-mm", "0",
+    ])
+    assert result["items"][0]["ipc"]["tracks"] == 33 and result["items"][0]["route"]["inlinePads"] == ["R1.1"]
+    assert result["items"][0]["registration"]["topTracks"] == 33
+    group = ["near", "inline", "combined"]
+    result = loop_case("series-trial", "same-board intersection of both path requirements", [
+        "screen", *verified, "--snapshot", *(link / (name + ".json") for name in group),
+        "--gerber", *(link / (name + ".layers.zip") for name in group),
+        "--reference", "GND", "--requirements", link / "requirements.json",
+    ])
+    assert result["matched"] == ["combined"] and len(result["candidates"]) == 3
+    result = loop_case("layout-compare", "unchanged on native reread", [
+        "reopen", *verified, "--before", link / "inline-before.json", "--after", link / "inline.json",
+    ])
+    assert not result.get("subgridChanges")
+
     run_cmd(
         "skill_router.py find PASS (Chinese LDO thermal symptom routes to reg-calc/thermal)",
         [sys.executable, str(SCRIPTS_DIR / "skill_router.py"), "find", "LDO发烫"],

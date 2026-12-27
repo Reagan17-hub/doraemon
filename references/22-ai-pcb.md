@@ -30,6 +30,21 @@
 | [Zuken AI-PR](https://www.zuken.com/en/blog/ai-pr-cr-8000-ai-pcb-placement-routing/) | 复用成功案例的相对位置、扇出次序和失效原因。新封装先重读焊盘和原点，再决定能否套用 | 可复跑的样例与反例。沿用前检查封装版本、走线层、参考面及外壳条件 |
 | [昭新 EDA](https://www.aipcbpro.com/)与 [PCB-Bench 论文](https://proceedings.iclr.cc/paper_files/paper/2026/hash/051f3997af1dd65da8e14397b6a72f8e-Abstract-Conference.html) | 同时看图、看原生数据、看工程检查。把观察转成可验证的问题，例如“J1 的 1 脚朝向是否与丝印和接线表一致” | 2D/3D 检视、原生 DRC、独立网表和制造层复核。缺少某种证据就写清未做 |
 
+### 分开验证信号意图、铜线和制造输出
+
+[SeriesLab 实画与复验](./28-series-trials.md)把下列做法落实为几个可复跑的对照。研究在各自平台上进行。下表右列来自本地嘉立创工程，没有向第三方上传板文件。
+
+| 方法与出处 | 在嘉立创副本中的操作与证据 |
+| --- | --- |
+| [PCBRouteAgent 预印本 第 3.3.2 节](https://arxiv.org/html/2611.08175v2) 在 KiCad 中分开规划和局部执行，执行失败时返回结构化原因 | 先写清两对焊盘、允许的偏移和不可变部分。`plan` 只比较有限候选，`run` 分别试画前两项。记录是间距、参考地、原生检查、出图还是保存重开不符。新一轮从未动过的基线开始 |
+| [OmniRouting 预印本](https://arxiv.org/html/2608.04434v1) 将连通、设计规则、电气意图、几何质量分别评价 | 逐脚核对原理图后再沿线量长度。`far`、`near`、`middle` 总长相等，但驱动脚到串阻的长度不同。若目标改为均衡两段，重新声明限值和排序依据 |
+| [Quilter 的线宽越界检查](https://docs.quilter.ai/physics-rule-checks-prcs/invalid-width-span)看不合格部分的比例。[Altium 的 Routing Neck-Down](https://www.altium.com/documentation/altium-designer/pcb/design-rule-types/routing)限制收窄连续长度 | `path --window` 同时报最窄、最宽、最长连续越界、累计、占比和坐标。本地窗口的上下越界都计入，不照搬厂商默认阈值。两份 8 mil 样板只有长窄段需要改宽 |
+| [Quilter 的候选排序](https://docs.quilter.ai/candidate-review/sorting)按工艺和物理约束筛选。[嘉立创约束区域](https://prodocs.lceda.cn/cn/pcb/place-constraint-region/)可能覆盖一般网络规则 | 先排除不符合间距、分组、地铜和丝印条件的版本，再选择改善最大的候选。区域或原生 xNet 无法完整复现时停止自动改动。移动前后的焊盘净距和实际走线都保留 |
+| [Flux 的制造检查](https://docs.flux.ai/flux/reference/design-for-manufacturing)在出图后交叉核对 BOM、坐标和 Gerber | 除复查布局，还要把[贴片坐标](https://prodocs.lceda.cn/cn/pcb/export-pick-and-place-file/)和位号、网络、面别、角度对应起来。`path --ipc` 把独立导出的 [IPC-D-356A](https://prodocs.lceda.cn/cn/pcb/export-ipcd356a/) 展开到焊盘、过孔和每条显式铜线，避免只对行数 |
+| [Quilter 的候选筛选](https://docs.quilter.ai/candidate-review/filtering)支持随筛选条件更新候选并重置查看全部 | 用 `screen` 检查每一版能否同时满足所有路径要求。报告可只看符合或待查的板，再切回全部。只给 `inline`、`near` 时两列各有一项通过，交集为空。加入 `combined` 后才有同时符合的工程 |
+
+**给局部修复设计反例。** 距离指标用器件不动、铜线绕弯的版本验证。支线指标用主路等长、岔路不同的版本验证。保存用关闭重开的原生工程和重新出图验证。这次编辑器曾在内存把三段同宽铜合并，当前 DRC 和飞线均为零，重开却恢复旧窄段。保留失败记录，在新副本按核准端点重建直线，再经文件和出图复查，才保留后者。
+
 ### 给去耦电容指定一对芯片引脚
 
 **把完成度和工程目标分开验收。** [Ashfield 与 Rupawalla 的 DeepPCB 评测预印本](https://arxiv.org/abs/2612.22897)报告，在其 14 个 KiCad 任务的 672 次布局中，652 次连通且通过 DRC，206 次满足全部适用的工程要求。文中记录了去耦电容远离目标引脚的失败样本。这组统计局限于该评测，与同名商业产品及嘉立创 EDA 的表现无关。参照 [Quilter 的候选审阅](https://docs.quilter.ai/using-quilter/review-layout-candidates)和[排序说明](https://docs.quilter.ai/candidate-review/sorting)，为每个候选分别保留连通与 DRC、工程约束、制造层证据、失败原因。先剔除不合格者，再按项目目标选优。

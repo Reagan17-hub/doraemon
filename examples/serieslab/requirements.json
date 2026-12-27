@@ -1,0 +1,12 @@
+{
+  "paths": [
+    {"pair": "J1.2/U1.2", "maxStubMm": 0},
+    {
+      "pair": "U1.4/R2.1/R2.2/U2.2",
+      "maxSourceMm": 4,
+      "maxLoadMm": 18,
+      "maxLengthMm": 19,
+      "window": {"minWidthMm": 0.24, "maxWidthMm": 0.27, "maxRunMm": 1, "maxTotalMm": 1.5}
+    }
+  ]
+}

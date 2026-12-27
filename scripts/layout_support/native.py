@@ -9,14 +9,14 @@ from pathlib import Path
 
 from eprj3_inspector import _read_document
 from layout_compare import canonical, decode, digest, named, number, require
-from .shorten import track_key
+from .shorten import exact_key, track_key
 
 
-def native_line(v):
+def native_line(v, key=track_key):
     # The native file stores mils. Use the same orientation-independent key
     # as the reopened capture, keeping the lock, layer, net and width.
     require(type(v["locked"]) is bool and type(v["layerId"]) is int, "Uncertain native trace metadata")
-    return track_key(dict(x1_mm=v["startX"]*.0254, y1_mm=v["startY"]*.0254,
+    return key(dict(x1_mm=v["startX"]*.0254, y1_mm=v["startY"]*.0254,
                           x2_mm=v["endX"]*.0254, y2_mm=v["endY"]*.0254,
                           width_mm=v["width"]*.0254, net=v["netName"], layer=v["layerId"],
                           primitiveLock=v["locked"]))
@@ -83,26 +83,26 @@ def relative_record(typ, key, row, mobile, records):
     if typ == "COMPONENT" and key == uid:
         require(row.get("locked") is False and not row.get("groupId") and not row.get("partitionId")
                 and not row["attrs"].get("Reuse Block") and not row["attrs"].get("Group ID"),
-                "Only an unlocked, ungrouped capacitor can move")
+                "Only an unlocked, ungrouped part can move")
         # Project file stores mils. The API reads to tenths, the snapshot to .001 mm.
         # Demand a unique .1 mil tick on both axes before normalising the position.
         for axis in "xy":
             tick = round(mobile[axis + "_mm"] / .00254)
             require(abs(row[axis] - tick / 10) < 1e-7
                     and abs(mobile[axis + "_mm"] - tick * .00254) <= .00050001,
-                    "Capacitor position differs from the recorded .1 mil grid")
+                    "Part position differs from the recorded .1 mil grid")
         return dict(row, x=0, y=0)
     if typ == "ATTR" and row.get("parentId") == uid:
         if row.get("x") is None and row.get("y") is None:
             return row
         require(number(row.get("x")) and number(row.get("y")) and row.get("locked") is False,
-                "Check capacitor attribute lock and coordinates")
+                "Check part attribute lock and coordinates")
         item = records["COMPONENT", uid]
         return dict(row, **{k: round(row[k] - item[k], 7) for k in "xy"})
     return row
 
 
-def check_native(index: Path, layout, info, *, translate=None):
+def check_native(index: Path, layout, info, *, translate=None, strict_lines=False):
     """Bind reopen evidence to native lines and pins. Fingerprint protected records.
 
     Only the PCB index clock, straight copper, document revision and rebuilt fill
@@ -111,6 +111,7 @@ def check_native(index: Path, layout, info, *, translate=None):
     """
     records, embedded = {}, hashlib.sha256()
     mobile = None if translate is None else layout.parts[translate]
+    copper_key = exact_key if strict_lines else track_key
 
     def collect(kind, uid, head, value):
         typ = head["type"]
@@ -143,11 +144,21 @@ def check_native(index: Path, layout, info, *, translate=None):
     pads, parts, lines, pours, vias = {}, {}, Counter(), Counter(), []
     pair_pins = Counter()
     for (typ, key), row in sorted(records.items()):
+        if mobile or strict_lines:
+            require(typ not in ("X_NET", "X_NET_GROUP", "X_SIGNAL", "X_SIGNAL_GROUP"),
+                    "Review native xNet constraints before changing placement or width")
         if typ == "POURED":
             require(("POUR", key) in records and has_fill(row), f"Orphaned or empty native fill for {key}")
             continue
         if typ == "LINE" and row["layerId"] in layout.layers:
-            lines[native_line(row)] += 1
+            if strict_lines:
+                # LINEs may be replaced, so their IDs cannot protect group metadata.
+                ordinary = {"partitionId", "groupId", "zIndex", "netName", "layerId", "locked",
+                            "startX", "startY", "endX", "endY", "width"}
+                require(row.keys() <= ordinary and row.get("groupId", 0) == 0
+                        and row.get("partitionId", "") == "" and row.get("zIndex", -1) == -1,
+                        "Review grouped, partitioned or nonstandard native copper before edits")
+            lines[native_line(row, copper_key)] += 1
             continue
         protected.append([typ, key, relative_record(typ, key, row, mobile, records)])
         if typ == "NET" and row.get("differentialName"):
@@ -172,7 +183,7 @@ def check_native(index: Path, layout, info, *, translate=None):
                              for p in layout.data["pours"])
     require(pours == expected_pours, "Native pours or rebuilt fills differ from snapshot")
     check_vias(vias, layout.data["vias"])
-    require(lines == Counter(map(track_key, layout.data["tracks"])), "Native copper differs from snapshot")
+    require(lines == Counter(map(copper_key, layout.data["tracks"])), "Native copper differs from snapshot")
     require(len(parts) == len(layout.parts) and all(
         c["primitiveId"] in parts and matches_component(parts[c["primitiveId"]], c) for c in layout.parts.values()),
         "Native PCB placement or UID differs from snapshot")

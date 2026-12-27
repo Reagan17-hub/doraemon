@@ -104,6 +104,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "plane-trial": ("plane_trial.py", "地铜缺口与等长移线 · Check Gerber reference coverage and slide a bend in JLCEDA copies"),
     "pair-trial":  ("pair_trial.py", "差分对间距、沿途线长差与邻线并行长度 · Check pair gap, local skew and adjacent runs, trial on copies"),
     "bypass-trial": ("bypass_trial.py", "去耦电容平移与供电、回流双线复验 · Trial one bypass capacitor and both leads on copies"),
+    "series-trial": ("series_trial.py", "同板路径筛选、源端串阻试位、支线和局部线宽 · Screen PCB paths, trial series resistor placement and check stubs and width spans"),
     "trace-trial": ("trace_trial.py", "焊盘对走线测量与副本试修 · Measure paths and trial shorter 45-degree traces in local JLCEDA copies"),
     "layout-compare": ("layout_compare.py", "AI 画板、多版布局布线复验和重开丢线定位 · Compare layouts, critical nets and copper across save and reopen"),
     "trial-placement": ("placement_trial.py", "Repair placement conflicts in a copy and verify geometry and locks"),

@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "projectId": "883c45618a9abefa654e0d653660aaaf055f1cbbef586f8713079baf9ba16084",
+  "pcbUuid": "9b23c43fe227dfbb",
+  "width_mm": 50.8,
+  "height_mm": 20.32,
+  "copperLayers": 2,
+  "corner_radius_mm": 0,
+  "removedOldOutlines": 0,
+  "outlineCreated": true,
+  "holesCreated": 0
+}

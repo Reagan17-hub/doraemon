@@ -201,10 +201,31 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Before-vs-After Gerber ZIP copper, outline & drill visual diff")
     ap.add_argument("--before", type=Path, required=True, help="Baseline Gerber ZIP")
     ap.add_argument("--after", type=Path, required=True, help="Revised Gerber ZIP")
-    ap.add_argument("--outline-tol-mm", type=float, default=0.05)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--outline-tol-mm", type=float, default=0.05)
+    mode.add_argument("--jlceda-reexport", action="store_true",
+                      help="Compare resolved commands from two JLCEDA Pro 4.1.126 exports of one board")
     ap.add_argument("--out-html", type=Path, help="Output interactive HTML5 Gerber diff viewer")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
+
+    if args.jlceda_reexport:
+        import zipfile
+        import zlib
+
+        from layout_support import reexport
+
+        try:
+            result = reexport.check(args)
+        except (OSError, ValueError, ArithmeticError, IndexError, KeyError, RuntimeError, zipfile.BadZipFile, zlib.error) as exc:
+            result = dict(ok=False, decision="stop", error=str(exc))
+        if args.json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            print(result["decision"], result.get("error", ""))
+            for row in result.get("members", []):
+                print(row["status"], row["file"])
+        return 2 if result["decision"] == "stop" else 0 if result["ok"] else 1
 
     report, viz = diff_gerbers(args.before, args.after, outline_tol_mm=args.outline_tol_mm)
     if args.out_html:

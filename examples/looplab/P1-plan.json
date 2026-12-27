@@ -1,0 +1,273 @@
+{
+  "sheetSize": "A4",
+  "pageName": "P1",
+  "createPageIfMissing": false,
+  "titleBlock": {
+    "title": "LoopLab   /   3V3 buffer",
+    "revision": "A"
+  },
+  "autoWireIntraBlock": false,
+  "components": [
+    {
+      "designator": "U1",
+      "lcsc": "C7836",
+      "x": 590,
+      "y": 490,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C1",
+      "lcsc": "C14663",
+      "x": 580,
+      "y": 300,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R1",
+      "lcsc": "C25804",
+      "x": 220,
+      "y": 300,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J1",
+      "lcsc": "C49257",
+      "x": 265,
+      "y": 490,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J2",
+      "lcsc": "C49257",
+      "x": 995,
+      "y": 490,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10"
+    }
+  ],
+  "blocks": [
+    {
+      "x": 70,
+      "y": 200,
+      "width": 300,
+      "height": 430,
+      "title": "01    /    INPUT     +     BIAS"
+    },
+    {
+      "x": 400,
+      "y": 200,
+      "width": 370,
+      "height": 430,
+      "title": "02    /    SCHMITT BUFFER     +     BYPASS"
+    },
+    {
+      "x": 800,
+      "y": 200,
+      "width": 300,
+      "height": 430,
+      "title": "03    /    OUTPUT     +     POWER"
+    }
+  ],
+  "sideStubs": [
+    {
+      "comp": "J1",
+      "dirX": -1,
+      "stubLen": 110,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "IN"
+        },
+        {
+          "pin": "3",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "U1",
+      "dirX": -1,
+      "stubLen": 110,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "IN"
+        },
+        {
+          "pin": "3",
+          "net": "GND"
+        },
+        {
+          "pin": "4",
+          "net": "OUT"
+        },
+        {
+          "pin": "5",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "J2",
+      "dirX": -1,
+      "stubLen": 110,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "OUT"
+        },
+        {
+          "pin": "3",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "R1",
+      "dirX": -1,
+      "stubLen": 80,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "IN"
+        }
+      ]
+    },
+    {
+      "comp": "R1",
+      "dirX": 1,
+      "stubLen": 80,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "comp": "C1",
+      "dirX": -1,
+      "stubLen": 80,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "C1",
+      "dirX": 1,
+      "stubLen": 80,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ]
+    }
+  ],
+  "noConnects": [
+    "U1.1"
+  ],
+  "notes": [
+    {
+      "x": 80,
+      "y": 730,
+      "text": "L O O P L A B     /     3.3 V     SINGLE   SCHMITT   BUFFER"
+    },
+    {
+      "x": 80,
+      "y": 690,
+      "text": "IN   to   U1.2              U1.4   to   OUT              C1   across   U1.5   and   U1.3"
+    },
+    {
+      "x": 100,
+      "y": 550,
+      "text": "J1     SOURCE      /      2.54 mm"
+    },
+    {
+      "x": 100,
+      "y": 420,
+      "text": "External logic input     0 to 3.3 V"
+    },
+    {
+      "x": 100,
+      "y": 365,
+      "text": "Idle input     /     10 k to GND"
+    },
+    {
+      "x": 100,
+      "y": 240,
+      "text": "Open input defaults LOW."
+    },
+    {
+      "x": 430,
+      "y": 550,
+      "text": "U1     LOGIC      /      SOT-23-5"
+    },
+    {
+      "x": 430,
+      "y": 405,
+      "text": "Pin 1   NC        A   to   Y     non-inverting"
+    },
+    {
+      "x": 430,
+      "y": 365,
+      "text": "Local bypass     /     100 nF   X7R"
+    },
+    {
+      "x": 430,
+      "y": 240,
+      "text": "Check VCC and GND paths together."
+    },
+    {
+      "x": 830,
+      "y": 550,
+      "text": "J2     LOAD      /      2.54 mm"
+    },
+    {
+      "x": 830,
+      "y": 420,
+      "text": "Use a high-impedance input."
+    },
+    {
+      "x": 830,
+      "y": 365,
+      "text": "Both headers     /     shared rails"
+    },
+    {
+      "x": 830,
+      "y": 320,
+      "text": "1     GND      square pad"
+    },
+    {
+      "x": 830,
+      "y": 290,
+      "text": "2     IN or OUT"
+    },
+    {
+      "x": 830,
+      "y": 260,
+      "text": "3     +3.3 V     one source only"
+    }
+  ],
+  "restoreValueNames": true
+}

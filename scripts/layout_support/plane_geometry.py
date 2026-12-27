@@ -9,7 +9,7 @@ swept disc to fit in the region itself, without relying on thin outline ink.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .paths import require
 
@@ -120,6 +120,7 @@ class Plane:
     rings: list[list[Point]]  # Closed, simple outer boundary then cutouts
     strokes: list  # (start, end, aperture radius, arc centre or None, sense)
     holes: list  # ((x,y), radius), once per physical hole
+    top_lands: dict = field(default_factory=dict, repr=False, compare=False)
 
     def segment(self, a, b, inset):
         length = math.dist(a, b)

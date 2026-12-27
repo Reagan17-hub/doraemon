@@ -1,0 +1,44 @@
+{
+  "placements": [
+    {
+      "designator": "J1",
+      "x_mm": 2.54,
+      "y_mm": 10.16,
+      "rotation": 90,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "J2",
+      "x_mm": 27.94,
+      "y_mm": 10.16,
+      "rotation": 90,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "U1",
+      "x_mm": 15.24,
+      "y_mm": 10.16,
+      "rotation": 180,
+      "layer": "Top",
+      "lock": true
+    },
+    {
+      "designator": "C1",
+      "x_mm": 15.83944,
+      "y_mm": 15.748,
+      "rotation": 180,
+      "layer": "Top",
+      "lock": false
+    },
+    {
+      "designator": "R1",
+      "x_mm": 7.62,
+      "y_mm": 7.62,
+      "rotation": 270,
+      "layer": "Top",
+      "lock": true
+    }
+  ]
+}

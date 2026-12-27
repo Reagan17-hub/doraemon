@@ -1,0 +1,300 @@
+[
+  {
+    "case": "split",
+    "sourceSha256": {
+      "before": "4e72d636b24a9adb8d6a28fd5e9ed47d615e1881d5f75c879b919faefcd48529",
+      "after": "23acd38db5e1d289542d892f0d84c243ea9da1a1fe58b90319392bc104a6c316"
+    },
+    "ok": false,
+    "decision": "review",
+    "before": {
+      "file": "junction-before.json",
+      "sha256": "241c7edc5f302a63e5643c523dc62e31f8decb60bf1ab01017d62b8cb7729f0a",
+      "tracks": 23,
+      "ratlines": 0,
+      "drc": {
+        "errorCount": null,
+        "failedItems": 0,
+        "state": "passed",
+        "totalCount": 0,
+        "warningCount": null
+      }
+    },
+    "after": {
+      "file": "junction-after.json",
+      "sha256": "f71f83ca1355d05c92d61b761361a10d91356c19b9bd44ba31de22707f807d27",
+      "tracks": 19,
+      "ratlines": 4,
+      "drc": {
+        "errorCount": null,
+        "failedItems": 0,
+        "passed": false,
+        "state": "failed",
+        "totalCount": 7,
+        "warningCount": null
+      }
+    },
+    "failures": [
+      "DRC is not confirmed clean",
+      "Unrouted connections or unknown ratlines (4)",
+      "Locked trace or via changed",
+      "Visible trace spans or attributes changed"
+    ],
+    "removedPrimitives": 4,
+    "addedPrimitives": 0,
+    "segmentationOnly": false,
+    "missing": [
+      {
+        "net": "IN",
+        "layer": 1,
+        "locked": true,
+        "widthMm": 0.254,
+        "count": 1,
+        "startMm": [
+          2.54,
+          10.16
+        ],
+        "endMm": [
+          13.93952,
+          10.16
+        ],
+        "lengthMm": 11.39952
+      },
+      {
+        "net": "V3V3",
+        "layer": 1,
+        "locked": true,
+        "widthMm": 0.3556,
+        "count": 1,
+        "startMm": [
+          4.445,
+          18.288
+        ],
+        "endMm": [
+          26.035,
+          18.288
+        ],
+        "lengthMm": 21.59
+      }
+    ],
+    "added": [],
+    "missingMm": 32.98952,
+    "addedMm": 0.0,
+    "identicalBytes": false
+  },
+  {
+    "case": "continuous",
+    "sourceSha256": {
+      "before": "ad8d90a8f4c2bf2cf4e6d299052c6a29fa3259ec6c01d8e0334fad0e6486978a",
+      "after": "16c232f84f3ebce9b5de7e7bb14168cbe54b2e559d10c5234d654b93d49d6075"
+    },
+    "ok": false,
+    "decision": "review",
+    "before": {
+      "file": "continuous-before.json",
+      "sha256": "4e5bde65074f6315897bf8a8e3502c9fa46a78dc6eea0086eaca14d5362d9198",
+      "tracks": 23,
+      "ratlines": 0,
+      "drc": {
+        "errorCount": null,
+        "failedItems": 0,
+        "state": "passed",
+        "totalCount": 0,
+        "warningCount": null
+      }
+    },
+    "after": {
+      "file": "continuous-after.json",
+      "sha256": "c253b305c54f3ea7793ac4a8184eed9e1742459593d876329c4318573e6455b5",
+      "tracks": 19,
+      "ratlines": 4,
+      "drc": {
+        "errorCount": null,
+        "failedItems": 0,
+        "passed": false,
+        "state": "failed",
+        "totalCount": 7,
+        "warningCount": null
+      }
+    },
+    "failures": [
+      "DRC is not confirmed clean",
+      "Unrouted connections or unknown ratlines (4)",
+      "Locked trace or via changed",
+      "Visible trace spans or attributes changed"
+    ],
+    "removedPrimitives": 4,
+    "addedPrimitives": 0,
+    "segmentationOnly": false,
+    "missing": [
+      {
+        "net": "IN",
+        "layer": 1,
+        "locked": true,
+        "widthMm": 0.254,
+        "count": 1,
+        "startMm": [
+          2.54,
+          10.16
+        ],
+        "endMm": [
+          13.93952,
+          10.16
+        ],
+        "lengthMm": 11.39952
+      },
+      {
+        "net": "V3V3",
+        "layer": 1,
+        "locked": true,
+        "widthMm": 0.3556,
+        "count": 1,
+        "startMm": [
+          4.445,
+          18.288
+        ],
+        "endMm": [
+          26.035,
+          18.288
+        ],
+        "lengthMm": 21.59
+      }
+    ],
+    "added": [],
+    "missingMm": 32.98952,
+    "addedMm": 0.0,
+    "identicalBytes": false
+  },
+  {
+    "case": "pad",
+    "sourceSha256": {
+      "before": "42983a8b160c2bde9ebf3cc97bcd7d51a23d1424ffbd6af08a659df5e49e107c",
+      "after": "f4606dee0f22e33a2a9c551740acaf715489297005426ea6bbf91677c1f6584e"
+    },
+    "ok": true,
+    "decision": "unchanged",
+    "before": {
+      "file": "pad-before.json",
+      "sha256": "159991e51972f871c6ed4105974246ea19358492871eb175d753775ac170d089",
+      "tracks": 25,
+      "ratlines": 0,
+      "drc": {
+        "errorCount": null,
+        "failedItems": 0,
+        "state": "passed",
+        "totalCount": 0,
+        "warningCount": null
+      }
+    },
+    "after": {
+      "file": "pad-after.json",
+      "sha256": "7a3d96f5af75d591d3df8df21dc25d4ae940bfde2ca650bfeb0a1487febd3d94",
+      "tracks": 25,
+      "ratlines": 0,
+      "drc": {
+        "errorCount": null,
+        "failedItems": 0,
+        "state": "passed",
+        "totalCount": 0,
+        "warningCount": null
+      }
+    },
+    "failures": [],
+    "removedPrimitives": 0,
+    "addedPrimitives": 0,
+    "segmentationOnly": false,
+    "missing": [],
+    "added": [],
+    "missingMm": 0.0,
+    "addedMm": 0.0,
+    "identicalBytes": false
+  },
+  {
+    "case": "two-saves",
+    "sourceSha256": {
+      "before": "cb8d49046639abcc3a4f0792f78e67b955dabb6e83ebb572783a7e08815741b3",
+      "after": "72e6d8bc41b683fddd5089d664792fb983982174c3e70105aa4c497b593158e8"
+    },
+    "ok": true,
+    "decision": "unchanged",
+    "before": {
+      "file": "trunks-before.json",
+      "sha256": "29238686d7c964a513bc3e5f99b19fc6a7b6c3cf7e135638e53a78102a93a46e",
+      "tracks": 23,
+      "ratlines": 0,
+      "drc": {
+        "errorCount": null,
+        "failedItems": 0,
+        "state": "passed",
+        "totalCount": 0,
+        "warningCount": null
+      }
+    },
+    "after": {
+      "file": "trunks-after.json",
+      "sha256": "1ef6b8e77f076545d5f0334c898200571ce22ea3b2936a241c53b1c98c02e2df",
+      "tracks": 23,
+      "ratlines": 0,
+      "drc": {
+        "errorCount": null,
+        "failedItems": 0,
+        "state": "passed",
+        "totalCount": 0,
+        "warningCount": null
+      }
+    },
+    "failures": [],
+    "removedPrimitives": 0,
+    "addedPrimitives": 0,
+    "segmentationOnly": false,
+    "missing": [],
+    "added": [],
+    "missingMm": 0.0,
+    "addedMm": 0.0,
+    "identicalBytes": false
+  },
+  {
+    "case": "final",
+    "sourceSha256": {
+      "before": "5423aabad6392313807bb7850c4c94911c6bd26006037c2ced3706b387cea9a6",
+      "after": "1dfebeb521b08482b6ee711f52501c902df22d7933466c6469cb2f7c6d7f94f9"
+    },
+    "ok": true,
+    "decision": "unchanged",
+    "before": {
+      "file": "staged-before.json",
+      "sha256": "eb99d80ea933984f2e04981ab472dac1c08c8ae2bb98ad03c70817a57f017485",
+      "tracks": 23,
+      "ratlines": 0,
+      "drc": {
+        "errorCount": null,
+        "failedItems": 0,
+        "state": "passed",
+        "totalCount": 0,
+        "warningCount": null
+      }
+    },
+    "after": {
+      "file": "far.json",
+      "sha256": "4a425d5f8a896a0f27e3094298fc5bbb49e95b7183c80f66af129563ae39e9a9",
+      "tracks": 23,
+      "ratlines": 0,
+      "drc": {
+        "errorCount": null,
+        "failedItems": 0,
+        "state": "passed",
+        "totalCount": 0,
+        "warningCount": null
+      }
+    },
+    "failures": [],
+    "removedPrimitives": 0,
+    "addedPrimitives": 0,
+    "segmentationOnly": false,
+    "missing": [],
+    "added": [],
+    "missingMm": 0.0,
+    "addedMm": 0.0,
+    "identicalBytes": false
+  }
+]

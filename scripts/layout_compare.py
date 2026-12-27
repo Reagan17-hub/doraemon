@@ -465,6 +465,12 @@ def main(argv=None):
     cap.add_argument("--pcb-uuid")
     cap.add_argument("--project-id")
     cap.add_argument("--cli-bin")
+    diff = actions.add_parser("reopen", help="Compare two snapshots across save and reopen. Locate missing intervals.")
+    diff.add_argument("--before", type=Path, required=True)
+    diff.add_argument("--after", type=Path, required=True)
+    diff.add_argument("--net", type=Path, required=True)
+    diff.add_argument("--out-json", type=Path)
+    diff.add_argument("--json", action="store_true")
     cmp = actions.add_parser("compare", help="Filter by hard limits, then compare in priority order")
     cmp.add_argument("--baseline", type=Path, required=True)
     cmp.add_argument("--candidate", type=Path, action="extend", nargs="+", required=True)
@@ -482,6 +488,15 @@ def main(argv=None):
             require(not p.exists(), f"Use a new output path. Already exists: {p}")
         if args.action == "capture":
             report = capture(args)
+        elif args.action == "reopen":
+            from layout_support.reopen import reopen
+
+            require(not args.before.samefile(args.after), "Capture separate before and after snapshots")
+            raw = args.net.read_bytes()
+            report = reopen(Layout.load(args.before), Layout.load(args.after), read_pin_map(raw))
+            report["netSha256"] = digest(raw)
+            if args.out_json:
+                write(args.out_json, (canonical(report)+"\n").encode("utf8"))
         else:
             rules = args.policy.read_bytes()
             policy = parse_policy(decode(rules))
@@ -498,6 +513,16 @@ def main(argv=None):
                 write(args.out_json, (json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
         if args.json or args.action == "capture":
             print(json.dumps(report, ensure_ascii=False, indent=2))
+        elif args.action == "reopen":
+            print(report["decision"], "线段", report["before"]["tracks"], "→", report["after"]["tracks"],
+                  "飞线", report["before"]["ratlines"], "→", report["after"]["ratlines"])
+            for problem in report["failures"]:
+                print(problem)
+            for key,label in (("missing","减少"),("added","新增")):
+                for row in report[key][:20]:
+                    print(label, row["net"], "L"+str(row["layer"]), row["startMm"], "→",
+                          row["endMm"], "mm ×", row["count"])
+            print("按网络、层、线宽、锁和中心线核对快照。保存与重开过程需另有记录。")
         else:
             print(report["decision"], report["selectedFile"] or "No eligible layout")
             print("已核对原理图网表" if report["netlistCompared"]

@@ -67,6 +67,13 @@ python scripts/eda_skill.py layout-compare capture --session $sid --project-id $
 
 最后一行前确认 `activeDocumentUuid` 是目标 `pcbDocuments` 条目。采集不切换标签、不保存、不修板。旧版单纯 `snapshot_pcb.js` 的库存快照缺少逐焊盘、规则和层叠证据，应在目标板上重新采集。
 
+### 保存重开后少线，先找缺失的位置
+
+[嘉立创 DRC 指南](https://prodocs.lceda.cn/cn/pcb/design-check-drc/)说明了连接性检查。在 4.1.126 的 LoopLab 文件工程中，同一组操作里同时创建直主干和中间支线，保存前 DRC 通过，重开后却有 4 条飞线。将主干手动拆成两段也复现了。先完成并保存主干，再用新的命令组接支线，重建地铜、保存、关闭、重开，两次均保留了 23 段走线。此结果限定在该版本和实测几何。
+
+- 调用 `layout-compare capture` 各取一份保存前和重开后的快照，再用 `layout-compare reopen --before before.json --after after.json --net approved.net`。只在没有计划改动的两次读取之间使用。先看飞线、锁和网表，再按 `missing` 或 `added` 中的网络、层和坐标定位。线段合并与缺少一整段铜线要分开报告。快照比较无法自行证明曾关闭编辑器。
+- 已有反例见[LoopLab 的重开记录](./27-bypass-trials.md)。生产文件按[嘉立创 Gerber 指南](https://prodocs.lceda.cn/cn/pcb/export-pcb-fabrication-file-gerber/)从同一版导出，保留顶层丝印与阻焊。文字压住封装轮廓时，即使 DRC 为零也先复查。`bypass-trial legend` 可以在离线出图上定位最接近的一对包围框。
+
 ### 布完后确认参考面
 
 在嘉立创显示实际铺铜，确认层叠、屏蔽区、通孔避空与地网连接。若要核对顶层信号下方的地铜，用[配对导出与等长移线](./25-reference-planes.md)。`layout-compare capture` 留下的普通快照缺少同次导出的实际铜区与钻孔，不能直接拿来判定跨缝。两份候选长度相同也要检查避空位置，试修后关闭再开，重新核对制造层。

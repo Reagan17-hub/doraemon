@@ -21,11 +21,13 @@ BOTTOM = "Gerber_BottomLayer.GBL"
 OUTLINE = "Gerber_BoardOutlineLayer.GKO"
 PTH = "Drill_PTH_Through.DRL"
 VIA = "Drill_PTH_Through_Via.DRL"
+SILK = "Gerber_TopSilkscreenLayer.GTO"
+MASK = "Gerber_TopSolderMaskLayer.GTS"
 MAX_ZIP = 32 << 20
 MAX_EDGES = 2_048
 
 
-def files(blob):
+def files(blob, *, legend=False):
     require(0 < len(blob) <= MAX_ZIP, "Gerber ZIP empty or over 32 MiB")
     with zipfile.ZipFile(io.BytesIO(blob)) as z:
         entries = z.infolist()
@@ -45,7 +47,7 @@ def files(blob):
                 "Ambiguous Gerber member",
             )
             seen.add(name.casefold())
-            if name not in (TOP, BOTTOM, OUTLINE, PTH, VIA):
+            if name not in (TOP, BOTTOM, OUTLINE, PTH, VIA) and not (legend and name in (SILK, MASK)):
                 require(
                     name.lower().endswith(
                         (".gto", ".gbo", ".gts", ".gbs", ".gtp", ".gbp", ".gdl", ".gdd", ".txt", ".json")
@@ -61,6 +63,8 @@ def files(blob):
             )
             out[name] = z.read(obj).decode("ascii")
         require({TOP, BOTTOM, OUTLINE} <= out.keys(), "Export GTL, GBL and GKO together")
+        if legend:
+            require({SILK, MASK} <= out.keys(), "Include the top silk and mask GTO/GTS exports")
         return out
 
 

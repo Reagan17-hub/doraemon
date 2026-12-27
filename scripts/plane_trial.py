@@ -41,6 +41,9 @@ class TrialMethod:
     render: Callable
     edit: Callable
     preserve_length: bool
+    translation: Callable | None = None
+    check_translation: Callable | None = None
+    inspect_export: Callable | None = None
 
 
 BENDS = TrialMethod(
@@ -60,22 +63,31 @@ class Evidence:
     def describe(self):
         return dict(snapshotSha256=self.layout.sha, files=self.hashes, registration=self.registration)
 
+    def accepted(self):
+        """A clean editor check may still fail a method's post-export screen."""
+        return self.registration.get("exportPassed", True) is True
+
 
 def read_archive(path):
     require(path.is_file() and path.stat().st_size <= MAX_ZIP, "Use a paired ZIP up to 32 MiB")
     return path.read_bytes()
 
 
-def assess(layout, archive, rules, nets, index=None, source=None):
+def assess(layout, archive, rules, nets, index=None, source=None, *, method=BENDS):
     trial.check_source(layout, nets)
     plane, meta = binding.load_plane(layout, archive, rules["reference"])
+    if method.inspect_export:
+        meta.update(method.inspect_export(layout, archive, rules))
+        require(type(meta.get("exportPassed")) is bool, "Missing export verdict")
     evidence = Evidence(layout, archive, plane, meta)
     if index is not None:
         files = trial.source_files(index)
         _, info = trial.identity(index, files)
         trial.verify_bindings(layout, info)
+        movable = method.translation(rules) if method.translation else None
+        require(not movable or method.check_translation, "Missing placement checks")
         evidence.protected = (
-            check_native(index, layout, info),
+            check_native(index, layout, info, translate=movable),
             binding.native_plane(index, info, layout, plane),
         )
         evidence.hashes = trial.checked_files(index, source)
@@ -83,7 +95,7 @@ def assess(layout, archive, rules, nets, index=None, source=None):
     return evidence
 
 
-def read_capture(binary, index, pcb, key, source, rules, nets):
+def read_capture(binary, index, pcb, key, source, rules, nets, method=BENDS):
     with CopySession(binary, index, pcb).open() as editor:
         snap = editor.capture()
         export = editor.invoke(
@@ -93,13 +105,27 @@ def read_capture(binary, index, pcb, key, source, rules, nets):
         paired, archive = binding.bind(snap, export)
     data = (canonical(paired) + "\n").encode("utf8")
     layout = Layout(Path(key + ".json"), paired, digest(data))
-    return assess(layout, archive, rules, nets, index, source)
+    return assess(layout, archive, rules, nets, index, source, method=method)
+
+
+def planning(base, rules, method, *, explore=True):
+    # A failing original export must not block a slightly longer, qualifying repair.
+    flags = {"export_passed": base.accepted()} if method.inspect_export else {}
+    return method.audit(base.layout, base.plane, rules, explore=explore, **flags)
 
 
 def comparison(base, changed, edit, plan, rules, nets, method=BENDS):
-    trial.assert_scope(base.layout, changed.layout, nets)
+    if method.check_translation:
+        method.check_translation(base, changed, rules, nets, edit)
+    else:
+        trial.assert_scope(base.layout, changed.layout, nets)
     check_change(base.layout, changed.layout, edit)
-    require(base.protected == changed.protected, "Changed protected records or native ground geometry")
+    # An excluded export has no published project. Replay its paired layers and
+    # require the same failing screen. A selectable project always needs both native bindings.
+    excluded_archive = (method.inspect_export and not changed.accepted()
+                        and changed.protected is None and changed.hashes is None)
+    require(excluded_archive or base.protected == changed.protected,
+            "Changed protected records or native ground geometry")
     require(
         base.registration["referenceSha256"] == changed.registration["referenceSha256"],
         "Exported ground geometry changed",
@@ -170,7 +196,7 @@ def attempt(binary, index, pcb, raw, base, plan, edit, rules, nets, method=BENDS
         receipt.get("added") == len(edit["add"]) and receipt.get("removed") == len(edit["remove"]),
         "Missing or additional edits",
     )
-    result = read_capture(binary, index, pcb, edit["name"], raw, rules, nets)
+    result = read_capture(binary, index, pcb, edit["name"], raw, rules, nets, method)
     return checks, result
 
 
@@ -187,11 +213,16 @@ def outcome(base, plan, rules, nets, name, checks, candidates, mode, method=BEND
         if passed:
             measured = comparison(base, changed, edit, plan, rules, nets, method)
             path = f"{key}/{Path(name).stem}/{name}"
-            item.update(status="verified", measured=measured, project=path, **changed.describe())
-            if chosen is None:
-                chosen = path
+            if changed.accepted():
+                item.update(status="verified", measured=measured, project=path, **changed.describe())
+                if chosen is None:
+                    chosen = path
+            else:
+                item.update(status="review", measured=measured, registration=changed.registration,
+                            snapshotSha256=changed.layout.sha)
         attempts.append(item)
-    decision = "keep" if chosen else "unchanged" if plan["baseline"]["eligible"] else "reject"
+    unchanged = base.accepted() and plan["baseline"]["eligible"]
+    decision = "keep" if chosen else "unchanged" if unchanged else "reject"
     return dict(
         version=1,
         action=mode,
@@ -214,7 +245,7 @@ def coverage(evidence, rules):
 def assemble(base, plan, rules, nets, name, controls, candidates, mode, net_data, limits, method=BENDS):
     result = outcome(base, plan, rules, nets, name, controls, candidates, mode, method)
     result["coverage"] = {"before": coverage(base, rules)}
-    winner = next((c for c in candidates if c), None)
+    winner = next((c for c in candidates if c and c.accepted()), None)
     if winner:
         result["coverage"]["after"] = coverage(winner, rules)
     report = method.render(base.layout, base.plane, rules, plan, result)
@@ -229,7 +260,8 @@ def assemble(base, plan, rules, nets, name, controls, candidates, mode, net_data
 
 def persist(root, key, evidence, files, index):
     require(evidence.hashes == trial.fingerprint(files), "Copy modified before publication")
-    trial.copy_project(root / key / Path(index).stem, index, files)
+    if key == "baseline" or evidence.accepted():
+        trial.copy_project(root / key / Path(index).stem, index, files)
     write(root / (key + ".json"), (canonical(evidence.layout.data) + "\n").encode("utf8"))
     write(root / (key + ".zip"), evidence.archive)
 
@@ -258,7 +290,8 @@ def live(args, method=BENDS):
     initial = trial.fingerprint(raw)
     require(initial == trial.fingerprint(trial.source_files(source)), "Source changed while reading")
     with trial.stage(binary, "baseline", source, raw) as copy:
-        base = read_capture(binary, copy, pcb, "baseline", raw, rules, nets)
+        capture_method = BENDS if args.action == "capture" else method
+        base = read_capture(binary, copy, pcb, "baseline", raw, rules, nets, capture_method)
         require(base.hashes == initial, "Baseline changed on open")
     if args.action == "capture":
         result = screen(args, base, net_data)
@@ -270,7 +303,7 @@ def live(args, method=BENDS):
         write(root / "verified.net", net_data)
         write(root / "scan.json", trial.encoded(result))
         return result
-    plan = method.audit(base.layout, base.plane, rules)
+    plan = planning(base, rules, method)
     controls, candidates, saved = [], [], []
     for edit in plan["shortlist"]:
         with trial.stage(binary, edit["name"], source, raw) as index:
@@ -340,11 +373,11 @@ def verify(directory, project=None, net=None, external_policy=None, *, method=BE
 
     def load(key):
         view = Layout.load(local(key + ".json"))
-        return assess(view, read_archive(local(key + ".zip")), rules, nets, index(key), original)
+        return assess(view, read_archive(local(key + ".zip")), rules, nets, index(key), original, method=method)
 
     base = load("baseline")
     require(trial.fingerprint(original) == base.hashes, "Baseline changed")
-    plan = method.audit(base.layout, base.plane, rules)
+    plan = planning(base, rules, method)
     require(local("plan.json").read_bytes() == trial.encoded(plan), "Plan differs from recomputation")
     edits = plan["shortlist"]
     require(len(record["attempts"]) == len(edits), "Missing trial results")
@@ -355,9 +388,17 @@ def verify(directory, project=None, net=None, external_policy=None, *, method=BE
         checks = item["checks"]
         passed = validate_checks(checks)
         controls.append(checks)
-        candidates.append(load(key) if passed else None)
-        if passed:
+        if passed and item.get("status") == "review" and method.inspect_export:
+            rejected = assess(Layout.load(local(key + ".json")), read_archive(local(key + ".zip")),
+                              rules, nets, method=method)
+            require(not rejected.accepted(), "An eligible copy must have native evidence")
+            candidates.append(rejected)
+            expected.update([key + ".json", key + ".zip"])
+        elif passed:
+            candidates.append(load(key))
             expected.update([key, key + ".json", key + ".zip"])
+        else:
+            candidates.append(None)
     require(
         {p.name for p in root.iterdir() if p.name.casefold().startswith(method.prefix)} == expected,
         "Unexpected or missing candidate evidence",
@@ -381,6 +422,8 @@ def verify(directory, project=None, net=None, external_policy=None, *, method=BE
         checkedNetlist=bool(net),
         checkedPolicy=bool(external_policy),
     )
+    if method.inspect_export:
+        result["registration"] = base.registration
     return result, report
 
 
@@ -401,7 +444,7 @@ def offline(args, method=BENDS):
         else method.policy(decode(args.policy.read_bytes()))
     )
     net_data = args.net.read_bytes()
-    e = assess(Layout.load(args.snapshot), read_archive(args.gerber), rules, read_pin_map(net_data))
+    e = assess(Layout.load(args.snapshot), read_archive(args.gerber), rules, read_pin_map(net_data), method=method)
     if args.action == "scan":
         result = screen(args, e, net_data)
         if args.out_html:
@@ -409,8 +452,8 @@ def offline(args, method=BENDS):
         if args.out_json:
             write(args.out_json, trial.encoded(result))
         return result
-    plan = method.audit(e.layout, e.plane, rules, explore=args.action == "plan")
-    ok = plan["baseline"]["eligible"] or args.action == "plan"
+    plan = planning(e, rules, method, explore=args.action == "plan")
+    ok = (plan["baseline"]["eligible"] and e.accepted()) or args.action == "plan"
     result = dict(
         ok=ok,
         decision="plan" if args.action == "plan" else "clear" if ok else "review",
@@ -419,7 +462,8 @@ def offline(args, method=BENDS):
         **plan,
     )
     if args.out_html:
-        write(args.out_html, method.render(e.layout, e.plane, rules, plan, None))
+        record = result if method.inspect_export else None
+        write(args.out_html, method.render(e.layout, e.plane, rules, plan, record))
     if args.out_json:
         write(args.out_json, trial.encoded(result))
     return result

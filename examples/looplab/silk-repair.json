@@ -1,0 +1,23 @@
+{
+  "power": "U1.5/C1.1",
+  "return": "C1.2/U1.3",
+  "rail": "V3V3",
+  "reference": "GND",
+  "capacitorPart": "C14663",
+  "offsetsMil": [
+    [
+      -28,
+      5
+    ]
+  ],
+  "chamferMil": 12,
+  "maxPowerGapMm": 1.4,
+  "maxPowerMm": 2.4,
+  "maxReturnMm": 5.3,
+  "maxTotalMm": 7.4,
+  "minFootprintGapMm": 0.85,
+  "minClearanceMm": 0.18,
+  "marginMm": 0.1,
+  "minTextGapMm": 0.2,
+  "priority": "powerMm"
+}

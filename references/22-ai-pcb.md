@@ -30,6 +30,18 @@
 | [Zuken AI-PR](https://www.zuken.com/en/blog/ai-pr-cr-8000-ai-pcb-placement-routing/) | 复用成功案例的相对位置、扇出次序和失效原因。新封装先重读焊盘和原点，再决定能否套用 | 可复跑的样例与反例。沿用前检查封装版本、走线层、参考面及外壳条件 |
 | [昭新 EDA](https://www.aipcbpro.com/)与 [PCB-Bench 论文](https://proceedings.iclr.cc/paper_files/paper/2026/hash/051f3997af1dd65da8e14397b6a72f8e-Abstract-Conference.html) | 同时看图、看原生数据、看工程检查。把观察转成可验证的问题，例如“J1 的 1 脚朝向是否与丝印和接线表一致” | 2D/3D 检视、原生 DRC、独立网表和制造层复核。缺少某种证据就写清未做 |
 
+### 给去耦电容指定一对芯片引脚
+
+**把完成度和工程目标分开验收。** [Ashfield 与 Rupawalla 的 DeepPCB 评测预印本](https://arxiv.org/abs/2612.22897)报告，在其 14 个 KiCad 任务的 672 次布局中，652 次连通且通过 DRC，206 次满足全部适用的工程要求。文中记录了去耦电容远离目标引脚的失败样本。这组统计局限于该评测，与同名商业产品及嘉立创 EDA 的表现无关。参照 [Quilter 的候选审阅](https://docs.quilter.ai/using-quilter/review-layout-candidates)和[排序说明](https://docs.quilter.ai/candidate-review/sorting)，为每个候选分别保留连通与 DRC、工程约束、制造层证据、失败原因。先剔除不合格者，再按项目目标选优。
+
+
+1. [Quilter 的旁路电容约束](https://docs.quilter.ai/physics-constraints/bypass-capacitors)把电容关联到具体器件和电源脚，用焊盘最近边缘量距离，也允许人工修正归属。先用 `bypass-trial list` 对原理图网表，列出同电源域的器件与电容。多颗芯片共网时，离得近不能证明归属。按原理图、数据手册和设计意图写清供电脚、地脚与电容两脚。
+2. [DeepPCB 的布线前检查](https://docs.deeppcb.com/concepts/cooper)关注网络、已有规则问题和器件周围空间。先让真实工程通过 DRC 和连通性检查，锁定固定件。候选平移量由工程约束给出。用焊盘包围框、走线和板边间距剔除明显不可用的位置，实际器件高度和装配庭院仍要单查。
+3. [Flux 的 EMC 复查](https://docs.flux.ai/flux/reference/emc-design-review)提示把信号参考路径和开关电流回路单独检查。对[本例逻辑缓冲器](./27-bypass-trials.md)，分别量供电与回流铜线，核对两条线下方的地铜连续性。用两个上限和一个总长上限限制绕行。没有可追踪的回流线时，不能把铺铜内未知路径计为零。
+4. [Quilter 的适用边界](https://docs.quilter.ai/about-quilter/what-quilter-isnt)也要求保留工程判断。电容靠近、走线缩短、丝印能读和电源噪声达标分别取证。LoopLab 的五份对照中，供电最短和两线总长最短是不同位置。只改优先级就能换选，收紧回流上限又会淘汰其中一块。
+
+以上是对公开方法的本地实现。记录中的建图、改线和导出均在嘉立创 EDA 专业版完成，未把工程交给第三方 AI 布线服务。
+
 ### 从选布局到改一段走线
 
 - 参考 [Quilter 的旁路引脚分配](https://docs.quilter.ai/physics-constraints/bypass-capacitors)，先指定电容要服务的管脚。把中心距、显式路径长度和换层分开检查。移动器件前先判断是否只需消除一处绕线。

@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>去耦电容复验 · Doraemon</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#152d36;--dim:#536b73;--green:#006956;--line:#d4e0df;--paper:#fafcfb;--amber:#984511;--teal:#64dfce;--copper:#ffb269}
+body{margin:0;background:#eef3f2;color:var(--ink);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1260px;padding:22px 34px 40px;margin:auto}
+header,.row,.key,.options,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #c9d7d5;padding-bottom:14px}
+header b{font-size:16px;letter-spacing:.02em}
+#brand{display:inline-block;vertical-align:-6px;margin-right:8px}
+.small,small,footer{font-size:13px;color:var(--dim)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,3vw,34px);letter-spacing:-.04em;line-height:1.3;margin:7px 0}
+h2{font-size:18px}
+h1,h2,p,code,button,strong,td,span,b{overflow-wrap:anywhere}
+code,.num,.metrics b,td:not(:first-child){font-family:Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums}
+button{border:1px solid var(--line);font:inherit;font-size:13px;background:white;color:inherit;border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#e0f3ee;color:var(--green);border-color:#8bcabc}
+button:focus-visible,summary:focus-visible{outline:3px solid #3a91ed;outline-offset:2px}
+.badge{display:inline-flex;align-items:center;font-size:13px;font-weight:700;padding:5px 10px;border-radius:6px;background:#d9efe8;color:#00634f}
+.badge.warn{background:#ffead6;color:var(--amber)}
+.intro{padding:20px 0 18px}
+.intro p{color:#395861}
+.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(345px,1fr);gap:16px;align-items:stretch}
+.card{border:1px solid var(--line);background:white;border-radius:15px;min-width:0;overflow:hidden}
+#panel{padding:20px}
+.board{background:#0c2530;border-color:#0c2530;display:flex;flex-direction:column;color:#ecf6f4}
+.board .row{padding:16px 19px 6px;gap:9px}
+.board button{background:#153846;color:#d4e7ea;border-color:#36515c}
+.board button[aria-pressed=true],.board button:hover{background:#dcf6f0;color:#0b4a4a}
+.options{gap:6px;justify-content:flex-start}
+figure{margin:0;flex:auto;position:relative;min-height:330px;overflow:hidden}
+figure svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.key{justify-content:flex-start;padding:12px 20px 16px;gap:15px;font-size:13px;color:#d0e3e3}
+.key i{display:inline-block;width:18px;height:4px;margin:0 6px 3px 0;border-radius:4px}
+.key span:last-child{margin-left:auto;font-size:12px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);margin:13px 0;border-radius:10px;border:1px solid var(--line);overflow:hidden}
+.metrics>div{background:var(--paper);padding:9px 12px}
+.metrics span{color:var(--dim);display:block;font-size:13px}
+.metrics b{font-size:clamp(20px,2.1vw,26px);display:block;line-height:1.26}
+.metrics>div:nth-child(1) b{color:#a44500}
+.metrics>div:nth-child(2) b{color:#007566}
+#delta{margin:9px 0;font-weight:600}
+#outcome{background:#e5f5f0;color:#005d50;border-radius:9px;padding:10px 13px;margin:12px 0 8px;font-size:14px}
+#outcome.warn{background:#fff2df;color:#8a3d05}
+#details{font-size:13px;color:var(--dim)}
+.list{margin-top:16px}
+.list>.row{padding:16px 20px}
+.scroll{overflow:auto}
+table{border-collapse:collapse;min-width:740px;width:100%;font-size:14px}
+td,th{padding:9px 14px;text-align:right;white-space:nowrap;border-top:1px solid #e1e8e7}
+th{font-size:12px;color:var(--dim);background:#f5f8f7}
+td:first-child,th:first-child{text-align:left;padding-left:20px}
+td:first-child button{font-weight:650;border:none;padding:4px 9px;text-align:left;max-width:220px;white-space:normal;background:transparent}
+td:last-child,th:last-child{padding-right:20px;text-align:left;font-family:inherit}
+td:last-child{font-size:13px;font-weight:600}
+tr[data-active=true]{background:#e3f3ee;box-shadow:inset 4px 0 var(--green)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#edf7f4}
+.pass{color:var(--green)}
+.review{color:var(--amber)}
+details{margin:14px 0;padding:14px 20px}
+summary{cursor:pointer;font-weight:650}
+details p{font-size:14px;color:#46636b;margin-top:8px}
+footer{margin-top:20px}
+@media(max-width:880px){.grid{grid-template-columns:1fr}main{padding:15px}.intro{padding:13px 0}figure{min-height:clamp(250px,52vw,420px)}.metrics{grid-template-columns:repeat(4,1fr)}.board .row{padding:13px 13px 3px}}
+@media(max-width:540px){main{padding:10px}.metrics{grid-template-columns:1fr 1fr}.board .row{font-size:14px}button{padding:6px 9px}.key{gap:8px;padding:10px 12px}.key span:last-child{margin-left:0}#panel{padding:15px}.list>.row{padding:12px}.small,small{font-size:12px}.intro p{font-size:14px}}
+@media print{body{background:white}main{padding:0}.options,button#print{display:none}.grid{grid-template-columns:1.4fr 1fr}.board{print-color-adjust:exact;-webkit-print-color-adjust:exact}.card,tr{break-inside:avoid}table{min-width:0;font-size:10px}td,th{padding:5px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <b><svg id="brand" viewBox="0 0 30 30" width="28" height="28" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#086558"/><path d="M7 21V9h6l4 4h6v8H7" stroke="#acf6dd" stroke-width="2.3" fill="none"/><g fill="#fcf2bf"><circle cx="7" cy="9" r="2.5"/><circle cx="23" cy="21" r="2.5"/></g></svg>Doraemon <span class="small">　/　去耦复验</span></b>
+  <div class="options"><span id="mode" class="badge"></span><button id="print" type="button">打印报告</button></div>
+</header>
+<div class="intro"><span id="scope" class="small"></span><h1 id="title"></h1><p id="lead"></p></div>
+<div class="grid">
+  <section class="card board">
+    <div class="row"><strong>顶层走线 <span style="color:#9dc4c5;font-weight:400">/ 俯视</span></strong>
+      <div class="options"><button id="zoom" type="button" aria-pressed="false">整板</button><button type="button" id="overlay" aria-pressed="true">叠加原板</button>
+      <button type="button" id="ground" aria-pressed="false">底层地铜</button>
+      <button type="button" id="locate" aria-pressed="false">定位文字</button></div>
+    </div>
+    <figure><svg id="view" role="img" aria-label="芯片与电容的顶层铜线、焊盘和钻孔"></svg></figure>
+    <div class="key" id="traceKey"><span><i style="background:var(--copper)"></i>供电</span><span><i style="background:var(--teal)"></i>回流</span><span><i style="border-top:1px dashed #dcdbda"></i>原板</span><span>尺寸单位 mm</span></div>
+    <div class="key" id="markKey" style="display:none"><span style="color:#ffc489">文字笔画边界</span><span style="color:#89eee0" id="markOther"></span><span>最近一对包围框，单位 mm</span></div>
+  </section>
+  <section class="card" id="panel" aria-live="polite">
+    <div class="row"><h2 id="which"></h2><span id="state" class="badge"></span></div>
+    <div id="center" class="small"></div>
+    <div class="metrics" id="metrics"></div>
+    <p id="delta"></p><p id="details"></p><div id="outcome"></div><p id="legend" class="small"></p>
+  </section>
+</div>
+<section class="card list">
+ <div class="row"><div><h2>逐项对照</h2><p id="tableHint" class="small"></p></div>
+ <div class="options"><button type="button" id="prev" aria-label="上一个位置">← 上一项</button><button type="button" id="next" aria-label="下一个位置">下一项 →</button></div></div>
+ <div class="scroll"><table><thead><tr><th>位置</th><th>供电焊盘净距</th><th>供电</th><th>回流</th><th>合计</th><th>最小避让</th><th>复核结果</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<details class="card" open><summary>筛选条件与适用范围</summary><p id="policy"></p><p id="bound"></p>
+<p>焊盘净距按顶层 Gerber 中的矩形边缘计算。线长只计已画出的两段中心线，不包含器件内部路径和地平面内电流。器件间距以焊盘包围框估算，文字间距采用保守下界。装配空间、器件选值、寄生电感和供电噪声仍需单独验证。</p>
+</details>
+<details class="card"><summary>复验依据与文件校验</summary><p id="signalNote"></p><div id="proof"></div></details>
+<footer><span>JLCEDA Pro　/　双层板　·　离线报告</span><span id="foot"></span></footer>
+</main>
+<script id="evidence" type="application/json">@@PLANE@@</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), D=JSON.parse($('evidence').textContent),R=D.rules;
+const rows=[D.baseline,...D.positions],fmt=(x,d=3)=>Number(x).toFixed(d),base=D.baseline;
+const put=(id,text)=>{$(id).textContent=text},mk=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
+const label=row=>row.name || '原板',attempt=row=>D.attempts.find(a=>a.name===row.name);
+const chosen=D.selected?.split('/')[0]||D.selectedFile||'', compare=!!D.comparison;
+const valid=r=>r.eligible && (r!==base || D.registration?.exportPassed!==false);
+const terms={powerMm:'供电线长',returnMm:'回流线长',totalMm:'两段总长',worstMm:'较长的一段',powerGapMm:'供电焊盘净距'};
+const reasons={maxPowerMm:'供电线过长',maxReturnMm:'回流线过长',maxTotalMm:'总长超限',maxPowerGapMm:'供电焊盘相距过远',minFootprintGapMm:'器件焊盘包围框过近',minClearanceMm:'局部铜间距或板边避让不足',minTextGapMm:'文字间距下界不足','power lacks continuous ground coverage':'供电线下方地铜覆盖不足','return lacks continuous ground coverage':'回流线下方地铜覆盖不足'};
+const modes={plan:'离线预筛',clear:'原板检查通过',review:'原板需复核',recommend:'离线对比',unchanged:'原板保留',reject:'未选中方案',keep:'副本已复验'};
+const goal=D.positions.find(r=>r.name===chosen)||D.positions.find(r=>r.name===D.shortlisted[0])||base;
+let active=rows.indexOf(goal),wide=false,overlay=true,ground=false,locate=false;
+const marks=row=>row.legend||attempt(row)?.registration?.legend||(row===base?D.registration?.legend:null);
+const cap=R.power.split('/')[1].split('.')[0],chip=R.power.split('/')[0].split('.')[0];
+put('mode',modes[D.decision]||'预览');
+put('scope',chip+'　/　'+cap+' · '+R.capacitorPart+'　　　 '+R.rail+'　↔　'+R.reference);
+put('title',chip+' 与 '+cap+' 的供电和回流路径');
+put('lead',D.selected?'已选 '+D.selected:compare?(chosen?'按'+terms[R.priority]+'优先，入选 '+chosen+'。':'所有样本均未通过。'):D.decision==='plan'?'已筛查 '+D.screened+' 种走线组合。'+(D.shortlisted.length?'优先在副本中试验 '+D.shortlisted.join('、')+'。':'没有更好的合格方案。'):D.decision==='reject'?'本次未选中副本，保留原始工程。':'检查原板的两段铜线、地铜覆盖和丝印。');
+put('tableHint',compare?'符合条件的顺序为 '+(D.comparison.ranking.join(' → ')||'无')+'。选择一行查看实际路径。':D.attempts.length?'选择一行查看路径。仅有重开记录的副本参与最终选择。':'选择一行查看路径。预筛通过的方案仍需在副本中复验。');
+const allPaths=D.coverage?.after||D.coverage?.before;
+if(allPaths) {
+  put('signalNote','整板检查有 '+allPaths.flaggedPairs+' 对提示，归并到 '+allPaths.groups.length+' 个位置。未解析 '+allPaths.unresolvedPairs+' 对。局部通过不代表整板没有参考地缺口。');
+  if(allPaths.flaggedPairs||allPaths.unresolvedPairs){
+    const note=mk('p',$('signalNote').textContent);note.style.cssText='margin-top:8px;color:#905013;font-size:14px';
+    document.querySelector('.intro').append(note);
+  }
+}
+put('policy','供电净距 ≤ '+R.maxPowerGapMm+' mm，供电 ≤ '+R.maxPowerMm+' mm，回流 ≤ '+R.maxReturnMm+' mm，合计 ≤ '+R.maxTotalMm+' mm。入选顺序按'+D.priorities.map(k=>terms[k]).join('、')+'依次比较，同分时原板优先。');
+put('bound','局部最小避让 ≥ '+R.minClearanceMm+' mm，器件焊盘包围框间距 ≥ '+R.minFootprintGapMm+' mm，地铜投影余量 '+R.marginMm+' mm，文字与开窗或封装图形间距下界 ≥ '+R.minTextGapMm+' mm。');
+put('foot','供电 '+R.power+'　·　回流 '+R.return);
+$('print').onclick=()=>window.print();
+
+function draw(row) {
+  const svg=$('view'); svg.replaceChildren();
+  const ns=svg.namespaceURI, node=(tag,attrs,parent=svg)=>{
+    const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);parent.append(e);return e
+  };
+  const box=D.board, pts=[...base.legs,...row.legs].flatMap(l=>l.points);
+  const axes=pts.map(p=>p[0]), heights=pts.map(p=>p[1]);
+  let x0=wide?box.min_x_mm-.5:Math.min(...axes)-2.4,x1=wide?box.max_x_mm+.5:Math.max(...axes)+2.4;
+  let y0=wide?box.min_y_mm-.5:Math.min(...heights)-2.2,y1=wide?box.max_y_mm+.5:Math.max(...heights)+1.5;
+  const mark=marks(row);
+  if(!mark)locate=false;
+  $('locate').disabled=!mark;
+  $('locate').setAttribute('aria-pressed',String(locate));
+  $('zoom').disabled=locate;
+  $('overlay').disabled=locate||row===base;
+  $('traceKey').style.display=locate?'none':'flex';
+  $('markKey').style.display=locate?'flex':'none';
+  const graphics=mark&&mark.textToGraphics.lowerBoundMm<=mark.textToMask.lowerBoundMm;
+  const target=mark&&(graphics?mark.textToGraphics:mark.textToMask);
+  if(locate){
+    const a=target.textBoxMm,b=target.otherBoxMm;
+    x0=Math.min(a[0],b[0])-1; x1=Math.max(a[2],b[2])+1;
+    y0=Math.min(a[1],b[1])-1; y1=Math.max(a[3],b[3])+1;
+    put('markOther',graphics?'封装图形边界':'阻焊开窗边界');
+  }
+  svg.setAttribute('viewBox',[x0,-y1,x1-x0,y1-y0].join(' '));
+  const scene=node('g',{transform:'scale(1 -1)','stroke-linecap':'round','stroke-linejoin':'round'});
+  const path=(points,attrs)=>node('path',{d:'M'+points.map(p=>p.join(' ')).join('L'),fill:'none',...attrs},scene);
+  const shape=(p,a,attrs)=>{
+    const [x,y]=p,[s,w,h]=a;
+    return s==='R'?node('rect',{x:x-w/2,y:y-h/2,width:w,height:h,...attrs},scene)
+        :node('ellipse',{cx:x,cy:y,rx:w/2,ry:h/2,...attrs},scene);
+  };
+  node('rect',{x:box.min_x_mm,y:box.min_y_mm,width:box.width_mm,height:box.height_mm,fill:'#112f3a',stroke:'#68828b','stroke-width':.025},scene);
+  const pitch=wide?2:1;
+  if((x1-x0+y1-y0)/pitch<500){
+    for(let i=Math.ceil(x0/pitch)*pitch;i<x1;i+=pitch)path([[i,y0],[i,y1]],{stroke:'#26434d','stroke-width':.012});
+    for(let i=Math.ceil(y0/pitch)*pitch;i<y1;i+=pitch)path([[x0,i],[x1,i]],{stroke:'#26434d','stroke-width':.012});
+  }
+  if(ground)node('path',{d:D.rings.map(r=>'M'+r.map(p=>p.join(' ')).join('L')+'Z').join(' '),fill:'#4ed4a7',opacity:.22,'fill-rule':'evenodd'},scene);
+  for(const [x,y,u,v,w] of D.tracks)path([[x,y],[u,v]],{stroke:'#496975','stroke-width':w});
+  for(const [p,a] of Object.values(D.pads))shape(p,a,{fill:'#60808a'});
+  if(!locate&&overlay&&row!==base){
+    for(const leg of base.legs)path(leg.points,{stroke:'#e6e8eb','stroke-width':.065,'stroke-dasharray':'.15 .14',opacity:.85});
+    for(const [p,a] of Object.values(base.lands))shape(p,a,{stroke:'#c0d3d7','stroke-width':.03,'stroke-dasharray':'.1 .1',fill:'none'});
+  }
+  for(const [i,leg] of row.legs.entries()){
+    const color=i?'#64dfce':'#ffb269';
+    path(leg.points,{stroke:color,'stroke-width':leg.widthMm});
+    for(const name of leg.pins){
+      const [p,a]=row.lands[name];
+      shape(p,a,{fill:color,stroke:'#102932','stroke-width':.022});
+      const text=node('text',{x:p[0],y:-p[1],'text-anchor':'middle','dominant-baseline':'central',
+        'font-family':'Consolas,monospace','font-weight':'bold','font-size':Math.min(a[1]/(name.length*.62+.5),a[2]*.52,.34),fill:'#102932'});
+      text.textContent=name;
+    }
+  }
+  for(const [[x,y],r] of D.holes)node('circle',{cx:x,cy:y,r,fill:'#03171f',stroke:'#8fb1ba','stroke-width':.042},scene);
+  if(locate){
+    for(const [bounds,color] of [[target.textBoxMm,'#ffb269'],[target.otherBoxMm,'#64dfce']]){
+      const [x,y,u,v]=bounds;
+      node('rect',{x,y,width:u-x,height:v-y,fill:color,'fill-opacity':.42,stroke:color,'stroke-width':.018},scene);
+    }
+  }
+}
+function status(row){
+  const a=attempt(row);
+  if(a?.status==='verified')return row.name===chosen?'复验入选':'重开通过';
+  if(a?.status==='rejected')return '编辑器未通过';
+  if(a?.status==='review')return '丝印复核';
+  if(!valid(row))return '需复核';
+  if(compare)return chosen===row.name?'对比入选':'达标';
+  if(row===base)return '原板达标';
+  return D.shortlisted.includes(row.name)?'拟试修':'预筛达标';
+}
+function refresh() {
+  const r=rows[active],a=attempt(r),c=a?.checks?.after;
+  const ok=valid(r)&&(!a||a.status==='verified');
+  $('state').className='badge'+(ok?'':' warn');
+  put('state',status(r));put('which',label(r));
+  put('center',cap+' 中心点　('+r.centerMil.map(x=>fmt(x,1)).join(', ')+') mil');
+  $('metrics').replaceChildren();
+  for(const [k,name] of [['powerMm','供电'],['returnMm','回流'],['totalMm','两段合计'],['powerGapMm','供电焊盘净距']]){
+    const e=mk('div');e.append(mk('span',name+' / mm'),mk('b',fmt(r[k])));$('metrics').append(e)
+  }
+  const delta=base.totalMm-r.totalMm;
+  put('delta',r===base?'原板基准':Math.abs(delta)<1e-8?'合计与原板相同':'合计比原板'+(delta>0?'短 ':'长 ')+fmt(Math.abs(delta))+' mm　'+fmt(Math.abs(delta)*100/base.totalMm,1)+'%');
+  put('details','回流焊盘净距 '+fmt(r.returnGapMm)+' mm，器件焊盘包围框间距 '+fmt(r.footprintGapMm)+' mm。供电线比两端直线多 '+fmt(r.legs[0].excessMm)+' mm。');
+  const failures=r.failures.map(k=>reasons[k]||k);
+  const legend=marks(r);
+  if(legend&&!legend.clear&&!r.failures.includes('minTextGapMm'))failures.push('丝印文字需要复核');
+  if(c&&!c.ok)failures.push('编辑器检查未通过');
+  const summary=failures.length?failures.join('，'):c?'已保存重开，线长、位置与保护范围符合计划。':compare||r===base?'两段几何符合限制，底层地铜覆盖通过。':'离线几何满足条件，仍需编辑器试修和复验。';
+  $('outcome').className=ok?'':'warn';
+  put('outcome',summary+(c?'　DRC '+c.totalCount+' 项，飞线 '+c.ratlines+' 条。':''));
+  put('legend',legend?'文字间距下界　开窗 '+fmt(legend.textToMask.lowerBoundMm)+' mm　图形 '+fmt(legend.textToGraphics.lowerBoundMm)+' mm':'此位置没有可核验的新丝印出图。');
+  for(const [i,tr] of [...$('rows').children].entries()){
+    tr.dataset.active=i===active;
+    tr.querySelector('button').setAttribute('aria-pressed',String(i===active));
+  }
+  const proof=$('proof');proof.replaceChildren();
+  const lines=['原板 SHA-256　'+D.snapshot,'当前快照　'+(r.snapshotSha256||a?.snapshotSha256||(r===base?D.snapshot:'预筛方案尚未重开')),
+    '制造层 ZIP　'+(r.gerberSha256||a?.registration?.gerberSha256||(r===base?D.registration?.gerberSha256:null)||'未导出')];
+  if(a?.project)lines.push('复验文件　'+a.project);
+  if(D.registration)lines.push('原板对应 '+D.registration.pads+' 个焊盘、'+D.registration.drillCount+' 个钻孔，地铜锚点 '+D.registration.groundAnchors+' 个。');
+  if(D.coverage)for(const [k,v] of Object.entries(D.coverage)){
+    lines.push((k==='before'?'原板':'入选副本')+'全板可见信号路径共 '+v.totalPairs+' 对，提示 '+v.flaggedPairs+' 对，合并为 '+v.groups.length+' 个区域，未解析 '+v.unresolvedPairs+' 对。多条路径可共用一个缺口。');
+    for(const area of v.groups.slice(0,16))lines.push(area.net+'　'+area.pairs.join('、')+'　'+area.state+'　'+fmt(area.lengthMm)+' mm');
+  }
+  for(const l of lines)proof.append(mk('p',l));
+  draw(r);
+}
+rows.forEach((r,i)=>{
+  const tr=mk('tr'), td=mk('td'),btn=mk('button',label(r));
+  btn.type='button';td.append(btn);tr.append(td);
+  for(const k of ['powerGapMm','powerMm','returnMm','totalMm','clearanceMm'])tr.append(mk('td',fmt(r[k])));
+  const tag=mk('td',status(r));tag.className=valid(r)&&(!attempt(r)||attempt(r).status==='verified')?'pass':'review';tr.append(tag);
+  tr.onclick=()=>{active=i;refresh()};$('rows').append(tr);
+});
+for(const [id,fn] of [['zoom',()=>wide=!wide],['ground',()=>ground=!ground],['overlay',()=>overlay=!overlay],['locate',()=>locate=!locate]]){
+  $(id).onclick=()=>{$(id).setAttribute('aria-pressed',String(fn()));draw(rows[active])};
+}
+for(const [id,step] of [['prev',-1],['next',1]]){
+  $(id).disabled=rows.length===1;
+  $(id).onclick=()=>{active=(active+step+rows.length)%rows.length;refresh()};
+}
+refresh();
+</script>
+</body>
+</html>

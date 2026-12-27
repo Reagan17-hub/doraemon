@@ -35,6 +35,19 @@ python scripts/eda_skill.py layout-compare compare --baseline examples/pulselab/
 
 打开 `compare.html` 切换网络和铜层。示例板用 TLC555 产生标称 988 Hz 的脉冲。三版 DRC 和飞线均为零，按样板约束选 C。把[策略副本](./examples/pulselab/policy.json)中过孔上限从 5 改为 1，改选 B。工具比较的是已采集的几何和检查结果，仍需复核回流、结构和实测电气性能。
 
+### 电容离芯片很近，走线也短吗？
+
+[LoopLab 实画教程](./references/27-bypass-trials.md)用嘉立创 EDA 专业版绘制一块 30.48 × 20.32 mm 的双层缓冲板。两份板的电容位置完全相同，供电线却分别长 **2.098 mm** 和 **8.334 mm**，两份都通过编辑器 DRC。打开离线报告，选择 `near` 和 `hook` 看两条实际路径。
+
+```sh
+p=examples/looplab
+python scripts/eda_skill.py bypass-trial compare --snapshot "$p/far.json" --gerber "$p/far.layers.zip" --candidate "$p/hook.json" "$p/hook.layers.zip" --candidate "$p/near.json" "$p/near.layers.zip" --candidate "$p/right.json" "$p/right.layers.zip" --candidate "$p/left.json" "$p/left.layers.zip" --net "$p/LoopLab.net" --policy "$p/policy.json" --out-html looplab.html
+```
+
+试修时先指定供电和回流引脚、允许的电容平移量与间距。`bypass-trial run` 只在独立副本上移动一个电容并重连两段线，保存重开后复查网表、地铜、邻线和丝印。本例按两段总长选到 **6.714 mm**，原板为 **12.196 mm**。这项几何改善需要另做电气验证。教程还提供从空白工程重建、定位保存后缺线、因丝印不足改选和拒绝全部候选的步骤。
+
+重画时可选 `bypass-trial demo --large-type`。按[嘉立创字符设计规范](https://www.jlc.com/portal/server_guide_10417.html)检查横排矢量字，普通版的最小出图高度为 0.584 mm，大字版为 1.077 mm。`legend --print-profile` 的[逐字复验](./references/27-bypass-trials.md)从顶层丝印层量取高度、笔画与数量，可以在离线报告里点选放大。
+
 ### 在副本里试修一条线
 
 只想知道哪里绕远了，先离线扫描。指定两个焊盘后查看走法、保留分支和潜在的异网交叉点。

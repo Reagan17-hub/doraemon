@@ -8,6 +8,7 @@ import math
 from collections import Counter
 
 from eprj3_inspector import _read_document
+from layout_compare import angle as pad_angle
 from layout_compare import canonical, digest, named, number, point, require
 
 from . import plane_gerber as gb
@@ -254,25 +255,46 @@ def wire_matches(layout, top, bottom, outline):
         )
 
 
-def register(rows, features, label):
+def smd_readback(row, feature):
+    """Reproduce the observed 4.1.126 pad readback, without relaxing hole or wire checks."""
+    (x, y), (kind, w, h) = feature
+    shape = row.get("shape_mil")
+    if (row.get("layer") != 1 or row.get("hole_mil") or kind != "R" or not isinstance(shape, list)
+            or len(shape) != 4 or shape[0] != "RECT" or not all(map(number, shape[1:]))
+            or shape[3] != 0 or pad_angle(row) % 90):
+        return False
+    if pad_angle(row) % 180:
+        w, h = h, w
+
+    # getState_X/Y reports tenths of a mil, then snapshot_pcb rounds to .001 mm.
+    # Check both dimensions as well. Never match to the nearest of several pads.
+    def units(mm):
+        return math.floor(mm / .00254 + .5)
+
+    return (point(row) == tuple(math.floor(units(v) * 2.54 + .5) / 1000 for v in (x, y))
+            and shape[1:3] == [units(w) / 10, units(h) / 10])
+
+
+def register(rows, features, label, *, surface=False):
     # Index on a sparse grid. No nearest-neighbour guesses if more than one
     # hole, pad or via could be the same terminal.
     from collections import defaultdict
 
+    pitch = .002 if surface else POS  # 0.05 mil + .0005 mm per axis
     bins = defaultdict(list)
     for i, (p, _) in enumerate(features):
-        bins[math.floor(p[0] / POS), math.floor(p[1] / POS)].append(i)
+        bins[math.floor(p[0] / pitch), math.floor(p[1] / pitch)].append(i)
     used, result = set(), []
     require(len(rows) == len(features), f"{label} count differs")
     for row in rows:
         p = point(row)
-        x, y = (math.floor(k / POS) for k in p)
+        x, y = (math.floor(k / pitch) for k in p)
         choices = [
             i
             for u in range(x - 1, x + 2)
             for v in range(y - 1, y + 2)
             for i in bins.get((u, v), ())
-            if math.dist(p, features[i][0]) <= POS
+            if math.dist(p, features[i][0]) <= POS or (surface and smd_readback(row, features[i]))
         ]
         require(len(choices) == 1 and choices[0] not in used, f"Unregistered or ambiguous {label}")
         used.add(choices[0])
@@ -338,7 +360,7 @@ def thermal_contacts(bottom, holes, targets, rim_count):
     return len(targets)
 
 
-def terminals(layout, reference, top, bottom, holes, via_subset, rim_count=None, details=None):
+def terminals(layout, reference, top, bottom, holes, via_subset, rim_count=None, details=None, lands=None):
     pads, vias = list(layout.pads.values()), layout.data["vias"]
     require(
         not layout.evidence["freePads"] and all(p["layer"] in (1, 12) for p in pads),
@@ -347,7 +369,9 @@ def terminals(layout, reference, top, bottom, holes, via_subset, rim_count=None,
     through = [p for p in pads if p["layer"] == 12]
     for pad in through:
         require(pad.get("hole_mil") and pad["hole_mil"][0] == "ROUND", "Only round PTH holes supported")
-    register(pads, top.pads, "top pad")
+    matched = register(pads, top.pads, "top pad", surface=True)
+    if lands is not None:
+        lands.update(zip(layout.pads, matched))
     bottom_pads = register(through, bottom.pads, "bottom pad")
     require(Counter(top.vias) == Counter(bottom.vias), "Via flashes do not match")
     via_flashes = register(vias, bottom.vias, "via")
@@ -430,8 +454,9 @@ def load_plane(layout, archive, reference):
     via_only = gb.drills(layers[gb.VIA]) if gb.VIA in layers else None
     require(len(holes) * sum(map(len, bottom.rings)) <= 2_000_000, "Too many holes for plane review")
     details = {}
-    anchors = terminals(layout, reference, top, bottom, holes, via_only, rim_count, details)
     plane = Plane(bottom.rings, bottom.strokes, sorted(holes.items()))
+    anchors = terminals(layout, reference, top, bottom, holes, via_only, rim_count, details, plane.top_lands)
+    reference_shape = dict(rings=plane.rings, strokes=plane.strokes, holes=plane.holes)
     checked = dict(
         gerberSha256=digest(archive),
         topTracks=len(top.tracks),
@@ -441,6 +466,6 @@ def load_plane(layout, archive, reference):
         contourCount=len(bottom.rings),
         groundAnchors=anchors,
         **details,
-        referenceSha256=sha([vars(plane), bottom.tracks, bottom.vias, bottom.pads]),
+        referenceSha256=sha([reference_shape, bottom.tracks, bottom.vias, bottom.pads]),
     )
     return plane, checked

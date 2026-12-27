@@ -3672,6 +3672,64 @@ def run_offline_suite(tmp: Path) -> None:
         else:
             assert measured["baseline"]["eligible"] and measured["baseline"]["localSkewMm"] < 1e-8
 
+    loop = SKILL_DIR / "examples" / "looplab"
+
+    def loop_case(command, title, options, status=0):
+        result = run_cmd(
+            f"{command} {title}",
+            [sys.executable, str(SCRIPTS_DIR / "eda_skill.py"), command,
+             *map(str, options), "--json"], status,
+        )
+        value = json.loads(result.stdout)
+        assert value["ok"] is (status == 0)
+        return value
+
+    net = ["--net", loop / "LoopLab.net"]
+    for example, status in (("large-left", 0), ("large", 1)):
+        result = loop_case("gerber-diff", f"re-export {example} (active apertures)",
+                           ["--jlceda-reexport", "--before", loop / (example + ".layers.zip"),
+                            "--after", loop / "large-reexport.layers.zip"], status)
+        assert result["identicalBytes"] is False and len(result["changed"]) == (3 if status else 0)
+    snapshot = ["--snapshot", loop / "far.json"]
+    pairs = loop_case("bypass-trial", "list PASS (independent pins)",
+                      ["list", *net, *snapshot, "--rail", "V3V3", "--reference", "GND"])
+    assert not pairs["ambiguous"] and pairs["devices"][0]["power"] == ["U1.5"]
+    for action, example, status in (("check", "far", 1), ("check", "left", 0), ("plan", "far", 0)):
+        value = loop_case(
+            "bypass-trial", f"{action} {example} (local power and return)",
+            [action, *net, "--snapshot", loop / (example + ".json"), "--policy", loop / "policy.json",
+             "--gerber", loop / (example + ".layers.zip")], status,
+        )
+        if action == "plan":
+            assert value["screened"] == 43
+            assert [x["name"] for x in value["shortlist"]] == ["cap-03", "cap-01"]
+        else:
+            assert value["baseline"]["totalMm"] == (12.19633229 if status else 6.71354254)
+    for example, status in (("early", 1), ("far", 0)):
+        result = loop_case("bypass-trial", f"legend {example} (top silk)",
+                           ["legend", "--gerber", loop / (example + ".layers.zip"),
+                            "--min-text-gap-mm", "0.2"], status)
+        assert result["legend"]["clear"] is (status == 0)
+    for example, profile, count, status in (("far", "small", 56, 1), ("large-left", "large", 54, 0)):
+        result = loop_case("bypass-trial", f"print {example} (actual ink height)",
+                           ["legend", "--gerber", loop / (example + ".layers.zip"),
+                            "--min-text-gap-mm", "0.2", "--print-profile", loop / f"print-{profile}.json"], status)
+        assert result["legend"]["clear"] and result["lettering"]["measuredMarks"] == count
+        assert result["lettering"]["flaggedMarks"] == (count if status else 0)
+    marked = loop_case(
+        "bypass-trial", "compare PASS (shorter supply loses on printed clearance)",
+        ["compare", *net, "--policy", loop / "power-first.json",
+         "--snapshot", loop / "marked.json", "--gerber", loop / "marked.layers.zip",
+         "--candidate", loop / "marked-right.json", loop / "marked-right.layers.zip",
+         "--candidate", loop / "marked-left.json", loop / "marked-left.layers.zip"],
+    )
+    assert marked["selectedFile"] == "marked-left" and marked["positions"][0]["failures"] == ["minTextGapMm"]
+    for before, after, loss in (("junction", "junction-after", 32.98952), ("staged", "far", 0)):
+        result = loop_case("layout-compare", f"reopen {before} (trace intervals)",
+                           ["reopen", *net, "--before", loop / (before + "-before.json"),
+                            "--after", loop / (after + ".json")], int(loss > 0))
+        assert result["missingMm"] == loss and result["addedMm"] == 0
+
     run_cmd(
         "skill_router.py find PASS (Chinese LDO thermal symptom routes to reg-calc/thermal)",
         [sys.executable, str(SCRIPTS_DIR / "skill_router.py"), "find", "LDO发烫"],

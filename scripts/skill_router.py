@@ -123,6 +123,29 @@ def _load_commands() -> dict[str, tuple[str, str]]:
     return dict(eda_skill.COMMANDS)
 
 
+def _bypass_query(compact: str, compare_layouts: bool) -> bool:
+    text = compact.replace("-", "").replace("_", "")
+    if any(term in text for term in ("bypasstrial", "looplab", "去耦双线", "旁路双线")):
+        return True
+    if any(term in text for term in ("丝印", "silkscreen", "gerber", "顶层文字")) and any(
+        term in text for term in ("字高", "文字高度", "文字太小", "笔画", "字太小", "字形",
+                                  "textheight", "letterheight", "strokewidth")
+    ):
+        return True
+    if any(term in text for term in ("gerber", "gto", "gts", "出图")) and any(
+        term in text for term in ("丝印压", "文字间距", "丝印间距", "丝印与阻焊", "丝印重叠",
+                                  "丝印文字", "silkscreenoverlap", "legendclearance")
+    ):
+        return True
+    if any(term in text for term in ("去耦", "退耦", "旁路电容", "bypasscap", "decoupl")):
+        if any(term in text for term in ("回流", "平移", "位置", "摆放", "试修", "摆位", "靠近", "移动",
+                                          "放多近", "焊盘间距", "placement", "return", "move", "pinspacing")):
+            return True
+        return not compare_layouts and any(term in text for term in (
+            "走线", "线长", "缩线", "布线", "布局", "挪", "间距", "绕远", "布置", "复验", "layout", "rout", "length"))
+    return False
+
+
 def _pair_query(compact: str) -> bool:
     text = compact.replace("-", "").replace("_", "")
     if any(term in text for term in (
@@ -248,6 +271,14 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     trace_trial = not compare_layouts and _trace_query(compact)
     plane_trial = _plane_query(compact)
     pair_trial = _pair_query(compact)
+    bypass_trial = _bypass_query(compact, compare_layouts)
+    reexport = any(k in compact for k in ("gerber", "制造层", "光圈", "两次出图")) and any(
+        k in compact for k in ("重导", "重复导出", "重新导出", "再次导出", "两次出图", "光圈编号",
+                               "reexport", "re-export", "repeatedexport")
+    )
+    compare_saved = (any(term in compact for term in ("保存后", "保存重开", "重新打开", "重开", "reopen")) and
+                     any(term in compact for term in ("丢线", "少线", "掉线", "少了", "丢失", "飞线", "走线",
+                                                       "线段", "铜线", "布线", "快照", "trace", "track", "ratline")))
     layout_proposals = compare_layouts or any(word in compact for word in (
         "ai画板", "ai布局", "智能布线", "ai布线", "多版布线", "布线对比", "候选布局", "对比布局", "比较布局",
         "选版", "多版比较", "布线比选", "对比布线", "过孔上限", "比较走线", "走线对比", "快照对比",
@@ -272,8 +303,14 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
             score += 270
         if name == "pair-trial" and pair_trial:
             score += 290
+        if name == "bypass-trial" and bypass_trial:
+            score += 310
+        if name == "gerber-diff" and reexport:
+            score += 330
         if name == "layout-compare" and (layout_proposals or compact in ("快照", "过孔", "pcb快照", "自动布线")):
             score += 180
+        if name == "layout-compare" and compare_saved:
+            score += 260
         if name == "lanqiao" and lanqiao_query:
             score += 200
         if name == "release" and action:

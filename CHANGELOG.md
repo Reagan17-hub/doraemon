@@ -2,6 +2,18 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [v10.47.0] - 2026-12-27
+
+### Bypass capacitor placement and save verification
+
+- Added [LoopLab](./references/27-bypass-trials.md) and `bypass-trial`. Rebuild a five-part schematic and a two-layer PCB in a copy of an empty JLCEDA Pro project. Compare five saved layouts offline, including two with identical pad gaps but different supply routes.
+- Check the declared power and ground pins against a schematic netlist. Screen both local leads, footprint and trace clearance, reference copper and approved capacitor translations. Show the selected paths, rejected sites and original geometry in an interactive HTML report.
+- Trial at most two alternatives on independent project copies. Reopen, verify the native records and exported layers, then keep a qualifying copy, retain the original or reject all. An actual top legend clearance failure now exercises fallback to the next candidate.
+- Added `layout-compare reopen` and five paired save experiments. Locate missing or added spans by net, layer, width and lock. Distinguish segmentation changes from a gap in the copper.
+- Added `gerber-diff --jlceda-reexport` for two exports from a saved Pro 4.1.126 board. Compare complete ordered plotting commands with selected apertures resolved. Record raw hashes separately and flag additional or missing data.
+- Measured actual text strokes and connected mark heights in top silkscreen artwork. Add `--print-profile` to inspect each mark, or rebuild the larger typography with `demo --large-type` and check every export during the trial.
+- Match axis-aligned top SMD rectangles using the observed 4.1.126 coordinate and dimension rounding when unambiguous. Continue checking plated holes and trace geometry independently.
+
 ## [v10.46.0] - 2026-12-27
 
 ### Differential routing and neighbour checks

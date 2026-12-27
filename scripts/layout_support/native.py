@@ -1,4 +1,4 @@
-"""Independent v4 file checks for the small, trace-only trial scope."""
+"""Independent v4 file checks for scoped trials on closed project copies."""
 from __future__ import annotations
 
 from collections import Counter
@@ -75,13 +75,42 @@ def has_fill(row):
     return True
 
 
-def check_native(index: Path, layout, info):
+def relative_record(typ, key, row, mobile, records):
+    """Keep everything except a verified rigid translation of one part and its attributes."""
+    if not mobile:
+        return row
+    uid = mobile["primitiveId"]
+    if typ == "COMPONENT" and key == uid:
+        require(row.get("locked") is False and not row.get("groupId") and not row.get("partitionId")
+                and not row["attrs"].get("Reuse Block") and not row["attrs"].get("Group ID"),
+                "Only an unlocked, ungrouped capacitor can move")
+        # Project file stores mils. The API reads to tenths, the snapshot to .001 mm.
+        # Demand a unique .1 mil tick on both axes before normalising the position.
+        for axis in "xy":
+            tick = round(mobile[axis + "_mm"] / .00254)
+            require(abs(row[axis] - tick / 10) < 1e-7
+                    and abs(mobile[axis + "_mm"] - tick * .00254) <= .00050001,
+                    "Capacitor position differs from the recorded .1 mil grid")
+        return dict(row, x=0, y=0)
+    if typ == "ATTR" and row.get("parentId") == uid:
+        if row.get("x") is None and row.get("y") is None:
+            return row
+        require(number(row.get("x")) and number(row.get("y")) and row.get("locked") is False,
+                "Check capacitor attribute lock and coordinates")
+        item = records["COMPONENT", uid]
+        return dict(row, **{k: round(row[k] - item[k], 7) for k in "xy"})
+    return row
+
+
+def check_native(index: Path, layout, info, *, translate=None):
     """Bind reopen evidence to native lines and pins. Fingerprint protected records.
 
     Only the PCB index clock, straight copper, document revision and rebuilt fill
-    geometry may differ. Keep schematic and panel byte checks in the caller.
+    geometry may differ by default. A placement trial must independently check
+    the exact destination of its single translated part and every pad flash.
     """
     records, embedded = {}, hashlib.sha256()
+    mobile = None if translate is None else layout.parts[translate]
 
     def collect(kind, uid, head, value):
         typ = head["type"]
@@ -120,7 +149,7 @@ def check_native(index: Path, layout, info):
         if typ == "LINE" and row["layerId"] in layout.layers:
             lines[native_line(row)] += 1
             continue
-        protected.append([typ, key, row])
+        protected.append([typ, key, relative_record(typ, key, row, mobile, records)])
         if typ == "NET" and row.get("differentialName"):
             label, net = json.loads(key)
             require(label == typ and named(net) and named(row["differentialName"])

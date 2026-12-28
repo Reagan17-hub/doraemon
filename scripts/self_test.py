@@ -831,10 +831,11 @@ def run_offline_suite(tmp: Path) -> None:
     )
 
     # v1.11.0 tests: sch_plan_diff.py (CLEAN ECO patch + LOCK CONFLICT exit 2), sch_doc_gen.py (Mermaid + checklist), enhanced SVG preview
+    from draft_support.catalogue import resolve
     p1_v2 = json.loads(p1_gen.read_text(encoding="utf-8"))
     for comp in p1_v2["components"]:
         if comp["designator"] == "R1":
-            comp["lcsc"] = "C25879"  # swap R1 part (Unique ID preserved)
+            comp.update(resolve({"lcsc": "C25879"}))  # Preserve Unique ID and refresh order and footprint fields.
     p1_v2["components"].append({
         "designator": "BZ1", "lcsc": "C95299", "x": 1460, "y": 540, "rotation": 0,
         "anchorParityX": "even10", "anchorParityY": "even10",
@@ -854,6 +855,7 @@ def run_offline_suite(tmp: Path) -> None:
     )
     eco_obj = json.loads(out_eco_f.read_text(encoding="utf-8"))
     assert len(eco_obj["replace"]) == 1 and eco_obj["replace"][0]["designator"] == "R1"
+    assert eco_obj["replace"][0]["mpn"] == "0402WGF2201TCE" and eco_obj["replace"][0]["footprint"] == "R0402"
     assert len(eco_obj["addComponents"]) == 1 and eco_obj["addComponents"][0]["designator"] == "BZ1"
 
     p1_bad_lock = json.loads(p1_gen.read_text(encoding="utf-8"))
@@ -3821,11 +3823,11 @@ def run_offline_suite(tmp: Path) -> None:
 
     swapped_p = tmp / "P1_swapped.json"
     run_cmd(
-        "bom_auto_swap.py PASS (pin-compatible SOT-23-5 LDO swap C82942 -> C236551)",
-        [sys.executable, str(SCRIPTS_DIR / "bom_auto_swap.py"), "--plan", str(ex_p1_plan), "--from-lcsc", "C82942", "--to-lcsc", "C236551", "--out-plan", str(swapped_p)],
+        "bom_auto_swap.py PASS (pin-compatible SOT-23-5 LDO swap C82942 -> C15651)",
+        [sys.executable, str(SCRIPTS_DIR / "bom_auto_swap.py"), "--plan", str(ex_p1_plan), "--from-lcsc", "C82942", "--to-lcsc", "C15651", "--out-plan", str(swapped_p)],
         0,
     )
-    assert swapped_p.exists() and "C236551" in swapped_p.read_text(encoding="utf-8")
+    assert swapped_p.exists() and "C15651" in swapped_p.read_text(encoding="utf-8")
     run_cmd(
         "bom_auto_swap.py FAIL (rejects incompatible swap from SOT-23-5 LDO C82942 to 0402 resistor C25744)",
         [sys.executable, str(SCRIPTS_DIR / "bom_auto_swap.py"), "--plan", str(ex_p1_plan), "--from-lcsc", "C82942", "--to-lcsc", "C25744"],

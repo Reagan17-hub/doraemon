@@ -25,6 +25,8 @@ import re
 import sys
 from pathlib import Path
 
+from draft_support.catalogue import BOM_FIELDS, resolve, valid_code
+
 VALID_PREFIXES = {
     "R", "C", "L", "D", "LED", "U", "Q", "J", "F", "FB", "Y", "SW",
     "K", "BZ", "TP", "H", "M", "T", "RV", "TVS", "ESD", "ANT", "BAT", "BT", "CN", "X",
@@ -71,16 +73,27 @@ def extract_and_audit(plans: list[tuple[str, dict]]) -> tuple[dict, list[dict]]:
                     warnings.append(f"[{pname}] Non-standard IEEE/IEC prefix '{pref}' on '{des}'")
                 prefix_nums.setdefault(pref, []).append(num)
 
-            if not lcsc or not lcsc.startswith("C") or lcsc.startswith("C99"):
+            if not valid_code(lcsc):
                 failures.append(f"[{pname}] Component '{des}' has invalid/pseudo LCSC ID '{lcsc}'")
+            try:
+                identity = resolve(c)
+            except ValueError as exc:
+                failures.append(f"[{pname}] {exc}")
+                continue
+            if not identity.get("lcscUrl") or not identity.get("footprint"):
+                warnings.append(f"[{pname}] {des} {lcsc}: verify LCSC product and footprint before placement")
+            fields = {"Footprint": identity.get("footprint", ""),
+                      **{label: identity.get(key, "") for label, key in BOM_FIELDS.items()}}
 
             grp = by_lcsc.setdefault(lcsc, {
                 "lcsc": lcsc,
                 "designators": [],
                 "sheets": set(),
-                "comment": str(c.get("comment") or c.get("value") or lcsc),
-                "footprint": str(c.get("footprint") or ""),
+                "comment": str(c.get("comment") or c.get("value") or identity.get("mpn") or lcsc),
+                "fields": fields,
             })
+            if grp["fields"] != fields:
+                failures.append(f"[{pname}] {des} {lcsc}: different product or footprint for the same LCSC code")
             grp["designators"].append(des)
             grp["sheets"].add(pname)
 
@@ -107,7 +120,7 @@ def extract_and_audit(plans: list[tuple[str, dict]]) -> tuple[dict, list[dict]]:
         rows.append({
             "Designator": ",".join(des_sorted),
             "Comment": grp["comment"],
-            "Footprint": grp["footprint"],
+            **grp["fields"],
             "LCSC Part #": lcsc,
             "Quantity": len(des_sorted),
             "Sheets": ",".join(sorted(grp["sheets"])),
@@ -127,7 +140,8 @@ def extract_and_audit(plans: list[tuple[str, dict]]) -> tuple[dict, list[dict]]:
 
 def render_bom(rows: list[dict]) -> bytes:
     stream = io.StringIO(newline="")
-    writer = csv.DictWriter(stream, fieldnames=["Designator", "Comment", "Footprint", "LCSC Part #", "Quantity", "Sheets"])
+    writer = csv.DictWriter(stream, fieldnames=["Designator", "Comment", "Footprint", "LCSC Part #",
+                                                "Quantity", "Sheets", *BOM_FIELDS])
     writer.writeheader()
     writer.writerows(rows)
     return stream.getvalue().encode("utf-8-sig")
@@ -147,7 +161,7 @@ def main() -> int:
         report["failures"].extend([f"[STRICT] {w}" for w in report["warnings"]])
         report["ok"] = False
 
-    if args.out_bom:
+    if args.out_bom and report["ok"]:
         args.out_bom.parent.mkdir(parents=True, exist_ok=True)
         args.out_bom.write_bytes(render_bom(rows))
 
@@ -160,7 +174,7 @@ def main() -> int:
         )
         for pg, cnt in report["componentsPerPage"].items():
             print(f"  [PAGE] {pg}: {cnt} parts")
-        if args.out_bom:
+        if args.out_bom and report["ok"]:
             print(f"  [BOM]  Wrote {len(rows)} grouped BOM lines -> {args.out_bom}")
         for w in report["warnings"]:
             print(f"  [WARN] {w}")

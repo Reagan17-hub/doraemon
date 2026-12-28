@@ -178,6 +178,12 @@ class FileProject(unittest.TestCase):
         good = inspect_eprj3(self.index, netlist=net)
         self.assertTrue(good["passed"], good["issues"])
         self.assertTrue(good["placements"]["pin_nets_match"])
+        net.write_text("[\nJ1\nWrongFootprint\nConnector\nC123456789\n]\n(\nGND\nJ1-7\n)\n", encoding="utf-8")
+        wrong = inspect_eprj3(self.index, netlist=net)
+        self.assertFalse(wrong["passed"])
+        self.assertTrue(wrong["placements"]["pin_nets_match"])
+        for key in ("lcsc", "footprint"):
+            self.assertIn("external netlist " + key, str(wrong["issues"]))
         for corrupt in ["(\nSIG\nJ1-7\n)", "(\nGND\nJ1-7\nJ1-7\n)", "(\nGND\nJ1-7\nJ1-8\n)"]:
             net.write_text(corrupt, encoding="utf-8")
             self.assertFalse(inspect_eprj3(self.index, netlist=net)["passed"])

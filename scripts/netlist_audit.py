@@ -20,7 +20,10 @@ from pathlib import Path
 
 
 def parse_protel2(path: Path) -> dict:
-    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    return parse_protel2_text(path.read_text(encoding="utf-8-sig", errors="replace"))
+
+
+def parse_protel2_text(text: str, *, unique_refs=False) -> dict:
     # Components: blocks between [ and ]
     # Supports both EasyEDA Pro Protel 2.0 key-value format (DESIGNATOR\nJ1\nFOOTPRINT\n...)
     # and classic Protel positional format (J1\nFP\nVAL).
@@ -50,9 +53,13 @@ def parse_protel2(path: Path) -> dict:
             des = non_empty[0]
             fp = non_empty[1] if len(non_empty) > 1 else ""
             val = non_empty[2] if len(non_empty) > 2 else ""
-            lcsc = ""
+            # Our positional Protel export writes the supplier ID on the fourth
+            # line. Never infer an ID from the value, footprint or free text.
+            lcsc = raw_lines[3].upper() if len(raw_lines) > 3 and re.fullmatch(r"C[0-9]+", raw_lines[3], re.I) else ""
             uid = ""
         if des:
+            if unique_refs and des in comps:
+                raise ValueError(f"Duplicate Protel designator {des}")
             comps[des] = {"footprint": fp, "value": val, "lcsc": lcsc, "uniqueId": uid}
 
     # Nets: blocks between ( and )

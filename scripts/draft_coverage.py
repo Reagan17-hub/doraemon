@@ -18,6 +18,7 @@ import harness_gen
 from bom_cross_audit import _parse_bom, run_cross_audit
 from draft_inventory import completed, inspect_draft, preview_name, regular
 from draft_support import dxf_check
+from draft_support.catalogue import FIELDS, catalogue
 from draft_support.mechanics import port_spans, span_label
 from erc_topology_audit import run_erc
 from netlist_audit import parse_protel2
@@ -380,11 +381,18 @@ def audit(root: Path, *, check_inventory: bool = True) -> dict:
     if not blocks:
         issues.append("规格中没有 functional_blocks，无法核对需求。")
     placed = {}
+    binding_counts = defaultdict(int)
     for c in placement["placements"]:
         ref = c["designator"]
         if ref in placed:
             issues.append(f"布局中位号重复 · {ref}")
         placed[ref] = c["lcsc"]
+        expected = model["components"].get(ref, {})
+        if c["lcsc"] in catalogue():
+            for key in FIELDS:
+                if c.get(key) != expected.get(key):
+                    issues.append(f"{ref} 布局 {key} 与原理图不一致 · {c.get(key)} / {expected.get(key)}")
+        binding_counts[expected.get("footprintSource", "unverified")] += 1
     parts = {d: c["lcsc"] for d, c in model["components"].items()}
     if not parts or not model["nets"]:
         issues.append("原理图缺少器件或网络。")
@@ -413,11 +421,14 @@ def audit(root: Path, *, check_inventory: bool = True) -> dict:
         elif finished:
             issues.append(f"{svg.name} · 缺少原理图预览。")
     report = check_requirements(spec, model)
+    report["footprintSources"] = dict(binding_counts)
     if report["pinIssues"]:
         sources = {c["designator"]: p.name for p in plans for c in read_json(p)["components"]}
         for item in report["pinIssues"]:
             item["sheet"] = sources.get(item["endpoint"].split("-", 1)[0])
     handoff = review_handoff(root, spec, plans, model, placement, snapshot)
+    if binding_counts.get("unverified"):
+        handoff["reviewItems"].append("存在未收录的立创料号，请核对订货号和封装。")
     issues.extend(handoff.pop("artifactIssues"))
     report.update(handoff)
     revision = (spec.get("project") or {}).get("mechanical_revision") or {}

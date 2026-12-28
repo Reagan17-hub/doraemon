@@ -90,6 +90,7 @@ const sch = (() => {
         uniqueId: c.getState_UniqueId?.() ?? c.uniqueId,
         supplierPart: c.getState_SupplierId?.() ?? c.supplierId ?? c.otherProperty?.['Supplier Part'],
         footprint: (c.getState_Footprint?.() ?? c.footprint)?.uuid,
+        footprintName: (c.getState_Footprint?.() ?? c.footprint)?.name,
         name: c.getState_ManufacturerId?.() ?? c.manufacturerId ?? c.name,
       });
     }
@@ -97,20 +98,37 @@ const sch = (() => {
   }
   async function devices(rows) {
     const codes = [...new Set(rows.map(r => String(r.lcsc || '').trim().toUpperCase()))];
-    if (codes.some(code => !/^C[0-9]+$/.test(code))) throw new Error('Expected LCSC part numbers');
+    if (codes.some(code => !/^C(?!99)[1-9][0-9]*$/.test(code))) throw new Error('Expected LCSC part numbers');
     const byCode = Object.create(null);
-    if (codes.length) for (const d of await eda.lib_Device.getByLcscIds(codes)) {
+    if (codes.length) for (const d of await eda.lib_Device.getByLcscIds(codes, undefined, true)) {
       const code = String(d.otherProperty?.['Supplier Part'] || d.attributes?.['Supplier Part'] ||
         d.lcscId || d.supplierPart || d.supplierId || '').trim().toUpperCase();
-      if (code && byCode[code] && byCode[code].uuid !== d.uuid) throw new Error('Ambiguous part ' + code);
+      if (code && byCode[code] && ['uuid', 'footprintUuid', 'symbolUuid'].some(k => byCode[code][k] !== d[k]))
+        throw new Error('Ambiguous part ' + code);
       if (code) byCode[code] = d;
     }
-    for (const code of codes) {
+    for (const row of rows) {
+      const code = String(row.lcsc).trim().toUpperCase();
       const part = byCode[code];
-      if (!part?.libraryUuid || !part.name || !part.symbolUuid || !part.footprintUuid)
+      if (!part?.libraryUuid || !part.uuid || !part.name || !part.symbolUuid || !part.footprintUuid)
         throw new Error('Unresolved part, symbol or footprint: ' + code);
+      const mpn = part.otherProperty?.['Manufacturer Part'] ?? part.attributes?.['Manufacturer Part'] ?? part.mpn;
+      const footprint = part.footprintName ?? part.footprint?.name ?? part.footprint?.displayTitle;
+      if ((row.deviceUuid && row.deviceUuid !== part.uuid) ||
+          (row.footprintUuid && row.footprintUuid !== part.footprintUuid) ||
+          (row.footprint && row.footprint !== footprint) || (row.mpn && row.mpn !== mpn) ||
+          (part.footprint?.uuid && part.footprint.uuid !== part.footprintUuid))
+        throw new Error('LCSC device, MPN or footprint mismatch: ' + row.designator + ' ' + code);
     }
     return byCode;
+  }
+
+  // A v4 document embeds its own local footprint ID. Compare its title and
+  // order code here. Native inspection verifies the source UUID and lands.
+  function matchesPart(actual, request) {
+    return !!actual?.footprint && actual.supplierPart === String(request.lcsc).trim().toUpperCase() &&
+      (!request.mpn || request.mpn === actual.name) &&
+      (!request.footprint || request.footprint === actual.footprintName);
   }
 
   // Set the library's value expression at creation. Mixing Source.add and a subsequent
@@ -132,6 +150,7 @@ const sch = (() => {
     const p = item.properties;
     if (item.designator !== c.designator || !p?.['Unique ID'] || !p.Device || !p.Footprint ||
         p['Supplier Part'] !== String(c.lcsc).trim().toUpperCase() ||
+        (c.mpn && p['Manufacturer Part'] !== c.mpn) ||
         (show && (p.Name !== '={Value}' || p.Value !== dev.otherProperty.Value ||
         p['Manufacturer Part'] !== dev.otherProperty['Manufacturer Part']))) {
       throw new Error('Verify source device, footprint and value for ' + c.designator);
@@ -291,5 +310,5 @@ const sch = (() => {
     return wireGroupsCreated;
   }
 
-  return { check, project, target, open, sync, items, devices, align, add, connect, buildOrthoSegs, splitTjunctionSegs };
+  return { check, project, target, open, sync, items, devices, matchesPart, align, add, connect, buildOrthoSegs, splitTjunctionSegs };
 })();

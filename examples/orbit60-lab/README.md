@@ -14,10 +14,10 @@ Rev.C 是一块直径 150 mm 的 STM32F103C8T6 六层板。双路低频采样可
 
 ```sh
 python -m zipfile -e examples/orbit60-lab/Orbit60Lab-JLCEDA-RevC.zip orbit-revc
-python -B -X utf8 scripts/eda_skill.py eprj3 inspect --file orbit-revc/Orbit60Lab/Orbit60Lab.eprj3 --placements --netlist examples/orbit60-lab/Orbit60_NET.net --out-md orbit-revc/placements.md
+python -B -X utf8 scripts/eda_skill.py eprj3 inspect --file orbit-revc/Orbit60Lab/Orbit60Lab.eprj3 --require-catalogue --netlist examples/orbit60-lab/Orbit60_NET.net --out-md orbit-revc/placements.md --out-csv orbit-revc/placements.csv
 ```
 
-期望结果为 255 个器件、49 个立创编号、37 个工程封装 ID 和 805 枚物理焊盘。独立网表的已连接端点应一致。该命令读取本地文件，不会联网查价或核验库存。判断焊盘与原厂尺寸、铜层连通性和备料状况还需查看完整工程的核验记录。
+期望结果为 255 个器件、49 个立创编号、37 个工程封装 ID 和 805 枚物理焊盘。独立网表的已连接端点应一致。252 处匹配原库，J4、U6、U7 按复核过的工程改盘匹配。打开 `placements.md` 可按位号进入商品页并查看三处改盘说明。该命令读取本地文件，不会联网查价或核验库存。判断焊盘与原厂尺寸、铜层连通性和备料状况还需查看完整工程的核验记录。
 
 ## 查看完整工程
 

@@ -9,7 +9,8 @@ from collections import defaultdict
 import hashlib
 import json
 import math
-import re
+
+from draft_support.catalogue import valid_code
 
 
 def _text(value):
@@ -31,6 +32,62 @@ def attached_device(attrs):
     if isinstance(name, str) and name.lstrip().startswith("{"):
         return _text(json.loads(name).get("uuid"))
     return ""
+
+
+def compare_catalogue(rows, records, issues, warnings, strict):
+    """Check both physical pad multiplicity and provenance, even when SCH and PCB agree."""
+    counts = defaultdict(int)
+    pending = []
+    for row in rows:
+        code = row["lcsc"]
+        record = records.get(code)
+        ref = f"{row['pcb']} {row['designator']} {code}"
+        problems = []
+        if not record:
+            status = "unknown"
+        else:
+            local = record.get("localLand") if not row["footprint_source"] else None
+            expected = local or record
+            row.update(catalogue_url=record["url"], catalogue_retrieved=record["retrieved"],
+                       catalogue_package=record["package"], catalogue_mpn=record["mpn"],
+                       catalogue_footprint=record["footprint"],
+                       catalogue_footprint_uuid=record.get("footprintUuid"))
+            if local:
+                row["land_review"] = {"reason": local["reason"], "drawing": local["drawing"]}
+            if row["mpn"] != record["mpn"]:
+                problems.append(f"MPN {row['mpn']!r}, expected {record['mpn']!r}")
+            if row["manufacturer"] not in (record["manufacturer"], record.get("libraryManufacturer")):
+                problems.append(f"manufacturer {row['manufacturer']!r}, expected {record['manufacturer']!r}")
+            if row["supplier_footprint"] not in (record["package"], *record.get("packageAliases", [])):
+                problems.append(f"supplier package {row['supplier_footprint']!r}, expected {record['package']!r}")
+            title = local["name"] if local else record["footprint"]
+            if row["footprint_name"] != title:
+                problems.append(f"footprint {row['footprint_name']!r}, expected {title!r}")
+            if sorted(row["pad_numbers"]) != sorted(expected["padNumbers"]):
+                problems.append("physical pad numbers or multiplicity differ")
+            if record.get("deviceUuid") and row["device_source"] != record["deviceUuid"]:
+                problems.append(f"device source differs from {record['deviceUuid']}")
+            if not local and record.get("footprintUuid") and row["footprint_source"] != record["footprintUuid"]:
+                problems.append(f"footprint source differs from {record['footprintUuid']}")
+            digest = local["sha256"] if local else record.get("landSha256")
+            if digest and digest != row["land_sha256"]:
+                problems.append("land definition differs from reviewed footprint")
+            if problems:
+                status = "mismatch"
+                issues.append(f"{ref} LCSC mismatch: " + ", ".join(problems))
+            elif local:
+                status = "reviewed-local"
+            elif not record.get("footprintUuid"):
+                status = "drawing-only"
+            else:
+                status = "matched"
+        row["catalogue_status"] = status
+        counts[status] += 1
+        if status in ("unknown", "drawing-only"):
+            pending.append(f"{ref} ({status})")
+    if pending:
+        (issues if strict else warnings).append("Missing reviewed LCSC/Pro binding: " + ", ".join(pending))
+    return dict(counts)
 
 
 class PlacementCheck:
@@ -160,7 +217,7 @@ class PlacementCheck:
             code = _resolve(a, defaults, "Supplier Part").upper()
             mpn = _resolve(a, defaults, "Manufacturer Part")
             fp = _resolve(a, defaults, "Footprint")
-            if not (ref and dev and defaults and uid and mpn and fp and re.fullmatch(r"C[0-9]+", code)):
+            if not (ref and dev and defaults and uid and mpn and fp and valid_code(code)):
                 self.issues.append(f"{self.path} {ref or pid} needs reference, DEVICE, UID, LCSC code, MPN and footprint")
             supplier = _resolve(a, defaults, "Supplier")
             if supplier and supplier.upper() not in ("LCSC", "立创商城", "SZLCSC"):
@@ -200,7 +257,8 @@ class PlacementCheck:
                 self.issues.append(f"{self.path} {ref} explicit pin swap needs manual net review")
             pads = self.lands.get(fp, {})
             part.update(footprint_inherited=a.get("Footprint") is None, pads=len(pads),
-                        pins=len(numbers), pin_numbers=sorted(numbers))
+                        pins=len(numbers), pin_numbers=sorted(numbers),
+                        pad_numbers=sorted(_text(v.get("num")) for v in pads.values()))
             for pad_id, v in pads.items():
                 if not _text(v.get("num")):
                     continue  # the missing number was reported by _package
@@ -223,7 +281,7 @@ class PlacementCheck:
                 self.sheets[board, ref] = part
             self._sheet_uids.update((board, uid) for uid in uids)
 
-    def finish(self, netlist=None):
+    def finish(self, netlist, records, issues, warnings, strict):
         seen, rows, identities = set(), [], {}
         if not self.pcbs:
             self.issues.append("No PCB to compare")
@@ -260,10 +318,21 @@ class PlacementCheck:
                 self.issues.append("A single external netlist requires a single layout")
             else:
                 from layout_compare import read_pin_map
+                from netlist_audit import parse_protel2_text
                 raw = netlist.read_bytes()
                 expected = {pin: name for name, pins in read_pin_map(raw).items() for pin in pins}
+                components = parse_protel2_text(raw.decode("utf-8-sig"), unique_refs=True)["components"]
                 actual = {}
                 for row in rows:
+                    # A pin-only extract has no component evidence. For a full
+                    # export, check the fields in the very same bytes we hash.
+                    ref = row["designator"]
+                    if components and ref not in components:
+                        self.issues.append(f"{ref} missing component in external netlist")
+                    meta = components.get(ref, {})
+                    for key, field in (("lcsc", "lcsc"), ("footprint", "footprint_name")):
+                        if meta.get(key) and meta[key] != row[field]:
+                            self.issues.append(f"{ref} external netlist {key} {meta[key]!r} differs from PCB {row[field]!r}")
                     for pin, name in row["pin_nets"].items():
                         if not name:
                             continue
@@ -276,11 +345,15 @@ class PlacementCheck:
                         self.issues.append(f"{key} PCB net {actual.get(key)!r}, external net {expected.get(key)!r}")
                 net_sha = hashlib.sha256(raw).hexdigest()
                 compared = actual == expected
-        return dict(scope="v4 local identities, embedded lands, pin numbers and PAD_NET membership",
+        counts = compare_catalogue(rows, records, self.issues, warnings, strict)
+        matched = counts.get("matched", 0) + counts.get("reviewed-local", 0)
+        return dict(scope="v4 placements vs offline LCSC records, embedded lands, pin numbers and PAD_NET membership",
                     netlist_sha256=net_sha, pin_nets_match=compared if net_sha else None,
                     compared_symbol_maps=self.compared_symbols,
                     missing_footprint_sources=[r["designator"] for r in rows if not r["footprint_source"]],
-                    catalogue_verified=False, components=len(rows), lcsc=len({r["lcsc"] for r in rows if r["lcsc"]}),
+                    catalogue_verified=bool(rows) and not issues and not self.issues and matched == len(rows),
+                    catalogue_counts=counts, catalogue_matched=matched,
+                    components=len(rows), lcsc=len({r["lcsc"] for r in rows if r["lcsc"]}),
                     footprint_ids=len({r["footprint"] for r in rows}),
                     physical_pads=sum(r["pads"] for r in rows), logical_pins=sum(r["pins"] for r in rows),
                     inherited_footprints=sum(r["footprint_inherited"] for r in rows), rows=rows)

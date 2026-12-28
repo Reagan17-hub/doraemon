@@ -23,6 +23,8 @@ import json
 import sys
 from pathlib import Path
 
+from draft_support.catalogue import resolve
+
 
 def _conn_key(c: dict) -> tuple[str, str, str]:
     return (
@@ -51,10 +53,11 @@ def diff_plans(before: dict, after: dict, lock_data: dict | None = None) -> tupl
     moved_components: list[dict] = []
 
     for des, ac in sorted(a_comps.items()):
+        identity = resolve(ac)
         if des not in b_comps:
             add_components.append({
                 "designator": des,
-                "lcsc": str(ac.get("lcsc") or "").upper(),
+                **identity,
                 "x": ac.get("x", 0),
                 "y": ac.get("y", 0),
                 "rotation": ac.get("rotation", 0),
@@ -67,7 +70,9 @@ def diff_plans(before: dict, after: dict, lock_data: dict | None = None) -> tupl
             old_lcsc = str(bc.get("lcsc") or "").upper()
             new_lcsc = str(ac.get("lcsc") or "").upper()
             if old_lcsc != new_lcsc:
-                replace.append({"designator": des, "lcsc": new_lcsc, "fromLcsc": old_lcsc})
+                replace.append({"designator": des, **identity, "fromLcsc": old_lcsc})
+            elif bc.get("footprint") and ac.get("footprint") != bc["footprint"]:
+                raise ValueError(f"{des}: review footprint change before applying ECO")
             if (
                 float(bc.get("x", 0)) != float(ac.get("x", 0))
                 or float(bc.get("y", 0)) != float(ac.get("y", 0))
@@ -148,7 +153,10 @@ def main() -> int:
     after = json.loads(args.after.read_text(encoding="utf-8-sig"))
     lock_data = json.loads(args.lock.read_text(encoding="utf-8-sig")) if args.lock else None
 
-    eco_patch, summary = diff_plans(before, after, lock_data=lock_data)
+    try:
+        eco_patch, summary = diff_plans(before, after, lock_data=lock_data)
+    except ValueError as exc:
+        ap.error(str(exc))
 
     if args.out_eco and summary["ok"]:
         args.out_eco.parent.mkdir(parents=True, exist_ok=True)

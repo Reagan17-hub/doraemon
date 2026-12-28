@@ -31,6 +31,19 @@ Convert any natural-language product idea into a machine-checkable `design_spec.
 
 ---
 
+## 立创料号与专业版封装
+
+[离线目录](../resources/lcsc_catalogue.json)以 C 号为唯一键。生成草案时，[统一解析器](../scripts/draft_support/catalogue.py)将订货信息、商城封装及 EDA 封装传给原理图、BOM、网表和 PCB 放置计划。BOM 中的 `Supplier Footprint` 是商城规格，`Footprint` 是具体封装名。例如 U14 与 U15 都有八个脚，实际焊盘间距和封装宽度仍须分别核实。
+
+### 添加或更新记录
+
+1. 按确切 C 号打开商城商品页，在 `version: 1` 的 `parts` 下加一项。照已有条目填写 `mpn`、`manufacturer`、`package`、`url`、`retrieved`、`footprint` 和 `padNumbers`。焊盘编号用字符串，保留重复号、字母和散热盘。商城封装为 `-` 时用 `drawing` 记录图纸依据。
+2. 在专业版用 [inspect_parts_geometry.js](../scripts/eda/inspect_parts_geometry.js) 查询该 C 号，核对型号、符号脚号和封装图，再填写 `deviceUuid` 和 `footprintUuid`。工程内短 ID 不能充当库 UUID。只有商城封装图时提供 `footprintUrl` 并保留待核状态。品牌和封装异名仅在逐项确认后登记为该料号的 `libraryManufacturer` 和 `packageAliases`。
+3. 需要固定焊盘版本时，在已审核的参考工程中读取 `land_sha256`，存为 `landSha256`。带改盘的工程用 `localLand` 单列名称、图纸、原因、物理焊盘号与 `sha256`，保留原库 UUID 与原始焊盘表。禁止用待核工程自动生成自己的通过依据。无摘要的条目只核来源、名称、焊盘号和数量，仍须核尺寸、公差及钢网。
+4. 用 `python -B -X utf8 -m unittest discover -s tests -p test_lcsc_catalogue.py` 复验。用[原生工程核对命令](./29-multilayer-delivery.md)检查实放结果。未知料号不会自动套用通用 SMD 封装。带 `--parts-geom` 生成草案可补充实库查询结果，正式核验仍以复核后的目录为准。
+
+ORBIT Rev.C 的 49 项来自固定版本的[商城字段及源摘要](https://github.com/Reagan17-hub/doraemon/blob/09a1ad551c93ac626dab33917561396962c6a9f1/Orbit60-Lab/Docs/source-fields.json)和[封装图与改盘记录](https://github.com/Reagan17-hub/doraemon/blob/09a1ad551c93ac626dab33917561396962c6a9f1/Orbit60-Lab/Footprints/Land-Map.json)，焊盘摘要取自仓库内的 Rev.C 原生工程。其余条目依据记录内的立创商品页、配套封装图和专业版库查询，其中 C83423 采用嘉立创贴片库的商品记录。下单时应重新核实料号后缀、额定值、封装版次、库存和交期。
+
 ## 2. Component Discovery & Real-Time JLC SMT Verification
 
 ### 2.1 Discovery via `lceda-pro`

@@ -56,7 +56,7 @@ if (resume) {
     const saved = sch.check(await eda.sch_SourcePrimitiveComponent.get({ ...ctx, primitiveId: c.primitiveId }), 'Resume read');
     if (!expected || !requested || reuse.has(c.designator) ||
         ['uniqueId', 'primitiveId', 'footprint', 'supplierPart'].some(k => !c[k] || c[k] !== expected[k]) ||
-        expected.pageUuid !== targetPage.uuid || c.supplierPart !== String(requested.lcsc).trim().toUpperCase() ||
+        expected.pageUuid !== targetPage.uuid || !sch.matchesPart(c, requested) ||
         c.x !== expected.x || c.y !== expected.y ||
         c.x !== alignAnchor(requested.x, requested.anchorParityX) ||
         c.y !== alignAnchor(requested.y, requested.anchorParityY) ||
@@ -331,8 +331,7 @@ for (const c of plan.components) {
   const matches = result.filter(p => p.designator === c.designator);
   if (matches.length !== 1 ||
       (reuse.has(c.designator) && reuse.get(c.designator).uniqueId !== matches[0].uniqueId) ||
-      !matches[0].uniqueId || !matches[0].footprint ||
-      matches[0].supplierPart !== String(c.lcsc).trim().toUpperCase()) {
+      !matches[0].uniqueId || !sch.matchesPart(matches[0], c)) {
     errors.push('Check saved identity and footprint for ' + c.designator);
   }
 }

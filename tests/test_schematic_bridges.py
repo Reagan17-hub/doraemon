@@ -78,6 +78,18 @@ class SchematicBridgeTests(unittest.TestCase):
                               capture_output=True, timeout=10)
         self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
 
+    def test_lcsc_lookup_blocks_wrong_or_ambiguous_device_before_placement(self):
+        self.run_js("""
+            device.footprintName = 'R0402';
+            for (const conflict of [{deviceUuid:'another'}, {footprintUuid:'another'},
+                                    {footprint:'R0603'}, {mpn:'R-100K'}]) {
+                await assert.rejects(build({components:[r1, {...r2, ...conflict}]}), /mismatch: R2 C12/);
+            }
+            eda.lib_Device.getByLcscIds = () => [device, {...device, footprintUuid:'another'}];
+            await assert.rejects(build(), /Ambiguous part C12/);
+            assert.deepEqual(writes, []);
+        """)
+
     def test_resume_wires_real_pins_and_sets_value_only_on_new_part(self):
         self.run_js("""
             const calls = [];

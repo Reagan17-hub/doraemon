@@ -4,13 +4,13 @@ bom_auto_swap.py - Pin-Compatible LCSC Part Swapper for Out-of-Stock / Obsolete 
 
 Safely swaps an out-of-stock LCSC part in `sch_page_plan.json` (and optional `design_spec.json`) ONLY after
 verifying package & pin-count / pin-number compatibility:
-  1. Checks built-in Golden Pin-Compatible Family KB (e.g. ME6211 <-> XC6206/RT9193 SOT-23-5, AMS1117 SOT-223,
-     0402/0603 passives, S8050/MMBT2222A, AO3400A/SI2302) OR live `--parts-geom` pin-key comparison.
+  1. Checks a small list of pin-compatible layouts or live `--parts-geom` pin keys and footprints.
+     Ratings, values and pin functions still require a datasheet review.
   2. Rejects (Exit 1) any incompatible swap (mismatched pin count, mismatched package, or missing required pin keys)!
   3. Rewrites matching `lcsc` entries cleanly and emits a swap audit summary.
 
 Usage:
-  python scripts/bom_auto_swap.py --plan sch_plans/P1_plan.json --from-lcsc C82942 --to-lcsc C236551 --out-plan sch_plans/P1_swapped.json
+  python scripts/bom_auto_swap.py --plan sch_plans/P1_plan.json --from-lcsc C82942 --to-lcsc C15651 --out-plan sch_plans/P1_swapped.json
 """
 from __future__ import annotations
 
@@ -19,27 +19,24 @@ import copy
 import json
 from pathlib import Path
 
+from draft_support.catalogue import FIELDS, resolve, valid_code
+
 # Verified pin-to-pin compatible LCSC families (package + pinout identical)
 COMPAT_FAMILIES: dict[str, dict] = {
     "LDO_SOT23_5_STD": {
         "package": "SOT-23-5",
         "pins": {"1", "2", "3", "4", "5"},  # 1=VIN, 2=GND, 3=EN, 4=NC/BP, 5=VOUT
-        "parts": {"C82942", "C236551", "C15651", "C347222"},  # ME6211 / RT9193 / AP2112K / SGM2019
+        "parts": {"C82942", "C15651"},
     },
-    "NMOS_SOT23_GDS": {
-        "package": "SOT-23",
-        "pins": {"1", "2", "3"},  # 1=G, 2=S, 3=D
-        "parts": {"C20917", "C15493", "C10487", "C8545"},  # AO3400A / SI2302 / 2N7002 / BSS138
-    },
-    "DIODE_SOD323": {
-        "package": "SOD-323",
-        "pins": {"1", "2"},
-        "parts": {"C2128", "C81598", "C2099"},  # 1N4148WS / BAT54WS / B5819W
-    },
-    "PASSIVE_0402": {
+    "RESISTOR_0402": {
         "package": "0402",
         "pins": {"1", "2"},
-        "parts": {"C25744", "C25905", "C25741", "C11702", "C307331", "C1525", "C96446", "C15525", "C25879", "C106225"},
+        "parts": {"C25744", "C25905", "C25741", "C11702", "C25879"},
+    },
+    "CAPACITOR_0402": {
+        "package": "0402",
+        "pins": {"1", "2"},
+        "parts": {"C307331", "C1525", "C15525"},
     },
 }
 
@@ -58,7 +55,7 @@ def perform_swap(plan: dict, from_lcsc: str, to_lcsc: str, parts_geom: dict | No
     issues: list[str] = []
     warnings: list[str] = []
 
-    if not dst.startswith("C") or dst.startswith("C99") or len(dst) < 4:
+    if not valid_code(dst) or len(dst) < 4:
         issues.append(f"Invalid target LCSC part code '{dst}' (pseudo C99* or malformed)")
 
     # 1. Compatibility check via --parts-geom or built-in COMPAT_FAMILIES
@@ -68,11 +65,12 @@ def perform_swap(plan: dict, from_lcsc: str, to_lcsc: str, parts_geom: dict | No
         compat_mode = "parts_geom"
         p_src = {str(x.get("pinNumber") or "").upper() for x in (geom_map[src].get("pins") or []) if x.get("pinNumber")}
         p_dst = {str(x.get("pinNumber") or "").upper() for x in (geom_map[dst].get("pins") or []) if x.get("pinNumber")}
-        if p_src != p_dst:
+        if not p_src or p_src != p_dst:
             issues.append(f"Pin-number mismatch in parts_geom: {src} has {sorted(p_src)} vs {dst} has {sorted(p_dst)}")
-        fp_src = str(geom_map[src].get("footprint") or "").upper()
-        fp_dst = str(geom_map[dst].get("footprint") or "").upper()
-        if fp_src and fp_dst and fp_src != fp_dst:
+        fp_src = geom_map[src].get("footprintName") or geom_map[src].get("footprint")
+        fp_dst = geom_map[dst].get("footprintName") or geom_map[dst].get("footprint")
+        if (not fp_src or fp_src != fp_dst or
+                geom_map[src].get("footprintUuid") != geom_map[dst].get("footprintUuid")):
             issues.append(f"Footprint mismatch: {src} ({fp_src}) vs {dst} ({fp_dst})")
     else:
         f_src, _ = _find_family(src)
@@ -91,12 +89,21 @@ def perform_swap(plan: dict, from_lcsc: str, to_lcsc: str, parts_geom: dict | No
 
     upgraded = copy.deepcopy(plan)
     swapped_refs: list[str] = []
+    targets = [c for c in upgraded.get("components") or [] if str(c.get("lcsc") or "").upper().strip() == src]
     if not issues:
-        for c in upgraded.get("components") or []:
-            if str(c.get("lcsc") or "").upper().strip() == src:
-                c["lcsc"] = dst
+        try:
+            replacement = resolve({"lcsc": dst}, geom_map.get(dst))
+            for c in targets:
+                resolve(c, geom_map.get(src))
+        except ValueError as exc:
+            issues.append(str(exc))
+        else:
+            for c in targets:
+                for key in FIELDS:
+                    c.pop(key, None)
+                c.update(replacement)
                 swapped_refs.append(str(c.get("designator") or "?"))
-        if not swapped_refs:
+        if not targets:
             warnings.append(f"Source part {src} not found in plan components (0 parts updated)")
 
     return upgraded, {

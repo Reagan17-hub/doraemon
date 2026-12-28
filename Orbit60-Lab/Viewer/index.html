@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ORBIT / 60 LAB · 六层结构与网络</title><link rel="stylesheet" href="bench.css"></head>
+<body>
+<header><a class="brand" href="../index.html"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15"/><ellipse cx="24" cy="24" rx="25" ry="5" transform="rotate(-25 24 24)"/></svg>ORBIT <i>/</i> 60 LAB</a>
+<nav id="tabs" aria-label="视图"><button data-mode="model" class="on">3D 装配</button><button data-mode="face">正面</button><button data-mode="rear">背面</button><button data-mode="stack">六层分解</button></nav>
+<a class="back" href="../index.html">← 返回项目</a></header>
+<main>
+<section id="surface" aria-label="主板工作区">
+<div id="stage" tabindex="0" aria-label="拖动查看，滚轮缩放，按 0 复位"><canvas id="gl"></canvas><div id="plane" hidden><img id="art" alt="对应面 Gerber 合成图" draggable="false"><svg id="wires" viewBox="-75 -75 150 150" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<svg id="tip" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+<div id="wait" role="status">载入本地模型…</div></div>
+<div class="tools visibility" id="controls"><button data-view="home" data-label="恢复视角" title="复位 · 0">⟲</button><button data-view="up" title="放大">＋</button><button data-view="down" title="缩小">−</button><b></b><button data-view="front">俯视</button><button data-view="back">翻面</button></div>
+<div class="tools aux" id="options"><button data-option="chips" class="on">板载器件</button><button data-option="glass" class="on">选配屏幕</button></div>
+<div class="tools aux" id="layers" hidden><button data-deck="all" class="on">分层</button><button data-deck="1">L1</button><button data-deck="2">L2</button><button data-deck="3">L3</button><button data-deck="4">L4</button><button data-deck="5">L5</button><button data-deck="6">L6</button></div>
+<div id="status" aria-live="polite"><span id="stageName">装配图</span><span id="hint">拖动旋转 · 滚轮缩放 · 点击器件</span></div>
+</section>
+<aside>
+<section class="picker">
+<div class="labelrow"><strong>元件定位</strong><a href="../Schematic/Orbit60Lab-Schematic.pdf" target="_blank">查看原理图 ↗</a></div>
+<div class="input"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input type="search" id="query" placeholder="输入 U1、灯环、C8734 或网络" autocomplete="off" aria-label="按位号、名称、料号或网络搜索"><kbd>/</kbd></div>
+<div id="matches" hidden></div>
+<div id="quick"></div>
+</section>
+<section id="paths"></section>
+<div id="detail"></div>
+<div id="legend"></div>
+<div class="end">ORBIT / 60 LAB　•　REV C　/　MM<br>三维模型和分层间距仅作示意。定位图取自 Gerber，尺寸与投板请使用原始工程和生产文件。</div>
+</aside>
+</main>
+<script src="../Assets/map.js"></script><script src="bench.js"></script>
+</body></html>

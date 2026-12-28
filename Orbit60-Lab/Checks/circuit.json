@@ -1,0 +1,49 @@
+{
+  "sch_pcb_equal": true,
+  "logicalPins": 766,
+  "nets": 123,
+  "nodes": 1200,
+  "components": 255,
+  "ipcAliases": {
+    "T1": "A1B12",
+    "T2": "B1A12"
+  },
+  "ipcTests": 1200,
+  "ipcMaxDelta_mm": 0.002563,
+  "drillMaxDelta_mm": 0.001662,
+  "viaMaxDelta_mm": 0.000658,
+  "copper": {
+    "GTL": {
+      "islands": 544,
+      "area_mm2": 1193.7146
+    },
+    "G1": {
+      "islands": 182,
+      "area_mm2": 17101.8262
+    },
+    "G2": {
+      "islands": 391,
+      "area_mm2": 16963.1909
+    },
+    "G3": {
+      "islands": 357,
+      "area_mm2": 16988.7127
+    },
+    "G4": {
+      "islands": 182,
+      "area_mm2": 17101.8262
+    },
+    "GBL": {
+      "islands": 399,
+      "area_mm2": 272.4847
+    }
+  },
+  "opens": {},
+  "shorts": [],
+  "loose": [],
+  "unassignedPads": [],
+  "through": 430,
+  "vias": 388,
+  "unplated": 8,
+  "slots": 8
+}

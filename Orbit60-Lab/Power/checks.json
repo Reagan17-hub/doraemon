@@ -1,0 +1,520 @@
+{
+  "status": "PASS",
+  "scope": "DC conditional model only. No measured hardware data.",
+  "browser": {
+    "result": "PASS",
+    "engine": "159.0.4402.78",
+    "viewport_widths": [
+      1440,
+      390,
+      320,
+      360,
+      375,
+      414,
+      540,
+      541,
+      620,
+      621,
+      790,
+      810,
+      811,
+      912,
+      1000,
+      1050,
+      1051,
+      1280,
+      1600,
+      1920
+    ],
+    "layout_checks": 80,
+    "map_replays": 56,
+    "trace_replays": 112,
+    "inspectable_targets": 535,
+    "temperature_check": "20–80 °C",
+    "zoom_and_picking": true,
+    "ring_navigation": true,
+    "automatic_remote_requests": [],
+    "script_errors": [],
+    "index_sha256": "c8707ad0e9cd5e7e50b1fa37cbde81c390acdc38cc6e720a48893a8b69d1bb39"
+  },
+  "table_rows": {
+    "barrels.csv": 6825,
+    "convergence.csv": 112,
+    "loads.csv": 693,
+    "loss.csv": 84,
+    "mesh.csv": 180,
+    "paths.csv": 329,
+    "ring-scan.csv": 60,
+    "sensitivity.csv": 6,
+    "terminals.csv": 1281
+  },
+  "repeated_run_identical": [
+    "barrels.csv",
+    "convergence.csv",
+    "index.html",
+    "loads.csv",
+    "loss.csv",
+    "mesh.csv",
+    "paths.csv",
+    "results.json",
+    "ring-scan.csv",
+    "sensitivity.csv",
+    "terminals.csv",
+    "validation.json"
+  ],
+  "manufacturing_inputs": {
+    "Fab/Orbit60_Gerber.zip": "d16a298d64e8bd4694330139eba6fd933528ff7fbdac978a3b34c6bc19106697",
+    "Checks/routed.json": "6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45",
+    "Docs/budget.md": "a379a7f4afc529aaa3203e0b8962301facaf0bef9cae83b87720b468edee5810",
+    "Schematic/Orbit60_NET.net": "9c424bdd6e0825d5464d9b918f3e6472d2be7baed770a8aa9312bb8ee30280aa",
+    "Firmware/src/ring.c": "ebe93239aca2a408e957e68cfd7aeafd47bcc456316842d9ffe7966b71373b29",
+    "Firmware/include/orbit.h": "cfc86c901797981445d5f4b857008c61b2276529268198666504f675d902ddde"
+  },
+  "sha256": {
+    "barrels.csv": "364f5cc38ac36c875d3b2d4fe61273d3cbcc3570048fc930c94f7f71313ed427",
+    "convergence.csv": "13976ab4938b8d5c087513ecd5682098d59dcbe23db3adae143e27e6fbe930c7",
+    "copper.py": "5468b7f226f73fa5efc7b6fccf21f5e7d0037d402ae3e81f49a214fcea274029",
+    "index.html": "c8707ad0e9cd5e7e50b1fa37cbde81c390acdc38cc6e720a48893a8b69d1bb39",
+    "loads.csv": "8f7339911dcfef45e38363769fe7e8e9e9c62d82f25c9be5441cbf896983d6ef",
+    "loads.py": "0373c4de186d2282c53b15ee839bef6358686be46f3bc1d21ebb1b68bc3f1611",
+    "loss.csv": "3112c48cf153d4396005ea117de13f5fe1ee8cad2cfe12ad8cc73234cec3b943",
+    "mesh.csv": "8a1deb197a8002d3fb139742d6908dcfe9b510baa480142c832572e2999c4292",
+    "paths.csv": "7147ac9806ea8880694c586cc828cdb0286a8f25639376ef60d6d9cdaa38fc68",
+    "README.md": "1bca8bca2e19613436e4d08519c3e5bbe8a0a445d82d118f6d16fd6405c2fec5",
+    "recalculate.py": "ea1e1f013d9eb4e6a6642122ab15fd20eab4cb955968e10da450c4920c2373f1",
+    "requirements.txt": "6bd19e5a70c1f0372853ac09b1fe9a56a464f3e22096c7382e0b4ad83fbcf564",
+    "results.json": "c3fe5ecb26aecc54596bf87ee1e53d230ed664f17b4a11e289adb83c455fa471",
+    "ring-scan.csv": "66758dcbaf0e69e070c8143a2dbb2a67db10dc561bc317286ffb9e13e81d0ada",
+    "sensitivity.csv": "374b8960edf0583637f0548ae9cd0506accf329b80ea2a052a15220a8a9f9692",
+    "sheets.py": "9c47c6e859d757f74a0c7feaa5bcaf4595e796da05bd91e0f1c23eb9d01802f8",
+    "surface.py": "73651a3213ebc6573105807bcc87ba16a68e3205a44765c395a1d0c707eb2794",
+    "terminals.csv": "f73cc9cfb3fb493a9038504a95f887548150da3c3a48f6fa63cd8d423c091449",
+    "validation.json": "70928f2593c30ff86e46f71ec0164556173c2dd2ff33735a466dc9b7d79cafd4",
+    "validation.py": "3e33f00b45cf7b1e779db9898dadb66d46c3e93a4f46174e3e99da5572a54b38"
+  },
+  "reroute_validation": {
+    "route": {
+      "native_pcb_sha256": "d4a51ddefe74bf41590c71e4928dbc63ac17accee6f318513691141103db8115",
+      "native_zip_sha256": "9cb73322029d48d2db4437b63d221139afb5993e3f733318a77ba57de1d258d3",
+      "routed_sha256": "6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45",
+      "previous_native_pcb_sha256": "6cf8cb5a94ada0567e749211f5a9891c3c9802a7b9325a81507f2e3ec22fef0f",
+      "previous_routed_sha256": "8010beac65843c6ce73fe4bf5d8371f001e6e9c9bf942bab3f9a2a1815318565",
+      "matching_native_and_export_segments": 1043,
+      "changed_export_fields": [
+        "captured_at",
+        "netTrackStats",
+        "tracks"
+      ],
+      "unchanged_layout_evidence_sha256": "e9c57dc2e13dbc7975c9aa6e70b90e72c916af40c7471baa07c96821221b2987",
+      "unchanged_vias_sha256": "1418aa0b4d422db1ba16743ad55ea5d9024f04960a1e0e18fc5a0722adbe477c",
+      "unchanged_layout_pad_count": 805,
+      "unchanged_via_count": 388,
+      "fields": [
+        "net",
+        "layer",
+        "width_mm",
+        "x1_mm",
+        "y1_mm",
+        "x2_mm",
+        "y2_mm"
+      ],
+      "removed": [
+        [
+          "SDA2",
+          1,
+          0.1778,
+          76.7510022,
+          61.7499908,
+          76.7500116,
+          63.9800092
+        ],
+        [
+          "SDA2",
+          1,
+          0.1778,
+          76.7500116,
+          63.9800092,
+          77.1500108,
+          64.3800084
+        ]
+      ],
+      "inserted": [
+        [
+          "SDA2",
+          1,
+          0.1778,
+          76.7510022,
+          61.7499908,
+          76.7620004,
+          63.991998
+        ],
+        [
+          "SDA2",
+          1,
+          0.1778,
+          76.7620004,
+          63.991998,
+          77.1500108,
+          64.3800084
+        ]
+      ],
+      "bend_delta_mm": [
+        0.0119888,
+        0.0119888
+      ]
+    },
+    "fabrication": {
+      "baseline_zip_sha256": "17533f6b333706f70a7b3475aa379ddb38fe1902432fece9f5d619e335ed6fef",
+      "candidate_zip_sha256": "d16a298d64e8bd4694330139eba6fd933528ff7fbdac978a3b34c6bc19106697",
+      "copper": {
+        "Gerber_TopLayer.GTL": {
+          "old_sha256": "3d02c6785faf6377797a48dda794c416951fe8ccf88209dbc7214aa22630fd53",
+          "new_sha256": "f9d273146025124e7af7fbd9e562743bf991d9466ea69a466fa3e4e24ba76ffe",
+          "primitives_equal": false,
+          "common_primitive_count": 2123,
+          "common_primitives_sha256": "dfa73939880c7699d4639e9d5c48c8146de3e0dfbd1addb56fda7afa3d60f8c1",
+          "old_primitive_count": 2125,
+          "new_primitive_count": 2125,
+          "old_primitive_sha256": "57a5bf0514149f3504dd2529dd57d5260e5ee01702c96a0969dddef906f142b7",
+          "new_primitive_sha256": "369f0694d6bc279ac454e0451dd0301c1c5e2f61e3ec4166ed88ede9dfde11e4",
+          "primitives_in_different_positions": 195,
+          "removed": [
+            "Line(x1=76.75001, y1=63.98001, x2=77.15001, y2=64.38001, width=0.1778, polarity_dark=True)",
+            "Line(x1=76.751, y1=61.74999, x2=76.75001, y2=63.98001, width=0.1778, polarity_dark=True)"
+          ],
+          "inserted": [
+            "Line(x1=76.751, y1=61.74999, x2=76.762, y2=63.992, width=0.1778, polarity_dark=True)",
+            "Line(x1=76.762, y1=63.992, x2=77.15001, y2=64.38001, width=0.1778, polarity_dark=True)"
+          ],
+          "changed_strokes_only_area_mm2": 0.026754229697631172,
+          "changed_strokes_only_bounds_mm": [
+            76.66111000000001,
+            61.66109000876041,
+            77.08714820715251,
+            64.44287179284748
+          ],
+          "strokes_box_mm": [
+            76.6,
+            61.64,
+            77.28,
+            64.51
+          ],
+          "full_unions": {
+            "xor_area_mm2": 0.024022699804771706,
+            "xor_area_outside_strokes_box_mm2": 1.066384123581718e-05,
+            "changed_area_mm2": -0.0008664001122724585
+          },
+          "control_old_vs_new_in_old_order": {
+            "xor_area_mm2": 0.024017538932262952,
+            "xor_area_outside_strokes_box_mm2": 5.5029687270506e-06,
+            "changed_area_mm2": -0.0008640007247322501
+          },
+          "control_reordering_identical_new_primitives_only": {
+            "xor_area_mm2": 5.1608725087682545e-06,
+            "xor_area_outside_strokes_box_mm2": 5.160872508766574e-06,
+            "changed_area_mm2": -2.3993875402084086e-06
+          },
+          "control_no_grid": {
+            "xor_area_mm2": 0.02400491434023314,
+            "xor_area_outside_strokes_box_mm2": 7.148038127273215e-16,
+            "changed_area_mm2": -0.0008597116029704921
+          }
+        },
+        "Gerber_InnerLayer1.G1": {
+          "old_sha256": "a96a6229333568370317fda328a148943a90b99e63fca2d8235f31a4905a8b45",
+          "new_sha256": "1ab05269043b4daed2f237f030e8c0f89edd2252c7112816d8370a9f0970f637",
+          "primitives_equal": true,
+          "common_primitive_count": 946,
+          "common_primitives_sha256": "16aec0cf085271aebacb1eaaf47622265c603570599972305227bf75a42952fe",
+          "old_primitive_count": 946,
+          "new_primitive_count": 946,
+          "old_primitive_sha256": "16aec0cf085271aebacb1eaaf47622265c603570599972305227bf75a42952fe",
+          "new_primitive_sha256": "16aec0cf085271aebacb1eaaf47622265c603570599972305227bf75a42952fe",
+          "primitives_in_different_positions": 0
+        },
+        "Gerber_InnerLayer2.G2": {
+          "old_sha256": "aa855fb4893115214d7163fa525b3af905727a7a8ed74fffbe9d39d6a647a89b",
+          "new_sha256": "c15e1bb73904721ee48a4737456ab92211ca784c91aaf56b1fb3be599a143211",
+          "primitives_equal": true,
+          "common_primitive_count": 1299,
+          "common_primitives_sha256": "88de6cbb2318c6620ae2420ac056e508f1a4297634618f0776a1c7f5866d608f",
+          "old_primitive_count": 1299,
+          "new_primitive_count": 1299,
+          "old_primitive_sha256": "88de6cbb2318c6620ae2420ac056e508f1a4297634618f0776a1c7f5866d608f",
+          "new_primitive_sha256": "88de6cbb2318c6620ae2420ac056e508f1a4297634618f0776a1c7f5866d608f",
+          "primitives_in_different_positions": 0
+        },
+        "Gerber_InnerLayer3.G3": {
+          "old_sha256": "e6cdedd2b7b8ca94eb1dbcde7948833efea575aafee53dcee86e6beb74bb72d7",
+          "new_sha256": "7c1c8ef8fce7358c55530226c1713eb0d8f23ba793325e0720e60ff33507ea54",
+          "primitives_equal": true,
+          "common_primitive_count": 1207,
+          "common_primitives_sha256": "283237d72a97362cefe672c240d186a48c94ffbbb6a5a16f97dab97be025de10",
+          "old_primitive_count": 1207,
+          "new_primitive_count": 1207,
+          "old_primitive_sha256": "283237d72a97362cefe672c240d186a48c94ffbbb6a5a16f97dab97be025de10",
+          "new_primitive_sha256": "283237d72a97362cefe672c240d186a48c94ffbbb6a5a16f97dab97be025de10",
+          "primitives_in_different_positions": 0
+        },
+        "Gerber_InnerLayer4.G4": {
+          "old_sha256": "706df84aff8f29e9c3e4f2350978fcfc0a19dfcc368cfad4dc9c329f56e2a1a5",
+          "new_sha256": "0514e50b6d2fac11b61e222058df72e9643df71fb3859719b41ae40d376489cc",
+          "primitives_equal": true,
+          "common_primitive_count": 946,
+          "common_primitives_sha256": "16aec0cf085271aebacb1eaaf47622265c603570599972305227bf75a42952fe",
+          "old_primitive_count": 946,
+          "new_primitive_count": 946,
+          "old_primitive_sha256": "16aec0cf085271aebacb1eaaf47622265c603570599972305227bf75a42952fe",
+          "new_primitive_sha256": "16aec0cf085271aebacb1eaaf47622265c603570599972305227bf75a42952fe",
+          "primitives_in_different_positions": 0
+        },
+        "Gerber_BottomLayer.GBL": {
+          "old_sha256": "80052dfe56f91c4a35061617dec03f55af46e5dc677008e19bc49fc773054e07",
+          "new_sha256": "12add48ff8bff7d6a6c93c8edb284b141a5652d8a98b9b5e91525a92815bbc13",
+          "primitives_equal": true,
+          "common_primitive_count": 556,
+          "common_primitives_sha256": "50f50c35d3679247fa29c1fa1f569b0a9052ba541bde131f5e422273e385c004",
+          "old_primitive_count": 556,
+          "new_primitive_count": 556,
+          "old_primitive_sha256": "50f50c35d3679247fa29c1fa1f569b0a9052ba541bde131f5e422273e385c004",
+          "new_primitive_sha256": "50f50c35d3679247fa29c1fa1f569b0a9052ba541bde131f5e422273e385c004",
+          "primitives_in_different_positions": 0
+        }
+      },
+      "drills": {
+        "Drill_PTH_Through.DRL": {
+          "features": 430,
+          "common_shapes_sha256": "f66c4e1f2f8b697e3f24aa855884b93de83815f75ae2fd57e2e33c8a38531a9f"
+        },
+        "Drill_NPTH_Through.DRL": {
+          "features": 8,
+          "common_shapes_sha256": "fddcefb40084c7650ef196c3f047d15bef4b319bb5ef1df70f690ceb0967993a"
+        },
+        "Drill_PTH_Through_Via.DRL": {
+          "features": 388,
+          "common_shapes_sha256": "a9c4a8a13b6af8207b889f99d58b2eefbe7fb782c176cb42737f4c77ea1228d8"
+        }
+      },
+      "production_union_grid_mm": 5e-06,
+      "primitive_method": "Gerbonara primitive representation plus SHA-256 of each normalized 2D polygon serialized as little-endian WKB. Multiplicities included."
+    },
+    "domains": {
+      "common_stack_sha256": "fcd517674f7e38ef6280a5cf4dae0458651a282ac1a37669fd7fb3766bd52504",
+      "key": "Physical layer and sorted contact identifiers. Numerical island labels are area ranks.",
+      "hole_profile_sha256": "10fde80caf3b52e05e9bc840801b9a916fffec2fceabfca1239d2e1ebfea287b",
+      "groups": {
+        "V5_SW": {
+          "matched_blocks": 1,
+          "by_physical_layer": {
+            "1": 1
+          },
+          "common_contacts": 4,
+          "common_contact_sha256": "a5d92ad9770a4fcbfd4437ea28fd772d36954e106fefa29a17f4db45a9b2dcdb",
+          "common_island_contacts_sha256": "b570c6a04969da37c329df84547e66c327d35439a384f2743b24057fd599e49c",
+          "old_polygons_sha256": "cbcf365c53ea4c17cef3335b0f9d988a36dd145c6b7fb82e9902eba131def5e2",
+          "new_polygons_sha256": "cbcf365c53ea4c17cef3335b0f9d988a36dd145c6b7fb82e9902eba131def5e2",
+          "unchanged_normalized_contours": 1,
+          "ring_reordered_only": 0,
+          "contour_deltas": [],
+          "rank_label_changes": []
+        },
+        "V5P": {
+          "matched_blocks": 148,
+          "by_physical_layer": {
+            "1": 73,
+            "4": 1,
+            "6": 74
+          },
+          "common_contacts": 210,
+          "common_contact_sha256": "51fd415dbc7ccebdfe1970c858fae172ea8f5de7251f99e2f05917057a851d9d",
+          "common_island_contacts_sha256": "1f38e8205b1259f9ede609a4ee914624a2f76c2b81c8c3df3c52699e7db80ae7",
+          "old_polygons_sha256": "ba4217c00f197b08d340d9d98801ace10ca55fef7277182be72cace1ab0d18e4",
+          "new_polygons_sha256": "f8d85323058807a304c74675866eba8f4eac93e46ff0e6258582396235e5597d",
+          "unchanged_normalized_contours": 147,
+          "ring_reordered_only": 0,
+          "contour_deltas": [
+            {
+              "before": "L1-038",
+              "after": "L1-038",
+              "contact_count": 4,
+              "xor_area_mm2": 1.7668100076909705e-06,
+              "area_delta_mm2": 9.946750001432747e-07,
+              "discrete_boundary_Hausdorff_mm": 4.999997555260137e-06,
+              "bounds_mm": [
+                90.92301,
+                110.25251,
+                93.039805,
+                111.157
+              ]
+            }
+          ],
+          "rank_label_changes": []
+        },
+        "V3V3": {
+          "matched_blocks": 80,
+          "by_physical_layer": {
+            "1": 39,
+            "3": 1,
+            "6": 40
+          },
+          "common_contacts": 97,
+          "common_contact_sha256": "73c8c54d4ed19578fc08bbd9df62a84e5d2c234e7ec23e07d6ae29af18e479c1",
+          "common_island_contacts_sha256": "5661143f89842155199082b7b9c1ac077af14379524b95f44e0b7867a32399c7",
+          "old_polygons_sha256": "b73567dffba79b0ed9031f1c5634e8c796bc1fe48aefd1618be3b8ffd5c7a03a",
+          "new_polygons_sha256": "3ed7c7cada92cdcefa14b095f29886770e8b835a1e4b8b7925a3eaa2813ce29f",
+          "unchanged_normalized_contours": 78,
+          "ring_reordered_only": 1,
+          "contour_deltas": [
+            {
+              "before": "L1-170",
+              "after": "L1-170",
+              "contact_count": 4,
+              "xor_area_mm2": 3.6153500012084746e-06,
+              "area_delta_mm2": -3.57802500161597e-06,
+              "discrete_boundary_Hausdorff_mm": 3.5355339070549645e-06,
+              "bounds_mm": [
+                68.79988,
+                63.860205,
+                70.091785,
+                64.878025
+              ]
+            },
+            {
+              "before": "L1-204",
+              "after": "L1-204",
+              "contact_count": 3,
+              "xor_area_mm2": 2.992250000949566e-07,
+              "area_delta_mm2": -2.9922500033308097e-07,
+              "discrete_boundary_Hausdorff_mm": 5.000000001587068e-06,
+              "bounds_mm": [
+                90.67221,
+                113.73031,
+                90.67242,
+                113.85
+              ]
+            }
+          ],
+          "rank_label_changes": []
+        },
+        "GND": {
+          "matched_blocks": 493,
+          "by_physical_layer": {
+            "1": 242,
+            "2": 1,
+            "5": 1,
+            "6": 249
+          },
+          "common_contacts": 488,
+          "common_contact_sha256": "116e13de77e7ba1f56e93e5c34e2c59bac44028967dfc413039ef2ae51a32326",
+          "common_island_contacts_sha256": "c2bf7f51611c08abc0827d9d45ea8c2d3fa5185fc63184d56b022c0a7b0403ea",
+          "old_polygons_sha256": "f05ef0fc0d1f8f3f1582f8e92ca827f567dd933626b2ff3570b598953ab076a1",
+          "new_polygons_sha256": "eb2d29a9bf606cb000152f9ee37e77630693043e6dbc6b4e63a4a2b7a5eff8ba",
+          "unchanged_normalized_contours": 492,
+          "ring_reordered_only": 4,
+          "contour_deltas": [
+            {
+              "before": "L1-027",
+              "after": "L1-027",
+              "contact_count": 5,
+              "xor_area_mm2": 3.0948375009823266e-06,
+              "area_delta_mm2": -3.094837500938752e-06,
+              "discrete_boundary_Hausdorff_mm": 5.000000001587068e-06,
+              "bounds_mm": [
+                72.718585,
+                140.312095,
+                72.72256,
+                141.55003
+              ]
+            }
+          ],
+          "rank_label_changes": [
+            [
+              "L1-533",
+              "L1-532",
+              [
+                "V376"
+              ]
+            ],
+            [
+              "L1-532",
+              "L1-533",
+              [
+                "V385"
+              ]
+            ]
+          ]
+        }
+      },
+      "contact_map_changed": 0,
+      "number_of_label_changes": 2
+    },
+    "solution_comparison": {
+      "before_results_sha256": "1c4bad1df7cb03dd5d9b691a41e48edd3eccba35b0d0cfb432d38228d5c76f30",
+      "after_results_sha256": "c3fe5ecb26aecc54596bf87ee1e53d230ed664f17b4a11e289adb83c455fa471",
+      "case_count": 7,
+      "cases_with_changed_loads": 0,
+      "changed_max_terminal_ids": 0,
+      "changed_case_worst_led_ids": 0,
+      "changed_scan_worst_led_ids": 0,
+      "sweep_groups": 60,
+      "largest_absolute_differences": {
+        "summary_uv": {
+          "values_compared": 77,
+          "magnitude": 0.005492721583323146,
+          "location": [
+            "chime",
+            "u14_loop_uv"
+          ],
+          "before": 1268.6757980890009,
+          "after": 1268.6812908105842
+        },
+        "total_nw": {
+          "values_compared": 7,
+          "magnitude": 0.7133594695478678,
+          "location": [
+            "chime"
+          ],
+          "before": 1692297.0310103344,
+          "after": 1692297.744369804
+        },
+        "terminal_uv": {
+          "values_compared": 1281,
+          "magnitude": 0.003886891914703483,
+          "location": [
+            "chime",
+            "V3V3",
+            "R21.2"
+          ],
+          "before": 940.2425952842984,
+          "after": 940.2464821762131
+        },
+        "via_ma": {
+          "values_compared": 6825,
+          "magnitude": 5.7791736040258e-05,
+          "location": [
+            "north",
+            "GND",
+            "V204",
+            0
+          ],
+          "before": -58.63758436427997,
+          "after": -58.63764215601601
+        },
+        "ring_uv": {
+          "values_compared": 3600,
+          "magnitude": 3.7480100445463904e-05,
+          "location": [
+            59,
+            60
+          ],
+          "before": 1327.9876527082558,
+          "after": 1327.9876152281554
+        }
+      }
+    },
+    "method": "All six Gerbers and drills freshly parsed. Four complete mesh levels and seven load cases rebuilt twice. The 5 nm grid can alter boolean geometry when otherwise identical primitives are reordered. No prior solver results were used for the new board.",
+    "limits": "Model comparison only. Numeric variation between meshes is not a prediction of the physical effect of moving SDA2.",
+    "full_recalculations_compared": 2,
+    "loads_and_mesh_combinations": 112
+  }
+}

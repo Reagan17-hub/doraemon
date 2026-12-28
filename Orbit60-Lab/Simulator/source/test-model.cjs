@@ -1,0 +1,104 @@
+const assert=require('assert/strict');
+const {device}=require('./model.cjs');
+const {c,fields,leds,line,read,start}=device();
+let checks=0;
+const eq=(a,b,n='')=>{checks++;assert.deepEqual(a,b,n+' '+JSON.stringify(a)+' vs '+JSON.stringify(b));};
+const ok=(s)=>eq(line(s).trim(),'OK',s);
+const state=(...ids)=>{const o=read();return ids.map(k=>o[k]);};
+const step=(ms,s=1)=>c.elapse(ms,s);
+const key=(mask,ms=75)=>{c.keys(mask,0);step(ms);c.keys(0,0);};
+const sampleLed=()=>leds().reduce((a,v)=>a+Number(!!v),0);
+const csv=(n='')=> {
+  const rows=line('CSV '+n).trim().split(/\r?\n/);
+  const end=rows.pop();
+  eq(rows.shift(),'seq,date,time,rtc,temp_c,rh_pct,pressure_pa,x_mg,y_mg,z_mg,adc');
+  eq(end,'END '+rows.length);
+  return rows.map(s=>s.split(','));
+};
+start();
+eq(state('page','wall','known','sht','bmp','lis','stable','count','level','pitch','year','month','day'),[0,36517,1,1,1,1,1,0,5,150,2026,12,27]);
+for(let i=1;i<=9;i++){key(1);eq(read().page,i%9);}
+key(1,799);eq(state('page','editId'),[1,0]);key(1,800);eq(read().editId,3);
+key(4,825);eq(read().a,30);key(1);key(2);key(1);
+eq(state('focus','rest','editId'),[30,4,0]);
+key(4);key(1,900);eq(state('page','editId','runId'),[1,0,1]);key(4);key(2);
+c.visit(0);key(1,800);c.keys(2,0);step(150);c.keys(6,0);step(700);c.keys(4,0);step(1000);c.keys(0,0);
+eq(read().a,9);eq(line('START').trim(),'ERR BUSY');
+step(30010);eq(read().editId,0);
+ok('PAGE AIR');
+for(let i=1;i<=3;i++){key(4);eq(read().airView,i%3);}
+key(1,830);eq(read().fahrenheit,1);key(2);eq(read().airView,2);
+ok('unit c');ok('VIEW RH');eq(state('airView','fahrenheit'),[1,0]);
+ok('PAGE LEVEL');
+c.pose(510,860,0,1);eq(line('ZERO').trim(),'ERR UNSTABLE');
+step(800);eq(read().stable,1);ok('ZERO');eq(state('roll','pitch','zeroSet'),[0,0,1]);
+ok('UNZERO');eq(read().zeroSet,0);
+c.pose(0,0,1000,1);step(850);eq(read().levelOk,0);eq(line('ZERO').trim(),'ERR UNSTABLE');
+c.pose(0,966,259,1);step(800);ok('TAP ON');step(900);c.knock();step(450);eq(read().page,4);
+c.visit(0);key(1,820);c.knock();step(1000);eq(state('page','editId'),[0,1]);key(1,900);
+ok('PAGE DISPLAY');key(2);eq(state('ring','oled'),[0,1]);eq(line('OLED OFF').trim(),'ERR DISPLAY');
+step(70);eq(sampleLed(),0);key(4);eq(state('ring','oled'),[1,0]);key(1,800);eq(state('ring','oled'),[1,1]);
+eq(line('TIME 2027-02-29 22:10:09').trim(),'ERR TIME');
+eq(line('TIME 2028-02-29 23:59:59').trim(),'OK PENDING');
+step(1100);eq(state('year','month','day','wall','night','level'),[2028,3,1,0,1,1]);
+eq(line('TIME 06:59:59').trim(),'OK PENDING');step(1005);eq(state('night','level'),[0,5]);
+for(let i=1;i<=5;i++){ok('LIGHT '+i);eq(read().level,i);}
+ok('LIGHT AUTO');c.light(0);step(2000);eq(read().level,1);c.light(4095);step(2100);eq(read().level,5);
+eq(line('HELP').startsWith('OK HELP'),true);
+eq(line('STATUS').includes('MEM=READY'),true);
+eq(line('FORBIDDEN').trim(),'ERR COMMAND');eq(line('TIMER 91 5').trim(),'ERR RANGE');
+console.log('Semantic controls and sensor states:',checks);
+start();
+const A=0x00ff45ba,B=0x00ff46b9;
+ok('LEARN MODE');c.ir(0x00ff4511);eq(read().learning,1);
+c.ir(A);eq(state('learning','ir0','page'),[0,A,0]);
+c.ir(A);eq(read().page,0);step(212);c.ir(A);eq(read().page,1);
+ok('LEARN PLUS');step(250);c.ir(A);eq(state('ir0','ir2'),[0,A]);
+ok('LEARN HOLD');step(10001);c.ir(B);eq(state('learning','ir3'),[0,0]);ok('IR CLEAR');
+eq(state('ir0','ir1','ir2','ir3'),[0,0,0,0]);
+ok('LEARN MODE');step(250);c.ir(A);step(251);c.keys(2,0);c.ir(A);c.keys(0,0);eq(read().page,1);
+console.log('NEC learning, bad complement, repeat suppression, timeout:',checks);
+start();eq(read().count,0);
+ok('INTERVAL 1');
+step(59999);eq(read().count,0);step(80);eq(read().count,1);
+eq(csv()[0].slice(0,7),['1','2026-12-27','10:09:37','OK','23.40','48.00','101320']);
+ok('LOG OFF');step(120000);eq(read().count,1);ok('LOG ON');
+c.air(3142,3671,100330,1);c.pose(0,0,0,0);step(60080);
+eq(csv(1)[0].slice(4,11),['31.42','36.71','','','','','3112']);
+c.air(2512,4567,102380,2);step(120000);eq(read().count,2);
+start();ok('INTERVAL 1');ok('LIGHT 4');ok('TIMER 30 7');ok('UNIT F');ok('TAP ON');
+ok('LEARN MINUS');c.ir(B);
+step(2750);eq(state('dirty','configSeq'),[0,1]);
+start(false);eq(state('brightness','focus','rest','interval','fahrenheit','tapping','ir1'),[4,30,7,1,1,1,B]);
+step(501*60000+80);eq(state('count','logSeq'),[496,501]);
+const all=csv();eq(all.length,496);
+for(let i=0;i<496;i++){
+  eq(+all[i][0],i+6);
+  eq(all[i].length,11);
+  if(i)eq(+new Date(all[i][1]+'T'+all[i][2]+'Z')-(+new Date(all[i-1][1]+'T'+all[i-1][2]+'Z')),60000,'sample gap');
+}
+eq(csv(3).map(r=>+r[0]),[499,500,501]);
+start(false);eq(state('count','logSeq'),[496,501]);eq(csv(1)[0][0],'501');
+start(true,0);ok('INTERVAL 1');step(60080);
+eq(csv(1)[0].slice(0,4),['1','','','LOST']);
+eq(state('level','known','buzzSeq'),[1,0,0]);
+eq(line('TIME 11:11:11').trim(),'OK PENDING');eq(state('rtcId','known','year'),[3,1,0]);
+start(true,1);eq(read().count,0);eq(read().known,0);
+console.log('EEPROM, missing data, 501 writes, 496 capacity, restart:',checks);
+start();ok('TIMER 1 1');ok('START');
+step(59999);eq(state('runId','remaining'),[1,1]);
+const pulses=[];
+let max=0,active=false;
+for(let t=0;t<=340;t++){
+  step(1);const o=read();
+  if(active!==!!o.buzz){active=!!o.buzz;pulses.push([t,active]);}
+  const m=sampleLed();
+  max=Math.max(max,m);
+  eq(m<=(o.buzz?6:8),true);
+}
+eq(pulses,[[12,true],[92,false],[192,true],[272,false]]);
+eq(state('runId','onBreak','remaining','alarms'),[0,1,60000,1]);
+ok('START');step(200,300);eq(state('onBreak','runId'),[0,0]);
+step(30);eq(read().buzz,1);key(4);eq(read().buzz,0);
+start(true,2,23*3600);ok('TIMER 1 1');ok('START');step(60050);eq(read().buzzSeq,0);
+console.log('PASS',checks,'checks. nominal output',pulses,'maxChannels',max);

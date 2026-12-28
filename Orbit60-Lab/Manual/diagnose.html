@@ -1,0 +1,97 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>首件诊断 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html" aria-current="page"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>上手与验收<i>/</i><span>04 / 25</span><a href="../Bringup/README.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab-revc--离线首件复核">离线首件复核</h1>
+<p><a href="../index.html">项目首页</a> · <a href="../Manual/index.html">使用手册</a> · <a href="../Fixture/index.html">探针治具</a> · <a href="../Fixture/Orbit60Lab-Probe-A4.pdf">A4 探针卡</a></p>
+<p><a href="../Bringup/index.html">使用入口</a> · <a href="../Bringup/reports/reference/index.html">参考回环</a> · <a href="../Bringup/reports/faults/index.html">故障注入</a> · <a href="../Bringup/reports/alias/index.html">采样混叠</a></p>
+<p>把现有串口应答和原始导出表转换成可检索的中文网页与 JSON。程序按文件独立分析，给出对应位号、网络、引脚、原理图页和立创编号，可以从报告跳到同包板图和封装图谱。<strong>报告不自动判定实物合格、器件真伪、装配方向或测量精度。</strong> 样例全部来自软件模拟。</p>
+<h2 id="最短操作">最短操作</h2>
+<p>请保留 <code>Bringup</code>、<code>Firmware</code>、<code>Simulator</code>、<code>Footprints</code>、<code>Viewer</code> 等目录的同级关系。生成报告只需要 Python 3.10 或以上版本的标准库。脚本复用 <a href="../Firmware/tools/orbit.py">固件客户端</a> 的纯行校验函数，不调用串口功能，无须安装 pyserial。它只读指定记录，拒绝覆盖已有路径。默认不会联系任何硬件或站点。</p>
+<p>在 <code>Bringup</code> 目录打开终端，先用模拟记录试跑。请为每次结果选择一个尚未存在的新目录。</p>
+<pre><code class="language-sh">python -B diagnose.py samples/reference.txt --loop 125 50 -o trial-01
+</code></pre>
+<p>打开 <code>trial-01/index.html</code>，或读取 <code>trial-01/report.json</code>。状态和记录各有独立计数。报告末尾可检索全部 255 个位号，点击位号定位 PCB，点击立创编号查看对应封装，点击页码打开原理图。诊断卡的「相关网络与引脚」只列出本项检查涉及的位号。完整连接请查原理图。</p>
+<h2 id="收集自己的数据">收集自己的数据</h2>
+<ol>
+<li>使用 <a href="../Console/index.html#scope">串口工作台</a> 已有的采集、读取和保存功能。保存波形、现场日志或环境记录 CSV，保留原始列顺序和表头。波形为 6 列、现场日志 20 列、EEPROM 环境日志 11 列。表格软件重写日期、空列或序号后可能失去原始证据。</li>
+<li>若需检查仪器身份或状态组合，单独用终端保存接收文本。遵循 <a href="serial.html">串口连接与协议</a>，115200、8N1、无流控。避免两个工具同时占用同一端口。可在已设置好的设备上发送只读的 <code>STATUS</code>、<code>LAB</code>、<code>IR</code>。等待每条完整响应再继续。要记录九个页面状态，可在设备上手动切页，再查询 <code>STATUS</code>。不要把屏幕自动折行变成文件中的换行。</li>
+<li>已经有 <code>Firmware/tools/orbit.py</code> 运行环境时，可用其原有的只读查询命令逐份保存。将 COM7 换成真实端口，使用新文件名。下方 PowerShell 示例中的 Out-File -NoClobber 和原命令的 -o 均防止覆盖。串口工具才会连接设备，诊断程序始终离线。</li>
+</ol>
+<pre><code class="language-powershell">python -B ../Firmware/tools/orbit.py -p COM7 STATUS | Out-File -Encoding utf8 -NoClobber status.txt
+python -B ../Firmware/tools/orbit.py -p COM7 LAB | Out-File -Encoding utf8 -NoClobber lab.txt
+python -B ../Firmware/tools/orbit.py -p COM7 HISTORY 120 -o history.csv
+python -B ../Firmware/tools/orbit.py -p COM7 WAVE -o wave.csv
+</code></pre>
+<p><code>WAVE</code> 读取上一次完成的短采样，当前状态须已有可读波形。连接测试输出前请读 <a href="lab.html">J5 实验手册</a>。结束后请按工作台说明主动关闭 PWM 并回读。报告只能显示历史状态，关闭串口不会保证输出停止。现场日志导出期间会暂停启动新写入，可能增加漏记计数。</p>
+<h2 id="分析记录">分析记录</h2>
+<p>文件可以单独提供，也可以一次读取多个不同文件。每一份的状态、异常和记录序号单独计算。跨文件只合并计数与出现过的页面名，不会猜测同一设备、先后顺序或采样时刻。请避免重复提交同一组数据的终端文本和 CSV。</p>
+<pre><code class="language-sh">python -B diagnose.py status.txt lab.txt history.csv -o inspection-01
+python -B diagnose.py wave.csv -o inspection-02
+python -B diagnose.py wave.csv --loop 125 50 -o inspection-03
+</code></pre>
+<ul>
+<li><code>--loop 125 50</code> 是操作人对这批所有短窗的声明。假定同板回环，J5 第 5 脚接第 2 脚、第 6 脚接第 3 脚，频率 125 Hz、占空比 50%。不同设置请分批。若参数未知，省略此项，只看波形、范围和时间轴。程序从不拿之后的 <code>LAB PWM</code> 反推过去采样时的参数。</li>
+<li><code>--sample</code> 把整批标为模拟。工具自动识别随附摘要、<code># ORBIT-SIMULATED</code> 前缀以及常见模拟文件名。识别到样例与普通文件混用时默认拒绝。来源信息可以被人为改写，改名或截取后的外部记录不能自动证明真实，始终标注「外部记录 · 来源未核实」。请将模拟和实物记录分开保存。</li>
+<li>原始串口文本请用 <code>.txt</code> 或 <code>.log</code>。支持原始应答、部分带时间及方向的前缀，例如 <code>[10:08:33.250] RX: OK LAB ...</code>。支持 UTF-8 或带 BOM 的 UTF-16。老式中文终端可指定 <code>--encoding gb18030</code>。复制的是已有文本，工具不做图像、音视频文字识别。</li>
+<li>原始串口导出块必须有独立的 <code>END 条数</code>。中断、损坏或计数不一致时，整块不进入数值计算。独立 <code>.csv</code> 可以没有 END，报告会明确这一限制。即使列值完整，单独的文件也不能证明上游传输和记录总量完整。</li>
+<li>单次最多 12 个文件，每份 64 MiB 以内，总计 128 MiB。每份不超过 40 万行、5 万个有效状态、24 个导出块。单行上限 4096 字符。日志逐行校验并保存汇总，报告保留双路短窗的全部 128 个电压对。未解析和被丢弃的记录均不参与计算。</li>
+<li><code>-o</code> 只创建新目录，父目录须存在。在交付包目录外保存时，板图和封装相对跳转会停用，报告仍带完整位号检索。报告含原始文件名、摘要、状态和部分量测，分享前自行核对。</li>
+<li>退出码 0 表示生成报告且没有「先核实」或「需复查」项，1 表示报告已生成并有复核事项，2 表示路径、编码、来源或参数等阻止此次处理。退出码不表达产品验收结果。</li>
+</ul>
+<h2 id="怎样读证据">怎样读证据</h2>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>观察</th>
+<th>解释与边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>同帧多个 I²C2 设备缺测</td>
+<td>先排除启动等待，再查看 R20、R21、SCL2、SDA2 与 3.3 V。单帧缺测不能定位损坏器件。</td>
+</tr>
+<tr>
+<td>记录和显示状态</td>
+<td>依据 STATUS 的 PAGE 统计页面名。灯环 DMA 与 ADC 采样故障分开处理。可选屏幕缺少应答单列提示，夜间会限亮静音，平放时可能没有滚转角。</td>
+</tr>
+<tr>
+<td>INA226</td>
+<td>核对状态、25 µA 步长、有符号功率换算及累计溢出。4.50–5.25 V 只作人工复测提示，372 mA 是该版设计预算示例。不能用低速快照排除瞬时峰值。</td>
+</tr>
+<tr>
+<td>W25Q128</td>
+<td>核对 EF4018、理论容量 258048、隔离扇区和漏记。标识不能辨认完整封装，CAP 是固件常量。BAD 可能包括未知格式或中断扇区，不能按坏块直接扣减总容量。</td>
+</tr>
+<tr>
+<td>历史缺口</td>
+<td>识别 32 位序号回绕。文件内跳号单独标注，原始 HISTORY 串流跳号时丢弃该块。开机毫秒数回退可能来自计数回绕或重启。缺测不填零，不跨断点估算电量。</td>
+</tr>
+<tr>
+<td>双通道波形</td>
+<td>先用随附客户端检查原码与毫伏、下标、时间轴及组数。模型按 48 MHz 定时器、约 7 µs 顺序采样间隔、两个 100 kΩ 分压、10 µs 输入滤波和低通支路约 952 µs 时间常数比较两种接法。完整筛查阈值在报告的「回环比较依据与限度」中。</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="protocol.html">协议与计数定义</a> · <a href="storage.html">存储保护与恢复</a> · <a href="build.html">硬件与电流预算</a></p>
+<h2 id="复验和复现">复验和复现</h2>
+<pre><code class="language-sh">python -B verify.py
+node replay.cjs
+</code></pre>
+<p>首条命令在内存中重建交付网页与 JSON，逐字节核对，并在自动清理的临时目录测试异常状态、溢出、缺测、错误码、截断、文件隔离与防覆盖。第二条为可选的 Node.js 复验，直接运行同包 <code>Simulator/index.html</code> 内嵌的 Rev.C WebAssembly，并由共用 C 代码重新生成全部样例，逐字节比对。两者都不会访问串口。</p>
+<ul>
+<li>参考样例覆盖九页状态、两套存储和 125 Hz 回环。</li>
+<li>故障样例向独立模拟实例注入温湿度 CRC 错误、姿态缺测、时钟失联、INA 缺少应答与饱和、采样错误、负电流。恢复后在虚拟内存中交换 A/B 采样对，再交由 C 固件执行 WAVE 导出。该交换保留原始采样时差，是数据通道对调演示。</li>
+<li>混叠样例把 9750 Hz 与每秒 10000 组配对，计入定时器取整后基频折到约 249.85 Hz。程序此时不判方向。</li>
+</ul>
+<p><code>report.json</code> 使用 <code>orbit60lab.bringup/1</code> 结构，<code>files[].findings</code> 保存发生行号、证据、复查方法和板上引脚。<code>files[].transitions</code> 按应答先后给出前 48 次状态变化，不据此推算中断时长。<code>files[].blocks</code> 保存有效块的完整性与统计。<code>hardware_verdict</code> 固定为空。项目代码、物料映射和原始输入均有摘要，摘要只用于一致性对照。</p>
+</article><div class="step"><a href="bench.html"><small>← 上一章</small>首件台架记录</a><a href="buy.html"><small>下一章 →</small>采购与备料</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#最短操作">最短操作</a><a href="#收集自己的数据">收集自己的数据</a><a href="#分析记录">分析记录</a><a href="#怎样读证据">怎样读证据</a><a href="#复验和复现">复验和复现</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

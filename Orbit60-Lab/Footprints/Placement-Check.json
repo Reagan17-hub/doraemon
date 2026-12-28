@@ -1,0 +1,364 @@
+{
+  "title": "ORBIT / 60 LAB Rev.C · 装配定位图册读回检查",
+  "scope": "图纸与数字制造文件核对。未打印实测，未完成实体装配或电气验证。库存取自 2026-12-28 的商城快照。",
+  "handbook": {
+    "file": "Orbit60Lab-Placement.pdf",
+    "sha256": "b05ee2da5fe879ecde8f1b09252e0dedca2def232566dffe0b0fc4079a1426d0",
+    "format": "A4",
+    "pages": 20,
+    "minimum_font_pt": 7.4,
+    "bookmarks": 20,
+    "text_spans": 2919,
+    "internal_links": 302,
+    "web_links": 650,
+    "catalog_urls": 49,
+    "datasheet_targets": 37,
+    "form": {
+      "boxes": 205,
+      "paired_LED_cells": 60,
+      "individual_cells": 135,
+      "orientation_spots": 4,
+      "lab_procedure_steps": 6,
+      "original_checked": 0,
+      "checked_test_saved": 205,
+      "field_pixel_change_min": 87
+    },
+    "form_note": "原版全部留空。核对勾选、保存和重开时使用保留外观流的独立副本。"
+  },
+  "result": "PASS",
+  "counts": {
+    "BOM_matches": 49,
+    "component_positions_and_angles": 255,
+    "source_CAD_product_names": 255,
+    "footprints": 35,
+    "embedded_footprint_ids": 37,
+    "netlist_nets": 123,
+    "unique_connected_terminals": 766,
+    "reference_pads_read_back": 805,
+    "reference_body_outlines": 255,
+    "reference_direction_pads": 87,
+    "npth": 8,
+    "pth_including_slots": 42,
+    "slots": 8,
+    "vias": 388,
+    "fiducials": 3
+  },
+  "supplier": {
+    "catalog_codes_with_original_lands": 46,
+    "catalog_codes_with_revised_lands": 3,
+    "shortage_refs": {
+      "C15849": [
+        "C1",
+        "C10",
+        "C15",
+        "C40"
+      ],
+      "C20619471": [
+        "J2"
+      ],
+      "C520869": [
+        "R19"
+      ],
+      "C22859": [
+        "R30",
+        "R31",
+        "R45"
+      ],
+      "C221874": [
+        "SW1",
+        "SW2",
+        "SW3"
+      ],
+      "C2909890": [
+        "U6"
+      ],
+      "C15134": [
+        "U8"
+      ]
+    },
+    "unlisted_package": [
+      "C964721"
+    ],
+    "catalog_match_basis": "按立创商城料号、品牌、完整型号、数量、位号、封装及厂商图纸记录交叉检查。BT1 按专用图纸，名称不一致的封装见第 12、13、15、20 页。"
+  },
+  "vector_mm": {
+    "note": "仅衡量电子图纸回读误差，不能作为实物公差。",
+    "diameter": 150.0,
+    "scale_X_mm": 100.00001,
+    "scale_Y_mm": 50.00002,
+    "max_centerline_radius_error_mm": 1.69e-05,
+    "max_Gerber_to_PDF_land_boundary_delta": 3.547e-05,
+    "max_STEP_outline_to_PDF_boundary_delta": 3.212e-05,
+    "max_drill_center_delta": 2.904e-05,
+    "max_Gerber_flash_to_PCB_delta": 0.00229837
+  },
+  "raster": {
+    "dpi": 508,
+    "pixels_per_mm": 20,
+    "X_mm": 100.0,
+    "Y_mm": 50.0,
+    "perimeter_samples": 110,
+    "max_radial_error_mm": 0.025,
+    "printed_saved_form_boxes": 205
+  },
+  "lab": {
+    "loopback": [
+      "5 OUT → 2 IN A",
+      "6 FILT → 3 IN B"
+    ],
+    "J5_from_top_to_bottom": [
+      "GND",
+      "PROBE_A",
+      "PROBE_B",
+      "GND",
+      "SQUARE",
+      "SMOOTH"
+    ],
+    "J5_pitch_mm": 2.54,
+    "J5_drill_mm": 1.2,
+    "pin1_front": {
+      "U13": {
+        "code": "C49851",
+        "rotation_deg": 270,
+        "direction": "左上"
+      },
+      "U14": {
+        "code": "C97521",
+        "rotation_deg": 90,
+        "direction": "右下"
+      },
+      "U15": {
+        "code": "C7377",
+        "rotation_deg": 180,
+        "direction": "右上"
+      },
+      "J5": {
+        "code": "C124380",
+        "rotation_deg": 270,
+        "direction": "上"
+      },
+      "J3": {
+        "code": "C124379",
+        "rotation_deg": 90,
+        "direction": "下"
+      },
+      "R29": {
+        "code": "C364357",
+        "rotation_deg": 180,
+        "direction": "右"
+      }
+    },
+    "shunt": "R29.1 V5_SW → R29.2 V5P · 100 mΩ",
+    "current_meter": "U13.10 IS_P / U13.9 IS_N / U13.8 V5P",
+    "bench_pins_checked": 74,
+    "bench_nets_checked": 24,
+    "synthetic_RC_samples_checked": 242,
+    "rear_test_points_left_to_right": [
+      "TP4 V3V3",
+      "TP3 VBUS",
+      "TP2 GND",
+      "TP1 V5P"
+    ]
+  },
+  "revised": [
+    {
+      "reference": "U6",
+      "catalog": "C2909890",
+      "rotation": 180.0,
+      "scale": 22.5,
+      "source_lands": 5,
+      "etched_lands": 4,
+      "changed_lands_max_boundary_delta_mm": {
+        "1": 0.065072,
+        "2": 0.065072,
+        "3": 0.065072,
+        "4": 0.065072
+      },
+      "removed": [
+        "5"
+      ],
+      "mask": 4,
+      "paste": 4,
+      "projection_error_mm": 5e-06
+    },
+    {
+      "reference": "U7",
+      "catalog": "C5362283",
+      "rotation": 90.0,
+      "scale": 21,
+      "source_lands": 10,
+      "etched_lands": 10,
+      "changed_lands_max_boundary_delta_mm": {
+        "1": 0.029915,
+        "2": 0.029915,
+        "3": 0.030045,
+        "4": 0.030045,
+        "5": 0.030045,
+        "6": 0.029865,
+        "7": 0.029865,
+        "8": 0.029995,
+        "9": 0.029995,
+        "10": 0.029995
+      },
+      "removed": [],
+      "mask": 1,
+      "paste": 10,
+      "projection_error_mm": 0.0
+    },
+    {
+      "reference": "J4",
+      "catalog": "C165948",
+      "rotation": 90.0,
+      "scale": 5.35,
+      "source_lands": 16,
+      "etched_lands": 16,
+      "changed_lands_max_boundary_delta_mm": {
+        "A1B12": 0.000166,
+        "A4B9": 5.8e-05,
+        "B1A12": 0.000193,
+        "B4A9": 0.000243
+      },
+      "removed": [],
+      "mask": 16,
+      "paste": 16,
+      "projection_error_mm": 1.41e-05
+    }
+  ],
+  "SHA256": {
+    "routed.json": "6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45",
+    "Orbit60_BOM.csv": "a532d2d7918779e2899bae4a1966e476f719fcff13b43c5527f346a034089749",
+    "Orbit60_PickAndPlace.csv": "32a2e498687491b61c7cf5e6b0227a6cdd28a590487760ccc55e2d18e6f03633",
+    "Orbit60_Gerber.zip": "d16a298d64e8bd4694330139eba6fd933528ff7fbdac978a3b34c6bc19106697",
+    "Orbit60_IPC.ipc": "b3e521947dc3b6a3ce57888e988663acdfafe7b7c536123db0e4511a36453ec4",
+    "catalog.json": "e6b0bd5ca42aa0acb43fd5956c14c076b5e65e29b535002bad8877747a2a87c4",
+    "Orbit60_NET.net": "9c424bdd6e0825d5464d9b918f3e6472d2be7baed770a8aa9312bb8ee30280aa",
+    "reference.json": "735f5f79edc6c1995f6ae44e27c3150d1b8830b954949a98ddaa2c2efedf5c12",
+    "placed.json": "97bffb897416f973ab1fcbad51baaf449dacc6474e44d71cf2ffdec945b89c50",
+    "receipt.json": "456fea405db030a2f534dcbf5b0809312d15e16a139e377d80157f719a003382",
+    "items.json": "feef91e0ad0ad69c470443190910f203454b1530c2aa4fd2a69d7b51452a20e8",
+    "refs.json": "0f4f48d8de37b55ba59e4e0814a39dd1192d8fc46f79e855535e1c58bd356d42",
+    "pad-evidence.json": "08ba7eb4e3b71646bb5300357c431baf942f2a61d7f9247449f019ef1d709a4f",
+    "Orbit60Lab-PCBA.step": "7b0eb470c23a1a7064cb8588a31fda0365accc88b76fd6141ef1d43ab9df4038",
+    "mask_paste_selection": "554d935c5a19a96f1f8de3ec9c83b2b895d0fd4b51aa8487a38e7f4f72eb3078",
+    "Orbit60Lab-JLCEDA-RevC.zip": "9cb73322029d48d2db4437b63d221139afb5993e3f733318a77ba57de1d258d3"
+  },
+  "revalidation": {
+    "scope": "核对 U1 第 22 脚至 SDA2 原过孔改线后的数字装配和钢网文件。商城、手册及库存沿用原有来源记录。本次未重新询价、开钢网或装配实物。",
+    "source": "从本次原生压缩包读回全部 14 个文件，逐一核对可编辑工程、10 页原理图、板上 255 处器件、805 枚焊盘及 PAD_NET，再对照重开快照、两份网表、BOM、贴片坐标和制造图层。原理图资料、BOM 和贴片坐标 CSV 与改线前逐字节一致。",
+    "route": "按网络、层号、线宽和两端坐标比较线段。仅两段 SDA2 顶层线的公共转角变化，焊盘、过孔和两端坐标未变。IPC-D-356A 去除注释、将续行并回主记录并按含重复项的集合比较后，仅一条 378SDA2 路径记录不同。下列 ipc_change 先列改线前，再列本次记录。",
+    "land_coverage": {
+      "method": "将本地焊盘按器件角度和中心变换到板坐标，分别与各制造层的图形求交。覆盖率为交集面积除以本地焊盘面积，沿用 0.0004 mm 图形简化容差，保留六位小数。此数值用于数字文件核对，不能替代实物公差或焊接质量测量。",
+      "recalculated": 805,
+      "unchanged_rows": 804,
+      "changed_field": "顶层铜覆盖率",
+      "reference": "U1",
+      "pin": "22",
+      "net": "SDA2",
+      "before": 0.999328,
+      "current": 0.999324,
+      "finding": "U1.22 的走线出口改变了顶层铜图形与焊盘轮廓的交集。该焊盘的闪光图形、孔位、阻焊和锡膏数据无变化。"
+    },
+    "equivalence_method": "解析两版 Gerber 的实际绘制对象，解析光圈引用和宏，展开为板中心坐标系下的二维几何，逐项保留重复图形。每个对象取几何并集并规范化，按小端二维 WKB 小写十六进制字符串排序，每项后接 LF。两版的完整列表逐项一致，normalized_sha256 给出共同摘要。GTL 仅比较闪光对象，已改走线另查。其余列出的层比较全部对象。钻孔单独比较孔径及槽的两个端点。",
+    "apertures": "以新原图的实际开口复算面积、周长和四种钢片厚度的面积比。逐孔 CSV 与改线前逐字节一致。重新从原图剔除 J1、J4 各四个外壳槽，核对余下 763 个开口逐一对应表贴盘，且与八个槽孔均不相交。两个版本的 GTP 文件字节会因导出记录或光圈编号不同而变化。",
+    "drills": {
+      "plated_including_vias": 430,
+      "via_subset": 388,
+      "component_plated": 42,
+      "component_slots": 8,
+      "non_plated": 8,
+      "changed": 0
+    },
+    "handbook_reuse": "图册不绘走线。重新从当前 Gerber、钻孔、贴片坐标和相同的装配 STEP 投影核对，805 个焊盘闪光轮廓、438 个孔、255 个本体投影、3 个基准点和三处改盘的阻焊与钢网图均与原图册绘制依据一致。读回原 PDF 的 20 页路径、坐标、表格、链接与 205 个表单控件，复测原比例标尺，沿用经复核的 PDF。",
+    "normalized_geometry": {
+      "GTL_flashes": {
+        "objects": 1200,
+        "normalized_sha256": "fc1f2070b3d2be5e12a319d0812bdf8e7d40f1849dfe6ea35b3ef7802e0644c7"
+      },
+      "GBL": {
+        "objects": 556,
+        "normalized_sha256": "f5bf8f2cf0a0a72d66dec99d525d371dc86c64ecbae0d37838faa09e9ec6d970"
+      },
+      "GTS": {
+        "objects": 813,
+        "normalized_sha256": "100a459c9641f88083d979a4934511d6966ae4dbda4a33da109f12c4858641b5"
+      },
+      "GBS": {
+        "objects": 50,
+        "normalized_sha256": "26685d70e34fb9f7f8af06ff72ec475fbae0baa7559f7c2f70e826f6f71086af"
+      },
+      "GTP": {
+        "objects": 771,
+        "normalized_sha256": "b5285260200afd9e95b7a522c48c35163e28b6392543e635095b8dd1a9f260fb"
+      },
+      "GBP": {
+        "objects": 0,
+        "normalized_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      },
+      "SMT_only": {
+        "objects": 763,
+        "normalized_sha256": "e4968829f6b1fcee8536003cd2b6f734871977341ac1d0ab54707e43bcae838f"
+      }
+    },
+    "delta": {
+      "net": "SDA2",
+      "layer": 1,
+      "width_mm": 0.1778,
+      "unchanged_endpoints_mm": [
+        [
+          76.7510022,
+          61.7499908
+        ],
+        [
+          77.1500108,
+          64.3800084
+        ]
+      ],
+      "old_vertex_mm": [
+        76.7500116,
+        63.9800092
+      ],
+      "new_vertex_mm": [
+        76.7620004,
+        63.991998
+      ],
+      "delta_mm": [
+        0.0119888,
+        0.0119888
+      ]
+    },
+    "ipc_records_without_comments": 1871,
+    "ipc_blocks": 1777,
+    "ipc_component_and_drill_records": 1204,
+    "ipc_change": [
+      "378SDA2           L01 X70 X30217Y24311 X30217Y25189  X30374Y25346",
+      "378SDA2           L01 X70 X30217Y24311 X30221Y25194  X30374Y25346"
+    ],
+    "source_sha256": {
+      "Orbit60Lab-JLCEDA-RevC.zip": "9cb73322029d48d2db4437b63d221139afb5993e3f733318a77ba57de1d258d3",
+      "Project/Orbit60Lab/pcb/PCB1.epcb2": "d4a51ddefe74bf41590c71e4928dbc63ac17accee6f318513691141103db8115",
+      "Checks/routed.json": "6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45",
+      "Schematic/Orbit60_NET.net": "9c424bdd6e0825d5464d9b918f3e6472d2be7baed770a8aa9312bb8ee30280aa",
+      "Docs/catalog.json": "e6b0bd5ca42aa0acb43fd5956c14c076b5e65e29b535002bad8877747a2a87c4",
+      "Docs/reference.json": "735f5f79edc6c1995f6ae44e27c3150d1b8830b954949a98ddaa2c2efedf5c12",
+      "Mechanical/CAD/Orbit60Lab-PCBA.step": "7b0eb470c23a1a7064cb8588a31fda0365accc88b76fd6141ef1d43ab9df4038",
+      "Fab/Orbit60_Gerber.zip": "d16a298d64e8bd4694330139eba6fd933528ff7fbdac978a3b34c6bc19106697",
+      "Fab/Orbit60_PCB.net": "4283cf95130b010afa3cc6b0045017f0a337f5fd25c6bb6d7e217a5ee3721ff2",
+      "Fab/Orbit60_IPC.ipc": "b3e521947dc3b6a3ce57888e988663acdfafe7b7c536123db0e4511a36453ec4",
+      "Fab/Orbit60_BOM.csv": "a532d2d7918779e2899bae4a1966e476f719fcff13b43c5527f346a034089749",
+      "Fab/Orbit60_PickAndPlace.csv": "32a2e498687491b61c7cf5e6b0227a6cdd28a590487760ccc55e2d18e6f03633"
+    },
+    "native_top_paste_sha256": "fc2d4a3ca652772b846a22f216d6654a5fb587de351e4281770e237835d8c71a",
+    "footprint_files_sha256": {
+      "index.html": "ab0fd38c3c76cf4b0c0193a43f07e6d16d24732fb8597418ce8115893c9c7601",
+      "Land-Map.json": "cf03790358872b2ef8f1d13f4786bd995be5772b82200944ba58b3754af76e4a",
+      "Orbit60Lab-Placement.pdf": "b05ee2da5fe879ecde8f1b09252e0dedca2def232566dffe0b0fc4079a1426d0",
+      "Orbit60Lab-SMT-only.GTP": "1de8e7e1835ae578eea3c5a738d0f98c104d909ec221d8ab327b6f6dc773ced6",
+      "Pad-Proof.csv": "9472750eed5f3f68874d85694a765889c83a3b956c92f144b7589179d6179856",
+      "Placement-Catalog.csv": "12b7515edac11a6aa8814e8d7485229345b8e028b4b7ef5be9c2e297878c221e",
+      "Stencil-Review.csv": "4327d3936f1828929932c911a13c68d031d0bb41e75c7ff783c254b1618bfcf9",
+      "Stencil-Review.md": "fcd5d906362f217c6b2cef8bca5a8b63f033e78532a46e4f4b9fe3735c2e93b9",
+      "stencil-review.py": "05411a34389746186ddccb245410d49bc4f2cb99200ad46a992602b584277979",
+      "stencil.json": "a2a6f79992f2f3f7a5683d447181c0b142007ddc8c1d726f4b4ba5ffdbccdb3f"
+    }
+  }
+}

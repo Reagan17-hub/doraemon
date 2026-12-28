@@ -1,0 +1,145 @@
+{
+  "scope": "同厂、型号、尺寸和焊盘相同。两页 10 lx 下限不同，环保信息存在冲突，禁止自动替换。",
+  "default": {
+    "code": "C520869",
+    "mpn": "GL5528(10-20)",
+    "domestic": {
+      "url": "https://item.szlcsc.com/537864.html",
+      "captured": "2026-12-28T09:32:08+08:00",
+      "page_sha256": "d285a0599dd251a65848de1c0563771aafd63165575f953dff1b910e711a4511",
+      "isEnvironment": true,
+      "light_resistance_10_lx": "10kΩ~20kΩ",
+      "stockNumber": 6,
+      "stock_status": "no",
+      "productCycle": "sold_out",
+      "datasheet": "https://atta.szlcsc.com/upload/public/pdf/source/20200417/C515010_C10502EF7F431E893A7F20DB83F527F0.pdf",
+      "datasheet_sha256": "007f8a7dd597c2ef027ceb0c5536a9b6307bf36a9f0311a15af4766cecd9477b"
+    },
+    "international": {
+      "url": "https://www.lcsc.com/product-detail/C520869.html",
+      "captured": "2026-12-27T17:18:46+08:00",
+      "page_sha256": "bb2c5a7c7626ece75b4e9f76125ec3455dedb046c838e8bdafb492897e71f990",
+      "productModel": "GL5528(10-20)",
+      "brandNameEn": "JCHL",
+      "stockNumber": 0,
+      "productCycle": "sold_out",
+      "isRohsCert": null,
+      "rohsCertType": null,
+      "rohsCertList": null
+    },
+    "library": {
+      "part_name": "光敏电阻性能参数",
+      "footprint_label": "插件,P=3.4mm",
+      "footprint_source": "d9469e5ef5d44822a609606da5c9eb90|0819f05c4eef4c71ace90d822a990e87",
+      "title": "RES-TH_L5.1-W4.3-P3.40-D0.5",
+      "model_UUID": "cb75fcf2d6c94cac811f2579121b8720",
+      "lands_mil": [
+        {
+          "num": "1",
+          "centerX": 0,
+          "centerY": 66.93,
+          "padType": "NORMAL",
+          "defaultPad": {
+            "padType": "ELLIPSE",
+            "width": 60,
+            "height": 60
+          },
+          "hole": {
+            "holeType": "ROUND",
+            "width": 30,
+            "height": 30
+          },
+          "plated": true
+        },
+        {
+          "num": "2",
+          "centerX": 0,
+          "centerY": -66.93,
+          "padType": "NORMAL",
+          "defaultPad": {
+            "padType": "ELLIPSE",
+            "width": 60,
+            "height": 60
+          },
+          "hole": {
+            "holeType": "ROUND",
+            "width": 30,
+            "height": 30
+          },
+          "plated": true
+        }
+      ]
+    }
+  },
+  "optional_pending_signoff": {
+    "code": "C10081",
+    "mpn": "GL5528(10-20)",
+    "domestic": {
+      "url": "https://item.szlcsc.com/10620.html",
+      "captured": "2026-12-28T09:26:02+08:00",
+      "page_sha256": "fb09693b321fab8fa1506c16743321fcd0a117ddddb2e3fb8a9fae1e3fb9bf82",
+      "isEnvironment": true,
+      "light_resistance_10_lx": "8kΩ~20kΩ",
+      "stockNumber": 74737,
+      "stock_status": "yes",
+      "productCycle": "normal",
+      "datasheet": "https://atta.szlcsc.com/upload/public/pdf/source/20200417/C515010_C10502EF7F431E893A7F20DB83F527F0.pdf",
+      "datasheet_sha256": "007f8a7dd597c2ef027ceb0c5536a9b6307bf36a9f0311a15af4766cecd9477b"
+    },
+    "international": {
+      "url": "https://www.lcsc.com/product-detail/C10081.html",
+      "captured": "2026-12-28T09:25:59+08:00",
+      "page_sha256": "d694e5600a483d705b20862e11fc5b869a0c7c2c7d6404fcd4052718b856b49e",
+      "productModel": "GL5528(10-20)",
+      "brandNameEn": "JCHL",
+      "stockNumber": 74730,
+      "productCycle": "normal",
+      "isRohsCert": null,
+      "rohsCertType": null,
+      "rohsCertList": null
+    },
+    "library": {
+      "part_name": "GL5528(10-20) 不环保",
+      "footprint_label": "插件",
+      "footprint_source": "d9469e5ef5d44822a609606da5c9eb90|0819f05c4eef4c71ace90d822a990e87",
+      "title": "RES-TH_L5.1-W4.3-P3.40-D0.5",
+      "model_UUID": "cb75fcf2d6c94cac811f2579121b8720",
+      "lands_mil": [
+        {
+          "num": "1",
+          "centerX": 0,
+          "centerY": 66.93,
+          "padType": "NORMAL",
+          "defaultPad": {
+            "padType": "ELLIPSE",
+            "width": 60,
+            "height": 60
+          },
+          "hole": {
+            "holeType": "ROUND",
+            "width": 30,
+            "height": 30
+          },
+          "plated": true
+        },
+        {
+          "num": "2",
+          "centerX": 0,
+          "centerY": -66.93,
+          "padType": "NORMAL",
+          "defaultPad": {
+            "padType": "ELLIPSE",
+            "width": 60,
+            "height": 60
+          },
+          "hole": {
+            "holeType": "ROUND",
+            "width": 30,
+            "height": 30
+          },
+          "plated": true
+        }
+      ]
+    }
+  }
+}

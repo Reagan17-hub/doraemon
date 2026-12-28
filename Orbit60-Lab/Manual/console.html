@@ -1,0 +1,118 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>串口工作台 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html" aria-current="page"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>软件操作<i>/</i><span>19 / 25</span><a href="../Console/README.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab--revc-串口工作台">串口工作台</h1>
+<p><a href="../Console/index.html#scope">打开信号与功耗</a> · <a href="../Console/index.html#history">浏览现场日志</a> · <a href="../Console/index.html#env">环境记录</a> · <a href="firmware.html">固件说明</a> · <a href="protocol.html">实验协议</a> · <a href="../Console/report.json">复验记录</a></p>
+<p>用桌面浏览器直接打开 <strong>index.html</strong> 即可体验。HTML 自带界面、曲线和合成数据，不访问外部服务，不自动打开串口。文件与设备数据只保留在当前页面内存中，切换数据源、重连或关闭前请保存重要读数。</p>
+<h2 id="先试一次离线回环">先试一次离线回环</h2>
+<ol>
+<li>默认在「体验模式」。左侧或上方是 128 组双通道波形，绿色为低通后的 B，橙色为 A。将占空比改成 25%，点击「更新回环」，观察 B 的均值变化。</li>
+<li>选择 10 k 组/秒和 250 Hz，再切到 2 k 组/秒。时间窗由 12.7 ms 变成 63.5 ms。单击、拖动曲线或使用方向键读数。点击「固定参考点」再移动，读取时间差和两路电压差。通道按钮控制曲线显示。</li>
+<li>勾选「每 2 秒模拟」观察合成功率。进入「现场日志」可浏览 720 条合成样本，功率曲线有意保留 9 次缺测。点击表格序号回到图中，或从图中定位到明细。「环境记录」另有 192 条通过固件日志流程生成的合成数据。</li>
+<li>波形使用一阶 RC 周期稳态模型近似，同板回环的两条支路各计入 200 kΩ 分压负载。模拟功耗独立生成，未建模真实电路及温漂。所有示例均标明来源，不代表实板测量。</li>
+</ol>
+<h2 id="连接与接线">连接与接线</h2>
+<ul>
+<li>主板由 J1 独立接稳压 5 V、至少 1 A 的电源。J4 接电脑 USB 数据线，只给串口桥一侧供电。两端共地。使用随附的 Rev.C 固件，关闭占用同一端口的其他工具。</li>
+<li>J5 为 2.54 mm 六针排针。以实物 1 脚标记为准。<strong>断电时</strong>把 5 接 2，6 接 3。使用外部输入前先拔掉回环线，共地并核对信号幅度。先给主板上电，再送信号。先停外部激励，再给主板断电，防止倒灌。</li>
+</ul>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>J5 针号</th>
+<th>信号</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1、4</td>
+<td>GND</td>
+<td>同一地参考</td>
+</tr>
+<tr>
+<td>2</td>
+<td>IN A</td>
+<td>PA2 采样，外部只接 0 至 5 V</td>
+</tr>
+<tr>
+<td>3</td>
+<td>IN B</td>
+<td>PA3 采样，外部只接 0 至 5 V</td>
+</tr>
+<tr>
+<td>5</td>
+<td>OUT</td>
+<td>PB1 的 3.3 V 逻辑方波，串联 1 kΩ</td>
+</tr>
+<tr>
+<td>6</td>
+<td>FILT</td>
+<td>同一 PB1 信号经 10 kΩ 与 100 nF 低通</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>IN A 和 IN B 不可接负压、市电或未知电压。OUT 与 FILT 不可短路、驱动负载或与其他输出对接。</strong> 两通道都经过 100 kΩ 加 100 kΩ 分压、MCP6002 缓冲以及 1 kΩ 和 10 nF 滤波。12 位 ADC 使用标称 3.3 V 参考折算。原码即使显示超过 5 V，也不能据此扩大输入范围。</p>
+<h2 id="实板操作">实板操作</h2>
+<ol>
+<li>在支持 Web Serial 的桌面浏览器中单独打开页面。点击「连接串口」，选择 CH340 对应端口。连接时只发送一次 <code>STATUS</code>。端口为 115200、8N1、无流控。实验工作区还需手动点「读取状态」，收到有效 <code>LAB</code> 后才开放实验功能。</li>
+<li>先确认接线，再设置 1 至 20,000 Hz 整数频率和 0 至 100% 整数占空比，点击「设置输出」并确认。0% 和 100% 是恒定电平。界面显示固件请求值，实际频率须用外部仪表测量。</li>
+<li>点击「采集 128 组」。固件接受 <code>CAPTURE</code> 后，工作台查询采样状态，待就绪后读 <code>WAVE</code>。也可单独读上次采样。A、B 为顺序采样，横轴是 A 的名义触发时间。组率可选 100、500、2,000、10,000 组/秒。采样率接近或低于信号频率的两倍时可能混叠。方波边沿需要更高采样率。</li>
+<li>INA226 测量分流电阻下游 V5P 负载。电流、功率和本次净能耗均有符号。测量中断时不补算缺测区间。勾选「每 2 秒读取」可持续查询状态，切换工作区、后台或对话框打开时暂停。重置本次净能耗需确认，历史数据保留。</li>
+<li><strong>结束时手动关闭 PWM 并回读确认</strong>。关闭网页、拔掉数据线或点击「断开串口」都不会让输出自动关闭。传输 <code>HISTORY</code>、<code>WAVE</code> 或 <code>CSV</code> 时也可点「停 PWM 并中止传输」。工作台会丢弃未完成的流，收到关断应答后再查询状态。未得到确认时请按仍有输出处理，必要时切断主板电源。</li>
+</ol>
+<h2 id="记录和文件">记录和文件</h2>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>工作区</th>
+<th>格式</th>
+<th>可执行操作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>信号与功耗</td>
+<td>6 列波形</td>
+<td>完整 128 组，校验序号、时间、原码和换算毫伏</td>
+</tr>
+<tr>
+<td>现场日志</td>
+<td>20 列现场数据</td>
+<td>16 MiB W25Q128JVSIQ，理论上限 258,048 条，可读取最近若干条或全部</td>
+</tr>
+<tr>
+<td>环境记录</td>
+<td>11 列环境数据</td>
+<td>EEPROM 正常容量 496 条，可查看最近 6 小时或 24 小时及明细</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>现场记录间隔 1 至 3,600 秒，开启或调整时需确认。暂停保留历史。只在存储器状态就绪且 JEDEC 标识为 EF4018 时允许启动记录。标识本身不能核实完整料号。未知格式不自动擦除。隔离扇区含无法识别格式的扇区。</li>
+<li>读取期间会冻结该介质的新写入。大批量导出可能持续数十分钟。优先按需读取，必要时可手动取消。现场日志只有通过表头、字段、连续序号和终止行校验才会替换旧数据。长导出按连续空闲时间判定超时。</li>
+<li>现场日志按记录顺序排列，允许 32 位序号回绕。横轴不代表等间隔的墙钟时间。缺测处留空。文件导入支持有缺口的序号并标注断点。能耗、开机时间可能在设备复位或清零时跳变。曲线按屏幕宽度压缩绘制时保留每段首末值和极值。</li>
+<li>6 列或 20 列文件可在两个实验页导入，支持 UTF-8、保留原始表头、上限 64 MiB。11 列文件在「环境记录」单独导入，上限小于 128 KiB。保存 CSV 会保留整份当前数据和字段顺序，去掉串口的独立 END 行。合成数据导出的文件名含 synthetic，文件导入会标记「文件」。</li>
+<li>环境工作区的计时、时间设置、九页切换、灯环与 OLED、水平仪、双击翻页、红外学习及 EEPROM 记录开关继续保留。更改需要持久保存的设置后请等到设备回读 <code>MEM=READY</code> 且 <code>DIRTY=0</code> 再断电。详见<a href="serial.html">基础协议</a>。</li>
+</ul>
+<h2 id="本地回环地址">本地回环地址</h2>
+<p>若浏览器不允许本地文件使用串口，在本目录用 Python 3.10 或以上版本运行下列命令，在桌面浏览器打开终端打印的网址。只在本机回环地址提供本页，按 Ctrl+C 停止。</p>
+<pre><code class="language-sh">python -B local.py
+</code></pre>
+<h2 id="开发人员复验">开发人员复验</h2>
+<p><a href="../Console/report.json">测试记录</a>包含无头 Edge、模拟 Web Serial 及 Unicorn.js 指令模型的结果。命令经模拟 USART1 送入随附的 Cortex-M3 发布镜像。另用固件主机程序生成的串口文本和人工构造的异常输入验证导入、掉线、取消和超时。未接入实物 CH340、传感器或 PCB。满容量文件测试使用生成的数据，不能用来推算真实串口传输耗时。</p>
+<p>已有 Python 3.10+、GCC、Node.js 和桌面 Edge 或 Chromium 时，可在此目录运行。第一条会下载测试依赖，日常使用页面无需安装。</p>
+<pre><code class="language-sh">npm install --prefix build --no-save --no-audit --no-fund playwright-core@1.66.0 @alexaltea/unicorn-js@2.1.4
+python -B tests/check.py
+</code></pre>
+<p>默认从相邻的 Firmware 目录读取固件。可用 <code>--firmware</code> 和 <code>--browser</code> 指定路径。测试会新建 <code>build/replay-*</code>，生成复验记录、截图和本地测试数据。不会烧录设备或访问真实串口。</p>
+</article><div class="step"><a href="simulator.html"><small>← 上一章</small>固件模拟器</a><a href="fit.html"><small>下一章 →</small>机械图与弯脚</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#先试一次离线回环">先试一次离线回环</a><a href="#连接与接线">连接与接线</a><a href="#实板操作">实板操作</a><a href="#记录和文件">记录和文件</a><a href="#本地回环地址">本地回环地址</a><a href="#开发人员复验">开发人员复验</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

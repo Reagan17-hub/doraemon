@@ -1,0 +1,45 @@
+{
+  "source": "fc2d4a3ca652772b846a22f216d6654a5fb587de351e4281770e237835d8c71a",
+  "optional": "1de8e7e1835ae578eea3c5a738d0f98c104d909ec221d8ab327b6f6dc773ced6",
+  "cut": "J1 and J4, all four shield slots each. No connector signal pad removed.",
+  "omitted": [
+    {
+      "x": 79.32001,
+      "y": 143.90002
+    },
+    {
+      "x": 70.6802,
+      "y": 143.90002
+    },
+    {
+      "x": 79.32001,
+      "y": 147.70011
+    },
+    {
+      "x": 70.6802,
+      "y": 147.70011
+    },
+    {
+      "x": 143.71028,
+      "y": 70.67499
+    },
+    {
+      "x": 143.71028,
+      "y": 79.32522
+    },
+    {
+      "x": 147.89018,
+      "y": 70.67499
+    },
+    {
+      "x": 147.89018,
+      "y": 79.32522
+    }
+  ],
+  "removedAreaMM2": 15.201944,
+  "native": 771,
+  "removed": 8,
+  "remaining": 763,
+  "onePerSurfaceMountPad": 763,
+  "maxPointShift": 0.0
+}

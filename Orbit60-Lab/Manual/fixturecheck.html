@@ -1,0 +1,118 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>台座与纸卡复核 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html" aria-current="page"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>机械与工装<i>/</i><span>25 / 25</span><a href="../Fixture/CHECKS.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab-revc--台座与测点核验">台座与测点核验</h1>
+<p><a href="fixture.html">使用说明</a> · <a href="../Fixture/index.html">离线定位</a> · <a href="../Fixture/verification.json">模型核验 JSON</a> · <a href="../Fixture/card-check.json">纸卡回读 JSON</a></p>
+<p>所有尺寸采用 mm。结果由工程文件和名义模型计算。未实物打印、插拔、贴合、测力、上电或做绝缘测试。使用前必须按实物检查。计算所用尺寸区间是本台座的筛查假设，不代表板厂、打印机或表笔厂商承诺的公差。</p>
+<h2 id="坐标与制造依据">坐标与制造依据</h2>
+<p><a href="../Checks/routed.json">工程布局</a>中的背面自由焊盘与<a href="../Fab/Orbit60_Gerber.zip">制造包</a>的底层铜、底阻焊、飞针导出 <code>FlyingProbeTesting.json</code> 逐点对应。飞针文件中四行类型均为 TP、面别 B、无孔。X、Y 从 mil 换算得到的中心与底铜相同。布局快照的坐标只保留到 0.001 mm，逐点偏差小于 0.001 mm。离线图的文字笔画从 <code>Gerber_BottomSilkscreenLayer.GBO</code> 读取。</p>
+<ul>
+<li>工作视角为正面朝下，J1 向远侧，J4 向左侧。原始嘉立创文件以及<a href="../Mechanical/CAD/Orbit60Lab-PCBA.step">具名 PCBA STEP</a>用左下原点，变换为 <code>X = 75 − x</code>、<code>Y = y − 75</code>、<code>Z = 17.558418 − z</code>。相当于绕 Y 轴翻转 180° 后平移。Y 轴保持方向，Z 轴反向。台面 Z = 0。</li>
+<li><a href="../Fixture/Orbit60Lab-Probe-A4.pdf">折叠开窗卡</a>同样以 (75,75) 为工程中心。GKO 包围盒中心为 (74.999975,74.999975)，取整差对每轴约 0.000025 mm。</li>
+<li>直径 1.24968 的圆铜面配直径 1.34971 的圆形开窗。铜边间隙 1.75006，开窗边间隙 1.65003。背面从左到右依次为 TP4 / 3V3、TP3 / IN、TP2 / 0V、TP1 / V5P。IN 指 VBUS，0V 指 GND。</li>
+<li>台座只适用于该版 PCBA。与原<a href="standcheck.html">双弧桌架</a>共用安装孔，拆除原紧固件后使用。桌架在竖放姿态对原后探针预留区的最近间隙为 21.89，详见其独立验算。此值不用于倒放台座。</li>
+</ul>
+<h2 id="真实几何与接近路径">真实几何与接近路径</h2>
+<p><a href="../Fixture/source/verify.py">核验脚本</a>读回台座 STEP 和 STL。STEP 为一个有效实体，体积 26287.45 mm³。STL 有 25476 个三角面和一个闭合壳，每条无向边都有两个相邻面，Manifold3D 通过。网格体积相对偏差约 0.00463%。亮色仅在渲染和图示中使用。</p>
+<p>PCBA 的 255 个器件包围盒和位号与<a href="../Mechanical/CAD/Component-Fit.csv">几何登记表</a>一致，连板材共 772 个实体。背面平面提取的 438 个孔槽与 PTH、NPTH 两套钻孔逐一匹配。另一个专列过孔的钻孔文件不重复计数。承托窗口按板面切入 0.05 的投影体积换算面积，四个安装孔周围各约 24.128 mm²，两处前支点各约 10.179 mm²。面积只代表模型板材投影，未计漆面、丝印、接触压力和变形。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>对象</th>
+<th>回读结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>平面与板背</td>
+<td>六处承托面 Z = 16，PCB 元件侧板面 Z = 16，背面 Z = 17.558418，柱顶 Z = 17。板材与台座求交体积为 0，最近距离为 0</td>
+</tr>
+<tr>
+<td>接近元件</td>
+<td>用台面上方最高凸字所在平面和两段包络柱筛选全部 255 个器件，仅 R30 仍可能最近，进一步计算实体距离为 2.2260。最低元件 J2 离桌面约 7.40</td>
+</tr>
+<tr>
+<td>插头</td>
+<td>分别按长 55、宽 16、高 10 的尾套建模。J1 插头距台座约 5.687，J4 约 23.167，至其他器件包围盒的最小距离约 5.700、9.600</td>
+</tr>
+<tr>
+<td>直插通道</td>
+<td>J1 按 X ±10、Y 74…150，J4 按 X −150…−74、Y ±10，Z 均为 7.558418…20.558418。与台座最近分别为 3.530、21.323。两通道相距约 90.51</td>
+</tr>
+<tr>
+<td>桌面受力</td>
+<td>四个测点中心均处于六支点中心的凸包内，距最近边约 4.10。仅表明向下的落点处于支点范围内，不能判断横向拉线、按压、摩擦或板弯</td>
+</tr>
+</tbody>
+</table></div>
+<p>台座底板及凸字最高 4.8，外加 0.2 高度偏差。保守下移器件 0.65，其中承托高差 0.20、下弯 0.15、器件增高 0.30。按这一包络，最低器件相对底板最高处至少还余约 1.75，直插通道相对该平面还余 2.10。插头尺寸、入座深度和线缆弯曲必须另测。严禁倒放仍插着 OLED、J5 线束、调试器或外露导电测试夹的板。</p>
+<h2 id="定位与支撑">定位与支撑</h2>
+<p>四个角支点位于 (±47.376205, ±47.376205)，顶面直径 6.40。北侧两短柱直径 2.40，直段高 0.80，顶部收至直径 1.80、总高 1.00。钻孔文件的安装孔径为 3.19989，中心距 94.75241。名义径向间隙约 0.400。较小的两个辅助支点在 (±19.60, +68.50)，顶面直径 3.60。</p>
+<p>用成品孔范围 3.05–3.30、柱径范围 2.25–2.50 估算，单孔最小径向间隙 0.275，最大游隙 0.525。两中心距之差按不超过 0.35 计，居中后各端至少余 0.10。板厚下限 1.45、柱高上限 1.10 时，柱顶距背面至少 0.35。两柱只帮助找正，不用于压紧或盲定位表笔。<a href="../Fixture/index.html#gauge">配合预查</a>也会拦截偏离设计中心距超过 0.50 的输入，以提示核对单位与板型。</p>
+<p>将两柱连线作为局部基准，用柱距归一化。任一支点沿连线的坐标为 t、法向坐标为 u。把两端误差的上限记为 e = 0.525，按三角不等式估算的支点位移不超过 <code>(|1−t| + |t| + 2|u|) × e</code>。再预留相对两柱基准的打印偏移 0.20、相对两孔基准的板上目标偏移 0.30、承托半径增量 0.10。以实际两孔和两柱为局部基准核验，额外累计误差超过区间则需重算。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>背面投影位置</th>
+<th style="text-align:right">阻焊开口最近距离</th>
+<th style="text-align:right">除四个安装孔外最近孔边</th>
+<th style="text-align:right">最不利残余距离</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>北侧孔周两处</td>
+<td style="text-align:right">3.021</td>
+<td style="text-align:right">2.547</td>
+<td style="text-align:right">1.422</td>
+</tr>
+<tr>
+<td>南侧孔周两处</td>
+<td style="text-align:right">3.021</td>
+<td style="text-align:right">2.547</td>
+<td style="text-align:right">0.372</td>
+</tr>
+<tr>
+<td>靠 J1 左侧小支点</td>
+<td style="text-align:right">8.422</td>
+<td style="text-align:right">7.796</td>
+<td style="text-align:right">0.592</td>
+</tr>
+<tr>
+<td>靠 J1 右侧小支点</td>
+<td style="text-align:right">2.004</td>
+<td style="text-align:right">2.988</td>
+<td style="text-align:right">0.592</td>
+</tr>
+</tbody>
+</table></div>
+<p>表中阻焊开口为 PCB <strong>元件面</strong>的开口，排除四个安装孔。旋转圆角矩形用外接矩形保守包络。最不利残余距离取开口、其他孔边、板边、元件外廓的最小值再扣除上述误差。锥形底部按各元件最低可能高度取半径。这里只证明平面避让，实物六面应同时接触，无翘曲、污物、丝印堆高和毛刺。孔位对称，机械结构无法防止方向装错。</p>
+<h2 id="两支表笔的适用范围">两支表笔的适用范围</h2>
+<ul>
+<li>只在排针端子和所有焊脚高度不超过背面 4.0 时采用本检查。PCBA STEP 中最高背面脚约 2.942。对 46 个非安装孔的较大孔槽和对应背面开窗取并集，向外扩 0.70，给焊料留位。TP3 距这片预留投影最近，中心相距约 2.80。</li>
+<li>两支细表笔分别向左右外张，各偏离板面法向 14°–16°，只沿 X 方向。距背面 0–0.5、0.5–8、8–20、20–60 的四段，分别按直径不超过 0.40、1.6、4、10 计算。裸露段只允许最前端 0.50，其余为连续绝缘。两笔各按落点误差不超过 0.25、阻焊偏位不超过 0.10 计，另给背面焊料位置预留 0.20。</li>
+<li>按上述条件，笔尖在圆面上的径向余量约 0.117。裸金属至相邻开口的投影余量至少 1.62。三组 TP2 对 TP1、TP3、TP4 分别复核，笔杆最窄余量约 1.08。两笔过焊脚区域时，对焊料预留投影的最小横向间隔约 1.52。</li>
+<li>以上按理想几何和限定的笔杆外形计算。普通粗表笔、探钩、带护圈或外露长针的表笔均应重新核对。未检查手指、握姿、抖动、打滑、绝缘性能或电气结果。落点不能稳定控制时暂停测量。</li>
+<li>折叠卡缺口在 X −2.0…13.5，Y 61.6…66.1，向 J1 敞开。按理想剪裁和平放，纸边距最近焊料预留投影约 1.10，距圆形测点开窗约 2.13。下翼折向纸背后避开两方窗。纸卡必须在断电状态下使用并移走。</li>
+</ul>
+<h2 id="在副本中复核">在副本中复核</h2>
+<p>请保留完整解压后的同级目录。以下 PowerShell 示例在 <code>Fixture</code> 的副本目录执行，用 64 位 Python 3.12。首次安装需有依赖包。只读复核会加载实际 PCBA、Gerber、布局、装配表及桌架结果，耗时随机器而异。</p>
+<pre><code class="language-powershell">python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r source/requirements.txt
+.\.venv\Scripts\python.exe -B -X utf8 source/verify.py
+</code></pre>
+<p><a href="../Fixture/source/cradle.py">建模源文件</a>可在单独副本中重新导出 STL 和 STEP。STEP 文件头的时间会改变摘要。需要保留原始对照时，请先把结果另存。用下列命令重建模型并写入该副本的新核验文件。请勿用 <code>-O</code> 关闭断言。</p>
+<pre><code class="language-powershell">.\.venv\Scripts\python.exe -B -X utf8 source/cradle.py
+.\.venv\Scripts\python.exe -B -X utf8 source/verify.py --write
+</code></pre>
+<p><a href="../Fixture/source/contacts.py">制造文件解析</a>只覆盖本版实际使用的孔、图元和层格式。<a href="../Fixture/source/check_solid.py">实体检查</a>负责 STEP、STL、孔位和插头，<a href="../Fixture/source/margins.py">公差计算</a>负责支点、纸卡和表笔。换板型后必须重新核对假设和所有图示。</p>
+</article><div class="step"><a href="fixture.html"><small>← 上一章</small>测点台座</a><span></span></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#坐标与制造依据">坐标与制造依据</a><a href="#真实几何与接近路径">真实几何与接近路径</a><a href="#定位与支撑">定位与支撑</a><a href="#两支表笔的适用范围">两支表笔的适用范围</a><a href="#在副本中复核">在副本中复核</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

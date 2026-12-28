@@ -1,0 +1,31 @@
+{
+  "pcbUuid": "e00046e8042e5adb",
+  "projectId": "8d3b2bebd02a6cb688ec4029b0e6a4af20271775c92dfb5724ed342f0f353c3e",
+  "ok": true,
+  "board": {
+    "widthMm": 150,
+    "heightMm": 150,
+    "outlineSegments": 4
+  },
+  "components": {
+    "total": 255,
+    "top": 255,
+    "bottom": 0,
+    "duplicateCount": 0,
+    "unannotatedCount": 0
+  },
+  "fiducials": 3,
+  "fiducialsBySide": {
+    "top": 3,
+    "bottom": 0
+  },
+  "silkscreen": {
+    "totalStrings": 85,
+    "belowDfmCount": 0
+  },
+  "copperPours": 4,
+  "ratlines": 0,
+  "drcViolations": 0,
+  "failures": [],
+  "warnings": []
+}

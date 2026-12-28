@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "gridCheckComplete": true,
+  "uncheckedComponentCount": 0,
+  "uncheckedComponents": [],
+  "pageCount": 10,
+  "totalComponents": 255,
+  "totalPinsChecked": 802,
+  "offGridPinCount": 0,
+  "offGridPins": [],
+  "missingLcscCount": 0,
+  "missingLcsc": [],
+  "missingFootprintCount": 0,
+  "missingFootprint": []
+}

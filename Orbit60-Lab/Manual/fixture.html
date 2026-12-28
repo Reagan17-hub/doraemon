@@ -1,0 +1,106 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>测点台座 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html" aria-current="page"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>机械与工装<i>/</i><span>24 / 25</span><a href="../Fixture/README.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab-revc--背面四测点">背面四测点</h1>
+<p><strong>背面朝上，J1 朝上边，J4 朝左边。</strong> 找到背面 <code>TEST</code> 旁的四个铜圆点。黑表笔的参考点是右数第二个 <code>0V</code>，即 TP2。看见 <code>POWER ONLY</code>、<code>TEST</code> 或 <code>R29</code> 字样反向时，先停下检查方向。</p>
+<p><a href="../Fixture/index.html">点选实板丝印</a> · <a href="../Fixture/Orbit60Lab-Probe-A4.pdf">A4 折叠开窗卡</a> · <a href="../Fixture/Orbit60Lab-Cradle.stl">打印 STL</a> · <a href="../Fixture/Orbit60Lab-Cradle.step">机械 STEP</a> · <a href="../Docs/index.html#bench">首件记录</a></p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>背面从左到右</th>
+<th>实际丝印</th>
+<th>网名</th>
+<th style="text-align:right">背面 X / mm</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../Fixture/index.html#TP4">TP4</a></td>
+<td>3V3</td>
+<td>V3V3</td>
+<td style="text-align:right">+1.22062</td>
+<td>看 U3 输出，尤其是复位前后的压降</td>
+</tr>
+<tr>
+<td><a href="../Fixture/index.html#TP3">TP3</a></td>
+<td>IN</td>
+<td>VBUS</td>
+<td style="text-align:right">+4.22036</td>
+<td>看 J1 入口电压。供电仍从 J1 接入</td>
+</tr>
+<tr>
+<td><a href="../Fixture/index.html#TP2">TP2</a></td>
+<td>0V</td>
+<td>GND</td>
+<td style="text-align:right">+7.22010</td>
+<td>黑表笔的公共参考点</td>
+</tr>
+<tr>
+<td><a href="../Fixture/index.html#TP1">TP1</a></td>
+<td>V5P</td>
+<td>V5P</td>
+<td style="text-align:right">+10.21984</td>
+<td>看保护开关 U2 和分流电阻 R29 之后的电源</td>
+</tr>
+</tbody>
+</table></div>
+<p>四点 Y 均为 +64.40028 mm。以工程名义板心为原点，背面朝上时向右为 +X，向 J1 为 +Y。对照<a href="bench.html">正面投影坐标</a>时只对 X 取反。相邻中心距 2.99974 mm，裸铜面直径 1.24968 mm。<strong>四点均无钻孔，不可插针。</strong> 背面图来自本版底丝印和焊盘文件。触点位置以实板铜面为准。</p>
+<h2 id="先做一次断电试放">先做一次断电试放</h2>
+<ol>
+<li>切断所有供电，拔下 J1、J4、J3、J5 外接线，取出电池，移去外接屏幕与<a href="stand.html">原桌架</a>。确认已放电。用无导电碎屑的平整台面。核对 U10 已按<a href="../Mechanical/Orbit60Lab-IR-Form.pdf">成形图</a>预弯，所有背面引脚和焊料均不高于 4 mm。</li>
+<li>台座平底向下，右上方看到凸字 <code>4 3 2 1</code>，上边两根短柱对应靠 J1 的两个安装孔。四孔对称，<strong>即使转错方向也可能放得进去</strong>。先看清 J1、J4，再托住板边，元件朝下竖直放入。下方两个孔只由平头托住。</li>
+<li>侧看确认六处承托均贴合。尤其检查靠 J1 的右侧小支点，旁边是 R30。J2、J3、J5、U10、蜂鸣器、按键与线束均需悬空。若插入受阻、板会摇动或器件触底，取下查明原因。禁止强压、扩板孔、压着板子插拔或用表笔压平翘曲。</li>
+<li>按下节试放纸卡，认清左右。用移走纸卡后的实板做一次断电落笔预演。看不清铜面、无法分别接触或笔身互碰时，停止并换合适的绝缘细表笔。</li>
+</ol>
+<p><img alt="从交付 STL 生成的台座投影，浅黄为支承顶面，右上角凸字下划线指示 GND。" loading="lazy" src="../Fixture/cradle.png"/></p>
+<p>图中颜色只用于辨识。台座为一个无源实体，无金属针、弹簧、夹紧机构或电源。无需改板或在立创商城增购物料。台座和原桌架共用安装孔，请分开使用。</p>
+<h2 id="纸卡只用于断电定位">纸卡只用于断电定位</h2>
+<ul>
+<li>用 A4 纵向、实际大小 100% 打印 <a href="../Fixture/Orbit60Lab-Probe-A4.pdf">PDF</a>，关闭缩放与镜像。上下两区比例不同，只剪上面的 1:1 开窗卡。用尺核验横、纵标尺各 50 mm，两方窗中心距约 94.752 mm。若明显不符，请调整打印设置。</li>
+<li>在远离电路板的桌面沿实线剪外廓，剪去上边含四个小圆的缺口，挖空两侧 5.4 mm 方窗。沿虚线把下翼折至纸背并折平。清掉纸屑，方窗十字对准靠 J1 的两个安装孔，缺口下方箭头指向四个铜面。纸卡不得顶着 J1 壳脚或其他焊点。</li>
+<li><strong>移走纸卡再落笔。</strong> 下方 6:1 图只帮助读丝印。纸卡无法代替电气绝缘。打印误差和定位柱游隙可能接近铜面半径，因此没有设置固定探针孔。</li>
+</ul>
+<h2 id="量电压">量电压</h2>
+<p>按<a href="bench.html">首件记录单</a>排查短路、极性和输入隔离。按仪表手册选择高输入阻抗的直流电压档，核对参考地和量程。黑线接 COM，红线接电压端 V。表笔接线可对照 <a href="https://www.fluke.com/en-us/learn/blog/clamps/how-to-measure-signals-using-test-probes" rel="noopener noreferrer" target="_blank">Fluke 测量说明</a>。禁止用电流档跨接两点，禁止从任一测试点注入电压。</p>
+<p>先在断电时确认黑笔只接 TP2，红笔每次只接一个测点。视线从上方对准，绝缘笔杆沿测点行向两侧分开。安排好限流电源开关，能稳定保持两笔再通电。首次只给 J1 供电，J4 留空。读值后断电，确认放电再移笔换点。不要把手压在板边，插拔或改变接线时扶稳板与台座。若异常升温、反复复位、持续限流或笔尖滑动，立即切断供电。</p>
+<p>建议先核 TP3 输入，再看 TP1，最后看 TP4。TP3 到 TP1 跨过 U2、R29 和走线，二者的压差不能直接除以 0.1 Ω 当作电流。此台座只帮助接触，手持直流读数不能代替示波器对启动跌落和瞬态的验证。</p>
+<h2 id="打印和验收">打印和验收</h2>
+<p>按 mm 导入 <a href="../Fixture/Orbit60Lab-Cradle.stl">STL</a>，包围盒约 <strong>134.98 × 145.38 × 17.00 mm</strong>，平底直接贴平台，按原尺寸切片。试印可用 0.4 mm 喷嘴、0.2 mm 层高、三道外壁。选用平整、清洁、无导电填料的材料。确认切片保留两短柱、六处支承和凸字。去净毛刺，不在承托面贴胶带或加垫。精确几何见 <a href="../Fixture/Orbit60Lab-Cradle.step">STEP</a>。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>断电验收项</th>
+<th>本台座的试装筛查范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>靠 J1 的两孔及两柱</td>
+<td>每个实测成品孔径 3.05–3.30，柱圆柱段直径 2.25–2.50，露高 0.90–1.10 mm</td>
+</tr>
+<tr>
+<td>孔距与柱距</td>
+<td>设计均为 94.75241 mm。实测二者差值不超过 0.35 mm，均分后单侧余量至少 0.10 mm。可用<a href="../Fixture/index.html#gauge">配合预查</a></td>
+</tr>
+<tr>
+<td>板厚和六处承托</td>
+<td>板厚 1.45–1.75 mm，台面至承托顶面 15.80–16.20 mm，六面高度差不超过 0.15 mm</td>
+</tr>
+<tr>
+<td>插头</td>
+<td>J1 从上方、J4 从左侧直插。实际护套应能到底，线缆须放松，无侧向拉力。过宽尾套需重新核对</td>
+</tr>
+</tbody>
+</table></div>
+<p>以上为设计筛查条件。尚未实物打印、试装、测力或通电。公差、探针外形和接触范围见<a href="fixturecheck.html">核验记录</a>。不适配的试样应先停用台座。</p>
+</article><div class="step"><a href="standcheck.html"><small>← 上一章</small>桌架复算</a><a href="fixturecheck.html"><small>下一章 →</small>台座与纸卡复核</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#先做一次断电试放">先做一次断电试放</a><a href="#纸卡只用于断电定位">纸卡只用于断电定位</a><a href="#量电压">量电压</a><a href="#打印和验收">打印和验收</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

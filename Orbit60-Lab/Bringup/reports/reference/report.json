@@ -1,0 +1,744 @@
+{
+  "schema": "orbit60lab.bringup/1",
+  "product": "ORBIT / 60 LAB Rev.C",
+  "provenance": "simulation",
+  "non_certifying": true,
+  "hardware_verdict": null,
+  "report_id": "1480F1DC9877",
+  "declared_loopback": {
+    "hz": 125,
+    "duty_pct": 50
+  },
+  "design": {
+    "ref_count": 255,
+    "item_count": 49,
+    "net_count": 123,
+    "map_sha256": "06f25ba4430c63c159ca1af6e2251df53e8a98339d39ce62c706c5ebff0c504b"
+  },
+  "validator_sha256": "c5b745bdd91f870723ad0391afcebf62e921efb5174d95e4295da8e682931662",
+  "analysis_sha256": "b96f4fe55a58151a14245cc2cdb38739a7de44b1d2ea1eaed321a69799326517",
+  "findings_by_level": {
+    "attention": 0,
+    "review": 0,
+    "note": 1
+  },
+  "counts": {
+    "PRO": 10,
+    "LAB": 2,
+    "IR": 1,
+    "CSV": 1,
+    "WAVE": 1,
+    "HISTORY": 1,
+    "invalid": 0,
+    "rejected_blocks": 0,
+    "ignored": 0,
+    "usable_rows": 143,
+    "status_pages": 9
+  },
+  "page_map": {
+    "CLOCK": {
+      "title": "时钟",
+      "status_snapshots": 1,
+      "refs": [
+        "U4",
+        "BT1",
+        "U1"
+      ],
+      "nets": [
+        "SCL",
+        "SDA",
+        "RTC_BAT"
+      ],
+      "manual_check": "对照可信时钟。核对后备电池方向，断开主电后再看是否保时。"
+    },
+    "TIMER": {
+      "title": "计时",
+      "status_snapshots": 1,
+      "refs": [
+        "SW1",
+        "SW2",
+        "SW3",
+        "BZ1",
+        "Q1",
+        "R14",
+        "R15"
+      ],
+      "nets": [
+        "KEY_MIN",
+        "KEY_MODE",
+        "KEY_PLUS",
+        "BUZZ",
+        "BZ_GATE"
+      ],
+      "manual_check": "人工核对按键和蜂鸣器。时间未知或处于夜间时，固件会静音。"
+    },
+    "AIR": {
+      "title": "环境",
+      "status_snapshots": 1,
+      "refs": [
+        "U6",
+        "U7",
+        "R20",
+        "R21"
+      ],
+      "nets": [
+        "SCL2",
+        "SDA2",
+        "V3V3"
+      ],
+      "manual_check": "与同环境独立参考对照温湿度和站点气压，留意板上自热与开孔。"
+    },
+    "LEVEL": {
+      "title": "水平",
+      "status_snapshots": 1,
+      "refs": [
+        "U8",
+        "U1"
+      ],
+      "nets": [
+        "SCL2",
+        "SDA2"
+      ],
+      "manual_check": "按六个方向静置核对坐标轴。板面平放时，XY 投影太小可能没有滚转角。"
+    },
+    "LOG": {
+      "title": "日志",
+      "status_snapshots": 1,
+      "refs": [
+        "U9",
+        "U6",
+        "R20",
+        "R21"
+      ],
+      "nets": [
+        "SCL2",
+        "SDA2",
+        "V3V3"
+      ],
+      "manual_check": "等 MEM=READY 和 DIRTY=0，再做断电回读，保留原始 CSV 供复查。"
+    },
+    "DISPLAY": {
+      "title": "显示",
+      "status_snapshots": 1,
+      "refs": [
+        "J2",
+        "U5",
+        "D1",
+        "D60",
+        "R8",
+        "R19",
+        "R13",
+        "U10"
+      ],
+      "nets": [
+        "SCL",
+        "SDA",
+        "LUX",
+        "IR_IN",
+        "PIX_OUT",
+        "LED00",
+        "LED59"
+      ],
+      "manual_check": "可选屏幕单独检查针序。依次确认 60 颗灯、光敏输入及红外，偏好开关不证明外设动作。"
+    },
+    "POWER": {
+      "title": "能源",
+      "status_snapshots": 1,
+      "refs": [
+        "U2",
+        "U13",
+        "R29",
+        "R30",
+        "R31",
+        "C43"
+      ],
+      "nets": [
+        "V5_SW",
+        "V5P",
+        "IS_P",
+        "IS_N"
+      ],
+      "manual_check": "在负载侧用独立仪表核对极性、零偏及负载变化。回读不覆盖 J4 供电支路。"
+    },
+    "SCOPE": {
+      "title": "波形",
+      "status_snapshots": 1,
+      "refs": [
+        "J5",
+        "U15",
+        "R36",
+        "R38",
+        "R40",
+        "R41",
+        "R42",
+        "R43",
+        "C50"
+      ],
+      "nets": [
+        "SQUARE",
+        "SMOOTH",
+        "ADC_A",
+        "ADC_B"
+      ],
+      "manual_check": "只在已确认的同板回环条件下检查方向与带宽。比较不同组率，结束后复查 PWM 关断。"
+    },
+    "STORE": {
+      "title": "现场",
+      "status_snapshots": 2,
+      "refs": [
+        "U14",
+        "R32",
+        "R33",
+        "R34",
+        "R35"
+      ],
+      "nets": [
+        "MEM_CS",
+        "MEM_CLK",
+        "MEM_DI",
+        "MEM_DO"
+      ],
+      "manual_check": "保留原数据。等扫描完成，核对标识与隔离扇区，再做已有记录的重启回读。"
+    }
+  },
+  "files": [
+    {
+      "name": "reference.txt",
+      "sha256": "1cdf4dfe6f612443449aeee9baeaefe371d1e390d84b0ecb63faf5873192b461",
+      "bytes": 9001,
+      "lines": 210,
+      "sample": true,
+      "counts": {
+        "sent": 31,
+        "ack": 15,
+        "PRO": 10,
+        "IR": 1,
+        "LAB": 2,
+        "headers": 3,
+        "WAVE": 1,
+        "HISTORY": 1,
+        "CSV": 1,
+        "transitions": 1
+      },
+      "errors": {},
+      "pages": {
+        "CLOCK": 1,
+        "TIMER": 1,
+        "AIR": 1,
+        "LEVEL": 1,
+        "LOG": 1,
+        "DISPLAY": 1,
+        "POWER": 1,
+        "SCOPE": 1,
+        "STORE": 2
+      },
+      "latest": {
+        "PRO": {
+          "line": 208,
+          "fields": {
+            "PAGE": "STORE",
+            "RTC": "OK",
+            "DATE": "2026-12-27",
+            "TIME": "10:12:28",
+            "TIMER": "FOCUS,READY,1500,25,5",
+            "LIGHT": "AUTO",
+            "LEVEL": "5",
+            "ADC": "3112",
+            "RING": "ON",
+            "OLED": "ON",
+            "PANEL": "OK",
+            "PLL": "OK",
+            "DMA": "OK",
+            "TEMP_C": "23.40",
+            "RH_PCT": "48.00",
+            "PA": "101320",
+            "MG": "0,966,259",
+            "DEG10": "0,150",
+            "STABLE": "1",
+            "ZERO": "OFF",
+            "TAP": "OFF",
+            "UNIT": "C",
+            "MEM": "READY",
+            "LOG": "ON,1,3",
+            "DIRTY": "0",
+            "LEARN": "OFF",
+            "SKIP": "0",
+            "CAP": "496"
+          }
+        },
+        "IR": {
+          "line": 42,
+          "fields": {
+            "LAST": "00FF45BA",
+            "LEARN": "OFF",
+            "MODE": "00000000",
+            "MINUS": "00000000",
+            "PLUS": "00000000",
+            "HOLD": "00000000"
+          }
+        },
+        "LAB": {
+          "line": 210,
+          "fields": {
+            "INA": "OK",
+            "MV": "4958",
+            "UA": "259000",
+            "MW": "1284",
+            "UWH": "46056",
+            "OVF": "0",
+            "A_MV": "0",
+            "B_MV": "0",
+            "PWM": "OFF",
+            "SCOPE": "READY",
+            "RATE": "2000",
+            "N": "128",
+            "NOR": "READY",
+            "ID": "EF4018",
+            "STORE": "OFF,1",
+            "COUNT": "12",
+            "CAP": "258048",
+            "LAST": "12",
+            "DROP": "0",
+            "BAD": "0"
+          }
+        }
+      },
+      "transitions": [
+        {
+          "field": "LAB.PWM",
+          "previous": "125,50",
+          "current": "OFF",
+          "previous_line": 52,
+          "line": 210
+        }
+      ],
+      "blocks": [
+        {
+          "kind": "WAVE",
+          "start_line": 54,
+          "last_line": 183,
+          "rows": 128,
+          "framing": "verified_end",
+          "wave": {
+            "samples": 128,
+            "rate_hz": 2000,
+            "step_us": 500,
+            "last_us": 63500,
+            "channels": {
+              "A": {
+                "min_mv": 0,
+                "max_mv": 3283,
+                "mean_mv": 1641.5,
+                "span_mv": 3283
+              },
+              "B": {
+                "min_mv": 55,
+                "max_mv": 3088,
+                "mean_mv": 1571.4,
+                "span_mv": 3033
+              }
+            },
+            "a_mv": [
+              2970,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              313,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              2970,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              313,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              2970,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              313,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              2970,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              313,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              2970,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              313,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              2970,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              313,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              2970,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              313,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              2970,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              313,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283,
+              3283
+            ],
+            "b_mv": [
+              3088,
+              1836,
+              1086,
+              643,
+              380,
+              224,
+              134,
+              79,
+              55,
+              1307,
+              2057,
+              2500,
+              2762,
+              2919,
+              3009,
+              3064,
+              3088,
+              1836,
+              1086,
+              643,
+              380,
+              224,
+              134,
+              79,
+              55,
+              1307,
+              2057,
+              2500,
+              2762,
+              2919,
+              3009,
+              3064,
+              3088,
+              1836,
+              1086,
+              643,
+              380,
+              224,
+              134,
+              79,
+              55,
+              1307,
+              2057,
+              2500,
+              2762,
+              2919,
+              3009,
+              3064,
+              3088,
+              1836,
+              1086,
+              643,
+              380,
+              224,
+              134,
+              79,
+              55,
+              1307,
+              2057,
+              2500,
+              2762,
+              2919,
+              3009,
+              3064,
+              3088,
+              1836,
+              1086,
+              643,
+              380,
+              224,
+              134,
+              79,
+              55,
+              1307,
+              2057,
+              2500,
+              2762,
+              2919,
+              3009,
+              3064,
+              3088,
+              1836,
+              1086,
+              643,
+              380,
+              224,
+              134,
+              79,
+              55,
+              1307,
+              2057,
+              2500,
+              2762,
+              2919,
+              3009,
+              3064,
+              3088,
+              1836,
+              1086,
+              643,
+              380,
+              224,
+              134,
+              79,
+              55,
+              1307,
+              2057,
+              2500,
+              2762,
+              2919,
+              3009,
+              3064,
+              3088,
+              1836,
+              1086,
+              643,
+              380,
+              224,
+              134,
+              79,
+              55,
+              1307,
+              2057,
+              2500,
+              2762,
+              2919,
+              3009,
+              3064
+            ],
+            "interpretation": "closer_to_direct",
+            "expected_hz": 125,
+            "expected_duty_pct": 50,
+            "nominal_hz": 125.0,
+            "fold_hz": 125.0,
+            "cycles": 7.938,
+            "pairs_per_cycle": 16.0,
+            "direct_mae_mv": 0.4,
+            "swapped_mae_mv": 629.9
+          }
+        },
+        {
+          "kind": "HISTORY",
+          "start_line": 187,
+          "last_line": 200,
+          "rows": 12,
+          "framing": "verified_end",
+          "first_seq": 1,
+          "last_seq": 12,
+          "sequence_gaps": 0,
+          "sequence_wraps": 0,
+          "missing": {
+            "sht": 0,
+            "pa": 0,
+            "xyz": 0,
+            "light": 0,
+            "meter": 0,
+            "energy": 0,
+            "pair": 0
+          },
+          "longest_missing": {
+            "sht": 0,
+            "pa": 0,
+            "xyz": 0,
+            "light": 0,
+            "meter": 0,
+            "energy": 0,
+            "pair": 0
+          },
+          "rtc": {
+            "OK": 12
+          },
+          "uptime_decreases": 0,
+          "negative_current_rows": 0,
+          "above_5v_rows": 0,
+          "power_mw": {
+            "available": 12,
+            "minimum": 605,
+            "maximum": 1284,
+            "mean": 945.083
+          }
+        },
+        {
+          "kind": "CSV",
+          "start_line": 202,
+          "last_line": 206,
+          "rows": 3,
+          "framing": "verified_end",
+          "first_seq": 1,
+          "last_seq": 3,
+          "sequence_gaps": 0,
+          "sequence_wraps": 0,
+          "missing": {
+            "sht": 0,
+            "pa": 0,
+            "xyz": 0,
+            "light": 0
+          },
+          "longest_missing": {
+            "sht": 0,
+            "pa": 0,
+            "xyz": 0,
+            "light": 0
+          },
+          "rtc": {
+            "OK": 3
+          }
+        }
+      ],
+      "findings": [
+        {
+          "code": "wave.closer_to_direct",
+          "level": "note",
+          "title": "波形更接近约定接法",
+          "fact": "2000 组/秒，128 组。 平均绝对差为正接 0.4 mV，反接 629.9 mV。",
+          "action": "这只比较理想模型下的形状与幅度。实际频率、偏置、参考电压和模拟带宽仍需独立仪表核对。",
+          "first_line": 54,
+          "last_line": 54,
+          "occurrences": 1,
+          "refs": [
+            "J5",
+            "U15",
+            "R36",
+            "R37",
+            "R38",
+            "R39",
+            "R40",
+            "R41",
+            "R42",
+            "R43",
+            "C47",
+            "C48",
+            "C50"
+          ],
+          "nets": [
+            "PROBE_A",
+            "PROBE_B",
+            "SQUARE",
+            "SMOOTH",
+            "ADC_A",
+            "ADC_B"
+          ],
+          "pins": {
+            "PROBE_A": [
+              "J5.2",
+              "R36.1"
+            ],
+            "PROBE_B": [
+              "J5.3",
+              "R38.1"
+            ],
+            "SQUARE": [
+              "J5.5",
+              "R42.2"
+            ],
+            "SMOOTH": [
+              "J5.6",
+              "R43.2",
+              "C50.1"
+            ],
+            "ADC_A": [
+              "R40.2",
+              "C47.1"
+            ],
+            "ADC_B": [
+              "R41.2",
+              "C48.1"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

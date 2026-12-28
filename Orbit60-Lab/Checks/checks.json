@@ -1,0 +1,172 @@
+{
+  "drc": {
+    "state": "passed",
+    "totalCount": 0,
+    "failedItems": 0,
+    "violations": [],
+    "checkedAt": 1798444001537,
+    "groups": [
+      {
+        "name": "Clearance Error",
+        "count": 0
+      },
+      {
+        "name": "Clearance Error in the same footprint",
+        "count": 0
+      },
+      {
+        "name": "Physical Error",
+        "count": 0
+      },
+      {
+        "name": "Differential Pair Error",
+        "count": 0
+      },
+      {
+        "name": "Connection Error",
+        "count": 0
+      },
+      {
+        "name": "Netlist Error",
+        "count": 0
+      },
+      {
+        "name": "Panel Interference",
+        "count": 0
+      },
+      {
+        "name": "Creepage Error",
+        "count": 0
+      }
+    ]
+  },
+  "rats": 0,
+  "test": [
+    {
+      "name": "F1",
+      "x": 3419.4,
+      "y": 306.6,
+      "layer": 1,
+      "net": "",
+      "shape": [
+        "ELLIPSE",
+        39.4,
+        39.4
+      ],
+      "override": {
+        "topSolderMask": 19.7,
+        "bottomSolderMask": 2,
+        "topPasteMask": -23.6,
+        "bottomPasteMask": -23.6
+      }
+    },
+    {
+      "name": "F2",
+      "x": 5548.2,
+      "y": 3648.2,
+      "layer": 1,
+      "net": "",
+      "shape": [
+        "ELLIPSE",
+        39.4,
+        39.4
+      ],
+      "override": {
+        "topSolderMask": 19.7,
+        "bottomSolderMask": 2,
+        "topPasteMask": -23.6,
+        "bottomPasteMask": -23.6
+      }
+    },
+    {
+      "name": "F3",
+      "x": 324.5,
+      "y": 3511.4,
+      "layer": 1,
+      "net": "",
+      "shape": [
+        "ELLIPSE",
+        39.4,
+        39.4
+      ],
+      "override": {
+        "topSolderMask": 19.7,
+        "bottomSolderMask": 2,
+        "topPasteMask": -23.6,
+        "bottomPasteMask": -23.6
+      }
+    },
+    {
+      "name": "TP1",
+      "x": 2550.4,
+      "y": 5488.2,
+      "layer": 2,
+      "net": "V5P",
+      "shape": [
+        "ELLIPSE",
+        49.2,
+        49.2
+      ],
+      "override": {
+        "topSolderMask": 2,
+        "bottomSolderMask": 2,
+        "topPasteMask": -31.5,
+        "bottomPasteMask": -31.5
+      }
+    },
+    {
+      "name": "TP2",
+      "x": 2668.5,
+      "y": 5488.2,
+      "layer": 2,
+      "net": "GND",
+      "shape": [
+        "ELLIPSE",
+        49.2,
+        49.2
+      ],
+      "override": {
+        "topSolderMask": 2,
+        "bottomSolderMask": 2,
+        "topPasteMask": -31.5,
+        "bottomPasteMask": -31.5
+      }
+    },
+    {
+      "name": "TP3",
+      "x": 2786.6,
+      "y": 5488.2,
+      "layer": 2,
+      "net": "VBUS",
+      "shape": [
+        "ELLIPSE",
+        49.2,
+        49.2
+      ],
+      "override": {
+        "topSolderMask": 2,
+        "bottomSolderMask": 2,
+        "topPasteMask": -31.5,
+        "bottomPasteMask": -31.5
+      }
+    },
+    {
+      "name": "TP4",
+      "x": 2904.7,
+      "y": 5488.2,
+      "layer": 2,
+      "net": "V3V3",
+      "shape": [
+        "ELLIPSE",
+        49.2,
+        49.2
+      ],
+      "override": {
+        "topSolderMask": 2,
+        "bottomSolderMask": 2,
+        "topPasteMask": -31.5,
+        "bottomPasteMask": -31.5
+      }
+    }
+  ]
+}

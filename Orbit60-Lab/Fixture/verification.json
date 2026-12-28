@@ -1,0 +1,636 @@
+{
+  "project": "ORBIT / 60 LAB Rev.C",
+  "title": "Passive first article cradle",
+  "units": "mm",
+  "status": "Digital fit only. No physical print, assembly or electrical measurement.",
+  "inputs_sha256": {
+    "Fab/Orbit60_Gerber.zip": "d16a298d64e8bd4694330139eba6fd933528ff7fbdac978a3b34c6bc19106697",
+    "Checks/routed.json": "6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45",
+    "Mechanical/CAD/Orbit60Lab-PCBA.step": "7b0eb470c23a1a7064cb8588a31fda0365accc88b76fd6141ef1d43ab9df4038",
+    "Mechanical/CAD/Component-Fit.csv": "6dbbb1ed7417d7529d0cac87da3d1a27e2d89fa42672a1eb801a1784f4f1bdf8",
+    "Mechanical/CAD/verification.json": "ac5dd6f0021d6abac5c05e9d9f4352f4d9c8b70e7dbe32b66c6dae3be2eec188",
+    "Stand/verification.json": "121200a89c98cd3c692ca2af42ad898835593316a07fb98ecb0a5042a3215650"
+  },
+  "exports_sha256": {
+    "Orbit60Lab-Cradle.step": "59d7110a60d4963ed4f04ebcb324c42f84f470c6f87ba770ddb84ac1e00aa5e2",
+    "Orbit60Lab-Cradle.stl": "9ba3f14cd146d9d3422a12044824716924e496994266609cabf0555a53d93470"
+  },
+  "source_sha256": {
+    "source/check_solid.py": "e1be44631cd8a6e44a8649e55f7aed1bdc541b4519a27b7cf6f2f66472bd176a",
+    "source/contacts.py": "d2b5563a465898f4703340d9aac36323e932ce511dad55d35edd9d77bda753f9",
+    "source/cradle.py": "1aa626bc7b15aaa937bc1a9dbbcfe9f0848691092635ea5bbe72248a8599504b",
+    "source/margins.py": "6a2f7a56b1cc545d0144dcadd7db3728917b7cbb9f138d8208e0c5cc5bf53ee2",
+    "source/verify.py": "b9382efab5748f8219971c3e25cfd4cbfce103812e789286a7c0013642e29e77"
+  },
+  "model": {
+    "STEP_solids": 1,
+    "STEP_valid": true,
+    "volume_mm3": 26287.4491084,
+    "STEP_bounds": [
+      -52.976205,
+      -52.976205,
+      0.0,
+      82.0,
+      92.4,
+      17.0
+    ],
+    "STL_bounds": [
+      -52.9762039,
+      -52.9762039,
+      0.0,
+      82.0,
+      92.4000015,
+      17.0
+    ],
+    "STL_volume_mm3": 26286.2326934,
+    "STL_faces": 25476,
+    "STL_single_shell": true,
+    "STL_watertight": true,
+    "manifold3d": "OK",
+    "STL_min_face_area_mm2": 1.37e-05,
+    "STL_relative_volume_error": 4.63e-05,
+    "seats": 6,
+    "pegs": 2,
+    "raised_stroke_gap_min": 0.5635331
+  },
+  "board": {
+    "board_STEP_sha256": "7b0eb470c23a1a7064cb8588a31fda0365accc88b76fd6141ef1d43ab9df4038",
+    "STEP_parts": 255,
+    "STEP_solids": 772,
+    "board_bounds": [
+      -74.99995,
+      -75.0,
+      16.0,
+      75.0,
+      74.99995,
+      17.558418
+    ],
+    "holes": 438,
+    "max_drill_bbox_error": 0.0,
+    "original_to_desk": [
+      [
+        -1,
+        0,
+        0,
+        75
+      ],
+      [
+        0,
+        1,
+        0,
+        -75
+      ],
+      [
+        0,
+        0,
+        -1,
+        17.558418
+      ],
+      [
+        0,
+        0,
+        0,
+        1
+      ]
+    ]
+  },
+  "nominal_fit": {
+    "board_cradle_material_common_mm3": 0.0,
+    "projected_seating": [
+      {
+        "site": "NW",
+        "projected_laminate_mm2": 24.1279845
+      },
+      {
+        "site": "NE",
+        "projected_laminate_mm2": 24.1279845
+      },
+      {
+        "site": "SW",
+        "projected_laminate_mm2": 24.1279845
+      },
+      {
+        "site": "SE",
+        "projected_laminate_mm2": 24.1279845
+      },
+      {
+        "site": "J1-L",
+        "projected_laminate_mm2": 10.1787602
+      },
+      {
+        "site": "J1-R",
+        "projected_laminate_mm2": 10.1787602
+      }
+    ],
+    "components_checked": 255,
+    "exact_distances": 1,
+    "minimum_distance_to_component": [
+      2.2260154,
+      "R30"
+    ],
+    "lowest_component_from_table": [
+      7.3999997,
+      "J2"
+    ],
+    "tallest_rear_lead": [
+      2.9415817,
+      "BZ1"
+    ]
+  },
+  "allowances": {
+    "tolerances": {
+      "finished_NPTH_D": [
+        3.05,
+        3.3
+      ],
+      "peg_D": [
+        2.25,
+        2.5
+      ],
+      "peg_height": [
+        0.9,
+        1.1
+      ],
+      "board_T": [
+        1.45,
+        1.75
+      ],
+      "support_Z": [
+        15.8,
+        16.2
+      ],
+      "max_seat_flatness": 0.15,
+      "pitch_mismatch": 0.35,
+      "post_xy": 0.2,
+      "radius_growth": 0.1,
+      "board_feature_xy": 0.3,
+      "board_bow_down": 0.15,
+      "part_height_growth": 0.3,
+      "base_height_growth": 0.2
+    },
+    "posts": {
+      "NW": {
+        "xy": [
+          -47.376205,
+          47.376205
+        ],
+        "seat_D": 6.4,
+        "mask_gap": 3.0208993,
+        "drill_gap": 2.5470506,
+        "edge_gap": 4.799868,
+        "xy_gap_at_cap": [
+          3.0788082,
+          "D8"
+        ],
+        "xy_gap_at_widened_column": [
+          3.0788082,
+          "D8"
+        ],
+        "datum_error": 3.54e-05,
+        "registration_bound": 0.525,
+        "xy_budget": 1.125,
+        "guarded_xy_min": 1.4220506
+      },
+      "NE": {
+        "xy": [
+          47.376205,
+          47.376205
+        ],
+        "seat_D": 6.4,
+        "mask_gap": 3.021088,
+        "drill_gap": 2.5470506,
+        "edge_gap": 4.7999034,
+        "xy_gap_at_cap": [
+          3.0788808,
+          "D53"
+        ],
+        "xy_gap_at_widened_column": [
+          3.0788808,
+          "D53"
+        ],
+        "datum_error": 3.54e-05,
+        "registration_bound": 0.525,
+        "xy_budget": 1.125,
+        "guarded_xy_min": 1.4220506
+      },
+      "SW": {
+        "xy": [
+          -47.376205,
+          -47.376205
+        ],
+        "seat_D": 6.4,
+        "mask_gap": 3.0208774,
+        "drill_gap": 2.5470545,
+        "edge_gap": 4.7999034,
+        "xy_gap_at_cap": [
+          3.079295,
+          "D23"
+        ],
+        "xy_gap_at_widened_column": [
+          3.079295,
+          "D23"
+        ],
+        "datum_error": 3.54e-05,
+        "registration_bound": 1.575,
+        "xy_budget": 2.175,
+        "guarded_xy_min": 0.3720545
+      },
+      "SE": {
+        "xy": [
+          47.376205,
+          -47.376205
+        ],
+        "seat_D": 6.4,
+        "mask_gap": 3.021066,
+        "drill_gap": 2.5470545,
+        "edge_gap": 4.7999387,
+        "xy_gap_at_cap": [
+          3.0793676,
+          "D38"
+        ],
+        "xy_gap_at_widened_column": [
+          3.0793676,
+          "D38"
+        ],
+        "datum_error": 3.54e-05,
+        "registration_bound": 1.575,
+        "xy_budget": 2.175,
+        "guarded_xy_min": 0.3720545
+      },
+      "J1-L": {
+        "xy": [
+          -19.6,
+          68.5
+        ],
+        "seat_D": 3.6,
+        "mask_gap": 8.4216489,
+        "drill_gap": 7.7961874,
+        "edge_gap": 1.9510143,
+        "xy_gap_at_cap": [
+          8.3737732,
+          "D3"
+        ],
+        "xy_gap_at_widened_column": [
+          8.3737732,
+          "D3"
+        ],
+        "datum_error": null,
+        "registration_bound": 0.7590836,
+        "xy_budget": 1.3590836,
+        "guarded_xy_min": 0.5919307
+      },
+      "J1-R": {
+        "xy": [
+          19.6,
+          68.5
+        ],
+        "seat_D": 3.6,
+        "mask_gap": 2.0043356,
+        "drill_gap": 2.9882536,
+        "edge_gap": 1.951028,
+        "xy_gap_at_cap": [
+          2.2260154,
+          "R30"
+        ],
+        "xy_gap_at_widened_column": [
+          2.2260154,
+          "R30"
+        ],
+        "datum_error": null,
+        "registration_bound": 0.7590836,
+        "xy_budget": 1.3590836,
+        "guarded_xy_min": 0.5919444
+      }
+    },
+    "nominal_radial_clearance": 0.399945,
+    "min_radial_clearance": 0.275,
+    "max_radial_play": 0.525,
+    "min_pair_fit_if_centered": 0.1,
+    "peg_short_of_pcb_rear_min": 0.35,
+    "component_to_base_guarded": 1.7499997,
+    "support_hull_margin": 4.09972
+  },
+  "probes": {
+    "orientation": "rear up, J1 north, J4 west, x right, y up",
+    "TP_left_to_right": [
+      "TP4",
+      "TP3",
+      "TP2",
+      "TP1"
+    ],
+    "TP": {
+      "TP4": {
+        "net": "V3V3",
+        "xy": [
+          1.22062,
+          64.40028
+        ],
+        "front_xy": [
+          -1.22062,
+          64.40028
+        ],
+        "route_xy": [
+          1.221,
+          64.4
+        ],
+        "flight_xy": [
+          1.22062,
+          64.40028
+        ],
+        "Cu_diameter": 1.24968,
+        "opening_diameter": 1.34971,
+        "silk": "3V3"
+      },
+      "TP3": {
+        "net": "VBUS",
+        "xy": [
+          4.22036,
+          64.40028
+        ],
+        "front_xy": [
+          -4.22036,
+          64.40028
+        ],
+        "route_xy": [
+          4.22,
+          64.4
+        ],
+        "flight_xy": [
+          4.22036,
+          64.40028
+        ],
+        "Cu_diameter": 1.24968,
+        "opening_diameter": 1.34971,
+        "silk": "IN"
+      },
+      "TP2": {
+        "net": "GND",
+        "xy": [
+          7.2201,
+          64.40028
+        ],
+        "front_xy": [
+          -7.2201,
+          64.40028
+        ],
+        "route_xy": [
+          7.22,
+          64.4
+        ],
+        "flight_xy": [
+          7.2201,
+          64.40028
+        ],
+        "Cu_diameter": 1.24968,
+        "opening_diameter": 1.34971,
+        "silk": "0V"
+      },
+      "TP1": {
+        "net": "V5P",
+        "xy": [
+          10.21984,
+          64.40028
+        ],
+        "front_xy": [
+          -10.21984,
+          64.40028
+        ],
+        "route_xy": [
+          10.22,
+          64.4
+        ],
+        "flight_xy": [
+          10.21984,
+          64.40028
+        ],
+        "Cu_diameter": 1.24968,
+        "opening_diameter": 1.34971,
+        "silk": "V5P"
+      }
+    },
+    "pitch": 2.99974,
+    "copper_edge_gap": 1.75006,
+    "mask_window_edge_gap": 1.65003,
+    "tip_assumptions": {
+      "offset": 0.25,
+      "opening_shift": 0.1,
+      "assy_solder_xy": 0.2,
+      "angle_from_normal_deg": [
+        14.0,
+        16.0
+      ],
+      "direction": "splay along X, away from each other",
+      "z_intervals_D": [
+        [
+          0.0,
+          0.5,
+          0.4
+        ],
+        [
+          0.5,
+          8.0,
+          1.6
+        ],
+        [
+          8.0,
+          20.0,
+          4.0
+        ],
+        [
+          20.0,
+          60.0,
+          10.0
+        ]
+      ],
+      "solder_overhang": 0.7,
+      "max_solder_height": 4.0
+    },
+    "radial_landing_margin": 0.1167951,
+    "bare_metal_to_adjacent_opening_min": 1.6234524,
+    "solder_height_STEP": [
+      2.9415817,
+      "BZ1"
+    ],
+    "solder_clearance": {
+      "TP4": {
+        "to_solder_projection": 3.8384691,
+        "full_splay_sweep_to_solder": 3.2399499,
+        "guarded_probe_to_solder": 1.9577104
+      },
+      "TP3": {
+        "to_solder_projection": 2.8001004,
+        "full_splay_sweep_to_solder": 2.7988948,
+        "guarded_probe_to_solder": 1.5166552
+      },
+      "TP2": {
+        "to_solder_projection": 3.7210569,
+        "full_splay_sweep_to_solder": 3.1580686,
+        "guarded_probe_to_solder": 1.8758291
+      },
+      "TP1": {
+        "to_solder_projection": 5.8837169,
+        "full_splay_sweep_to_solder": 4.9760515,
+        "guarded_probe_to_solder": 3.693812
+      }
+    },
+    "simultaneous_tip_pairs": {
+      "TP2+TP4": {
+        "guarded_barrel_gaps": [
+          5.0833602,
+          4.0843289,
+          5.3275303,
+          5.0696058
+        ],
+        "minimum": 4.0843289
+      },
+      "TP2+TP3": {
+        "guarded_barrel_gaps": [
+          2.0836202,
+          1.0845889,
+          2.3277903,
+          2.0698658
+        ],
+        "minimum": 1.0845889
+      },
+      "TP2+TP1": {
+        "guarded_barrel_gaps": [
+          2.0836202,
+          1.0845889,
+          2.3277903,
+          2.0698658
+        ],
+        "minimum": 1.0845889
+      }
+    },
+    "USB_channel_probe_y_gap": 4.1482228,
+    "limits": "Manual voltage probing only. No blind registration, clamping, supply or current injection."
+  },
+  "paper": {
+    "outline": [
+      [
+        -55.0,
+        36.0
+      ],
+      [
+        -35.0,
+        36.0
+      ],
+      [
+        -35.0,
+        18.0
+      ],
+      [
+        35.0,
+        18.0
+      ],
+      [
+        35.0,
+        36.0
+      ],
+      [
+        55.0,
+        36.0
+      ],
+      [
+        55.0,
+        66.1
+      ],
+      [
+        13.5,
+        66.1
+      ],
+      [
+        13.5,
+        61.6
+      ],
+      [
+        -2.0,
+        61.6
+      ],
+      [
+        -2.0,
+        66.1
+      ],
+      [
+        -55.0,
+        66.1
+      ]
+    ],
+    "fold_line_Y": 36.0,
+    "window_upper_open": [
+      -2.0,
+      61.6,
+      13.5,
+      66.1
+    ],
+    "registration_window_side": 5.4,
+    "flat_to_solder_reserve": 1.0991748,
+    "flat_to_opening": 2.125425,
+    "warning": "For unpowered placement only. Remove before probing. Never use as insulation."
+  },
+  "plug_paths": {
+    "J1": {
+      "boot": [
+        -8,
+        75.3003302,
+        9.558418,
+        8,
+        130.3003302,
+        19.558418
+      ],
+      "boot_to_frame": 5.6865458,
+      "boot_to_other_body_lower_bound": [
+        5.6999237,
+        "D62"
+      ],
+      "boot_above_table": 9.558418,
+      "swept_reserve": [
+        -10,
+        74,
+        7.558418,
+        10,
+        150,
+        20.558418
+      ],
+      "swept_to_frame": 3.5303437
+    },
+    "J4": {
+      "boot": [
+        -130.466307,
+        -8,
+        9.558418,
+        -75.466307,
+        8,
+        19.558418
+      ],
+      "boot_to_frame": 23.1668016,
+      "boot_to_other_body_lower_bound": [
+        9.5997524,
+        "D66"
+      ],
+      "boot_above_table": 9.558418,
+      "swept_reserve": [
+        -150,
+        -10,
+        7.558418,
+        -74,
+        10,
+        20.558418
+      ],
+      "swept_to_frame": 21.3228116
+    },
+    "pair_clearance": 90.509668,
+    "guarded_min_height": 7.1,
+    "guarded_deck_clearance": 2.1
+  },
+  "upright_stand_reference": {
+    "use_separately": true,
+    "rear_probe_to_stand": 21.8873965,
+    "local_reserve": {
+      "TP1": 30.2431513,
+      "TP2": 33.1336138,
+      "TP3": 36.0419828,
+      "TP4": 38.9632727
+    }
+  }
+}

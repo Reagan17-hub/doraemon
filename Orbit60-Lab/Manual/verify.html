@@ -1,0 +1,248 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>制板交接与复验 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html" aria-current="page"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>上手与验收<i>/</i><span>02 / 25</span><a href="../Checks/README.md" class="source">Markdown ↗</a></div>
+<article><h1 id="revc-工程复核与制板交接">Rev.C 工程复核与制板交接</h1>
+<p><strong>工程检查与实物验收分开记录。</strong> 已重开嘉立创工程、核对 49 种立创商城商品和 255 个放置位置，并从制造图形复算连接。还没有制板、上电、烧录实物、做 USB 测试或验证实物温升。本文的“通过”仅适用于各项指定的数字检查。</p>
+<p><a href="../Checks/index.html">地铜与走线</a> · <a href="../Checks/index.html#review">定位 SDA2 转角</a> · <a href="../Footprints/index.html">器件到焊盘</a> · <a href="../Docs/index.html#bench">首件记录</a> · <a href="../index.html">工程首页</a></p>
+<h2 id="先确认哪份文件用来做什么">先确认哪份文件用来做什么</h2>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>任务</th>
+<th>文件</th>
+<th>操作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>在嘉立创专业版继续编辑</td>
+<td><a href="../Orbit60Lab-JLCEDA-RevC.zip">工程压缩包</a></td>
+<td>解压到新目录，保留整棵目录，打开 Orbit60Lab.eprj3。交付中另有 <a href="../Project/Orbit60Lab/Orbit60Lab.eprj3">Project 入口</a> 用于核对。请在副本上编辑</td>
+</tr>
+<tr>
+<td>看供电与串口</td>
+<td><a href="../Schematic/Orbit60Lab-Schematic.pdf#page=1">P1</a> 和 <a href="../Schematic/Orbit60Lab-Schematic.pdf#page=8">P8</a></td>
+<td>J1 供电，J4 接串口。两边正电源分开，共地</td>
+</tr>
+<tr>
+<td>看采样和功率</td>
+<td><a href="../Schematic/Orbit60Lab-Schematic.pdf#page=9">P9</a> 和 <a href="../Schematic/Orbit60Lab-Schematic.pdf#page=10">P10</a></td>
+<td>R29 是两端子分流电阻，两个检测支路独立引出。J5 的 5→2 与 6→3 是外接跳线</td>
+</tr>
+<tr>
+<td>CAM 复查</td>
+<td><a href="../Fab/Orbit60_Gerber.zip">Gerber 压缩包</a> 与 <a href="../Fab/Orbit60_IPC.ipc">IPC</a></td>
+<td>保持原有层名，在 CAM 预览中逐层查看边框、槽、内层、电源、阻焊和焊膏</td>
+</tr>
+<tr>
+<td>询料和贴片</td>
+<td><a href="../Fab/Orbit60_BOM.xlsx">BOM</a> 与 <a href="../Fab/Orbit60_PickAndPlace.xlsx">坐标</a></td>
+<td>贴片坐标系、封装角度与供料方向要由装配方复核。另附同名 .csv，原生分隔符是制表符</td>
+</tr>
+<tr>
+<td>机械对位</td>
+<td><a href="../Mechanical/Orbit60Lab-Fit-A4.pdf">实物尺寸图</a>、<a href="cad.html">装配模型</a></td>
+<td>按 100% 打印，先量比例尺，校验孔位、外壳、直插引脚和工具避让</td>
+</tr>
+<tr>
+<td>改版后重验</td>
+<td><a href="../Checks/verify.py">工程复核程序</a> 和 <a href="bench.html">首件台架</a></td>
+<td>先在交付副本验证基准，再为新设计重建相应证据。不要沿用 Rev.C 的检查结论</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="原生文件与编辑器快照">原生文件与编辑器快照</h2>
+<p>使用嘉立创 EDA 专业版 4.1.126 打开从交付 ZIP 解出的新副本。读取 PCB、层叠、器件、焊盘、网络、过孔、覆铜和详细 DRC，检查 10 页原理图，关闭后比较文件。14 个项目文件字节一致。只打开孤立的 .epcb2 或移动单张图纸会破坏这种对应关系。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>数字结果</th>
+<th>记录</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原生 PCB</td>
+<td>直径 150 mm，255 位号，1,043 段走线，388 个过孔，4 个重建铜区，123 网。DRC 0，飞线 0</td>
+<td><a href="../Checks/routed.json">快照</a> · <a href="../Checks/checks.json">详细 DRC</a></td>
+</tr>
+<tr>
+<td>原理图</td>
+<td>10 页，DRC 0。802 个位号与脚号组合均可检查，离栅 0，缺失立创编号 0，缺失封装 0</td>
+<td><a href="../Checks/exports.json">导出</a> · <a href="../Checks/verify_sch_grid.json">栅格</a> · <a href="../Checks/audit_sch_aesthetics.json">版面筛查</a></td>
+</tr>
+<tr>
+<td>制前清单</td>
+<td>正面 3 个定位点，背面 4 个独立测试点。85 条丝印文字，当前检查没有失败或警告</td>
+<td><a href="../Checks/pre_fab.json">清单</a> · <a href="../Checks/archive.json">存档摘要</a></td>
+</tr>
+<tr>
+<td>数据一致性</td>
+<td>原生 Excel 与制表符导出合计 5,108 个表格位置，含标题和表内空格。BOM 尾部仅设置样式的空行不计</td>
+<td><a href="../Checks/verify.py">核对脚本</a> · <a href="../Docs/crosscheck.json">独立目录核对</a></td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../Checks/placement-identities.json">Doraemon 逐位号记录</a>包含 255 组符号映射、供应商封装、工程封装和 Protel 引脚对照。记录中的 catalogue_verified 为 false，说明这一项只用本地工程与独立网表。立创商品记录与实库对照见 <a href="../Docs/catalog.json">49 项商品资料</a>、<a href="../Footprints/Placement-Catalog.csv">供货与封装核对表</a>和<a href="assembly.html">原厂尺寸复查</a>。</p>
+<p><a href="../Checks/native_read.py">原生读回器</a>先按文档、类型和图元 ID 合并修订记录，再排除已删除图元。U14、U15 从器件定义继承封装。仅按实例属性是否为空判断，会漏掉这两个封装。部分贴片焊盘记录有宽高为零的孔对象，按真实尺寸判定。旋转 90° 的焊盘要交换外接矩形宽高，负角度与 0–360° 表示按同一方向比较。</p>
+<h2 id="叠层与钻孔">叠层与钻孔</h2>
+<p>工程内为六层对称堆叠，选型为 JLC06161H-3313，标称 1.6 mm。按工程层厚字段逐层求和约 1.5584 mm，含双面阻焊。介质从顶到底分别约 0.0994、0.5500、0.1088、0.5500、0.0994 mm。成品厚度、孔铜和介电参数要按实际订单确认。仅凭规则表名称或走线宽度无法证明阻抗。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>层</th>
+<th>编辑器 ID</th>
+<th>光绘</th>
+<th style="text-align:right">铜厚字段</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../Viewer/index.html#L1">L1</a></td>
+<td>1</td>
+<td>GTL</td>
+<td style="text-align:right">35 µm</td>
+<td>顶面器件与信号</td>
+</tr>
+<tr>
+<td><a href="../Viewer/index.html#L2">L2</a></td>
+<td>15</td>
+<td>G1</td>
+<td style="text-align:right">15.2 µm</td>
+<td>GND</td>
+</tr>
+<tr>
+<td><a href="../Viewer/index.html#L3">L3</a></td>
+<td>16</td>
+<td>G2</td>
+<td style="text-align:right">15.2 µm</td>
+<td>V3V3</td>
+</tr>
+<tr>
+<td><a href="../Viewer/index.html#L4">L4</a></td>
+<td>17</td>
+<td>G3</td>
+<td style="text-align:right">15.2 µm</td>
+<td>V5P</td>
+</tr>
+<tr>
+<td><a href="../Viewer/index.html#L5">L5</a></td>
+<td>18</td>
+<td>G4</td>
+<td style="text-align:right">15.2 µm</td>
+<td>GND</td>
+</tr>
+<tr>
+<td><a href="../Viewer/index.html#L6">L6</a></td>
+<td>2</td>
+<td>GBL</td>
+<td style="text-align:right">35 µm</td>
+<td>底层信号和测试点</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>不要重复导入过孔。</strong> 本包的 Drill_PTH_Through.DRL 包含 430 个金属化孔位，已含 388 个过孔以及 42 个器件孔位。后者含 8 个壳脚槽。Drill_PTH_Through_Via.DRL 逐孔属于前者。Drill_NPTH_Through.DRL 另含 8 个非金属化孔位。共 438 个实际钻孔或槽。不要把槽的两个端点再拆为两个独立孔。</p>
+<h2 id="位号封装与电测节点">位号、封装与电测节点</h2>
+<ul>
+<li>255 个放置位置使用 49 个商品、37 个工程封装定义与 35 个封装名。R0603 和一个 SOIC-8 名称各有两个 ID。完整核对要看器件、封装 ID 和焊盘尺寸。</li>
+<li>805 个器件焊盘由 763 个贴片焊盘与 42 个通孔焊盘构成。J1.7 的四个壳脚共用同一脚号，故有 802 个唯一逻辑脚，766 个接入网络，36 个无网。按实际铜盘计有 769 个接入网络。</li>
+<li>增加 4 个 TP 和 3 个定位点，共 812 个板上焊盘位置。4 个安装孔单列为非金属化机械孔。光学定位点和测试点没有独立采购项。</li>
+<li><a href="../Checks/circuit.json">独立铜连通性结果</a>从六层 Gerber 的铜图形扣除实际钻孔，按金属化孔连通相应铜片，再核对网表、焊盘与 IPC-D-356A 的 1,200 个节点。IPC 的 T1、T2 是 USB 复合脚名的别名。开路、短路、孤立铜片和未归属焊盘列表都为空。此项是对导出文件的数字复核，不是板厂飞针报告。</li>
+<li>原始库与项目局部增删铜盘分别保存。J4 合并成对焊盘的铜形，U6 去掉中心无连接盘，U7 按器件图调整 10 盘。复核时请以当前工程及 <a href="../Footprints/Pad-Proof.csv">逐盘证据</a> 为准，避免一键刷新覆盖。按同一坐标系对齐后，焊盘位置的最大计算偏差为 0.002409 mm。该值不代表制造精度。</li>
+<li><a href="pinout.html">逐料核对</a>和<a href="buy.html">采购说明</a>单列了封装别名、缺料和大包装。电池座 BT1 的商城封装栏为短横线，机械匹配依据为 BS-12-B2AA002 的专用图与项目封装。U13 核 DGS，U14 核宽体 208 mil，U15 核窄体 150 mil。</li>
+</ul>
+<h2 id="参考地usb-与电源">参考地、USB 与电源</h2>
+<p><a href="../Checks/index.html">交互检查</a>把顶层和底层走线投影到相邻地层。扣除钻孔后，L2 和 L5 各自主地铜为单一连通片。只筛查中心线，绘图略作简化。计算保留所有退让片段和每个非地过孔到最近地过孔的距离。</p>
+<ul>
+<li>ADC_A、ADC_B、BUF_A、BUF_B、IS_P、IS_N、SPI_CLK、MEM_CLK 这些网络没有非预期的中心线跨空，且均没有过孔。时钟串阻两侧中心线分别约 2.306 和 11.909 mm。</li>
+<li><a href="../Checks/index.html#review">SDA2 转角</a>从约 X 76.750、Y 63.980 mm 移至 X 76.762、Y 63.992 mm，原点取 PCB 外接矩形左下角。258 段落在主地铜外的中心线都位于同网过孔或通孔焊环的局部退让范围内。首板仍要在实际上拉和总线负载下观察 SDA2 边沿与误码。</li>
+<li>J4 的两面触点共用差分网络，按端点分别量铜线。A6 到 U11.1 为 22.022 mm，A7 到 U11.2 为 20.873 mm。B6 到 U11.1 为 19.197 mm，B7 到 U11.2 为 19.665 mm。各路均经 D66 和两个过孔。平面差值不能当作时延，需双向插接、检查枚举与传输。</li>
+<li><a href="../Power/index.html">直流铜面模型</a>看供电与回流的条件压降。<a href="budget.html">电流预算</a>看 5 V 输入、电流限制和 LED 负载。两项结果都不能替代线缆、接触、瞬态和热测试。</li>
+</ul>
+<h2 id="两份副本怎样选出一条线">两份副本怎样选出一条线</h2>
+<p><a href="../Checks/index.html#trial">切换三种走法</a> · <a href="../Checks/bend.json">测量数据和两段线的导出坐标</a> · <a href="../Checks/bend.py">只读复算</a> · <a href="../Mechanical/Route12-Review.json">机械与制造文件差异</a></p>
+<p>U1.22 到 SDA2 过孔经过一个转角。原版在 SCL2、SDA2 相接的退让区边缘出现 0.005986 mm 的待分类片段。它最远距本孔孤立铜边约 0.265151 mm，刚超过本工程的 0.254 mm 退让加 0.010 mm 分类余量。三个版本都按原判据检查。这一分类只用来筛查几何，不能证明电气性能。</p>
+<p>在嘉立创中从同一原件建立两个副本，各移动一次转角，固定 U1.22、换层孔、层别与 7 mil 线宽。每个副本均重建四个铜面，保存后重新打开，导出制造文件。三种走法的 PCB DRC 和飞线均为零，按实际钻孔与铜层重建的 1,200 个检查点也都没有开短路。十页原理图未变，最终归档又做了两次独立解压重开。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>按实际 Gerber 几何复算</th>
+<th>原走线</th>
+<th>X、Y 各增约 12 µm</th>
+<th>X、Y 各增约 40 µm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>两段总长 / mm</td>
+<td>2.79571</td>
+<td>2.79077</td>
+<td>2.77947</td>
+</tr>
+<tr>
+<td>与其他顶铜的最小边距 / mm</td>
+<td>0.23649</td>
+<td>0.24633</td>
+<td>0.22517</td>
+</tr>
+<tr>
+<td>其中到邻近地孔盘的边距 / mm</td>
+<td>0.25608</td>
+<td>0.24671</td>
+<td>0.22517</td>
+</tr>
+<tr>
+<td>中心线落入地铜退让区的长度 / mm</td>
+<td>0.57167</td>
+<td>0.57162</td>
+<td>0.57863</td>
+</tr>
+<tr>
+<td>扣固定两端焊盘后的退让面积 / mm²</td>
+<td>0.054429</td>
+<td>0.051695</td>
+<td>0.050285</td>
+</tr>
+<tr>
+<td>额外待复核片段</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>只把 12 µm 方案写入交付工程。</strong> 到右边地孔的余量有所下降，到左边 SCL2 的余量提高，两者更接近。最小邻距提高约 9.84 µm，退让面积减少约 5.02%。40 µm 走法虽更短，但最小邻距下降。表中距离仅指这两段线的边缘，不代表整板的最小间距。换层孔本身到最近地孔的中心距保持约 0.915 mm。</p>
+<p>另外在内地层相对顶层刚性偏移 25、50、75 µm 的假设下各取 144 个方向，每种方案 432 次。比较各方向的退让面积，12 µm 方案的三档最大值都比原案低。少数方向仍可能略高于原案。这些是假设工况，不是板厂的工艺值。铜形和各层对准误差以厂商 CAM 与首件为准。</p>
+<p>复算程序用最终制造包加存档的两段线差异，分别重建三种顶铜的图元集合并核摘要。保留重复图元，忽略导出时间和光圈编号。全正向绘制的图层按带重数的图元集合比对，带减绘的钻孔图按实际顺序和极性比对。15 份 Gerber 中只有顶层的两段线发生几何变化，三份钻孔文件有效指令一致。旧文件末尾一条背面 POLY 在编辑器重存时变成删除记录，前后底丝印有效几何一致。退让分类以编辑器快照为准，表内面积与距离取导出坐标，因此末位会有舍入差异。脚本不调用编辑器，不能复现历史操作本身。</p>
+<h2 id="打样前仍要确认">打样前仍要确认</h2>
+<ol>
+<li>用 <a href="../Footprints/Orbit60Lab-Placement.pdf">1∶1 贴装图</a> 核定位与极性，再核实物批次。J4 定位柱的最小标称余量约 0.038 mm，需实物试插。J5 接头与电池座的距离依实际母座和线束而变。</li>
+<li><a href="stencil.html">钢网评估</a>中，若选择 0.12 mm 钢片，U7 的 10 处开口面积比约 0.65，低于本次筛查值 0.66。请装配方核实钢片厚度、脱模和窗口。J1、J4 壳脚是否后焊决定采用原始 771 开口还是另附 763 开口版本。两者不能叠加。</li>
+<li>先看 <a href="bench.html">首件清单</a>，核对 U10 弯脚、OLED 针序、CR1220 极性。J5 仅限共地低频 0–5 V。断电、断开外部信号后再改线。禁止接高压、负压或未知地电位。</li>
+<li>实测前可先做<a href="../Analysis/index.html">回环推演</a>、<a href="../Simulator/index.html?page=scope">模拟器实验</a>和<a href="../Bringup/index.html">首件诊断示例</a>。模拟输入、参考波形与板端实测记录须分开保存。</li>
+</ol>
+<h2 id="复验命令">复验命令</h2>
+<p>在解压后的 Orbit60-Lab 根目录运行。前五条命令只用 Python 3.10 或更高版本的标准库，均不写工程。文件清单只校验列出的文件，可另存工作记录。修改原文件后，应在未改动的解压副本中核对原始结果。</p>
+<pre><code class="language-powershell">python -B -X utf8 Checks/verify.py
+python -B -X utf8 Checks/regression.py
+python -B -X utf8 Footprints/stencil-review.py
+python -B -X utf8 Firmware/build.py --verify
+python -B -X utf8 Docs/crosscheck.py --snapshot Checks/routed.json --project Orbit60Lab-JLCEDA-RevC.zip
+</code></pre>
+<p><a href="../Checks/regression.py">负向测试</a>只改内存中的临时副本，检查 15 种人为错误能否被拒绝，并验证删除记录与修订先后的处理。<a href="../Checks/reference.py">地铜复算</a>需要 gerbonara 1.6.3 与 Shapely 2.2.0，在准备好依赖后运行下列命令。默认重新计算并逐字节对比，不重写原报告。</p>
+<pre><code class="language-powershell">python -B -X utf8 Checks/reference.py
+python -B -X utf8 Checks/bend.py
+</code></pre>
+<p>SHA-256 可用来发现传输损坏和意外修改，不能证明来源可信。verify.py 复算原生器件关系、封装和导出表，核对存档身份与已保存的验证结果。它不会重新调用嘉立创运行 DRC，也不会代替机械软件、装配厂或电测仪器。</p>
+</article><div class="step"><a href="index.html"><small>← 上一章</small>快速上手</a><a href="bench.html"><small>下一章 →</small>首件台架记录</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#先确认哪份文件用来做什么">先确认哪份文件用来做什么</a><a href="#原生文件与编辑器快照">原生文件与编辑器快照</a><a href="#叠层与钻孔">叠层与钻孔</a><a href="#位号封装与电测节点">位号、封装与电测节点</a><a href="#参考地usb-与电源">参考地、USB 与电源</a><a href="#两份副本怎样选出一条线">两份副本怎样选出一条线</a><a href="#打样前仍要确认">打样前仍要确认</a><a href="#复验命令">复验命令</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

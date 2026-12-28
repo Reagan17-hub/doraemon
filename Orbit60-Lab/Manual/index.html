@@ -1,0 +1,133 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>快速上手 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html" aria-current="page"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>上手与验收<i>/</i><span>01 / 25</span><a href="../README.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab-六层桌面实验仪">快速上手</h1>
+<p><strong>Rev.C · Ø 150 mm · 六层 · STM32F103C8T6</strong></p>
+<p>从 <a href="../index.html">离线首页</a> 进入。打开后可以旋转装配模型，拆看六层铜形，试运行九个固件页面，或从一个立创编号反查实板焊盘。无需安装网页依赖。浏览器需要支持 JavaScript，三维模型和固件模拟器分别使用 WebGL 2 和 WebAssembly。</p>
+<p>这是可继续编辑的嘉立创 EDA 专业版文件工程。已完成工程、软件和数值复验，尚未制板上电。图集为工程渲染，示例波形和电流为模拟数据。没有提交生产订单。</p>
+<p><img alt="六层桌面实验仪的工程渲染，屏幕显示双路波形" loading="lazy" src="../Assets/desk.webp"/></p>
+<h2 id="第一次打开">第一次打开</h2>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>目标</th>
+<th>从这里进入</th>
+<th>接着做什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>改板</td>
+<td><a href="../Orbit60Lab-JLCEDA-RevC.zip">嘉立创原生 ZIP</a></td>
+<td>解压到新的工作目录，保持目录结构，打开 Orbit60Lab.eprj3。数字复验使用专业版 4.1.126</td>
+</tr>
+<tr>
+<td>看整机</td>
+<td><a href="../Viewer/index.html">三维整板</a> · <a href="../index.html#gallery">图集</a></td>
+<td>拖动旋转，切换已贴装、裸板和可选屏。用位号查原理图、网络和封装</td>
+</tr>
+<tr>
+<td>看内层</td>
+<td><a href="../Viewer/index.html#stack">六层分解</a> · <a href="../Checks/index.html">地铜与走线</a></td>
+<td>查 L2、L5 地铜，L3 的 3.3 V 与 L4 的 V5P。展开单网，定位过孔</td>
+</tr>
+<tr>
+<td>打印速查卡</td>
+<td><a href="../Docs/Orbit60Lab-Quickstart-A4.pdf">A4 定位与回环</a></td>
+<td>双面长边翻页、按 100% 打印，先量 50 mm 校准尺。背面有示例波形和 4 个可填写的实测栏</td>
+</tr>
+<tr>
+<td>看电路</td>
+<td><a href="../Schematic/Orbit60Lab-Schematic.pdf">10 页原理图</a></td>
+<td>P1 主控与供电，P2 时钟，P3–P6 灯环，P7 环境，P8 串口，P9 电流计和闪存，P10 实验接口</td>
+</tr>
+<tr>
+<td>找元件</td>
+<td><a href="../Footprints/index.html#U13">U13 逐盘核对</a> · <a href="../Docs/index.html#parts">备料</a></td>
+<td>也能输入 C 号或订货号。逐项检查商城商品、库封装、焊盘与在板方向</td>
+</tr>
+<tr>
+<td>查说明</td>
+<td><a href="../Manual/index.html">可搜索工程手册</a></td>
+<td>用位号、网名、命令或故障词查找章节。每章保留原始 Markdown 链接</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>编辑时请使用工程副本。</strong> 完整包中的 Project/Orbit60Lab 已解开，原生 ZIP 另存相同的 14 个文件。修改交付原件会使本版的校验记录失效。请勿将原生工程压缩包当作 Gerber 上传。</p>
+<h2 id="先做三个无需硬件的实验">先做三个无需硬件的实验</h2>
+<h3 id="看方波怎样变成平滑曲线">看方波怎样变成平滑曲线</h3>
+<ol>
+<li>打开<a href="../Simulator/index.html?page=scope">固件模拟器的波形页</a>，点“方波回环”。A 读取原始脉冲，B 读取 RC 支路，虚拟跳线只在模拟器内生效。</li>
+<li>打开<a href="../Analysis/index.html">回环电路推演</a>，调频率、采样组率和占空比。两路依次转换，不能把同组的两个值当成严格同一时刻。</li>
+<li>从<a href="../index.html#start">首页波形</a>导出 CSV，或者直接取<a href="../Analysis/ORBIT-synthetic-wave.csv">128 组样本</a>。在<a href="../Console/index.html#scope">串口工作台</a>导入文件，拖动读数游标。对比<a href="../Bringup/index.html">首件诊断</a>中的正常、反接和混叠样例。</li>
+</ol>
+<h3 id="找到分流电阻两边的差值">找到分流电阻两边的差值</h3>
+<ol>
+<li>在<a href="../Viewer/index.html#path3">电源路径</a>中沿 J1、U2、R29 和 U13 追踪。100 mΩ 的 R29 只测流向 V5P 的电流。J4 串口桥取自独立的 HOST5。</li>
+<li>在<a href="../Simulator/index.html?page=power">能源模拟</a>里改变负载，查看计量失联时能量累计的变化。再用<a href="../Analysis/index.html#meter">电流计模型</a>比较理想量与固件换算量。</li>
+<li>打开<a href="../Power/index.html#path">直流铜面压降</a>。观察 R29 后两颗过孔的分流，改变灯簇位置查看各点供电和地回流的差值。结果受温度、孔铜、焊点模型及负载分配影响。</li>
+</ol>
+<h3 id="模拟一段跨断电的记录">模拟一段跨断电的记录</h3>
+<ol>
+<li>打开<a href="../Simulator/index.html?page=store">现场记录</a>，待启动扫描完成后选择“12 秒实验”。</li>
+<li>先停止记录，导出模拟 CSV，再模拟断电重启、重新查看。U14 的 16 MiB NOR 用于现场循环日志，容量为 258,048 条。U9 的 32 KiB EEPROM 保存配置与短日志。</li>
+<li>在<a href="../Console/index.html#history">日志工作台</a>回放。用<a href="storage.html">存储与恢复说明</a>了解扇区轮换、断电恢复和可能丢失的范围。</li>
+</ol>
+<h2 id="这一版增加了什么">这一版增加了什么</h2>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>功能</th>
+<th>器件与连接</th>
+<th>检查重点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>双路低频采样</td>
+<td>J5、U15、PA2 与 PA3，12 位 ADC 顺序采样</td>
+<td>输入源阻抗、分压误差、RC 与采样间隔</td>
+</tr>
+<tr>
+<td>输出与回环</td>
+<td>PB1、TIM3 CH4、直通与低通两路</td>
+<td>断电接 5→2 和 6→3，实验后关 PWM</td>
+</tr>
+<tr>
+<td>母线功率与能耗</td>
+<td>U13 INA226、R29、R30、R31、C43</td>
+<td>分流极性、取样点、负载变化与积分缺测</td>
+</tr>
+<tr>
+<td>现场记录</td>
+<td>U14 W25Q128JVSIQ、SPI1、R35</td>
+<td>宽体封装、器件 ID、读回、写入中断与恢复</td>
+</tr>
+</tbody>
+</table></div>
+<p>相对上一版多 34 个板载位置和 7 种商品。保留 60 颗可寻址灯、DS3231、温湿度、气压、倾角、光照、红外接收、蜂鸣器、按键、选配显示、SWD 和 USB 串口。面板用 MODE 轮换时钟、计时、环境、水平仪、日志、显示、能源、波形、现场记录。长按与组合键见<a href="firmware.html">固件手册</a>。</p>
+<h2 id="打样前先读">打样前先读</h2>
+<p><strong>商城编号可核对，当前备料仍有缺口。</strong> 255 个位置共 49 个编号，37 个工程封装 ID。2026 年 12 月 28 日的普通库存快照中，按 1 板零损耗估算，41 种可覆盖，7 种不足，U14 另需询小批。U13 仅 1 颗。8 个待询型号合计涉及 15 个位置。<a href="buy.html">备料明细</a>保留商品链接和库存口径。未将任何候选替代料写进 PCB。</p>
+<ul>
+<li>J4、U6、U7 采用局部调整的焊盘。BT1 的商城封装栏为短横线，按专用图及工程封装核对。U13 核 DGS 十脚，U14 核 208 mil 宽体，U15 核 150 mil 窄体。见<a href="assembly.html">新增器件</a>和<a href="pinout.html">封装对照</a>。</li>
+<li><a href="stencil.html">钢网</a>保留两套互斥选择。U7 的小窗口需与贴片厂复核厚度和脱模。J4 定位柱及 J5 与电池座附近空间需要试装。OLED 模块、CR1220、线缆、桌架紧固件和外接跳线不属于 255 个板载位置。</li>
+<li><a href="verify.html">制板复核</a>含 <a href="../Checks/index.html#trial">SDA2 两次试修</a>，保留转角 X、Y 各移约 12 µm 的版本。原理图、PCB 的原生 DRC 和飞线均为 0。独立数字比对未发现制造图形开短路。信号完整性、USB、噪声、热性能和校准还需实板确认。</li>
+<li>J1 为配套稳压 5 V 主电源，J4 为电脑串口。禁止将两路正电源短接。按<a href="budget.html">电流预算</a>与<a href="bench.html">首件清单</a>限流上电，不要全环满白。J3 的 1 脚只检测目标电压。J5 仅限已上电、共地的 0–5 V 低频实验，断电改线，严禁向掉电板卡反向送电。</li>
+<li><a href="../Fixture/index.html">首件台座</a>用于背面朝上的检查。J1 在上、J4 在左时，测点从左至右为 3V3、IN、0V、V5P。定位卡仅供断电定位，通电前取走。先读<a href="fixture.html">台座使用说明</a>。</li>
+</ul>
+<h2 id="文件与复算">文件与复算</h2>
+<p><a href="../index.html#files">工程和制造文件</a> · <a href="../Footprints/Orbit60Lab-Placement.pdf">贴装图</a> · <a href="fit.html">机械图与装配</a> · <a href="stand.html">桌架</a> · <a href="build.html">固件源码与编译</a> · <a href="console.html">串口说明</a> · <a href="diagnose.html">离线诊断</a></p>
+<p>从完整包根目录运行以下只读命令，需 Python 3.10 或更新版本。</p>
+<pre><code class="language-powershell">python -B -X utf8 Checks/verify.py
+</code></pre>
+<p>它会比对 SHA256SUMS，读取原生原理图、PCB 嵌入库、制造清单和已保存的检查记录。查验范围与反例复算见<a href="verify.html">验证说明</a>。改版应重新导出并用新结果验收。</p>
+</article><div class="step"><span></span><a href="verify.html"><small>下一章 →</small>制板交接与复验</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#第一次打开">第一次打开</a><a href="#先做三个无需硬件的实验">先做三个无需硬件的实验</a><a href="#这一版增加了什么">这一版增加了什么</a><a href="#打样前先读">打样前先读</a><a href="#文件与复算">文件与复算</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

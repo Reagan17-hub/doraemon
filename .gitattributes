@@ -1,0 +1,5 @@
+# Preserve native project, CSV and firmware records byte for byte.
+Orbit60-Lab/** -text
+*.zip binary
+*.sha256 text eol=lf
+README.md text eol=lf

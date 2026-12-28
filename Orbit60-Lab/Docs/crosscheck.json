@@ -1,0 +1,184 @@
+{
+  "status": "pass",
+  "scope": "ORBIT / 60 LAB Rev.C. Frozen supplier snapshot, not live stock or assembly approval.",
+  "refs": 255,
+  "SKUs": 49,
+  "nets": 123,
+  "connected_pins": 766,
+  "pnp_smd_flag": {
+    "Yes": 244,
+    "No": 11
+  },
+  "procurement": {
+    "csv_rows": 49,
+    "pending": [
+      "C15134",
+      "C15849",
+      "C20619471",
+      "C221874",
+      "C22859",
+      "C2909890",
+      "C520869",
+      "C97521"
+    ],
+    "ordinary_short": [
+      "C15134",
+      "C15849",
+      "C20619471",
+      "C221874",
+      "C22859",
+      "C2909890",
+      "C520869"
+    ],
+    "manual_lot": [
+      "C97521"
+    ],
+    "orderable_codes": 41,
+    "grouped_estimate": 1609,
+    "pending_pieces": 15,
+    "optional_unassigned": "C10081",
+    "light_resistance_by_code_at_10_lx": {
+      "C520869": "10kΩ~20kΩ",
+      "C10081": "8kΩ~20kΩ"
+    },
+    "mixed": [
+      "J1",
+      "J4"
+    ],
+    "through_hole": [
+      "BZ1",
+      "J2",
+      "J3",
+      "J5",
+      "R19",
+      "SW1",
+      "SW2",
+      "SW3",
+      "U10"
+    ]
+  },
+  "specific_full_nodes_checked": 40,
+  "specific_pin_tables_checked": 151,
+  "exact_part_in_both_netlists_bom_and_pnp": 255,
+  "supplier_package_nonempty": 48,
+  "source_records": {
+    "source_count": 49,
+    "devices": 49,
+    "schematic_pages": 10,
+    "footprint_titles": 35,
+    "embedded_footprints": 37,
+    "same_title_different_ids": [
+      "R0603",
+      "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL"
+    ],
+    "positions": 255,
+    "device_names_with_exact_code_suffix": 6,
+    "connected_pins": 766,
+    "NC_pins": 36,
+    "all_lands": 805,
+    "through_hole_lands": 42,
+    "SMT_lands": 763,
+    "nets": 123,
+    "J5": {
+      "drill_mm": 1.2,
+      "pad_mm": 1.8,
+      "pitch_mm": 2.54,
+      "span_mm": 12.7,
+      "square_diagonal_max_mm": 0.9334
+    },
+    "new_codes": [
+      "C124380",
+      "C21190",
+      "C22859",
+      "C364357",
+      "C49851",
+      "C7377",
+      "C97521"
+    ]
+  },
+  "differential_C43_uF": 0.1,
+  "missing_label": {
+    "C964721": "BT1, supplier package is \"-\" in the catalog and netlists. See the manufacturer layout."
+  },
+  "nominal_capacitance_uF": {
+    "ADC_A": 0.01,
+    "ADC_B": 0.01,
+    "HOST5": 1.2,
+    "IR_3V": 4.8,
+    "KEY_MIN": 0.01,
+    "KEY_MODE": 0.01,
+    "KEY_PLUS": 0.01,
+    "LUX": 0.1,
+    "NRST": 0.1,
+    "SMOOTH": 0.1,
+    "USB_V3": 0.1,
+    "V3V3": 37.51,
+    "V5P": 186.8,
+    "V5_SW": 10.0,
+    "VBUF": 4.8,
+    "VBUS": 1.0
+  },
+  "sha256": {
+    "catalog.json": "e6b0bd5ca42aa0acb43fd5956c14c076b5e65e29b535002bad8877747a2a87c4",
+    "Orbit60_BOM.csv": "a532d2d7918779e2899bae4a1966e476f719fcff13b43c5527f346a034089749",
+    "Orbit60_PickAndPlace.csv": "32a2e498687491b61c7cf5e6b0227a6cdd28a590487760ccc55e2d18e6f03633",
+    "Orbit60_NET.net": "9c424bdd6e0825d5464d9b918f3e6472d2be7baed770a8aa9312bb8ee30280aa",
+    "Orbit60_PCB.net": "4283cf95130b010afa3cc6b0045017f0a337f5fd25c6bb6d7e217a5ee3721ff2",
+    "catalog.csv": "e9da9b71f141e55d2c8b08a7fd19cbcc2efb8be7e8fb1d5f18af32b2ed112a4c",
+    "procurement.csv": "9f515f59a8bcf2201dcb623e34d879eaadae16593980908f77ba4c6feded5e34",
+    "R19-review.json": "d4f93caeed1f5c6f839dcdfad4652f85d5dd60fbf7cfb0d0436b2a7544b0f6b1",
+    "R19-C10081.json": "422835e7b39a3aaee69fa46fc3070246b274bc0c17a305086931dffb20020df8",
+    "source-fields.json": "7d89e4b59c6e3500a2af1c42e3f39fd1df68f56c271ffb434d2e822d18f37f0e",
+    "reference.json": "735f5f79edc6c1995f6ae44e27c3150d1b8830b954949a98ddaa2c2efedf5c12"
+  },
+  "project": {
+    "schematic_pages": 10,
+    "devices": 49,
+    "embedded_footprints": 37,
+    "new_codes_with_exact_pad_geometry": [
+      "C124380",
+      "C21190",
+      "C22859",
+      "C364357",
+      "C49851",
+      "C7377",
+      "C97521"
+    ]
+  },
+  "snapshot": {
+    "sha256": "6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45",
+    "all_component_lands": 805,
+    "connected_lands": 769,
+    "smd_lands": 763,
+    "through_lands": 42,
+    "usb_shell_slots": 8,
+    "shared_pin_lands": {
+      "J1-7": 4
+    },
+    "unknown_net_mismatches": 0,
+    "max_position_difference_mm": 0.0,
+    "max_rotation_difference_deg": 0.0,
+    "rear_contacts_mm_front_view_origin_board_center": {
+      "TP1": {
+        "net": "V5P",
+        "X": -10.22,
+        "Y": 64.4
+      },
+      "TP2": {
+        "net": "GND",
+        "X": -7.22,
+        "Y": 64.4
+      },
+      "TP3": {
+        "net": "VBUS",
+        "X": -4.22,
+        "Y": 64.4
+      },
+      "TP4": {
+        "net": "V3V3",
+        "X": -1.221,
+        "Y": 64.4
+      }
+    }
+  }
+}

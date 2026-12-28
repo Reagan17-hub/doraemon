@@ -1,0 +1,126 @@
+{
+  "arm_smoke": {
+    "node": "v26.14.0",
+    "unicorn_js": "2.1.4"
+  },
+  "board": "ORBIT 60 LAB Rev.C, six-layer",
+  "cpu": "Cortex-M3",
+  "dma1": {
+    "1": "ADC1_IN2_IN3",
+    "2": "TIM1_CH1 via CCDS",
+    "4": "I2C2_TX",
+    "5": "I2C2_RX",
+    "6": "I2C1_TX",
+    "7": "I2C1_RX"
+  },
+  "flags": [
+    "-target",
+    "thumb-freestanding-eabi",
+    "-mcpu=cortex_m3",
+    "-std=gnu11",
+    "-Oz",
+    "-ffreestanding",
+    "-fno-builtin",
+    "-fno-stack-protector",
+    "-fno-unwind-tables",
+    "-fno-asynchronous-unwind-tables",
+    "-fdata-sections",
+    "-ffunction-sections",
+    "-nostdlib",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Iinclude",
+    "-Wl,--gc-sections",
+    "-Wl,-e,Reset_Handler",
+    "-Wl,-T,stm32f103c8.ld"
+  ],
+  "i2c2": {
+    "nominal_hz": 166666.667,
+    "pins": [
+      "PB10",
+      "PB11"
+    ],
+    "slaves_7bit": {
+      "AT24C256C": "0x50",
+      "BMP581": "0x46",
+      "INA226": "0x40",
+      "LIS3DH": "0x18",
+      "SHT40": "0x44"
+    }
+  },
+  "inputs": {
+    "groups": 128,
+    "pins": [
+      "PA2",
+      "PA3"
+    ],
+    "trigger": "TIM4_CC4"
+  },
+  "memory": {
+    "exti1": "0x0800AFD1",
+    "flash_base": "0x08000000",
+    "flash_bytes": 50332,
+    "flash_limit": 65536,
+    "ram_limit": 20480,
+    "ram_reserve": 7512,
+    "reset": "0x0800B941",
+    "stack_top": "0x20005000",
+    "static_ram_bytes": 12968,
+    "systick": "0x0800A3AD",
+    "usart1": "0x0800AE1B"
+  },
+  "native_cc": "gcc.exe (x86_64-posix-seh-rev0, Built by MinGW-W64 project) 8.1.0",
+  "nominal_bps": 774193.548,
+  "pwm": {
+    "max_hz": 20000,
+    "min_hz": 1,
+    "pin": "PB1",
+    "timer": "TIM3_CH4"
+  },
+  "sources": {
+    "build.py": "1d378f2b3fa5ce92f534e88eb1e7d6fc64c99cc0264c8aa1f0d881b596f9a9a8",
+    "include/board.h": "493e8eb2abb4a4732b700f95a90d162d57120e2defc6aea81edeb69bce19ae2a",
+    "include/devices.h": "ffc585c3040858ea312046e7c592571b9bdd6279f0c9d4394def4f4627eba683",
+    "include/lab.h": "889d58d74a4cca8d31b81cdc61ebe86ee17fec330490d19f2dcfc9d9e77d4c41",
+    "include/orbit.h": "cfc86c901797981445d5f4b857008c61b2276529268198666504f675d902ddde",
+    "include/outputs.h": "40de5e4b20c016bb95b38862b0cc0f35cb03fe26372984515f33f4087df1b563",
+    "include/pro.h": "1aee0869263703469bb233366370d85d6979758c9e22c4ccaf30ca283a4af2e9",
+    "src/archive.c": "5c496a15291ff947408258e38d3b03e4a55d05fca43cf44a0fd5537b9608ff77",
+    "src/board.c": "bc992494badff7610fec5fa00b48e8dc400dec2d1ef9fbe1db035bce842dbae0",
+    "src/calendar.c": "51623d45db1a9ed4c6f575e7c72ad307b362e3de7545b60e3f14670d3b317a77",
+    "src/console.c": "99bb8ebc332a2c375dc1630c5cad4df98eeba898b6ec61cc0f714676ee6e36e0",
+    "src/devices.c": "7e277bad7ec3fdfaaca1c7704a22bbde2eff3c3cc9a5fa10b4f2433a19ff3c7d",
+    "src/display.c": "cfde1ed223e52efc57b1a1ffa31d5a7c2490abefdda32356d0aee635616cdb7d",
+    "src/infrared.c": "e88d3633c0f21660e38ab25551496a507e74061d4c8259cbeb4fcbfd9e14a491",
+    "src/journal.c": "dbcb5ebba0a6d5d104cb1f9dca8bc4d3b29c7024125c7089cc8479220cdac836",
+    "src/lab.c": "80e4cc3035b91b55c1aa368985dfd7cebefaa8d018d2ee51245cdeaad5e3b20a",
+    "src/logic.c": "301b1fc0aa9c9db1c5f8daae42af8b2f1075c2de2b089aebfe04189ff5d6e2a5",
+    "src/main.c": "188d57e282b38982b9ac7d9bebf15efce5f81f7256cdcc003ed5e8e283cf153e",
+    "src/outputs.c": "70772c4e2b100381c7a868bb8f90cc5be3728b7677dde3106ef0918469265bdc",
+    "src/ring.c": "ebe93239aca2a408e957e68cfd7aeafd47bcc456316842d9ffe7966b71373b29",
+    "src/sensors.c": "9cc006afeb821e771917fad116e9e5468cbf835039f6f9d2c8c27eddb32f1958",
+    "src/startup.c": "1eadef83fe44bce965fb15514b34caa1366e47185c8c5d1843aae8a438e0ae44",
+    "stm32f103c8.ld": "fde4d7eab732a98c0e2482a9d9422cee7c24a37656a412e864e5e1c563673207",
+    "tests/arm_smoke.cjs": "63021d1b86732bd767ca4e937c39f6d9113747c29fb140b71bf858115460ae13",
+    "tests/aux_model.cjs": "71ae8ba5516ee090f23a14fb4b45d3bc830f1c36f9576d3ab6e89b8f7b0485d1",
+    "tests/lab_model.cjs": "72213dc10eabfa85dc8c3f12300943582dec6befb4788b1c44f8a7b1c2d2b79f",
+    "tests/test.c": "3fa402b7a576341a356cb82135e749ede1e3a58f5971e682da46a26fb6160629",
+    "tests/test_client.py": "2d10921ed404ccc965f7a4224d03b326d177ae4a4bc0120a2dbcc8971799410b",
+    "tests/test_lab.c": "86f38e64adc94ab9c77bfffc122d113368b17f5eee3774a5fd9015139433ccb1",
+    "tests/test_power.c": "ae77d044a88c07eb0d40673003c93662057c7a36218ea7bfc45fbda40dd8a081",
+    "tests/test_pro.c": "1e5e9a49a7fee5fa5869cc8f5eaa029faab688afc01b388069004755ad1bee53",
+    "tools/orbit.py": "c5b745bdd91f870723ad0391afcebf62e921efb5174d95e4295da8e682931662"
+  },
+  "spi1": {
+    "entries": 258048,
+    "hz": 12000000,
+    "id": "EF4018",
+    "mode": 0,
+    "part": "W25Q128JVSIQ"
+  },
+  "target": "STM32F103C8T6",
+  "tim1_period": 62,
+  "zig": "0.14.1"
+}

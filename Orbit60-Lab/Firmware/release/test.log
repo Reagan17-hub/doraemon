@@ -1,0 +1,72 @@
+PASS keys: debounce / repeat / chord guard / hold / cancel / wrap
+PASS wall clock: rollover / loss / OSF / frozen RTC / 32-s HSI discipline
+PASS focus / break: 90:00 / 30:00 / pause / restart / rollover / two pulses
+PASS ambient: ADC filter / hysteresis / 22:00 / 07:00 / sensor-safe mode
+PASS DS3231: 172800 BCD decodes / OSF readback / leap day / partial failure
+PASS SSD1306: missing / 0x3D / dirty page / heartbeat / reconnect 0x3C
+PASS PRO ring: 14007 page targets / sensor limits / transition union
+PASS ring: 86400 clock + 7200 timer seconds / 2000 adversarial transitions
+LIMIT peak_active=8 old_new_union=8 max_code_sum=320 incl. injected overload
+PASS TIM1: GRB MSB / 1440 data / 300 reset slots / 62 ticks per bit
+PASS interlock: 21 scenarios / DMA TC + 3 tick guards / first tone +12 ms in fake
+LIMIT old_new_union=8 chime_union=6 off_peak=372 mA on_peak=372 mA (stress model)
+PASS PRO calendar: 36525 dates / ISO weekday / leap years / invalidation
+PASS PRO SHT40: CRC x2 / 25.00 C / 56.50%; BMP581: 100653 Pa / all 16777216 codes; LIS3DH: recovery
+PASS PRO BMP581: 8 status faults / 11 NACK sites / delayed ready / recovery / no stale data
+PASS PRO level: axes / relative zero / stillness / angular wrap; taps: 160..550 ms / lockout
+PASS PRO NEC: 256 commands / inverse checks / repeats / remapping / timeout
+PASS PRO nine pages / output fallback / UART grammar / corrupted lines / time / timer / night cap
+PASS PRO EEPROM config: 16 pages / 43 byte cuts / 2.5 s debounce / 30 s wear guard / WP / hot reconnect
+PASS PRO journal: 500 samples / 496 rows / 43 byte cuts on full ring / CRC / sequence wrap / CSV order
+PASS PRO media: bad CRC / old flags / future schema / preflight / read-only CSV / interrupted scan
+PASS PRO checks=23676696
+PASS OLED: twenty 128x64 framebuffer captures with guard bytes
+PASS checks=145185932
+PASS LAB serial: LAB and STATUS / three pages / 128 wave pairs / signed archive rows
+PASS LAB INA226: paired triggers, ID gate, both signs, gaps, saturation, overflow, 65536 codes
+PASS LAB scope: 512 pairs / four group rates / bad DMA / PWM boundaries and local stop
+PASS LAB NOR: scan, write protection, wrong ID, CRC, timeouts, stalled host and foreign-data refusal
+PASS LAB recovery: 130 byte boundaries across record and rollover-header programs
+PASS LAB integrity: epoch and sequence wrap / missing header / invalid calendar with valid CRC / ambiguous first header
+PASS LAB rollover: 258048 slots / 258112 appended / 521181 read back / 10 interrupted sector erases
+PASS LAB checks=34178682
+PASS client: framed serial / CSV, WAVE, HISTORY validation / time readback / partial abort / no overwrite
+TRACE normal ms TX1@0 TC1@3/1ch TX2@6 TC2@9/6ch PB0+@12 PB0-@92 PB0+@192 PB0-@272 RESUME@276 peak_model_mA=372
+PASS ARM normal loops=1850 LED=163 union=8 RTC_DMA=46 OLED_blocks=304 NACK=1 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+TRACE chime_te ms TX1@0 TC1@3/1ch TX2@6 TE@9 peak_model_mA=372
+PASS ARM chime_te loops=1850 LED=166 union=8 RTC_DMA=46 OLED_blocks=0 NACK=4 bus_resets=1 injected_DMA_TE=1 I2C2_resets=1 I2C2_faults=0
+TRACE chime_short ms TX1@0 TC1@3/1ch TX2@6 TC_REMAIN1@9 peak_model_mA=372
+PASS ARM chime_short loops=1850 LED=166 union=8 RTC_DMA=46 OLED_blocks=0 NACK=4 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+TRACE chime_timeout ms TX1@0 TC1@3/1ch TX2@6 TIMEOUT@14 peak_model_mA=372
+PASS ARM chime_timeout loops=1850 LED=166 union=8 RTC_DMA=46 OLED_blocks=0 NACK=4 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+TRACE chime_pll ms TX1@0 TC1@3/1ch TX2@6 TC2@9/6ch PB0+@12 PB0-@24 peak_model_mA=372
+PASS ARM chime_pll loops=1850 LED=132 union=8 RTC_DMA=46 OLED_blocks=0 NACK=4 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+TRACE chime_late_te ms TX1@0 TC1@3/1ch TX2@6 TC2@9/6ch PB0+@12 PB0-@24 RESUME@28 peak_model_mA=372
+PASS ARM chime_late_te loops=1850 LED=167 union=8 RTC_DMA=46 OLED_blocks=0 NACK=4 bus_resets=1 injected_DMA_TE=1 I2C2_resets=1 I2C2_faults=0
+PASS ARM set loops=1850 LED=110 union=8 RTC_DMA=18 OLED_blocks=92 NACK=0 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+PASS ARM absent loops=1850 LED=129 union=8 RTC_DMA=0 OLED_blocks=0 NACK=4 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+PASS ARM stuck loops=268 LED=29 union=6 RTC_DMA=0 OLED_blocks=0 NACK=0 bus_resets=4 injected_DMA_TE=0 I2C2_resets=6 I2C2_faults=0
+PASS ARM pll loops=1400 LED=0 union=0 RTC_DMA=24 OLED_blocks=57 NACK=0 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+PASS ARM dma_error loops=370 LED=36 union=3 RTC_DMA=6 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=1 I2C2_resets=1 I2C2_faults=0
+PASS ARM aux_stuck loops=325 LED=34 union=3 RTC_DMA=6 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=6 I2C2_faults=0
+PASS ARM aux_scl loops=325 LED=34 union=3 RTC_DMA=6 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=6 I2C2_faults=0
+PASS ARM aux_start loops=320 LED=33 union=3 RTC_DMA=6 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=6 I2C2_faults=5
+PASS ARM aux_berr loops=370 LED=38 union=3 RTC_DMA=6 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=6 I2C2_faults=5
+PASS ARM aux_dma loops=370 LED=38 union=3 RTC_DMA=6 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=5 I2C2_faults=4
+PASS ARM aux_partial loops=370 LED=38 union=3 RTC_DMA=6 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=5 I2C2_faults=4
+PASS ARM aux_hang loops=330 LED=35 union=6 RTC_DMA=6 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=5 I2C2_faults=4
+PASS ARM aux_byte loops=370 LED=38 union=3 RTC_DMA=6 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=4
+PASS ARM aux_early loops=330 LED=35 union=6 RTC_DMA=6 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=5 I2C2_faults=4
+PASS ARM only_bmp_lost loops=1400 LED=124 union=8 RTC_DMA=24 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+PASS ARM one_lost loops=1380 LED=122 union=8 RTC_DMA=24 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=3 I2C2_faults=2
+PASS ARM retry loops=1400 LED=130 union=8 RTC_DMA=40 OLED_blocks=0 NACK=4 bus_resets=1 injected_DMA_TE=0 I2C2_resets=2 I2C2_faults=1
+TRACE wrap writes=1503 log_head_seq=500 config_pages=1
+PASS ARM wrap loops=1400 LED=1689 union=8 RTC_DMA=1026 OLED_blocks=0 NACK=1004 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+TRACE replay rows=496 first=5 last=500 UART_bytes=31717 cold_boot=1 writes=0 throttle=17
+PASS ARM replay loops=1400 LED=127 union=8 RTC_DMA=40 OLED_blocks=0 NACK=2 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+TRACE pro UART=115200_8N1 IRQ=USART1/EXTI1 NEC=00FF45BA I2C2_TX=725 I2C2_RX=707 one=3 repeat=707 overlap=424 EEPROM_reads=522 EEPROM_writes=6 CSV=1,2028-02-29,10:10:39,OK,25.00,56.50,100653,-10,966,259,3400
+PASS ARM pro loops=1400 LED=131 union=8 RTC_DMA=39 OLED_blocks=127 NACK=0 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+TRACE lab INA_reads=68 SPI_reads=4120 PP=4 NV_WIP_overlap=0 ADC_bursts=7 waveform=128 TE=1 partial=1 stalled=1 overlaps=10
+PASS ARM lab loops=4220 LED=157 union=8 RTC_DMA=110 OLED_blocks=217 NACK=0 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0
+TRACE cold recovered=3 W25Q128_rewrites=0 EEPROM_rewrites=0
+PASS ARM cold loops=4220 LED=133 union=8 RTC_DMA=68 OLED_blocks=65 NACK=0 bus_resets=1 injected_DMA_TE=0 I2C2_resets=1 I2C2_faults=0

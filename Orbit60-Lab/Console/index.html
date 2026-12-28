@@ -1,0 +1,3064 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#152d28">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>串口工作台 · ORBIT LAB</title>
+<style>
+:root{
+ --paper:#f3f2ec;--card:#fffefa;--ink:#1b302c;--slate:#52645f;--muted:#5d6f69;--line:#d9ded6;--faint:#e9ebe5;
+ --forest:#103a32;--deep:#142d29;--verdant:#095f50;--mint:#99d7bb;--copper:#ab542c;--brass:#e8b17e;
+ --amber:#ffddbc;--error:#96361f;--t:#b2582e;--rh:#146f60;--p:#47658a;
+ --mono:"Cascadia Mono","Aptos Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+ --sans:"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+ --wide:1380px;--rail:149px;--axis:48px;--gap:22px;--side:322px;--track:clamp(116px,15.7vh,161px);
+ --radius:15px;--speed:150ms;
+}
+*{box-sizing:border-box}
+html{font-family:var(--sans);background:var(--paper);color:var(--ink);font-size:15px;line-height:1.55;scroll-padding-block:12px;font-variant-numeric:tabular-nums}
+body,h1,h2,h3,p,figure,dl,dd,ol{margin:0}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button,a,select,input{touch-action:manipulation}
+button,a,select{cursor:pointer}
+button{border:0;background:none;padding:0;white-space:nowrap;transition:color var(--speed),border-color var(--speed),background-color var(--speed),box-shadow var(--speed)}
+button:disabled,select:disabled{cursor:not-allowed}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid #d78a41;outline-offset:3px}
+button:active:not(:disabled){box-shadow:inset 0 2px 3px #07191528}
+svg{display:block;flex:none}
+.icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ico-lg{width:22px;height:22px}
+.mono,.statValue,.nums{font-family:var(--mono);font-weight:400;letter-spacing:-.02em}
+.quiet{color:var(--muted)}
+.small{font-size:13px}
+.row{display:flex;align-items:center;gap:10px}
+.space{justify-content:space-between}
+.wrap{max-width:var(--wide);width:calc(100% - clamp(40px,7vw,112px));margin-inline:auto}
+.sr-only,.skipper:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0;border:0}
+.skipper:focus{position:fixed;top:8px;left:12px;z-index:10;background:#fff;color:var(--ink);padding:9px 16px}
+.top{background:var(--deep);color:#f4f3ea;border-bottom:1px solid #1c3831}
+.topLine{min-height:70px;gap:20px}
+.brand{gap:12px;white-space:nowrap}
+.back{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#c4d3cc;margin-right:8px;min-height:44px}
+.back:hover,.help:hover{color:#fff}
+.brandLogo{width:34px;height:34px;margin-left:5px;flex:none}
+.wordmark{font:650 17px/1 var(--sans);letter-spacing:.07em}
+.wordmark span{font-weight:500;color:var(--brass)}
+.brand h1{font-size:16px;line-height:1.3;font-weight:500;border-left:1px solid #45605a;margin-left:4px;padding-left:17px;letter-spacing:.03em}
+.topActions{gap:22px}
+.help,.inline{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;min-height:40px}
+.help{color:#c9d8d0}
+.state{display:inline-flex;align-items:center;gap:8px;font-size:14px;white-space:nowrap;color:#d5ded9}
+.state:before{content:"";width:8px;height:8px;border:1px solid #aebdb7;border-radius:50%}
+.state[data-phase=ready]:before{border-color:var(--mint);background:var(--mint);box-shadow:0 0 0 4px #99d7bb17}
+.state[data-phase=open]:before,.state[data-phase=select]:before{border-color:var(--brass);background:var(--brass)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 16px;border-radius:8px;border:1px solid #cbd4ce;color:var(--ink);font-size:14px;font-weight:550;line-height:1.3;background:var(--card)}
+.btn:hover:not(:disabled){background:#f3f6f1;border-color:#8fa59b}
+.btn.primary{background:var(--forest);color:#fff;border-color:var(--forest)}
+.btn.primary:hover:not(:disabled){background:#1d584b;border-color:#1d584b}
+.btn.copper{color:#28261e;border-color:var(--brass);background:var(--brass);font-weight:650}
+.btn.copper:hover:not(:disabled){background:#fac692;border-color:#fac692}
+.btn.ghost{background:transparent;border-color:#6a8981;color:#f5f7ef}
+.btn.ghost:hover:not(:disabled){background:#ffffff12;border-color:#9fb6ae}
+.btn:disabled{background:#e4e7e1;color:#61716c;border-color:transparent}
+.btn.mini{min-height:34px;padding:6px 10px;font-size:13px}
+.inline{color:var(--verdant);font-weight:550}
+.inline:hover{text-decoration:underline;text-underline-offset:4px}
+.inline .icon,.help .icon{width:16px;height:16px}
+.workspace{padding:clamp(20px,3.5vh,42px) 0 18px}
+.intro{margin-bottom:20px;gap:24px}
+.headline{gap:13px;flex-wrap:wrap}
+.intro h2{font-size:clamp(25px,2.25vw,32px);font-weight:650;letter-spacing:.025em;line-height:1.35}
+.badge{display:inline-flex;align-items:center;gap:7px;font-size:12px;line-height:1.5;font-weight:600;letter-spacing:.035em;padding:4px 10px;border-radius:6px;color:#82431d;background:#f7e6d5;border:1px solid #ebc9ab}
+.badge[data-kind=file]{color:#305171;background:#e7edf5;border-color:#c2d1e0}
+.badge[data-kind=board]{color:#145647;background:#deeee4;border-color:#bedacb}
+.summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;line-height:1.7;margin-top:6px;color:var(--slate)}
+.summary .mono{font-size:13px;letter-spacing:0}
+.separator{height:11px;border-left:1px solid #acb9b1}
+.fileName{max-width:clamp(135px,19vw,280px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}
+.tools{gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.tools .inline{margin-right:8px}
+.workgrid{display:grid;grid-template-columns:minmax(0,1fr) var(--side);gap:var(--gap);align-items:start}
+.sheet{min-width:0;background:var(--card);border:1px solid #d6dbd3;border-radius:var(--radius);box-shadow:0 2px 5px #14332a04}
+.chartTop{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 22px;min-height:64px;border-bottom:1px solid var(--line)}
+.views,.seg{display:flex;align-items:center}
+.views{gap:23px;align-self:stretch}
+.views button{position:relative;display:flex;align-items:center;gap:7px;align-self:stretch;font-size:14px;font-weight:550;color:var(--muted)}
+.views button[aria-pressed=true],.views button:hover{color:var(--forest)}
+.views button[aria-pressed=true]:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:2px 2px 0 0;background:var(--verdant)}
+.seg{padding:3px;border:1px solid #dfe3db;border-radius:8px;background:#f2f3ef;gap:2px}
+.seg button{min-height:29px;border-radius:5px;padding:4px 12px;font-size:13px;color:var(--slate);font-weight:500;line-height:1.25}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #1b322a1f;color:var(--ink);font-weight:650}
+.seg button:not([aria-pressed=true]):hover:not(:disabled){background:#e5eae3}
+.seg button:disabled{color:#75877f}
+.fallback{font-size:13px;color:#7e481e;background:#fff4e5;padding:9px 22px;border-bottom:1px solid #eadac9}
+.chartBody{position:relative;margin:0 22px}
+.track{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);position:relative;align-items:center;height:var(--track);border-bottom:1px solid var(--faint)}
+.track:last-of-type{border:0}
+.metric{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.metric h3{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:550;color:var(--slate)}
+.metric h3 .icon{color:var(--accent);width:17px;height:17px;stroke-width:2}
+.track.t{--accent:var(--t)}
+.track.rh{--accent:var(--rh)}
+.track.p{--accent:var(--p)}
+.measure{display:flex;gap:5px;align-items:baseline;white-space:nowrap;margin:7px 0 4px}
+.statValue{font-family:"Segoe UI Variable Display","Segoe UI","Helvetica Neue",Arial,sans-serif;font-weight:500;font-size:clamp(27px,2.44vw,36px);letter-spacing:-.045em;line-height:1.15}
+.unit{font-size:14px;color:var(--muted)}
+.extrema{font:12px/1.6 var(--mono);letter-spacing:-.02em;color:var(--muted);white-space:nowrap}
+.extrema .tilde{margin:0 5px;color:#84948d}
+.trace{position:relative;min-width:0;height:100%;width:100%;overflow:visible}
+.trace text,.axisText{font:12px/1 var(--mono);fill:#65766e}
+.trace path,.trace line{vector-effect:non-scaling-stroke}
+.plotWrap{position:relative}
+.hit{position:absolute;top:15px;bottom:18px;left:var(--rail);right:var(--axis);cursor:crosshair;touch-action:pan-y;z-index:2;outline-offset:1px!important}
+.hit:focus-visible{outline:2px solid #996338}
+.hoverBox{position:absolute;pointer-events:none;top:-10px;z-index:3;background:#1b3932;color:#f7f6eb;border-radius:5px;padding:6px 10px;font:12px/1.2 var(--mono);box-shadow:0 2px 5px #0f251f17;white-space:nowrap}
+.axis{height:28px;width:100%;display:block;overflow:visible}
+.inspector{padding:13px 21px;min-height:67px;background:#f2f5ef;border-top:1px solid var(--line);border-bottom-left-radius:var(--radius);border-bottom-right-radius:var(--radius);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cursorMeta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.cursorMeta .mono{font-size:14px}
+.cursorMeta .index{font-size:13px;color:#4e655d}
+.index{font-family:var(--mono)}
+.sampleDetail{font-size:12px;color:var(--slate);margin-top:2px;display:flex;gap:13px;flex-wrap:wrap}
+.sampleDetail span{display:inline-flex;align-items:center;gap:5px}
+.sampleDetail b{font:12px/1.4 var(--mono);letter-spacing:0}
+.step{display:flex;align-items:center;gap:6px}
+.step button{height:35px;width:35px;display:inline-grid;place-items:center;border-radius:7px;border:1px solid #cbd4ce;background:var(--card);color:var(--forest)}
+.step button:hover:not(:disabled){border-color:#6d8a7c;background:#f5f8f3}
+.step button:disabled{opacity:.45}
+.step button .icon{width:17px;height:17px}
+.step .follow{width:auto;border:none;background:none;padding:0 6px;font-size:13px;color:#176655}
+.step .follow:hover:not(:disabled){background:#e1ebe2}
+.caption{font-size:12px;color:var(--muted);margin:11px 4px 0;display:flex;align-items:flex-start;gap:6px;line-height:1.8}
+.caption .icon{margin-top:3px;width:15px;height:15px}
+.empty{padding:64px 18px;text-align:center;color:var(--muted);min-height:calc(3 * var(--track) + 28px);display:flex;align-items:center;justify-content:center;flex-direction:column}
+.empty .icon{height:36px;width:36px;color:var(--verdant);margin-bottom:14px}
+.empty h3{font-size:18px;color:var(--ink);font-weight:600;margin-bottom:8px}
+.empty p{max-width:366px;font-size:14px}
+.side{display:flex;flex-direction:column;gap:15px;min-width:0}
+.device{padding:21px 22px 22px;position:relative;overflow:hidden;background:#123c33;color:#fbfaf1;border:1px solid #123a32;border-radius:var(--radius)}
+.device:before{position:absolute;content:"";width:320px;height:320px;pointer-events:none;border-radius:50%;background:radial-gradient(ellipse,#8bc8a11b,transparent 70%);top:-165px;right:-150px}
+.device .btn{min-width:0}
+.device .btn:disabled,.device select:disabled{background:#ffffff08;color:#acc2ba;border-color:#46675d}
+.device .eyebrow{letter-spacing:.06em;font:12px/1.4 var(--mono);color:#c9dcd1}
+.device h2{font-size:17px;font-weight:600;letter-spacing:.01em}
+.device h3{font-size:15px;font-weight:550}
+.device .subtle{color:#c1d4cb;font-size:13px;line-height:1.75}
+.deviceIntro{min-height:198px;padding-top:5px}
+.deviceArt{width:100%;height:111px;margin:1px 0 6px}
+.deviceIntro h3{font-size:16px;margin-bottom:2px}
+.deviceActions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:17px}
+.device .btn{font-size:14px;padding-inline:9px;gap:6px}
+.device .btn .icon{width:16px;height:16px}
+.device .clock{font-size:34px;line-height:1.1;margin:13px 0 4px;letter-spacing:-.035em}
+.clockDate{font-size:14px;letter-spacing:.01em;color:#c7dad0}
+.deviceRead{padding:8px 0 0}
+.deviceRead .clockGrid{display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:9px;font:13px/1.6 var(--mono);color:#f1f5ea}
+.deviceRead small{font-size:12px;line-height:1.5;color:#c0d2c7}
+.deviceRead .chip{color:var(--mint);font-size:12px;display:inline-flex;align-items:center;gap:5px}
+.deviceRead .chip:before{content:"";display:block;width:7px;height:7px;background:currentColor;border-radius:50%}
+.deviceRead .chip.warn{color:var(--amber)}
+.deviceRead .inline{font-size:13px;color:var(--amber);min-height:32px}
+.readingInfo{margin-top:6px}
+.capacity{border-top:1px solid #395c53;margin-top:21px;padding-top:17px}
+.capMeta{font:13px/1.4 var(--mono);color:#d4ded5}
+.trackBar{display:block;height:5px;overflow:hidden;border-radius:20px;background:#436259;margin:12px 0 9px}
+.trackBar span{display:block;width:0;height:100%;background:var(--brass);border-radius:20px}
+.readBlock{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+.device select{min-height:42px;min-width:0;width:100%;border:1px solid #719087;border-radius:8px;font-size:13px;color:#f5f7ec;background:#1c4d42;padding:0 8px}
+.device select option{background:var(--forest);color:white}
+.progress{margin-top:13px}
+.progress progress{display:block;width:100%;height:6px;accent-color:var(--brass);margin:12px 0}
+.drop{display:flex;justify-content:flex-start;align-items:center;text-align:left;gap:13px;width:100%;border:1px dashed #a2b2a7;background:#eaf0e9;border-radius:13px;padding:17px 18px;min-height:89px}
+.drop:hover:not(:disabled){background:#e3ebe1;border-color:#718f80}
+.drop:disabled{opacity:.7}
+.drop .fileIcon{height:43px;width:36px;flex:none;color:#326455}
+.drop strong,.drop small{display:block;white-space:normal}
+.drop strong{font-size:14px;font-weight:550;color:var(--forest)}
+.drop small{font-size:12px;color:#52675d;margin-top:3px;line-height:1.6}
+.foot{font-size:12px;line-height:1.8;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:22px 0 4px;border-top:1px solid #d5d9d2;padding-top:14px;color:#556961}
+.foot .icon{height:15px;width:15px}
+.foot .row{gap:6px}
+.foot .mono{font-size:12px;letter-spacing:.025em}
+.notice{display:flex;gap:9px;align-items:center;padding:10px 12px 10px 15px;background:#e0ede3;color:#164f3d;border:1px solid #bfd4c2;font-size:14px;border-radius:9px;margin-bottom:16px}
+.notice[data-tone=error]{color:#87321c;background:#fff1e9;border-color:#e4b7a5}
+.notice[data-tone=warn]{color:#76441f;background:#fdf1df;border-color:#e5c69a}
+.notice p{flex:1;overflow-wrap:anywhere}
+.square{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:8px;color:inherit;flex:none}
+.square:hover{background:#1c332a11}
+.cover{position:fixed;z-index:100;inset:13px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:17px;border:2px dashed #e8bd8f;border-radius:17px;color:white;background:#112d28f0;box-shadow:0 0 0 18px #142d27db;pointer-events:none}
+.cover .icon{width:46px;height:46px;color:var(--brass);stroke-width:1.4}
+.cover strong{letter-spacing:.04em;font-size:23px}
+.tableClip{overflow:auto;min-height:calc(3 * var(--track) + 28px);max-height:580px}
+table{border-spacing:0;border-collapse:separate;width:100%;font-size:13px;white-space:nowrap}
+th,td{text-align:right;padding:10px 12px;border-bottom:1px solid #ebeee8}
+th{font-size:12px;font-weight:550;color:var(--slate);background:#f5f6f1;position:sticky;top:0;z-index:1}
+td{font-family:var(--mono);line-height:1.5}
+td:first-child,th:first-child{padding-left:20px;text-align:left}
+td:last-child,th:last-child{padding-right:20px}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#f5f6f1}
+tbody .selected{background:#edf3ed}
+tbody .rowFocus{color:var(--verdant);font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:1px 0}
+.tableNav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 20px;font-size:13px;border-top:1px solid var(--line)}
+dialog{background:var(--card);color:var(--ink);border:0;border-radius:16px;padding:0;width:min(510px,calc(100vw - 32px));box-shadow:0 24px 80px #081a174d;max-height:88vh;max-height:88dvh}
+dialog::backdrop{background:#142b27aa}
+.dialogHead{padding:18px 22px;border-bottom:1px solid var(--line)}
+.dialogHead h2{font-weight:600;font-size:19px}
+.dialogBody{padding:20px 23px 23px;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+.dialogBody h3{font-size:15px;margin:17px 0 6px}
+.dialogBody h3:first-child{margin-top:0}
+.dialogBody ol{padding-left:19px}
+.dialogBody li{padding-left:1px}
+.dialogBody li + li{margin-top:5px}
+.dialogActions{padding:0 22px 22px;justify-content:flex-end}
+.dialogBody code{font:13px/1.65 var(--mono);color:var(--forest);padding:2px 4px;background:#e7efe8;border-radius:4px}
+.dialogBody input[type=datetime-local]{border:1px solid #96a99f;border-radius:8px;padding:9px 11px;font-size:15px;min-width:0;width:100%;font-family:var(--mono);background:var(--card);color:var(--ink)}
+.dialogBody input:disabled{background:#eef2ec;color:#425c54;border-color:#d7e0d6}
+.dialogBody label.row{margin:14px 0 8px;font-weight:550}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--forest);margin:0}
+.note{border-left:3px solid #c47d4b;background:#f5eee4;color:#734629;font-size:13px;margin-top:15px;padding:9px 12px;border-radius:1px 6px 6px 1px}
+.formError{color:var(--error);font-size:13px;margin-top:6px}
+.pairs{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:20px}
+.pairs dt,.pairs dd{border-top:1px solid var(--faint);padding:6px 0}
+.pairs dt{color:var(--slate)}
+.pairs dd{text-align:right;overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums}
+.pairs dt:first-child,.pairs dt:first-child+dd{border-top:0}
+.raw{font:13px/1.65 var(--mono);padding:10px 11px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f3ed;color:#354c45;margin:10px 0 0;border-radius:7px}
+@media(min-width:1570px){:root{--side:345px;--rail:166px;--gap:26px}}
+@media(max-width:1160px){
+ :root{--rail:136px;--side:298px;--axis:43px;--gap:16px}
+ .wrap{width:calc(100% - 52px)}
+ .device{padding:19px}
+ .chartBody{margin-inline:17px}
+ .chartTop{padding-inline:17px}
+ .views{gap:17px}
+ .statValue{font-size:29px}
+ .seg button{padding-inline:10px}
+ .topActions{gap:15px}
+ .brand{gap:9px}
+ .back{margin-right:5px}
+ .summary{gap:8px}
+ .device .btn{padding-inline:6px}
+ .inspector{padding-inline:16px}
+}
+@media(max-width:980px){
+ :root{--rail:116px;--side:268px;--axis:39px;--gap:14px}
+ .wrap{width:calc(100% - 36px)}
+ .topLine{min-height:63px}
+ .device{padding:15px}
+ .chartBody{margin-inline:14px}
+ .brand .back span,.help span{display:none}
+ .back{justify-content:center;width:29px;margin:0}
+ .back .icon,.help .icon{width:20px;height:20px}
+ .brandLogo{width:30px;height:30px;margin:0}
+ .brand h1{font-size:15px;margin-left:2px;padding-left:12px}
+ .wordmark{font-size:16px}
+ .device .btn{font-size:13px;gap:4px}
+ .device .eyebrow{font-size:11px;letter-spacing:0}
+ .statValue{font-size:25px}
+ .unit{font-size:12px}
+ .extrema{font-size:11px;letter-spacing:-.04em}
+ .measure{gap:3px}
+ .track h3{font-size:13px}
+ .views .icon{display:none}
+ .views{gap:12px}
+ .views button{font-size:13px}
+ .seg button{padding-inline:8px;font-size:12px}
+ .chartTop{padding-inline:14px;min-height:56px}
+ .inspector{padding-inline:13px;gap:8px}
+ .cursorMeta{gap:7px}
+ .cursorMeta .mono{font-size:13px}
+ .sampleDetail{gap:7px}
+ .sampleDetail b{font-size:11px}
+ .step button{width:32px;height:34px}
+ .step .follow{font-size:12px;padding-inline:4px}
+ .tools .btn{padding-inline:12px}
+ .tools .inline{margin:0}
+ .drop{padding:13px;gap:10px}
+}
+@media(max-width:820px){
+ :root{--rail:142px;--axis:45px;--gap:18px;--track:124px}
+ .workgrid{grid-template-columns:1fr}
+ .side{display:grid;grid-template-columns:minmax(0,1fr) 225px;align-items:start}
+ .device{padding:19px}
+ .deviceIntro{min-height:0;position:relative;padding-right:120px;padding-top:14px}
+ .deviceArt{position:absolute;right:0;top:8px;width:112px;height:90px}
+ .device .btn{font-size:14px}
+ .deviceActions{margin-top:12px}
+ .capacity{margin-top:17px;padding-top:13px}
+ .deviceRead{padding-top:8px}
+ .drop{flex-direction:column;align-items:flex-start;gap:14px;padding:20px}
+ .drop strong{font-size:15px}
+ .drop small{font-size:13px}
+ .brand .back span,.help span{display:none}
+ .statValue{font-size:32px}
+ .unit{font-size:14px}
+ .extrema{font-size:12px}
+ .views .icon{display:block}
+ .views{gap:19px}
+ .views button{font-size:14px}
+ .chartTop{padding:0 17px;min-height:59px}
+ .chartBody{margin-inline:17px}
+ .seg button{padding-inline:12px;font-size:13px}
+ .intro{gap:14px;flex-wrap:wrap;margin-bottom:16px}
+ .summary{font-size:12px;row-gap:4px}
+ .summary .mono{font-size:12px}
+ .tools .btn{font-size:13px}
+ .tools{gap:8px}
+ .workspace{padding-top:20px}
+ .inspector{padding-inline:18px}
+ .sampleDetail b{font-size:12px}
+ .foot{margin-top:13px}
+ body[data-connected=yes] .side{grid-row:1}
+}
+@media(max-width:645px){
+ .wrap{width:calc(100% - 28px)}
+ .topLine{min-height:60px;gap:10px}
+ .brand{gap:7px}
+ .brand .wordmark{display:none}
+ .brand h1{border:0;font-size:16px;padding:0;margin:0}
+ .state{font-size:12px;gap:6px}
+ .topActions{gap:11px}
+ .topActions .btn{font-size:13px;min-height:38px;padding:8px 12px;gap:6px}
+ .headline{gap:10px}
+ .intro{display:grid;gap:12px}
+ .intro h2{font-size:24px}
+ .summary{gap:4px 8px}
+ .summary .fileName{flex-basis:100%;max-width:calc(100vw - 32px)}
+ .tools{justify-content:flex-start}
+ .tools .btn{min-height:39px;flex:1;padding:7px 10px}
+ .tools .inline{padding:0 6px}
+ .tools .inline .icon{display:none}
+ .side{display:flex}
+ .device{width:100%}
+ .deviceIntro{padding-right:135px}
+ .deviceArt{width:127px}
+ .drop{flex-direction:row;align-items:center;padding:15px 18px;gap:14px}
+ .foot{font-size:12px;justify-content:center;gap:5px}
+ .trace text,.axisText{font-size:11px}
+ .views .icon{display:none}
+ .views{gap:12px}
+ .seg button{font-size:12px;padding-inline:9px}
+ .inspector{padding-inline:13px}
+ .cursorMeta .mono{font-size:13px}
+ .sampleDetail{row-gap:2px}
+ .caption{margin-inline:2px}
+ .sampleDetail span{gap:3px}
+ .sampleDetail .adcLine{display:none}
+ :root{--rail:110px;--axis:37px;--radius:13px;--track:114px}
+ .chartTop{min-height:54px;padding-inline:13px}
+ .chartBody{margin-inline:13px}
+ .statValue{font-size:26px}
+ .unit{font-size:12px}
+ .extrema{font-size:11px}
+ .step{gap:5px}
+ .step button{width:35px;height:36px}
+ .step .follow{width:auto}
+}
+@media(max-width:465px){
+ :root{--rail:98px;--axis:5px;--track:107px}
+ .wrap{width:calc(100% - 22px)}
+ .back{width:23px}
+ .brand h1{font-size:15px}
+ .brandLogo{width:26px;height:26px}
+ .topActions{gap:9px}
+ .topActions .btn{padding:7px 10px}
+ .topActions .btn .icon{display:none}
+ .workspace{padding-top:16px}
+ .intro{padding-inline:2px;margin-bottom:13px}
+ .intro h2{font-size:22px}
+ .headline .badge{font-size:12px}
+ .summary{gap:3px 7px}
+ .summary .mono{font-size:12px;letter-spacing:-.04em}
+ .views{gap:11px}
+ .views button{font-size:13px}
+ .seg button{min-height:29px;padding:4px 8px}
+ .seg{border:none}
+ .seg .longLabel,.views .longLabel{display:none}
+ .statValue{font-size:24px}
+ .extrema{font-size:11px;letter-spacing:-.045em}
+ .extrema .tilde{margin-inline:3px}
+ .measure{gap:3px}
+ .unit{font-size:11px}
+ .track h3 .icon{width:15px;height:15px}
+ .track h3{font-size:12px;gap:4px}
+ .inspector{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:10px 12px}
+ .cursorMeta .mono{font-size:13px}
+ .cursorMeta .rtc{font-size:12px}
+ .sampleDetail .axisLabel{display:none}
+ .sampleDetail b{font-size:11px}
+ .step{display:grid;grid-template-columns:32px 32px;gap:4px}
+ .step .follow{grid-column:span 2;grid-row:2;min-height:23px;height:auto;width:100%}
+ .step button{height:32px;width:32px}
+ .chartBody,.chartTop{margin-inline:0;padding-inline:12px}
+ .chartBody{margin-inline:12px;padding-inline:0}
+ .device{padding:17px}
+ .deviceIntro{padding-right:111px}
+ .deviceArt{width:102px;height:88px}
+ .deviceActions,.readBlock{gap:10px}
+ .foot .row{gap:4px}
+ .dialogBody{padding-inline:18px}
+ .dialogHead{padding-inline:18px}
+ .dialogActions{padding-inline:18px}
+}
+@media(max-width:370px){
+ .brandLogo{display:none}
+ .topActions{gap:7px}
+ .brand h1{font-size:14px}
+ .summary .mono{font-size:11px}
+ .summary{font-size:12px}
+ .views button{font-size:12px}
+ .seg button{padding-inline:6px}
+ .deviceArt{display:none}
+ .deviceIntro{padding-right:0}
+ .tools .btn{padding-inline:8px}
+ .tools .btn .icon{display:none}
+ .sampleDetail .xyz{font-size:11px}
+ .step button{width:31px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.track{grid-template-rows:minmax(0,1fr)}
+@media(max-width:820px){.deviceArt text{display:none}}
+@media(max-width:465px){.extrema{font-size:10px}}
+.ctl .switches [aria-pressed=true],.ctl .setting [aria-pressed=true]{color:white;background:var(--verdant);border-color:var(--verdant)}
+.ctl .switches [aria-pressed=true]:disabled,.ctl .setting [aria-pressed=true]:disabled{background:#64786a}
+
+.track .trace{min-height:0}
+body{overflow-wrap:anywhere}
+@media(max-width:645px){.intro,.tools{width:100%}.intro{grid-template-columns:minmax(0,1fr)}}
+.spanTwo{grid-column:1 / -1}
+.spanWide{width:100%;margin:10px 0}
+#pollRow{margin-top:15px;color:#c7ded1}
+#pollRow input{accent-color:var(--brass)}
+#cancel{color:var(--amber);font-size:14px}
+#dirty{margin-right:auto;font-size:13px;color:var(--muted)}
+#dirty.dirty{color:#905120}
+#source{white-space:nowrap}
+#reply:empty{display:none}
+#reply{margin:15px 0 0;background:#e3eee6;border-radius:8px;padding:9px 11px;font-size:13px;color:var(--verdant)}
+#reply[data-tone=error]{color:var(--error);background:#fde9da}
+.settingsTabs{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:0 15px;gap:3px;flex-wrap:wrap}
+.settingsTabs button{min-height:45px;border-bottom:2px solid transparent;padding-inline:8px;font-size:14px;color:var(--slate)}
+.settingsTabs button[aria-pressed=true]{font-weight:600;color:var(--verdant);border-color:var(--verdant)}
+.setting,.switches{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.setting{border-top:1px solid var(--line);padding-block:10px;gap:12px}
+.setting:first-child{border-top:0}
+.setting select,.setting input,.setting button,.switches button{padding:6px 11px;border:1px solid #c5d1c7;background:var(--card);font-size:14px;color:var(--ink);border-radius:7px;min-height:39px}
+.setting select,.setting input{min-width:117px}
+.setting input{width:117px}
+.switches{margin:9px 0 16px}
+.switches.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.setting .switches{margin:0}
+.switches button{flex:1}
+.switches button[aria-pressed=true],.setting button[aria-pressed=true]{color:#123c33;background:#e1f2e6;border-color:#70a289}
+.ctl button:hover:not(:disabled):not(.primary){color:#095f50;background:#e8f2ed;border-color:#85a194}
+.ctl .danger{color:var(--error)}
+.switches button:disabled,.setting button:disabled,.setting input:disabled,.setting select:disabled,.settingsTabs button:disabled{color:#748480;background:#eff1ec;border-color:transparent}
+.ctl h3{margin-top:12px}
+#codes{font-family:var(--mono);font-size:13px}
+#clockGrid span{white-space:nowrap}
+#controlDialog .dialogBody{padding-bottom:17px}
+#introHint{min-height:46px}
+#capInfo{line-height:1.55}
+#noticeText{line-height:1.6}
+#controlDialog .dialogHead{padding-block:15px}
+#controlDialog .dialogBody{padding-top:15px}
+#controlDialog .dialogActions{flex-wrap:wrap}
+#introHint.unsupported{color:var(--amber)}
+#viewPlot:disabled,#viewTable:disabled{cursor:default}
+.gridStroke{stroke:#dee5dc;stroke-width:1;fill:none}
+.axisText{white-space:nowrap}
+.track .values{opacity:1}
+@media(max-width:980px){.statValue.smallValue{font-size:23px}.settingsTabs button{padding-inline:6px}}
+@media(max-width:820px){.drop{min-height:151px}.statValue.smallValue{font-size:31px}}
+@media(max-width:645px){.drop{min-height:0}.statValue.smallValue{font-size:24px}}
+@media(max-width:465px){
+ .statValue.smallValue{font-size:21px}
+ .settingsTabs{padding-inline:10px}
+ .settingsTabs button,.switches button,.setting button{font-size:13px;padding-inline:6px}
+ .setting .switches{gap:6px}
+ .switches{gap:6px}
+ #dirty{width:100%}
+ .deviceArt{top:16px}
+ .summary{flex-wrap:wrap}
+}
+@media(max-width:330px){
+ .topLine .state{display:none}
+ .wrap{width:calc(100% - 16px)}
+ .views,.tools{gap:7px}
+ .tools .inline{padding:0}
+ .chartTop{padding-inline:9px}
+ .seg button{padding-inline:4px}
+ .settingsTabs button{font-size:12px;padding-inline:3px}
+ .setting .switches{flex-wrap:wrap;min-width:0;width:61%}
+ .setting button{white-space:normal}
+ .ctl h3{font-size:14px}
+ .brand{gap:3px}
+}
+
+
+/* Rev.C instrument pages */
+.benchNav{background:var(--card);border-bottom:1px solid var(--line)}
+.navRow,.navRow button,.lxCap,.lxRow,.lxOpts,.labTop,.lxTitle,.lxActions,.lxRisk,.limitLine,.instrumentHead,.traceMark,.instrumentMeta,.traceRead,.traceRead button,.traceFoot,.softKey,.lxInfo,.lxAlert,.lxPowerInfo,.lxCheck,.lxActionRow,.capacityTxt,.historyLegend,.pager{display:flex;align-items:center}
+.navRow{gap:clamp(14px,2.5vw,36px)}
+.navRow button{align-self:stretch;gap:8px;position:relative;min-height:51px;color:var(--slate);font-size:14px;font-weight:560}
+.navRow button[aria-pressed=true]{color:var(--verdant);font-weight:660}
+.navRow button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;border-radius:3px 3px 0 0;background:var(--verdant)}
+.navRow button:hover{color:var(--verdant)}
+.benchSpacer{flex:1}
+.portId,.miniStatus,.lxMini,.traceMark,.lxAdcCode,.readAt,.traceStats,.traceFoot span,.powerMetrics,.historyReads,.historyLegend,.capacityTxt,.pager,.lxTable{font-family:var(--mono)}
+.portId{font-size:12.5px;color:var(--muted)}
+.navRow .boardShortcut{font-size:13px;color:var(--verdant)}
+.labRoot{--A:#ffc176;--B:#6ae2cb;--screen:#102e2b;--trim:#32514c;--dim:#b1c6bd;--sub:#e4efe9;--px:clamp(16px,1.75vw,26px);--n:18px;--g:18px}
+.labRoot button{font-weight:560}
+.labRoot button:disabled,.labRoot button:disabled:hover{cursor:not-allowed}
+.lxCap,.labTop,.instrumentHead,.traceFoot,.lxPowerInfo,.limitLine,.historyLegend,.capacityTxt{justify-content:space-between}
+.lxTitle,.lxOpts,.lxCap,.labTop,.lxRow,.lxActions,.lxRisk,.lxPowerInfo,.historyLegend{gap:12px;flex-wrap:wrap}
+.labTop{margin-bottom:14px}
+.lxTitle h2{font-size:clamp(23px,2.05vw,30px);letter-spacing:.015em;font-weight:660;line-height:1.25}
+.lxOpts{gap:18px}.lxOpts .seg{background:#eaede6;border-color:#d4d9d0}
+.lxInfo,.lxAlert,.lxRisk,.lxProgress{min-height:44px;border-radius:9px;margin-bottom:16px;padding:9px 14px;font-size:13px;gap:10px;line-height:1.55}
+.lxInfo{background:#e6ece6;color:#344f48}
+.lxInfo .inline,.limitLine .inline,.lxPowerInfo .inline,.historyLegend .inline{min-height:24px;font-size:13px}
+.lxInfo .inline{margin-left:auto}
+.lxAlert{color:#185b4f;background:#dcefe3}
+.lxAlert[data-severity=error],.lxRisk{color:#883c26;background:#f8e1d1}
+.lxAlert[data-severity=warn]{color:#754322;background:#f9e9d5}
+.lxAlert span,.lxRisk span{overflow-wrap:anywhere;flex:1}
+.lxAlert .square{width:26px;height:26px}
+.lxRisk{gap:6px 14px;border:1px solid #e2bc9e}
+.lxRisk .btn{background:#fffaf4;color:#833619;border-color:#e0bb9e}
+.lxProgress{background:#e0e8eb;color:#244852}
+.lxProgress .inline{min-height:28px}.lxProgress progress{width:100%;height:7px;accent-color:var(--verdant);margin:3px 0 6px;display:block}
+.lxLayout{display:grid;grid-template-columns:minmax(0,1fr) clamp(322px,27.5vw,380px);align-items:stretch;gap:var(--g)}
+.labRoot h3{font-size:16px;line-height:1.45;font-weight:650}
+.instrument,.lxPanel{min-width:0;border-radius:var(--radius);box-shadow:0 1px 3px #0a2b2406}
+.instrument{padding:0 var(--px);display:flex;flex-direction:column;background:radial-gradient(ellipse at 72% 12%,#1c3b35 0,transparent 60%),var(--screen);color:var(--sub);overflow:hidden}
+.instrumentHead{gap:13px;padding:16px 0 15px;border-bottom:1px solid var(--trim)}
+.traceMark{gap:10px;color:#d8e7dc;font-size:13px;font-weight:600;white-space:nowrap;letter-spacing:.055em}
+.traceMark em{font-style:normal;color:#7fa392;padding:0 3px}
+.instrumentMeta{font-size:12px;color:var(--dim);gap:10px 16px;min-width:0;flex-wrap:wrap;justify-content:flex-end}
+#lx-waveOrigin{max-width:min(240px,30vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lx-samples{font:13px var(--mono)}
+.traceRead{padding:17px 0 8px;gap:clamp(20px,3.2vw,66px);min-height:70px}
+.traceRead button{gap:8px;padding:3px 0;min-width:0}
+.chA{color:var(--A)}.chB{color:var(--B)}
+.channel{flex:none;font:700 13px/22px var(--mono);width:22px;height:22px;border:1px solid currentColor;border-radius:5px}
+.voltage{font:500 clamp(26px,2.5vw,38px)/1 "Segoe UI Variable Display","Segoe UI",Arial,sans-serif;letter-spacing:-.046em}
+.traceRead small{font-size:14px;font-weight:500;align-self:flex-end;margin-bottom:1px;margin-left:-4px}
+.traceRead button[aria-pressed=false]{color:#aac0b8;opacity:.76}
+.traceRead button[aria-pressed=false] .channel{text-decoration:line-through}
+.lxAdcCode{font-weight:400;font-size:12px;color:#adc5bc;align-self:flex-end;margin:-1px 0 3px 1px}
+.readAt{margin-left:auto;font-size:12px;color:#b0c8be;text-align:right;white-space:nowrap}
+.readAt b{font-size:15px;font-weight:500;color:#f5f8ef;display:block}
+.tracePad,.archivePad{position:relative;min-width:0}
+.tracePad{flex:1;min-height:clamp(215px,29vh,365px)}
+.tracePad canvas,.archivePad canvas{width:100%;height:100%;position:absolute;inset:0;touch-action:pan-y;cursor:crosshair;outline-offset:-2px;border-radius:2px}
+.vacant{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--dim);pointer-events:none}
+.traceStats{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:12px;line-height:1.65;padding:9px 0 13px}
+.traceStats strong{font-weight:540}
+.traceStats span{color:var(--dim);margin-right:7px;font-family:var(--sans)}
+.traceStats .tagCh{font:650 13px var(--mono);color:inherit;display:inline-block;min-width:12px}
+.traceFoot{padding:13px 0 15px;border-top:1px solid var(--trim);gap:12px}
+.traceFoot span{text-align:center;color:var(--dim);font-size:12.4px;line-height:1.5}
+.softKey{flex:none;gap:6px;border-radius:7px;border:1px solid #55736a;padding:7px 11px;line-height:1.4;font-size:13px;background:#25483e44;color:#eff7f2}
+.softKey:not(:disabled):hover,.softKey[aria-pressed=true]{background:#29564e;border-color:#92bbad}
+.softKey:disabled{opacity:.6}
+.softKey svg{width:16px;height:16px}
+.lxPanel{background:var(--card);border:1px solid #d4dbd2;padding:var(--n) var(--px)}
+.stimulus{padding-inline:clamp(16px,1.55vw,23px);display:flex;flex-direction:column}
+.lxCap{gap:7px 10px;min-height:26px}
+.miniStatus{font-size:12px;border-radius:5px;background:#eef1ea;color:#38554b;padding:3px 7px;line-height:1.55;letter-spacing:-.01em}
+.miniStatus[data-tone=ok]{background:#e2f0e7;color:#236246}.miniStatus[data-tone=warn]{background:#fbebd8;color:#854725}
+.miniStatus[data-tone=err]{background:#fae4dd;color:var(--error)}
+.lxMini{font-size:12.5px;color:var(--muted)}
+.lxFields,.lxBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lxFields{margin:13px 0 7px}
+.lxFields label{min-width:0;color:#3b514b;font-size:13px}
+.lxFields label span{color:var(--muted);font-size:12px}
+.labRoot input[type=number],.labRoot select{appearance:auto;border:1px solid #cbd5ce;background:#fdfefb;border-radius:7px;line-height:1.25;min-width:0;min-height:36px;padding:6px 9px;color:var(--ink);font-size:13px}
+.labRoot input[type=number]{font-family:var(--mono);font-size:14px}
+.labRoot .lxFields input{margin-top:5px;width:100%;font-size:17px;height:38px}
+.lxSlider{display:flex;align-items:center;gap:22px;margin:2px 0 13px}
+.lxSlider svg{color:var(--copper)}.lxSlider input[type=range]{width:100%;margin:0;accent-color:var(--verdant);cursor:pointer}
+.lxBtns{grid-template-columns:1.35fr 1fr}
+.lxBtns .btn{min-height:38px;padding:8px 10px}
+.lxDivider{border-top:1px solid var(--line);margin:16px 0}
+.rateSel{margin:11px 0;display:grid;grid-template-columns:repeat(4,1fr)}
+.rateSel button{padding:6px;font-family:var(--mono);font-size:14px}
+.smallID{font-size:12px;line-height:1.5;margin:9px 0;color:var(--muted)}
+.smallID[data-caution=yes]{color:#904721}
+.lxCircuit{margin-top:auto;color:#2c5a4f}
+.lxCircuit svg{width:100%;max-width:400px;margin:auto;height:auto}
+.limitLine{font-size:12px;color:#984322;margin-top:2px;gap:10px}
+.lxPower{margin-top:var(--g);padding-top:16px;padding-bottom:13px}
+.lxCheck{gap:7px;font-size:13px;color:var(--slate);cursor:pointer}
+.lxCheck input{accent-color:var(--verdant);width:15px;height:15px;margin:0;flex:none}
+.lxPanel .inline{min-height:28px}
+.powerMetrics,.historyReads{display:grid;grid-template-columns:repeat(4,1fr) 1.3fr;gap:10px;margin:15px 0 12px;font-size:13px;color:var(--muted)}
+.powerMetrics>div,.historyReads>div{min-width:0;border-left:1px solid var(--line);padding-left:clamp(10px,1.85vw,32px)}
+.powerMetrics>div:first-child,.historyReads>div:first-child{padding-left:0;border:0}
+.powerMetrics small,.historyReads small{display:block;font:13px/1.4 var(--sans);color:var(--slate);margin-bottom:5px}
+.powerMetrics strong,.historyReads strong{font-size:clamp(21px,2.1vw,30px);font-weight:500;letter-spacing:-.055em;line-height:1.2;color:var(--ink)}
+.powerMetrics .sparkPad{position:relative}
+.sparkPad canvas{height:38px;width:100%;display:block}.sparkPad div{font-size:11px;text-align:right}
+.lxPowerInfo,.historyLegend{font-size:12.5px;line-height:1.55;color:var(--muted);gap:5px 16px}
+.lxPowerInfo span,.historyLegend span{min-width:140px;flex:1;overflow-wrap:anywhere}
+.lxPowerInfo{padding-top:9px;border-top:1px solid var(--faint)}
+.lxDetails{margin:16px 0;padding:4px 2px;font-size:13px;line-height:1.8;color:var(--slate)}
+.lxDetails summary{cursor:pointer;font-weight:550;color:var(--verdant)}
+.lxDetails p{margin:10px 0 0;max-width:970px}.lxDetails pre{white-space:pre-wrap;word-break:break-word;font:12px/1.6 var(--mono)}
+.lxModal .dialogBody p{margin-bottom:13px}.lxModal .dialogBody h3{margin-bottom:9px}
+.lxModal .note{border-radius:8px;padding:12px 14px;background:#fff0dd;color:#704124;line-height:1.7;margin:14px 0}
+.lxModal .lxCheck{align-items:flex-start;color:var(--ink);line-height:1.65;margin:12px 0}
+.lxModal .lxCheck input{margin-top:3px}
+.lxActions{justify-content:flex-end;margin-top:18px}
+
+.flashPanel{display:grid;grid-template-columns:55px minmax(0,1fr) minmax(340px,39%);align-items:center;gap:clamp(13px,1.5vw,26px);margin-bottom:var(--g)}
+.flashBadge{display:grid;place-items:center;width:54px;height:54px;color:#256253;background:#e2efe6;border-radius:12px}
+.flashBadge .icon{width:27px;height:27px}
+.flashCore{min-width:0;padding-right:14px}
+.capacityTxt{margin:8px 0 5px;gap:10px;font-size:13px;color:var(--slate)}
+.storageMeter{height:6px;border-radius:4px;background:#e1e7df;overflow:hidden}
+.storageMeter i{display:block;background:#217963;height:100%;width:0;min-width:0;transition:width .14s}
+#lx-memoryInfo,#lx-flashNote{font-size:12.4px;color:var(--muted);display:block;line-height:1.55;margin-top:9px}
+.flashAction{border-left:1px solid var(--line);padding-left:clamp(12px,2vw,30px)}
+.lxActionRow{gap:8px;margin:6px 0;flex-wrap:wrap;font-size:13px}
+.lxActionRow input{width:78px}.lxActionRow label,.lxActionRow select{flex:1}.lxActionRow label{white-space:nowrap}.lxActionRow .btn.mini{min-height:36px}
+.labRoot #lx-number{width:94px}
+.archivePanel{padding-top:21px}
+.archivePanel .lxCap .badge{font-size:12px;max-width:min(350px,68vw);display:inline-block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.historyReads{grid-template-columns:1.65fr 1fr 1fr 1fr;border-top:1px solid var(--faint);padding-top:16px}
+.historyReads small{font-size:13px}
+.historyReads strong{font-size:clamp(19px,1.75vw,27px)}
+.historyReads span{margin-left:4px}
+.archivePad{height:clamp(200px,28vh,315px);margin-bottom:8px}
+.archivePad .vacant{color:var(--muted)}
+.historyLegend{font-family:var(--sans)}
+.historyCap{margin-top:14px;border-top:1px solid var(--line);padding:14px 0}
+.pager{font-size:12px;color:var(--muted);gap:5px}
+.pager input{width:84px}
+.lxTable{border-radius:8px;border:1px solid #daded8;max-height:660px;overflow:auto;position:relative}
+.lxTable table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;line-height:1.45}
+.lxTable th,.lxTable td{padding:9px 12px;text-align:right;white-space:nowrap;background:#fffefa;color:var(--ink)}
+.lxTable tr[aria-current=true] td{background:#e4f2e9}
+.lxTable td:first-child,.lxTable th:first-child{position:sticky;left:0;text-align:left;box-shadow:1px 0 var(--line);z-index:1}
+.lxTable th{position:sticky;top:0;z-index:2;font-size:12.2px;background:#edf1eb;color:var(--slate)}
+.lxTable th:first-child{z-index:3}
+.lxTable td button{color:var(--verdant);font:600 13.5px var(--mono);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:1190px){
+ .lxAdcCode{display:none}
+ .traceStats{font-size:11.8px;gap:7px}
+ .traceStats span{margin-right:4px}
+ .traceRead{gap:22px}
+ .traceRead button{gap:6px}
+ .flashPanel{grid-template-columns:minmax(0,1fr) minmax(328px,42%)}
+ .flashBadge{display:none}
+ .powerMetrics strong{font-size:23px}
+}
+@media(max-width:1000px){
+ .labRoot{--g:14px}
+ .lxLayout{grid-template-columns:minmax(0,1fr) 288px}
+ .readAt{font-size:11px}.readAt b{font-size:13px}
+ .traceRead{gap:14px}
+ .traceStats{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:12px}
+ .instrumentHead{padding:13px 0}
+ .traceMark{gap:6px;font-size:12px;letter-spacing:0}
+ .instrumentMeta{gap:4px 12px}
+ .traceFoot{justify-content:space-between;flex-wrap:wrap;row-gap:6px}
+ .traceFoot span{order:-1;width:100%;text-align:left}
+ .softKey{font-size:12px;padding:5px 9px}
+ .powerMetrics{grid-template-columns:repeat(4,1fr);row-gap:12px}
+ .powerMetrics .sparkPad{grid-column:1/-1;border-left:0;display:flex;align-items:center;gap:15px;padding:0}
+ .sparkPad canvas{flex:1;min-width:0}
+ .lxOpts{gap:10px}
+ .lxPower .lxCap .lxMini{display:none}
+}
+@media(max-width:845px){
+ .lxLayout{grid-template-columns:1fr}
+ .lxLayout .instrument{min-height:450px}
+ .tracePad{min-height:246px}
+ .traceRead{gap:35px}
+ .lxAdcCode{display:inline-block}
+ .traceFoot{flex-wrap:nowrap}
+ .traceFoot span{order:0;text-align:center;width:auto}
+ .stimulus{display:grid;grid-template-columns:1fr 1fr;gap:5px 26px;align-items:center}
+ .stimulus>*{grid-column:1}
+ .stimulus .lxCap:nth-of-type(6){grid-column:2;grid-row:1}
+ .stimulus .rateSel{grid-column:2;grid-row:2}
+ .stimulus .rateSel+.lxBtns{grid-column:2;grid-row:3}
+ .stimulus .smallID{grid-column:2;grid-row:4;align-self:center;margin:0}
+ .stimulus .lxDivider{display:none}
+ .stimulus .lxCircuit{grid-column:1/-1;border-top:1px solid var(--line);margin-top:10px;padding-top:12px}
+ .stimulus .limitLine{grid-column:1/-1;justify-content:center;gap:22px}
+ .lxFields,.lxSlider{margin:5px 0}
+ .flashPanel{grid-template-columns:1fr}
+ .flashCore{padding-right:0}
+ .flashAction{border:0;border-top:1px solid var(--faint);padding:5px 0 0}
+ .lxActionRow label{flex:0}.lxActionRow select{max-width:238px}
+ .lxRow{gap:9px}
+ .portId{display:none}
+}
+@media(max-width:620px){
+ .labRoot{--px:14px;--n:15px;--g:12px}
+ .navRow{gap:18px}
+ .navRow button{font-size:13.25px;min-height:46px}
+ .navRow .icon{display:none}
+ .labTop{gap:12px;margin-bottom:12px;align-items:flex-start}
+ .lxOpts{width:100%;gap:8px;justify-content:space-between}
+ .lxOpts .inline{font-size:12px}
+ .lxOpts .btn.mini{font-size:12.3px;padding:6px 9px}
+ .modeSel{order:-1}
+ .modeSel button{padding:5px 9px}
+ .lxInfo,.lxRisk,.lxAlert,.lxProgress{padding:9px 11px;font-size:12.2px;margin-bottom:12px}
+ .lxInfo{align-items:flex-start}
+ .lxInfo svg,.lxInfo .inline{display:none}
+ .lxRisk span{flex:auto}
+ .instrumentHead{gap:7px}
+ .instrumentMeta{font-size:11px}
+ .traceMark{font-size:11px}
+ .traceMark svg{width:20px}
+ #lx-waveOrigin{max-width:25vw}
+ #lx-samples{font-size:11.5px}
+ .traceRead{gap:14px;min-height:62px;padding:12px 0 5px}
+ .channel{width:19px;height:19px;line-height:19px;font-size:12px}
+ .voltage{font-size:24px}
+ .traceRead small{font-size:12px}
+ .lxAdcCode{display:none}
+ .tracePad{min-height:228px}
+ .traceFoot{flex-wrap:wrap}
+ .traceFoot span{order:-1;text-align:left;flex-basis:100%}
+ .traceStats{font-size:12px;row-gap:1px}
+ .lxLayout .instrument{min-height:425px}
+ .stimulus{display:flex;align-items:stretch;gap:0}
+ .stimulus .lxDivider{display:block}
+ .stimulus .smallID{align-self:flex-start;margin-top:8px}
+ .stimulus .limitLine{justify-content:space-between}
+ .lxFields{margin:10px 0}
+ .lxSlider{margin:0 0 12px}
+ .lxPower .lxCap{gap:7px 12px}
+ .lxCheck{font-size:12px}
+ .powerMetrics,.historyReads{grid-template-columns:1fr 1fr;gap:13px 8px}
+ .powerMetrics>div:nth-child(3),.historyReads>div:nth-child(3){border:0;padding-left:0}
+ .historyReads>div:nth-child(2){min-height:49px}
+ .powerMetrics strong,.historyReads strong{font-size:21px}
+ .powerMetrics small,.historyReads small{font-size:12.4px}
+ .lxPowerInfo,.historyLegend{display:block}
+ .lxPowerInfo span,.historyLegend span{display:block;margin-bottom:3px}
+ .archivePanel{padding-top:14px}
+ .archivePanel .lxCap{align-items:center}
+ .archivePanel .lxCap .lxRow{flex-wrap:wrap;width:100%;justify-content:space-between}
+ .lxActionRow{gap:6px;justify-content:space-between}
+ .lxActionRow .btn.mini{padding-inline:9px}
+ .lxActionRow input{width:63px}
+ .lxActionRow label{flex:1}
+ .lxActionRow select{max-width:unset}
+ .labRoot input[type=number]{padding:6px}
+ .labRoot #lx-number{width:76px}
+ .pager{width:100%;justify-content:flex-end}
+ .pager span{margin-right:auto}
+}
+@media(max-width:425px){
+ .navRow{gap:14px}.navRow button,.navRow .boardShortcut{font-size:12.5px}
+ .navRow .boardShortcut{color:#99502c}
+ .navRow .benchSpacer{display:none}
+ .navRow{justify-content:space-between}
+ .traceRead{gap:10px}
+ .traceRead button{gap:5px}.voltage{font-size:22px}
+ .labRoot .modeSel button{font-size:12px;padding:5px 6px}
+ .lxOpts{gap:6px}
+ .lxOpts .inline svg{display:none}
+ .labRoot .lxActionRow .btn.mini{font-size:12px}
+ .lxActionRow select{font-size:12px}
+}
+@media(max-width:358px){
+ .labRoot{--px:11px}
+ .navRow{gap:9px}.navRow button,.navRow .boardShortcut{font-size:12px}
+ .voltage{font-size:20px}.traceRead small{font-size:10.5px}
+ .traceMark svg{display:none}
+ .readAt b{font-size:12px}
+ .traceRead button{gap:4px}
+ .traceRead{gap:8px}
+ .lxActionRow{justify-content:flex-start}
+ .lxActionRow .btn{flex:1}
+ .softKey{padding:5px 7px}
+}
+
+.traceRead .lxAdcCode{background:transparent;color:#bbd7cd;line-height:1;padding:0 3px;margin-left:5px;overflow:visible}
+
+.lxExcess{font-size:12px;color:#ffd5ac;margin:6px 0 0}
+.lxRoot .powerMetrics strong,.lxRoot .historyReads strong{overflow-wrap:anywhere}
+.lxRoot .powerMetrics strong[data-wide=true],.lxRoot .historyReads strong[data-wide=true]{font-size:clamp(17px,1.6vw,24px)}
+@media(max-width:450px){.lxRoot .historyReads strong[data-wide=true],.lxRoot .powerMetrics strong[data-wide=true]{font-size:16px}}
+
+</style>
+</head><body>
+<a class="skipper" href="#main">跳到工作区</a>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden">
+<defs>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M20 12H4m7 7-7-7 7-7"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 7V3m6 4V3M6 7h12v3a6 6 0 0 1-12 0ZM12 16v3q0 2-2 2H7"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.6 2.6 0 1 1 3.9 2.4c-1.3.7-1.5 1-1.5 2m0 3h.02"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 11V6c0-1 .8-2 2-2h5l2.3 3H18a2 2 0 0 1 2 2M3 11h18.4l-2 8.1c-.1.5-.7.9-1.4.9H5c-1.2 0-2-.8-2-2Z"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="i-line" viewBox="0 0 24 24"><path d="M3 4v16h18M6 14l5-6 4 4 6-7"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11"/></symbol>
+<symbol id="i-t" viewBox="0 0 24 24"><path d="M9 13.5V5a3 3 0 0 1 6 0v8.5a5 5 0 1 1-6 0Z"/><path d="M12 9v8"/><circle cx="12" cy="17.2" r="1.6" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-rh" viewBox="0 0 24 24"><path d="M12 2C9 6 5 10.5 5 14a7 7 0 0 0 14 0c0-3.5-4-8-7-12ZM9 14a3 3 0 0 0 3 3"/></symbol>
+<symbol id="i-p" viewBox="0 0 24 24"><path d="M4 18a10 10 0 1 1 16 0ZM12 14l5-6M6 13h1m0-6 1 1m4-4v1m5 8h1"/><circle cx="12" cy="14" r="1.5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4 9a8.5 8.5 0 0 1 14.4-3L21 9m0-6v6h-6M20 15a8.5 8.5 0 0 1-14.4 3L3 15m0 6v-6h6"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.1"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M5 8.5 12 2l7 6.5M12 2v13m-9 0v4c0 1 .8 2 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></symbol>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L9 15m-1-11H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+</defs>
+</svg>
+<header class="top">
+ <div class="topLine wrap row space">
+  <div class="brand row">
+   <a class="back" href="../index.html" aria-label="返回项目首页"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg><span>返回项目</span></a>
+   <svg viewBox="0 0 40 40" class="brandLogo" fill="none" aria-hidden="true">
+    <g transform="rotate(-35 20 20)" stroke="#edb781">
+     <circle cx="20" cy="20" r="13.2" stroke-width="1.6"/>
+     <ellipse cx="20" cy="20" rx="20.5" ry="6.7" stroke-width="1.5"/>
+     <path d="M8 15a13.2 13.2 0 0 1 24 0" stroke="#f6f1dc" stroke-width="1.6"/>
+     <circle cx="34" cy="24.9" r="2" fill="#edb781"/>
+    </g>
+   </svg>
+   <span class="wordmark">ORBIT <span>LAB</span></span>
+   <h1>串口工作台</h1>
+  </div>
+  <div class="row topActions">
+   <button class="help" id="help" aria-label="连接说明与操作帮助"><svg class="icon" aria-hidden="true"><use href="#i-question"/></svg><span>使用帮助</span></button>
+   <span class="state" id="state" data-phase="off">未连接</span>
+   <button id="connect" class="btn copper"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg><span>连接串口</span></button>
+  </div>
+ </div>
+</header>
+<nav class="benchNav" aria-label="工作区">
+ <div class="wrap navRow">
+  <button id="lx-navScope" data-area="scope" aria-pressed="true"><svg viewBox="0 0 22 22" class="icon"><path d="M2 11h4l2.7-8 4.6 16 2.9-8H20"/></svg>信号与功耗</button>
+  <button id="lx-navHistory" data-area="history" aria-pressed="false"><svg viewBox="0 0 22 22" class="icon"><ellipse cx="11" cy="5" rx="7.5" ry="3.3"/><path d="M3.5 5v12a7.5 3.3 0 0 0 15 0V5M3.5 11a7.5 3.3 0 0 0 15 0"/></svg>现场日志</button>
+  <button id="lx-navEnv" data-area="env" aria-pressed="false"><svg viewBox="0 0 22 22" class="icon"><path d="M7 11V5a3 3 0 0 1 6 0v6a5 5 0 1 1-6 0M10 6v9m6-10h3m-3 4h2"/><circle cx="10" cy="15" r="1.3"/></svg>环境记录</button>
+  <span class="benchSpacer"></span><span class="portId">J4 &nbsp; · &nbsp; 115200 &nbsp; 8N1</span>
+  <button class="boardShortcut" id="lx-controls" hidden>设备控制 <svg class="icon"><use href="#i-next"/></svg></button>
+ </div>
+</nav>
+<main class="wrap workspace" id="main">
+ <section id="envIntro" class="intro row space" aria-labelledby="title">
+  <div>
+   <div class="headline row"><h2 id="title">环境记录</h2><span class="badge" id="source" data-kind="demo">内置示例</span></div>
+   <div class="summary"><span class="mono" id="spanText"></span><span class="separator" aria-hidden="true"></span><span id="rowsCount"></span><span class="fileName" id="fileName" hidden></span></div>
+  </div>
+  <div class="tools row">
+   <button class="inline" id="demo" hidden><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>查看示例</button>
+   <button class="btn" id="open"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>导入 CSV</button>
+   <input id="file" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
+   <button class="btn primary" id="save"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg>保存 CSV</button>
+  </div>
+ </section>
+ <section class="notice" id="notice" hidden>
+  <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p id="noticeText" role="status" aria-live="polite" aria-atomic="true"></p>
+  <button class="square" id="dismiss" aria-label="关闭提示"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+ </section>
+  <div id="lx-outputBar" class="lxRisk" hidden>
+   <b id="lx-riskTitle">PWM 处于开启状态</b><span id="lx-riskText"></span><button id="lx-riskOff" class="btn mini">关闭输出</button>
+ </div>
+<section id="lx-root" class="labRoot" aria-labelledby="lx-head">
+ <div class="labTop">
+  <div class="lxTitle"><h2 id="lx-head">双通道示波器</h2><span id="lx-badge" class="badge">合成输入</span></div>
+  <div class="lxOpts">
+   <button class="inline" id="lx-fileOpen"><svg class="icon"><use href="#i-folder"/></svg>导入 CSV</button>
+   <input type="file" id="lx-file" hidden accept=".csv,.txt,text/csv,text/plain">
+   <div class="seg modeSel" role="group" aria-label="选择数据源">
+    <button id="lx-demo" aria-pressed="true">体验模式</button>
+    <button id="lx-real" aria-pressed="false">接入设备</button>
+   </div>
+   <button id="lx-refresh" class="btn mini primary" hidden>读取状态</button>
+  </div>
+ </div>
+ <div id="lx-info" class="lxInfo">
+  <svg class="icon"><use href="#i-info"/></svg><span id="lx-infoText"></span>
+  <button class="inline" id="lx-manual">接线图 <svg class="icon"><use href="#i-next"/></svg></button>
+ </div>
+ <div id="lx-alert" class="lxAlert" hidden role="status" aria-live="polite"><span id="lx-alertText"></span><button id="lx-clear" class="square" aria-label="关闭提示"><svg class="icon"><use href="#i-close"/></svg></button></div>
+
+ <div id="lx-progress" class="lxProgress" hidden>
+  <div class="row space"><strong id="lx-job"></strong><button id="lx-cancel" class="inline">取消传输</button></div>
+  <progress id="lx-meter" max="100" value="0" aria-label="传输进度"></progress>
+  <div id="lx-eta"></div>
+ </div>
+ <div id="lx-scope">
+  <div class="lxLayout">
+   <article class="instrument">
+    <div class="instrumentHead">
+     <div class="traceMark">
+      <svg viewBox="0 0 26 21" width="24" height="21" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M1 17h5V5h8v12h9M1 14h5c2-8 6-7 8-7 2 6 5 7 10 7" stroke-linejoin="round"/></svg>
+      <span>ADC <em>/</em> 12 BIT</span>
+     </div>
+     <div class="instrumentMeta"><span id="lx-waveOrigin"></span><span id="lx-samples"></span></div>
+    </div>
+    <div class="traceRead" role="group" aria-label="点击通道控制曲线显示">
+     <button id="lx-a" class="chA" aria-pressed="true"><span class="channel">A</span><span class="voltage" id="lx-av">—</span><small>V</small><span class="lxAdcCode" id="lx-ar"></span></button>
+     <button id="lx-b" class="chB" aria-pressed="true"><span class="channel">B</span><span class="voltage" id="lx-bv">—</span><small>V</small><span class="lxAdcCode" id="lx-br"></span></button>
+     <div class="readAt"><span id="lx-at"></span><b id="lx-atTime"></b></div>
+    </div>
+    <div class="tracePad">
+     <canvas id="lx-trace" role="slider" tabindex="0" aria-label="电压波形。点选或用方向键检查样本。" aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"></canvas>
+     <div class="vacant" id="lx-noTrace" hidden>等待波形</div>
+    </div>
+    <div class="traceStats" id="lx-waveStats"></div>
+    <div class="lxExcess" id="lx-excess" hidden>波形中有读数超过 5 V。若来自板上采样，请立即断电检查。</div>
+    <div class="traceFoot">
+     <button id="lx-pin" class="softKey" aria-pressed="false">固定参考点</button>
+     <span id="lx-delta">点击曲线读数</span>
+     <button id="lx-waveSave" class="softKey"><svg class="icon"><use href="#i-save"/></svg>波形 CSV</button>
+    </div>
+   </article>
+   <aside class="lxPanel stimulus">
+    <div class="lxCap"><h3>信号源</h3><span class="miniStatus" id="lx-pwmState"></span></div>
+    <div class="lxFields">
+     <label for="lx-hz">频率 <span>Hz</span><input type="number" id="lx-hz" min="1" max="20000" step="1" value="250" inputmode="numeric"></label>
+     <label for="lx-duty">占空比 <span>%</span><input type="number" id="lx-duty" min="0" max="100" step="1" value="50" inputmode="numeric"></label>
+    </div>
+    <div class="lxSlider"><input id="lx-dutySlider" type="range" min="0" max="100" step="1" value="50" aria-label="调整占空比"><svg id="lx-miniWave" width="92" height="28" viewBox="0 0 92 28" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="lxBtns"><button id="lx-apply" class="btn primary">更新回环</button><button id="lx-off" class="btn">关闭</button></div>
+    <div class="lxDivider"></div>
+    <div class="lxCap"><h3>短时采样</h3><span class="lxMini" id="lx-window"></span></div>
+    <div class="seg rateSel" role="group" aria-label="每秒采样组数">
+     <button data-rate="100" aria-pressed="false">100</button><button data-rate="500" aria-pressed="false">500</button><button data-rate="2000" aria-pressed="false">2 k</button><button data-rate="10000" aria-pressed="true">10 k</button>
+    </div>
+    <div class="lxBtns"><button id="lx-capture" class="btn primary">采集 128 组</button><button id="lx-last" class="btn">读上次</button></div>
+    <p class="smallID" id="lx-sampleHint"></p>
+    <div class="lxCircuit" id="lx-wires"></div>
+    <div class="limitLine"><b>共地 · 0 至 5 V</b><button class="inline" id="lx-guide">J5 接线说明</button></div>
+   </aside>
+  </div>
+  <article class="lxPanel lxPower">
+   <div class="lxCap">
+    <div class="lxRow"><h3>负载与能耗</h3><span id="lx-inaBadge" class="miniStatus"></span><span class="lxMini">INA226 · V5P</span></div>
+    <div class="lxRow"><label class="lxCheck" for="lx-live"><input type="checkbox" id="lx-live"><span id="lx-liveLabel">每 2 秒读取</span></label><button id="lx-resetEnergy" class="inline">重置累计</button></div>
+   </div>
+   <div class="powerMetrics">
+    <div><small>总线电压</small><strong id="lx-vbus">—</strong> V</div>
+    <div><small>电流</small><strong id="lx-current">—</strong> mA</div>
+    <div><small>功率</small><strong id="lx-mw">—</strong> mW</div>
+    <div><small>本次净能耗</small><strong id="lx-energy">—</strong> mWh</div>
+    <div class="sparkPad"><canvas id="lx-spark" aria-label="最近的功率读数"></canvas><div id="lx-sparkLabel"></div></div>
+   </div>
+   <div class="lxPowerInfo"><span id="lx-powerNote"></span><button class="inline" id="lx-energyHistory">查看长期趋势 <svg class="icon"><use href="#i-next"/></svg></button></div>
+  </article>
+  <details class="lxDetails" id="lx-raw"><summary>测量原理与最近状态</summary>
+   <p>PB1 由 TIM3_CH4 产生 3.3 V 逻辑方波，OUT 经 1 kΩ 串联电阻，FILT 由同一信号经过 10 kΩ 和 100 nF 低通形成。两路输入分别由两个 100 kΩ 分压，经 MCP6002 缓冲和 1 kΩ、10 nF 滤波送到 PA2、PA3 的 12 位 ADC。电压按 3.3 V 标称参考换算，未做实物校准。体验模式用解析的一阶 RC 响应近似回环，两条信号线各考虑了 200 kΩ 分压负载。模型忽略运放误差、两通道时间差和寄生参数。</p>
+   <p>INA226 读取 V5P 分流后的负载侧，主板只由 J1 供电。能耗按固件测量积分，缺失区间不积分。电压、电流和能耗均不能替代校准仪表。</p>
+   <pre id="lx-rawText"></pre>
+  </details>
+ </div>
+ <div id="lx-history" hidden>
+  <article class="lxPanel flashPanel">
+   <div class="flashBadge"><svg class="icon"><use href="#i-grid"/></svg></div>
+   <div class="flashCore">
+    <div class="lxCap"><h3>现场存储</h3><span id="lx-flashStatus" class="miniStatus"></span></div>
+    <div class="capacityTxt"><span id="lx-fill"></span><span id="lx-count"></span></div>
+    <div class="storageMeter"><i id="lx-memoryFill"></i></div>
+    <div id="lx-memoryInfo"></div>
+   </div>
+   <div class="flashAction">
+    <div id="lx-storeGroup" class="lxActionRow"><label>每隔 <input id="lx-period" type="number" min="1" max="3600" step="1" inputmode="numeric" value="60"> 秒</label><button id="lx-store" class="btn mini primary">开启记录</button><button id="lx-stopStore" class="btn mini">暂停</button></div>
+    <div class="lxActionRow"><select aria-label="读取条数" id="lx-length"><option value="120">最近 120 条</option><option value="2000">最近 2,000 条</option><option value="custom">自定数量</option><option value="ALL">全部日志</option></select><input type="number" id="lx-number" inputmode="numeric" aria-label="自定条数" min="1" max="258048" value="480" hidden><button id="lx-download" class="btn mini primary">读取日志</button></div>
+    <span id="lx-flashNote"></span>
+   </div>
+  </article>
+  <div class="lxPanel archivePanel">
+   <div class="lxCap">
+    <div class="lxRow"><h3 id="lx-archiveTitle">长期趋势</h3><span id="lx-archiveBadge" class="badge"></span></div>
+    <div class="lxRow"><select id="lx-field" aria-label="选择历史信号"></select><button class="btn mini" id="lx-save"><svg class="icon"><use href="#i-save"/></svg>保存 CSV</button></div>
+   </div>
+   <div class="historyReads">
+    <div><small id="lx-cursor"></small><strong id="lx-hValue"></strong><span id="lx-unit"></span></div>
+    <div><small>记录数</small><strong id="lx-hCount"></strong></div>
+    <div><small>最小值</small><strong id="lx-hMin"></strong></div>
+    <div><small>最大值</small><strong id="lx-hMax"></strong></div>
+   </div>
+   <div class="archivePad"><canvas id="lx-trend" role="slider" tabindex="0" aria-label="历史曲线，点选或用方向键查看记录" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"></canvas><div class="vacant" id="lx-noHistory" hidden></div></div>
+   <div class="historyLegend"><span id="lx-hNote"></span><button id="lx-locate" class="inline">在明细中定位</button></div>
+   <div class="lxCap historyCap">
+    <div class="seg" role="group" aria-label="表格列选择"><button data-cols="power" aria-pressed="true">信号</button><button data-cols="env" aria-pressed="false">环境</button><button data-cols="all" aria-pressed="false">20 列</button></div>
+    <div class="pager"><span id="lx-total"></span><button id="lx-back" aria-label="上一页" class="square"><svg class="icon"><use href="#i-prev"/></svg></button><label><input id="lx-page" type="number" min="1" value="1" aria-label="跳至页"></label><button id="lx-next" aria-label="下一页" class="square"><svg class="icon"><use href="#i-next"/></svg></button></div>
+   </div>
+   <div class="lxTable" tabindex="0" role="region" aria-label="现场日志表，左右滚动可查看全部字段"><table><thead id="lx-headRow"></thead><tbody id="lx-rows"></tbody></table></div>
+  </div>
+  <details class="lxDetails"><summary>现场日志和环境记录如何区分</summary>
+   <p>W25Q128JVSIQ 的 16 MiB 现场存储最多容纳 258,048 条历史记录。序号、开机时间和能耗都可能因复位或回绕发生变化。丢失的样本保留为空值，时间顺序按写入先后排列。读取会暂时冻结现场存储写入。</p>
+   <p>EEPROM 的 11 列环境记录独立存取。请在「环境记录」页读取或控制。关闭现场记录不会清除历史。离开页面前请手动保存重要数据。</p>
+  </details>
+ </div>
+</section>
+
+ <div id="envGrid" class="workgrid">
+  <section aria-label="环境历史数据" style="min-width:0">
+   <div class="sheet">
+    <div class="chartTop">
+     <div class="views" role="group" aria-label="切换视图">
+      <button id="viewPlot" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-line"/></svg><span>趋势<span class="longLabel">曲线</span></span></button>
+      <button id="viewTable" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg><span>记录<span class="longLabel">明细</span></span></button>
+     </div>
+     <div class="seg" role="group" aria-label="查看范围">
+      <button id="all" aria-pressed="true">全部</button>
+      <button id="day" aria-pressed="false">24 小时</button>
+      <button id="six" aria-pressed="false">6 小时</button>
+     </div>
+    </div>
+    <p class="fallback" id="fallback" hidden></p>
+    <section id="chart" aria-label="三条联动曲线" aria-describedby="captionText">
+     <div class="chartBody">
+      <div class="plotWrap" id="plotWrap">
+       <section class="track t" id="track-t" aria-label="温度">
+        <div class="metric">
+         <h3><svg class="icon" aria-hidden="true"><use href="#i-t"/></svg>温度</h3>
+         <div class="measure"><span class="statValue" id="t-num"></span><span class="unit">°C</span></div>
+         <div class="extrema" id="t-span" title="可见范围内的最小值及最大值"></div>
+        </div>
+        <svg class="trace" id="trace-t" aria-hidden="true"></svg>
+       </section>
+       <section class="track rh" id="track-rh" aria-label="相对湿度">
+        <div class="metric">
+         <h3><svg class="icon" aria-hidden="true"><use href="#i-rh"/></svg>相对湿度</h3>
+         <div class="measure"><span class="statValue" id="rh-num"></span><span class="unit">%</span></div>
+         <div class="extrema" id="rh-span" title="可见范围内的最小值及最大值"></div>
+        </div>
+        <svg class="trace" id="trace-rh" aria-hidden="true"></svg>
+       </section>
+       <section class="track p" id="track-p" aria-label="气压">
+        <div class="metric">
+         <h3><svg class="icon" aria-hidden="true"><use href="#i-p"/></svg>气压</h3>
+         <div class="measure"><span class="statValue" id="p-num"></span><span class="unit">hPa</span></div>
+         <div class="extrema" id="p-span" title="可见范围内的最小值及最大值"></div>
+        </div>
+        <svg class="trace" id="trace-p" aria-hidden="true"></svg>
+       </section>
+       <div class="hit" tabindex="0" role="slider" id="hit" aria-label="按左右方向键浏览记录" aria-valuemin="1" aria-valuemax="192" aria-valuenow="192"></div>
+       <div class="hoverBox" id="hoverBox" hidden></div>
+      </div>
+      <svg id="axis" aria-hidden="true" class="axis"></svg>
+     </div>
+     <div class="inspector">
+      <div>
+       <div class="cursorMeta"><span class="index" id="idText"></span><span class="mono" id="stamp"></span><span class="rtc" id="rtcLabel"></span></div>
+       <div class="sampleDetail">
+        <span><span class="axisLabel">XYZ</span><b id="mg"></b><span class="xyz">mg</span></span>
+        <span class="adcLine">光敏 ADC <b id="adc"></b></span>
+       </div>
+      </div>
+      <div class="step">
+       <button class="follow" id="latest" title="返回最新一条记录">最新</button>
+       <button id="prev" aria-label="前一条"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button>
+       <button id="next" aria-label="后一条"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+      </div>
+     </div>
+    </section>
+    <section id="tableView" aria-label="日志明细" hidden>
+     <div class="tableClip" id="tableClip" role="region" tabindex="0" aria-label="明细表，可左右滚动">
+      <table>
+       <thead><tr><th scope="col">序号</th><th scope="col">日期时间</th><th scope="col">RTC</th><th scope="col">温度 °C</th><th scope="col">湿度 %</th><th scope="col">气压 Pa</th><th scope="col">XYZ / mg</th><th scope="col">ADC</th></tr></thead>
+       <tbody id="tbody"></tbody>
+      </table>
+     </div>
+     <div class="tableNav"><span id="tableMeta"></span><div class="step"><button id="backPage" aria-label="上一页"><svg class="icon" aria-hidden="true"><use href="#i-prev"/></svg></button><button id="forwardPage" aria-label="下一页"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
+    </section>
+    <div class="empty" id="empty" hidden>
+     <svg class="icon" aria-hidden="true"><use href="#i-line"/></svg>
+     <h3>日志中还没有记录</h3>
+     <p>请确认自动记录已开启、温湿度读数有效，等候一个完整记录周期后再读。也可以导入 CSV 或查看内置示例。</p>
+    </div>
+   </div>
+   <div class="caption"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span id="captionText"></span></div>
+  </section>  <aside class="side" aria-label="设备操作">
+   <section class="device" aria-labelledby="deviceLabel">
+    <div class="row space"><h2 id="deviceLabel">设备面板</h2><span class="eyebrow">USB-C · J4</span></div>
+    <div class="deviceIntro" id="intro">
+     <svg viewBox="0 0 254 111" class="deviceArt" aria-hidden="true" fill="none">
+      <g stroke="#609984" stroke-width="1.2">
+       <circle cx="121" cy="65" r="41.6" fill="#14372f"/>
+       <circle cx="121" cy="65" r="30" stroke-width=".75"/>
+       <circle cx="138.3" cy="60.4" r="3"/>
+       <rect x="111" y="51.4" width="20" height="12.6" rx="1.6" fill="#0e2c28"/>
+       <rect x="116.5" y="68" width="9" height="9" rx="1.4" transform="rotate(45 121 72.5)"/>
+       <path d="M112 55.6h15m-13 3h9m-9 2.8h6M116 73h-6m16 0h6m-2-3h5V66m-22 4h-4v-8M109 82h24"/>
+       <circle cx="109" cy="82" r="2.2" fill="#153f36"/><circle cx="121" cy="82" r="2.2" fill="#153f36"/><circle cx="133" cy="82" r="2.2" fill="#153f36"/>
+      </g>
+      <circle cx="121.00" cy="31.00" r="1.62" fill="#b4efdc"/><circle cx="124.55" cy="31.19" r="1.04" fill="#699784"/><circle cx="128.07" cy="31.74" r="1.04" fill="#699784"/><circle cx="131.51" cy="32.66" r="1.04" fill="#699784"/><circle cx="134.83" cy="33.94" r="1.04" fill="#699784"/><circle cx="138.00" cy="35.56" r="1.04" fill="#699784"/><circle cx="140.98" cy="37.49" r="1.04" fill="#699784"/><circle cx="143.75" cy="39.73" r="1.04" fill="#699784"/><circle cx="146.27" cy="42.25" r="1.04" fill="#699784"/><circle cx="148.51" cy="45.02" r="1.62" fill="#b4efdc"/><circle cx="150.44" cy="48.00" r="1.04" fill="#699784"/><circle cx="152.06" cy="51.17" r="1.04" fill="#699784"/><circle cx="153.34" cy="54.49" r="1.04" fill="#699784"/><circle cx="154.26" cy="57.93" r="1.04" fill="#699784"/><circle cx="154.81" cy="61.45" r="1.04" fill="#699784"/><circle cx="155.00" cy="65.00" r="1.62" fill="#b4efdc"/><circle cx="154.81" cy="68.55" r="1.04" fill="#699784"/><circle cx="154.26" cy="72.07" r="1.04" fill="#699784"/><circle cx="153.34" cy="75.51" r="1.04" fill="#699784"/><circle cx="152.06" cy="78.83" r="1.04" fill="#699784"/><circle cx="150.44" cy="82.00" r="1.04" fill="#699784"/><circle cx="148.51" cy="84.98" r="1.04" fill="#699784"/><circle cx="146.27" cy="87.75" r="1.04" fill="#699784"/><circle cx="143.75" cy="90.27" r="1.04" fill="#699784"/><circle cx="140.98" cy="92.51" r="1.04" fill="#699784"/><circle cx="138.00" cy="94.44" r="1.04" fill="#699784"/><circle cx="134.83" cy="96.06" r="1.04" fill="#699784"/><circle cx="131.51" cy="97.34" r="1.04" fill="#699784"/><circle cx="128.07" cy="98.26" r="1.04" fill="#699784"/><circle cx="124.55" cy="98.81" r="1.04" fill="#699784"/><circle cx="121.00" cy="99.00" r="1.62" fill="#b4efdc"/><circle cx="117.45" cy="98.81" r="1.04" fill="#699784"/><circle cx="113.93" cy="98.26" r="1.04" fill="#699784"/><circle cx="110.49" cy="97.34" r="1.04" fill="#699784"/><circle cx="107.17" cy="96.06" r="1.04" fill="#699784"/><circle cx="104.00" cy="94.44" r="1.62" fill="#d6a087"/><circle cx="101.02" cy="92.51" r="1.62" fill="#d6a087"/><circle cx="98.25" cy="90.27" r="1.04" fill="#699784"/><circle cx="95.73" cy="87.75" r="1.04" fill="#699784"/><circle cx="93.49" cy="84.98" r="1.04" fill="#699784"/><circle cx="91.56" cy="82.00" r="1.04" fill="#699784"/><circle cx="89.94" cy="78.83" r="1.04" fill="#699784"/><circle cx="88.66" cy="75.51" r="1.04" fill="#699784"/><circle cx="87.74" cy="72.07" r="1.04" fill="#699784"/><circle cx="87.19" cy="68.55" r="1.04" fill="#699784"/><circle cx="87.00" cy="65.00" r="1.62" fill="#b4efdc"/><circle cx="87.19" cy="61.45" r="1.04" fill="#699784"/><circle cx="87.74" cy="57.93" r="1.04" fill="#699784"/><circle cx="88.66" cy="54.49" r="1.04" fill="#699784"/><circle cx="89.94" cy="51.17" r="1.04" fill="#699784"/><circle cx="91.56" cy="48.00" r="1.62" fill="#e8b17e"/><circle cx="93.49" cy="45.02" r="1.04" fill="#699784"/><circle cx="95.73" cy="42.25" r="1.04" fill="#699784"/><circle cx="98.25" cy="39.73" r="1.04" fill="#699784"/><circle cx="101.02" cy="37.49" r="1.04" fill="#699784"/><circle cx="104.00" cy="35.56" r="1.04" fill="#699784"/><circle cx="107.17" cy="33.94" r="1.04" fill="#699784"/><circle cx="110.49" cy="32.66" r="1.04" fill="#699784"/><circle cx="113.93" cy="31.74" r="1.04" fill="#699784"/><circle cx="117.45" cy="31.19" r="1.04" fill="#699784"/>
+      <g stroke="#85baa5" stroke-width="1.4">
+       <path d="M47 11h65q9 0 9 9v3"/>
+       <path d="M169 65h26q11 0 11-11V44" stroke="#e4ab77"/>
+       <g fill="#335a4d"><rect x="117.5" y="16.8" width="7" height="6" rx="1"/><rect x="116" y="22" width="10" height="4.8" rx=".8"/></g>
+       <g stroke="#ecbe91" fill="#684531"><rect x="163.5" y="61.5" width="7" height="7" rx="1"/><rect x="159.5" y="60" width="5" height="10" rx=".7"/></g>
+       <path d="M47 8v6m0-3h-9m0-3v6m7-10h-9q-6 0-6 7t6 7h9" stroke-linecap="round"/>
+       <g stroke="#e4ab77"><rect x="195" y="21" width="22" height="16" rx="1.7"/><path d="M192 40h28m-25-3-3 3m25-3 3 3m-14 0v5" stroke-linecap="round"/></g>
+      </g>
+      <g text-anchor="middle" font-size="11" font-family="var(--mono)" font-weight="600"><text x="38" y="37" fill="#b9dbc7">J1 · 5 V</text><text x="207" y="84" fill="#f4c390">J4 · USB</text></g>
+     </svg>
+     <h3>连接 ORBIT LAB</h3>
+     <p class="subtle" id="introHint">J1 接 5 V 电源，J4 接电脑数据线。选择 CH340 对应的串口。</p>
+    </div>
+    <div class="deviceRead" id="deviceRead" hidden>
+     <div class="clock mono" id="clock"></div>
+     <div class="row space"><span class="clockDate mono" id="clockDate"></span><span class="chip" id="rtcState"></span></div>
+     <div class="clockGrid" id="clockGrid"></div>
+     <div class="row space readingInfo"><small id="readTime"></small><button class="inline" id="detail">状态详情 <svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button></div>
+    </div>
+    <div class="deviceActions" id="offline">
+     <button class="btn copper" id="start"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg> 连接设备</button>
+     <button class="btn ghost" id="guide">连接说明</button>
+    </div>
+    <div class="deviceActions" id="online" hidden>
+     <button class="btn ghost" id="refresh"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> 刷新状态</button>
+     <button class="btn ghost" id="sync"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg> 设置时间</button>
+     <button class="btn ghost spanTwo" id="control">控制面板 <svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+    </div>
+    <div class="capacity" id="capacity" hidden>
+     <div class="row space"><h3>板载日志</h3><span class="capMeta" id="capMeta"></span></div>
+     <div class="trackBar"><span id="capBar"></span></div>
+     <p class="subtle" id="capInfo"></p>
+     <div class="readBlock">
+      <select id="readKind" aria-label="读取板载日志条数">
+       <option value="496">全部记录</option><option value="192">最近 192 条</option><option value="96">最近 96 条</option><option value="24">最近 24 条</option><option value="1">最新 1 条</option>
+      </select>
+      <button class="btn copper" id="read">读取日志</button>
+     </div>
+     <div class="progress" id="progress" hidden>
+      <progress max="496" value="0" id="meter" aria-label="读取进度"></progress>
+      <div class="row space"><span id="progressLabel" class="subtle"></span><button class="inline" id="cancel">取消读取</button></div>
+     </div>
+     <label id="pollRow" class="row small"><input type="checkbox" id="poll">每 3 秒刷新设备状态</label>
+    </div>
+   </section>
+   <button class="drop" id="drop">
+    <svg viewBox="0 0 36 44" aria-hidden="true" class="fileIcon" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+     <path d="M5 2h16l9 9v29a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#f5f8f1"/>
+     <path d="M21 2v9h9M8 18h16M8 22h9"/>
+     <rect x="9" y="26" width="26" height="12" rx="2" fill="#336556"/>
+     <text x="22" y="35" text-anchor="middle" font-size="9" font-family="var(--mono)" stroke="none" fill="#f7f8ef">CSV</text>
+    </svg>
+    <span><strong>拖入 CSV 查看历史</strong><small>支持从本工作台或固件串口工具导出的日志</small></span>
+   </button>
+  </aside>
+ </div>
+ <footer class="foot">
+  <span class="row"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> 数据仅在本机处理，关闭页面前请保存。</span>
+  <span class="mono">ORBIT / 60 LAB &nbsp; · &nbsp; 115200 &nbsp; 8N1</span>
+ </footer>
+</main>
+<div id="cover" class="cover" hidden><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><strong>松开以导入 CSV</strong><span>一次选择一个 CSV 文件</span></div>
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+ <div class="dialogHead row space"><h2 id="helpTitle">使用帮助</h2><button class="square close" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+ <div class="dialogBody">
+  <h3>连接设备</h3>
+  <ol>
+   <li>确认六层版已经烧录 ORBIT LAB 固件。J1 接 5 V、至少 1 A 稳压电源，J4 单独连接电脑数据线，关闭占用同一端口的其他串口工具。</li>
+   <li>在支持 Web Serial 的桌面浏览器中点击「连接串口」，选择 CH340 对应端口。工作台使用 115200 8N1，并发送 <code>STATUS</code> 识别设备。</li>
+   <li>在「信号与功耗」中点击「读取状态」，核对 LAB 扩展和输出。请先保存本机数据，再切换来源。</li>
+  </ol>
+  <p class="note">体验模式只产生合成输入。断开串口或关闭网页都不会停止真实输出。结束使用前请关闭 PWM 并核对设备状态。</p>
+  <h3>使用实验功能</h3>
+  <p>在「信号与功耗」打开 J5 接线图，检查输入范围。采集后可用左右键移动光标，固定参考点比较两处读数。「现场日志」支持读取和保存 20 列历史，EEPROM 独立保存 11 列环境记录。</p>
+  <h3>查看和保存环境记录</h3>
+  <p>拖动曲线或用左右键浏览。点击记录明细中的序号可回到对应数据点。「保存 CSV」保存当前数据集的所有记录，含时间范围外的部分。内置示例由合成读数经过固件记录和导出流程生成。</p>
+  <h3>浏览器无法访问串口时</h3>
+  <p>可用桌面版 Chrome 或 Edge 单独打开本页。若本地文件无法连接，参考交付包 <code>Console/README.md</code> 从回环地址打开。拖入文件时保留完整表头。波形 6 列和现场日志 20 列可在实验页导入，11 列环境记录请在对应页导入。</p>
+ </div>
+ <div class="dialogActions row"><button class="btn primary close">知道了</button></div>
+</dialog>
+<dialog id="timeDialog" aria-labelledby="timeTitle">
+ <div class="dialogHead row space"><h2 id="timeTitle">设置设备时间</h2><button class="square close" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+ <form id="timeForm">
+  <div class="dialogBody">
+   <p>设备使用当地时间，写入时会覆盖原时钟。历史记录的时间戳将保留。</p>
+   <label class="row"><input type="checkbox" id="useNow" checked>使用电脑当前时间</label>
+   <input id="timeValue" aria-label="当地日期时间" type="datetime-local" step="1" min="2000-01-01T00:00:00" max="2099-12-31T23:59:59" required disabled>
+   <p class="formError" id="timeError" role="alert"></p>
+   <p class="note">写入后自动回读 DS3231 状态。校时后如出现倒序时间，曲线将按记录次序排列。</p>
+  </div>
+  <div class="dialogActions row"><button class="btn close" type="button">取消</button><button class="btn primary" id="writeTime" type="submit">写入设备</button></div>
+ </form>
+</dialog>
+<dialog id="detailDialog" aria-labelledby="detailTitle">
+ <div class="dialogHead row space"><h2 id="detailTitle">设备状态</h2><button class="square close" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+ <div class="dialogBody">
+  <dl class="pairs" id="pairs"></dl>
+  <h3>串口原文</h3><pre class="raw" id="raw"></pre>
+ </div>
+ <div class="dialogActions row"><button class="btn" id="detailRefresh"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> 刷新状态</button><button class="btn primary close">完成</button></div>
+</dialog>
+<dialog id="controlDialog" aria-labelledby="controlTitle">
+ <div class="dialogHead row space"><h2 id="controlTitle">控制面板</h2><button class="square close" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+ <div class="settingsTabs row" aria-label="控制分类">
+  <button data-tab="face" aria-pressed="true">显示</button><button data-tab="timer" aria-pressed="false">计时</button><button data-tab="sample" aria-pressed="false">记录与姿态</button><button data-tab="ir" aria-pressed="false">红外</button>
+ </div>
+ <div class="dialogBody">
+  <div id="ctl-face" class="ctl">
+   <h3>切换主页面</h3>
+   <div class="switches three">
+    <button data-cmd="PAGE CLOCK">时钟</button><button data-cmd="PAGE TIMER">计时</button><button data-cmd="PAGE AIR">环境</button>
+    <button data-cmd="PAGE LEVEL">水平仪</button><button data-cmd="PAGE LOG">日志</button><button data-cmd="PAGE DISPLAY">显示</button>
+    <button data-cmd="PAGE POWER">功耗</button><button data-cmd="PAGE SCOPE">采样</button><button data-cmd="PAGE STORE">现场日志</button>
+   </div>
+   <h3>环境页主读数</h3>
+   <div class="switches three"><button data-cmd="VIEW TEMP">温度</button><button data-cmd="VIEW RH">湿度</button><button data-cmd="VIEW PRESS">气压</button></div>
+   <div class="setting"><label for="light">灯环亮度</label><select id="light" data-set="LIGHT"><option value="AUTO">自动</option><option value="1">L1</option><option value="2">L2</option><option value="3">L3</option><option value="4">L4</option><option value="5">L5</option></select></div>
+   <div class="setting"><label for="unit">屏幕温标</label><select id="unit" data-set="UNIT"><option value="C">摄氏度</option><option value="F">华氏度</option></select></div>
+   <div class="setting"><span>输出偏好</span><div class="switches"><button data-toggle="RING" id="ring"></button><button data-toggle="OLED" id="oled"></button></div></div>
+   <p class="quiet small">夜间或未校时时亮度受限。至少保留灯环和屏幕其中一项。</p>
+  </div>
+  <div id="ctl-timer" class="ctl" hidden>
+   <h3 id="timerText"></h3>
+   <div class="switches">
+    <button data-cmd="START" id="begin">开始</button><button data-cmd="PAUSE" id="pause">暂停</button>
+    <button data-cmd="RESET">复位</button><button data-cmd="NEXT" id="changePeriod">换阶段</button>
+   </div>
+   <h3>设置时长</h3>
+   <form id="timerForm">
+    <div class="setting"><label for="focus">专注分钟数</label><input type="number" id="focus" min="1" max="90" step="1" required></div>
+    <div class="setting"><label for="rest">休息分钟数</label><input type="number" id="rest" min="1" max="30" step="1" required></div>
+    <button class="btn primary spanWide" type="submit" id="duration">应用时长</button>
+   </form>
+   <p class="small quiet">仅在就绪时可以调整时长。复位只重置当前倒计时。</p>
+  </div>
+  <div id="ctl-sample" class="ctl" hidden>
+   <div class="setting"><span>自动记录</span><button data-toggle="LOG" id="logging"></button></div>
+   <div class="setting"><label for="interval">记录间隔</label><select id="interval" data-set="INTERVAL"><option value="1">1 分钟</option><option value="5">5 分钟</option><option value="15">15 分钟</option><option value="30">30 分钟</option><option value="60">60 分钟</option></select></div>
+   <p class="small quiet">启用或修改间隔后，从下一完整周期开始采样。已有记录不变。</p>
+   <h3 id="angles">水平仪</h3>
+   <div class="switches"><button data-cmd="ZERO" id="zero">设为零点</button><button data-cmd="UNZERO">清除零点</button></div>
+   <div class="setting"><span>双击翻页</span><button data-toggle="TAP" id="tap"></button></div>
+   <p class="small quiet">保持静止，刷新状态后再设零点。角度以板面朝向观察者为参考。</p>
+  </div>
+  <div id="ctl-ir" class="ctl" hidden>
+   <h3>学习经典 NEC 遥控器</h3>
+   <p class="quiet small">点击目标键，10 秒内按一次遥控器，再读取键码。绑定已有键码会取消它原来的功能。</p>
+   <div class="switches">
+    <button data-cmd="LEARN MODE">中键</button><button data-cmd="LEARN MINUS">减</button><button data-cmd="LEARN PLUS">加</button><button data-cmd="LEARN HOLD">长按</button>
+   </div>
+   <dl id="codes" class="pairs"></dl>
+   <div class="switches"><button id="readIR">读取键码</button><button data-cmd="CANCEL" id="stopIR">取消学习</button></div>
+   <button class="inline danger" id="askClear">清空全部绑定</button>
+   <div class="switches" id="askBox" hidden><button id="keepIR">保留绑定</button><button class="danger" id="clearIR" data-cmd="IR CLEAR">确定清空</button></div>
+  </div>
+  <p class="result" id="reply" role="status" aria-live="polite"></p>
+ </div>
+ <div class="dialogActions row"><small id="dirty"></small><button class="btn" id="ctlRefresh"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> 刷新</button><button class="btn primary close">完成</button></div>
+</dialog>
+
+<dialog id="lx-guideDialog" class="lxModal" aria-labelledby="lx-guideTitle">
+ <div class="dialogHead row space"><h2 id="lx-guideTitle">接线与安全范围</h2><button class="square close" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div>
+ <div class="dialogBody">
+  <h3>给主板供电</h3><p>J1 接稳压 5 V 电源，供电能力至少 1 A。J4 接电脑数据线，只给串口桥一侧供电。两端共地。连接前确认 CH340 串口和 LAB 固件。</p>
+  <h3>J5 · 六针排针</h3><div id="lx-pinout" class="lxCircuit"></div>
+  <p>以板上 1 脚标记为起点。上图按针号排序。断电时将 5 接 2，6 接 3。上电后在「信号与功耗」中确认参数并开启方波，再采集两路读数。</p>
+  <p class="note">IN A 和 IN B 只接同一地参考的 0 至 5 V 低压信号。使用外部信号前先拔掉回环线，确认共地。先给板卡上电，再开启外部信号。关机前先断开外部激励，防止倒灌。禁止接市电、负电压或未知来源。OUT 和 FILT 都是输出，不能与外部输出相接，不能驱动负载，不能短路。</p>
+  <h3>从回环开始</h3><p>建议先用 250 Hz、50% 占空比和 10 k 组/秒。A 跟随方波，B 显示低通后的缓慢充放电。两通道依次采样，标称组率不代表模拟带宽。频率过高会产生混叠。</p>
+  <p>停止测量时先手动关闭 PWM 并读取状态确认。拔掉 J4 或关闭浏览器都不会让板上的输出自动关断。换线前断开电源。</p>
+ </div>
+</dialog>
+<dialog id="lx-confirmDialog" class="lxModal" aria-labelledby="lx-confirmTitle">
+ <div class="dialogHead row space"><h2 id="lx-confirmTitle"></h2><button class="square close" aria-label="取消"><svg class="icon"><use href="#i-close"/></svg></button></div>
+ <div class="dialogBody">
+  <p id="lx-purpose"></p><div class="note" id="lx-caution"></div>
+  <label id="lx-agreement" class="lxCheck"><input type="checkbox" id="lx-agree"><span id="lx-agreeText"></span></label>
+  <div class="lxActions"><button id="lx-abort" class="btn">取消</button><button id="lx-okay" class="btn primary"></button></div>
+ </div>
+</dialog>
+<script>
+(()=>{
+"use strict";
+const DEMO="seq,date,time,rtc,temp_c,rh_pct,pressure_pa,x_mg,y_mg,z_mg,adc\n305,2026-12-25,10:24:36,OK,24.39,45.25,101225,23,966,258,2948\n306,2026-12-25,10:39:36,OK,24.49,45.32,101230,22,966,258,3008\n307,2026-12-25,10:54:36,OK,24.67,45.20,101239,23,966,258,3098\n308,2026-12-25,11:09:36,OK,24.90,44.98,101250,23,966,258,3204\n309,2026-12-25,11:24:36,OK,25.02,45.02,101256,24,966,258,3279\n310,2026-12-25,11:39:36,OK,25.08,45.23,101261,24,966,258,3339\n311,2026-12-25,11:54:36,OK,25.15,45.42,101268,24,966,258,3406\n312,2026-12-25,12:09:36,OK,25.09,45.94,101272,24,966,258,3435\n313,2026-12-25,12:24:36,OK,24.81,47.02,101267,22,966,258,3397\n314,2026-12-25,12:39:36,OK,24.54,48.05,101268,20,966,258,3369\n315,2026-12-25,12:54:36,OK,24.56,48.37,101287,21,966,258,3434\n316,2026-12-25,13:09:36,OK,24.70,48.31,101317,23,966,258,3543\n317,2026-12-25,13:24:36,OK,24.69,48.60,101341,24,966,258,3598\n318,2026-12-25,13:39:36,OK,24.52,49.21,101359,24,966,258,3597\n319,2026-12-25,13:54:36,OK,24.38,49.65,101378,24,966,258,3595\n320,2026-12-25,14:09:36,OK,24.26,49.93,101398,24,966,258,3587\n321,2026-12-25,14:24:36,OK,24.08,50.26,101413,23,966,258,3545\n322,2026-12-25,14:39:36,OK,23.93,50.41,101426,22,966,258,3500\n323,2026-12-25,14:54:36,OK,23.92,50.14,101443,23,966,258,3487\n324,2026-12-25,15:09:36,OK,23.92,49.79,101458,23,966,258,3470\n325,2026-12-25,15:24:36,OK,23.83,49.69,101464,22,966,258,3413\n326,2026-12-25,15:39:36,OK,23.82,49.43,101470,22,966,258,3372\n327,2026-12-25,15:54:36,OK,24.02,48.68,101484,23,966,258,3398\n328,2026-12-25,16:09:36,OK,24.22,47.99,101495,26,966,258,3419\n329,2026-12-25,16:24:36,OK,24.15,48.08,101489,25,966,258,3346\n330,2026-12-25,16:39:36,OK,23.90,48.71,101470,23,966,258,3210\n331,2026-12-25,16:54:36,OK,23.74,49.19,101454,22,966,258,3096\n332,2026-12-25,17:09:36,OK,23.71,49.43,101444,22,966,258,3019\n333,2026-12-25,17:24:36,OK,23.71,49.66,101435,21,966,258,2944\n334,2026-12-25,17:39:36,OK,23.77,49.78,101431,22,966,258,2887\n335,2026-12-25,17:54:36,OK,23.95,49.68,101433,23,966,258,2861\n336,2026-12-25,18:09:36,OK,24.07,49.79,101434,25,966,258,2812\n337,2026-12-25,18:24:36,OK,23.99,50.43,101428,24,966,258,2701\n338,2026-12-25,18:39:36,OK,23.89,51.15,101423,23,966,258,2583\n339,2026-12-25,18:54:36,OK,23.93,51.53,101429,23,966,258,2512\n340,2026-12-25,19:09:36,OK,23.93,52.01,101436,24,966,258,2435\n341,2026-12-25,19:24:36,OK,23.69,53.05,101434,23,966,258,2288\n342,2026-12-25,19:39:36,OK,23.40,54.24,101430,21,966,258,2126\n343,2026-12-25,19:54:36,OK,23.29,54.90,101438,21,966,258,2033\n344,2026-12-25,20:09:36,OK,23.34,55.13,101453,23,966,258,1995\n345,2026-12-25,20:24:36,OK,23.33,55.44,101466,24,966,258,1946\n346,2026-12-25,20:39:36,OK,23.25,55.87,101473,25,966,258,1877\n347,2026-12-25,20:54:36,OK,23.13,56.32,101476,25,966,258,1802\n348,2026-12-25,21:09:36,OK,22.87,57.03,101469,24,966,258,1686\n349,2026-12-25,21:24:36,OK,22.45,58.08,101450,23,966,258,1520\n350,2026-12-25,21:39:36,OK,22.11,58.86,101432,21,966,258,1382\n351,2026-12-25,21:54:36,OK,22.01,58.94,101424,22,966,258,1326\n352,2026-12-25,22:09:36,OK,21.96,58.81,101416,23,966,258,1290\n353,2026-12-25,22:24:36,OK,21.75,59.01,101398,23,966,258,1205\n354,2026-12-25,22:39:36,OK,21.51,59.24,101377,23,966,258,1111\n355,2026-12-25,22:54:36,OK,21.43,59.00,101364,23,966,258,1074\n356,2026-12-25,23:09:36,OK,21.40,58.56,101354,25,966,258,1058\n357,2026-12-25,23:24:36,OK,21.23,58.47,101337,25,966,258,995\n358,2026-12-25,23:39:36,OK,20.95,58.64,101317,23,966,258,900\n359,2026-12-25,23:54:36,OK,20.69,58.73,101300,23,966,258,817\n360,2026-12-26,00:09:36,OK,20.44,58.81,101285,22,966,258,736\n361,2026-12-26,00:24:36,OK,20.19,58.92,101273,20,966,258,656\n362,2026-12-26,00:39:36,OK,20.12,58.61,101272,21,966,258,635\n363,2026-12-26,00:54:36,OK,20.29,57.74,101285,23,966,258,691\n364,2026-12-26,01:09:36,OK,20.42,57.00,101298,26,966,258,737\n365,2026-12-26,01:24:36,OK,20.29,56.99,101297,25,966,258,699\n366,2026-12-26,01:39:36,OK,20.08,57.25,101292,23,966,258,631\n367,2026-12-26,01:54:36,OK,20.02,57.19,101293,23,966,258,614\n368,2026-12-26,02:09:36,OK,20.06,56.98,101297,23,966,258,625\n369,2026-12-26,02:24:36,OK,20.01,57.02,101294,23,966,258,610\n370,2026-12-26,02:39:36,OK,19.97,57.12,101287,22,966,258,596\n371,2026-12-26,02:54:36,OK,20.07,56.92,101285,22,966,258,626\n372,2026-12-26,03:09:36,OK,20.23,56.61,101282,23,966,258,677\n373,2026-12-26,03:24:36,OK,20.37,56.40,101275,23,966,258,720\n374,2026-12-26,03:39:36,OK,20.58,56.03,101268,23,966,258,788\n375,2026-12-26,03:54:36,OK,20.89,55.45,101263,25,966,258,886\n376,2026-12-26,04:09:36,OK,21.05,55.24,101249,26,966,258,939\n377,2026-12-26,04:24:36,OK,20.95,55.68,101220,23,966,258,911\n378,2026-12-26,04:39:36,OK,20.86,56.07,101191,20,966,258,888\n379,2026-12-26,04:54:36,OK,21.04,55.74,101178,21,966,258,958\n380,2026-12-26,05:09:36,OK,21.38,54.98,101175,23,966,258,1081\n381,2026-12-26,05:24:36,OK,21.64,54.38,101171,23,966,258,1183\n382,2026-12-26,05:39:36,OK,21.84,53.86,101166,23,966,258,1272\n383,2026-12-26,05:54:36,OK,22.08,53.20,101167,24,966,258,1377\n384,2026-12-26,06:09:36,OK,22.27,52.63,101169,24,966,258,1470\n385,2026-12-26,06:24:36,OK,22.33,52.33,101168,23,966,258,1528\n386,2026-12-26,06:39:36,OK,22.39,51.97,101171,23,966,258,1596\n387,2026-12-26,06:54:36,OK,22.54,51.39,101181,23,966,258,1696\n388,2026-12-26,07:09:36,OK,22.58,51.05,101189,23,966,258,1776\n389,2026-12-26,07:24:36,OK,22.47,51.14,101191,21,966,258,1814\n390,2026-12-26,07:39:36,OK,22.43,51.09,101198,20,966,258,1889\n391,2026-12-26,07:54:36,OK,22.63,50.49,101219,23,966,258,2055\n392,2026-12-26,08:09:36,OK,22.85,49.90,101241,25,966,258,2237\n393,2026-12-26,08:24:36,OK,22.83,49.96,101249,25,966,258,2345\n394,2026-12-26,08:39:36,OK,22.65,50.39,101246,24,966,258,2400\n395,2026-12-26,08:54:36,OK,22.52,50.63,101241,23,966,258,2460\n396,2026-12-26,09:09:36,OK,22.45,50.63,101233,23,966,258,2521\n397,2026-12-26,09:24:36,OK,22.41,50.42,101223,21,966,258,2574\n398,2026-12-26,09:39:36,OK,22.55,49.69,101216,21,966,258,2662\n399,2026-12-26,09:54:36,OK,22.88,48.43,101217,23,966,258,2799\n400,2026-12-26,10:09:36,OK,23.17,47.31,101214,23,966,258,2914\n401,2026-12-26,10:24:36,OK,23.29,46.70,101203,23,966,258,2974\n402,2026-12-26,10:39:36,OK,23.44,46.15,101195,23,966,258,3043\n403,2026-12-26,10:54:36,OK,23.72,45.38,101197,24,966,258,3161\n404,2026-12-26,11:09:36,OK,23.94,44.94,101199,25,966,258,3256\n405,2026-12-26,11:24:36,OK,23.89,45.26,101190,23,966,258,3267\n406,2026-12-26,11:39:36,OK,23.77,45.87,101181,22,966,258,3249\n407,2026-12-26,11:54:36,OK,23.81,46.12,101183,21,966,258,3279\n408,2026-12-26,12:09:36,OK,23.99,46.08,101195,22,966,258,3345\n409,2026-12-26,12:24:36,OK,24.20,45.99,101210,22,966,258,3412\n410,2026-12-26,12:39:36,OK,24.49,45.72,101230,23,966,258,3493\n411,2026-12-26,12:54:36,OK,24.84,45.33,101252,25,966,258,3580\n412,2026-12-26,13:09:36,OK,25.03,45.33,101266,25,966,258,3606\n413,2026-12-26,13:24:36,OK,25.02,45.84,101267,23,966,258,3556\n414,2026-12-26,13:39:36,OK,25.07,46.18,101270,22,966,258,3515\n415,2026-12-26,13:54:36,OK,25.33,45.97,101281,23,966,258,3536\n416,2026-12-26,14:09:36,OK,25.59,45.71,101290,23,966,258,3555\n417,2026-12-26,14:24:36,OK,25.68,45.86,101288,22,966,258,3518\n418,2026-12-26,14:39:36,OK,25.75,45.99,101283,21,966,258,3479\n419,2026-12-26,14:54:36,OK,25.96,45.72,101285,23,966,258,3495\n420,2026-12-26,15:09:36,OK,26.19,45.37,101287,24,966,258,3523\n421,2026-12-26,15:24:36,OK,26.25,45.37,101281,25,966,258,3511\n422,2026-12-26,15:39:36,OK,26.19,45.63,101270,24,966,258,3471\n423,2026-12-26,15:54:36,OK,26.06,46.02,101257,24,966,258,3418\n424,2026-12-26,16:09:36,OK,25.76,46.81,101236,23,966,258,3319\n425,2026-12-26,16:24:36,OK,25.35,47.86,101212,21,966,258,3187\n426,2026-12-26,16:39:36,OK,25.10,48.48,101199,20,966,258,3111\n427,2026-12-26,16:54:36,OK,25.12,48.44,101203,23,966,258,3118\n428,2026-12-26,17:09:36,OK,25.11,48.44,101208,24,966,258,3118\n429,2026-12-26,17:24:36,OK,24.89,49.02,101204,24,966,258,3041\n430,2026-12-26,17:39:36,OK,24.60,49.78,101199,23,966,258,2940\n431,2026-12-26,17:54:36,OK,24.41,50.29,101201,23,966,258,2868\n432,2026-12-26,18:09:36,OK,24.22,50.83,101206,24,966,258,2792\n433,2026-12-26,18:24:36,OK,23.91,51.68,101204,23,966,258,2673\n434,2026-12-26,18:39:36,OK,23.59,52.57,101203,22,966,258,2550\n435,2026-12-26,18:54:36,OK,23.36,53.25,101206,22,966,258,2453\n436,2026-12-26,19:09:36,OK,23.13,53.94,101208,22,966,258,2353\n437,2026-12-26,19:24:36,OK,22.89,54.66,101207,22,966,258,2247\n438,2026-12-26,19:39:36,OK,22.81,54.98,101211,23,966,258,2191\n439,2026-12-26,19:54:36,OK,22.88,54.92,101220,25,966,258,2181\n440,2026-12-26,20:09:36,OK,22.79,55.23,101217,26,966,258,2118\n441,2026-12-26,20:24:36,OK,22.42,56.28,101195,24,966,258,1958\n442,2026-12-26,20:39:36,OK,22.01,57.40,101167,22,966,258,1785\n443,2026-12-26,20:54:36,OK,21.81,57.97,101146,22,966,258,1675\n444,2026-12-26,21:09:36,OK,21.71,58.26,101128,22,966,258,1597\n445,2026-12-26,21:24:36,OK,21.60,58.57,101106,22,966,258,1509\n446,2026-12-26,21:39:36,OK,21.53,58.74,101085,23,966,258,1436\n447,2026-12-26,21:54:36,OK,21.56,58.64,101068,23,966,258,1389\n448,2026-12-26,22:09:36,OK,21.54,58.65,101049,24,966,258,1325\n449,2026-12-26,22:24:36,OK,21.44,58.86,101026,23,966,258,1231\n450,2026-12-26,22:39:36,OK,21.40,58.87,101008,23,966,258,1158\n451,2026-12-26,22:54:36,OK,21.45,58.64,100996,24,966,258,1113\n452,2026-12-26,23:09:36,OK,21.36,58.75,100979,23,966,258,1024\n453,2026-12-26,23:24:36,OK,21.10,59.29,100955,21,966,258,880\n454,2026-12-26,23:39:36,OK,20.96,59.51,100940,20,966,258,776\n455,2026-12-26,23:54:36,OK,21.12,58.98,100941,22,966,258,771\n456,2026-12-27,00:09:36,OK,21.36,58.22,100949,23,966,258,800\n457,2026-12-27,00:24:36,OK,21.48,57.78,100950,24,966,258,790\n458,2026-12-27,00:39:36,OK,21.52,57.57,100947,25,966,258,759\n459,2026-12-27,00:54:36,OK,21.53,57.40,100942,24,966,258,728\n460,2026-12-27,01:09:36,OK,21.45,57.49,100930,23,966,258,671\n461,2026-12-27,01:24:36,OK,21.30,57.77,100912,22,966,258,597\n462,2026-12-27,01:39:36,OK,21.27,57.73,100898,22,966,258,571\n463,2026-12-27,01:54:36,OK,21.39,57.32,100890,23,966,258,602\n464,2026-12-27,02:09:36,OK,21.44,57.09,100875,23,966,258,617\n465,2026-12-27,02:24:36,OK,21.36,57.21,100850,22,966,258,595\n466,2026-12-27,02:39:36,OK,21.37,57.06,100829,22,966,258,615\n467,2026-12-27,02:54:36,OK,21.58,56.42,100817,24,966,258,703\n468,2026-12-27,03:09:36,OK,21.73,55.93,100800,26,966,258,779\n469,2026-12-27,03:24:36,OK,21.63,56.03,100771,25,966,258,782\n470,2026-12-27,03:39:36,OK,21.44,56.36,100738,23,966,258,761\n471,2026-12-27,03:54:36,OK,21.32,56.49,100710,22,966,258,768\n472,2026-12-27,04:09:36,OK,21.24,56.48,100686,21,966,258,794\n473,2026-12-27,04:24:36,OK,21.20,56.33,100668,21,966,258,839\n474,2026-12-27,04:39:36,OK,21.34,55.72,100662,22,966,258,943\n475,2026-12-27,04:54:36,OK,21.60,54.80,100665,24,966,258,1086\n476,2026-12-27,05:09:36,OK,21.69,54.25,100662,25,966,258,1179\n477,2026-12-27,05:24:36,OK,21.58,54.21,100651,23,966,258,1206\n478,2026-12-27,05:39:36,OK,21.52,54.01,100646,23,966,258,1252\n479,2026-12-27,05:54:36,OK,21.64,53.36,100650,23,966,258,1353\n480,2026-12-27,06:09:36,OK,21.72,52.79,100654,23,966,258,1441\n481,2026-12-27,06:24:36,OK,21.67,52.56,100655,22,966,258,1480\n482,2026-12-27,06:39:36,OK,21.71,52.15,100671,21,966,258,1531\n483,2026-12-27,06:54:36,OK,21.96,51.28,100706,22,966,258,1642\n484,2026-12-27,07:09:36,OK,22.29,50.31,100753,23,966,258,1774\n485,2026-12-27,07:24:36,OK,22.59,49.49,100806,23,966,258,1898\n486,2026-12-27,07:39:36,OK,22.90,48.75,100864,25,966,258,2032\n487,2026-12-27,07:54:36,OK,23.16,48.23,100925,26,966,258,2158\n488,2026-12-27,08:09:36,OK,23.26,48.17,100981,24,966,258,2212\n489,2026-12-27,08:24:36,OK,23.30,48.33,101037,22,966,258,2215\n490,2026-12-27,08:39:36,OK,23.40,48.34,101097,20,966,258,2269\n491,2026-12-27,08:54:36,OK,23.54,48.23,101159,22,966,258,2408\n492,2026-12-27,09:09:36,OK,23.63,48.25,101213,23,966,258,2547\n493,2026-12-27,09:24:36,OK,23.65,48.37,101258,23,966,258,2636\n494,2026-12-27,09:39:36,OK,23.65,48.49,101292,23,966,258,2723\n495,2026-12-27,09:54:36,OK,23.65,48.57,101313,24,966,258,2840\n496,2026-12-27,10:09:36,OK,23.64,48.60,101320,24,966,258,2940\nEND 192";
+const $=id=>document.getElementById(id);
+const all=sel=>[...document.querySelectorAll(sel)];
+const put=(id,v)=>{$(id).textContent=v};
+const show=(id,yes)=>{$(id).hidden=!yes};
+const press=(id,yes)=>$(id).setAttribute("aria-pressed",String(yes));
+const bind=(id,fn)=>$(id).addEventListener("click",fn);
+const localStamp=()=>{const now=new Date();return [now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-')+'T'+[pad(now.getHours()),pad(now.getMinutes()),pad(now.getSeconds())].join(':')};
+const pad=n=>String(n).padStart(2,"0");
+const wait=ms=>new Promise(done=>setTimeout(done,ms));
+const bad=message=>{throw new Error(message)};
+const ensure=(v,message)=>v||bad(message||"设备回包与本版固件不匹配。请核对串口和固件版本。");
+const announce=(msg,tone="ok")=>{
+    put("noticeText",msg); $("notice").dataset.tone=tone; show("notice",!!msg);
+    if (msg && !$("controlDialog").open && !$("timeDialog").open && !$("detailDialog").open &&
+        ($("notice").getBoundingClientRect().bottom<0 || $("notice").getBoundingClientRect().top>innerHeight)) {
+        $("notice").scrollIntoView({block:"nearest"});
+    }
+};
+const HEADER="seq,date,time,rtc,temp_c,rh_pct,pressure_pa,x_mg,y_mg,z_mg,adc", MAX=496;
+const RTC={OK:"正常",SOFT:"软计时",LOST:"失联",UNSET:"待校时"};
+const PAGES={POWER:"功耗",SCOPE:"采样",STORE:"现场日志",CLOCK:"时钟",TIMER:"计时",AIR:"环境",LEVEL:"水平仪",LOG:"日志",DISPLAY:"显示"};
+const IR_NAMES={OFF:"未学习",MODE:"中键",MINUS:"减",PLUS:"加",HOLD:"长按"};
+const MEM={READY:"就绪",HOLD:"只读保护",LOST:"失联，等待重试",ERROR:"读写失败，等待重试",SCAN:"正在扫描"};
+const TIMER_STATES={READY:"就绪",RUN:"运行中",PAUSED:"已暂停"};
+function numeric(s,lo,hi,decimal=false,label="数值"){
+    const re=decimal?/^-?\d{1,3}\.\d{2}$/:/^-?\d{1,10}$/;
+    ensure(re.test(s)&&Number(s)>=lo&&Number(s)<=hi,label+"格式或范围异常");
+    return Number(s);
+}
+function timeValue(date,time,rtc){
+    ensure(Object.hasOwn(RTC,rtc),"未知 RTC 状态");
+    ensure(!time || /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(time),"时间无效");
+    ensure(!(rtc==="UNSET"?time:rtc!=="LOST"&&!time),"时间与 RTC 状态不一致");
+    if(!date) return null;
+    ensure(/^20\d\d-\d\d-\d\d$/.test(date)&&time,"日期无效");
+    const n=Date.parse(date+"T"+time+"Z");
+    ensure(Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===date,"日期无效");
+    return n;
+}
+function csvRow(line){
+    const row=line.split(",");
+    ensure(row.length===11,"需要 11 列");
+    const [sid,date,time,rtc,tc,rh,pa,x,y,z,adc]=row;
+    ensure(/^\d{1,10}$/.test(sid)&&Number(sid)<=0xffffffff,"序号无效");
+    const ms=timeValue(date,time,rtc);
+    const aux=(v,a,b,label)=>v===""?null:numeric(v,a,b,false,label);
+    ensure(!!x===!!y&&!!x===!!z,"三轴数据不完整");
+    const xyz=x?[x,y,z].map(v=>aux(v,-2048,2048,"加速度")):null;
+    return {seq:Number(sid),date,time,rtc,ms,line,xyz,t:numeric(tc,-40,125,true,"温度"),
+        rh:numeric(rh,0,100,true,"湿度"),p:pa?aux(pa,30000,125000,"气压")/100:null,adc:aux(adc,0,4095,"光敏 ADC")};
+}
+function parseLog(text,requireEnd=false,limit=MAX){
+    ensure(text.length<131072,"文件超过 128 KiB，请选择本版固件直接导出的 CSV。");
+    const lines=text.replace(/^\ufeff/,"").replace(/[\r\n]+$/,"").split(/\r\n?|\n/);
+    ensure(lines.shift()===HEADER,"无法识别表头。请使用 ORBIT LAB 原始 CSV，保留列名与顺序。");
+    const hasEnd=/^END \d+$/.test(lines.at(-1)||"");
+    if (hasEnd) ensure(lines.pop()==="END "+lines.length,"END 行数与实际记录数不符。");
+    if (requireEnd) ensure(hasEnd,"串口导出不完整，未收到 END。");
+    ensure(lines.length<=Math.min(limit,MAX),"记录数超过本次读取上限。");
+    let last;
+    return lines.map((line,i)=>{
+        try{
+            const r=csvRow(line);
+            if (last) {const d=(r.seq-last.seq)>>>0;ensure(d>0&&d<2147483648,"记录重复或序号倒序");}
+            last=r;
+            return r;
+        } catch(e){bad("第 "+(i+2)+" 行"+e.message+"。请检查原始文件。")}
+    });
+}
+function tokens(line,prefix){
+    ensure(line.startsWith(prefix));
+    const values=Object.create(null);
+    for (const pair of line.slice(prefix.length).split(" ")) {
+        const m=/^([A-Z0-9_]+)=([A-Z0-9.,:-]+)$/.exec(pair);
+        ensure(m&&!Object.hasOwn(values,m[1]));
+        values[m[1]]=m[2];
+    }
+    return values;
+}
+function parseStatus(line){
+    const v=tokens(line,"OK PRO ");
+    const choose=(k,opts)=>ensure(opts.includes(v[k]));
+    for (const [k,map] of [["PAGE",PAGES],["RTC",RTC],["MEM",MEM],["LEARN",IR_NAMES]]) choose(k,Object.keys(map));
+    for (const k of ["RING","OLED","ZERO","TAP"]) choose(k,["ON","OFF"]);
+    for (const k of ["DIRTY","STABLE"]) choose(k,["0","1"]);
+    for (const k of ["PLL","DMA"]) choose(k,["OK","FAIL"]);
+    choose("PANEL",["OK","LOST"]);choose("UNIT",["C","F"]);choose("LIGHT",["AUTO","1","2","3","4","5"]);
+    const nil=v=>v==="-"?"":v;
+    v.ms=timeValue(nil(v.DATE),nil(v.TIME),v.RTC);
+    ensure(v.TIMER&&v.LOG&&v.MG&&v.DEG10);
+    const vec=(s,n,lo,hi)=>{if(s==="-")return null;const vs=s.split(",");ensure(vs.length===n);return vs.map(x=>numeric(x,lo,hi))};
+    v.xyz=vec(v.MG,3,-2048,2048);
+    v.angle=vec(v.DEG10,2,-1800,1800);
+    v.level=numeric(v.LEVEL,1,5);
+    if (v.ADC!=="-") numeric(v.ADC,0,4095);
+    if(v.TEMP_C!=="-") numeric(v.TEMP_C,-40,125,true);
+    if(v.RH_PCT!=="-") numeric(v.RH_PCT,0,100,true);
+    if(v.PA!=="-") numeric(v.PA,30000,125000);
+    const t=v.TIMER.split(","),l=v.LOG.split(",");
+    ensure(t.length===5&&["FOCUS","BREAK"].includes(t[0])&&Object.hasOwn(TIMER_STATES,t[1]));
+    v.phase=t[0];v.run=t[1];v.seconds=numeric(t[2],0,5400);v.focus=numeric(t[3],1,90);v.rest=numeric(t[4],1,30);
+    ensure(l.length===3&&["ON","OFF"].includes(l[0])&&["1","5","15","30","60"].includes(l[1]));
+    v.enabled=l[0];v.period=Number(l[1]);v.count=numeric(l[2],0,MAX);
+    v.cap=numeric(v.CAP,0,MAX);v.skip=numeric(v.SKIP,0,512);
+    ensure(v.count<=v.cap);
+    v.raw=line;
+    return v;
+}
+function parseIR(line){
+    const v=tokens(line,"OK IR ");
+    ensure(Object.hasOwn(IR_NAMES,v.LEARN));
+    for (const k of ["LAST","MODE","MINUS","PLUS","HOLD"]) ensure(/^[A-F0-9]{8}$/.test(v[k]));
+    return v;
+}
+
+const historyView=(()=>{
+    const fields=["t","rh","p"], labels=["温度","湿度","气压"], units=["摄氏度","%","百帕"];
+    const LIMIT=12;
+    let source="demo",rows=[],visible=[],segs=[],xfrac=[],timeAxis=false,slot=0,which="all",page=0,table=false;
+    let fileName="",dateError="",drawId=0,axisMin=0,axisMax=0,scale={},pointer=null;
+    const color=k=>"var(--"+k+")";
+    const stamp=r=>(r.date?r.date+" ":"")+(r.time||"时间缺失");
+    const fmt=(k,x)=>x===null?"—":x.toFixed(k==="p"?1:2);
+    const rangeText=(a,b)=>a===b?a:a+" – "+b;
+    const short=r=>(r.date?r.date.slice(5).replace("-","/")+" ":"")+r.time.slice(0,5);
+    const iTag=n=>"#"+n;
+    function install(next,kind,name){
+        rows=next;source=kind;fileName=name;
+        dateError=rows.some(r=>r.ms===null)?"部分记录缺少完整时间":rows.some((r,i)=>i&&r.ms<=rows[i-1].ms)?"存在重复或倒序时间":"";
+        timeAxis=!dateError&&rows.length>1;
+        which="all";table=false;
+        put("source",({demo:"内置示例",board:"板载日志",file:"本地文件"})[kind]);
+        $("source").dataset.kind=kind;
+        put("fileName",name);$("fileName").title=name;
+        show("fileName",!!name); show("demo",kind!=="demo");
+        $("save").disabled=!rows.length;
+        $("save").title="保存数据集内全部 "+rows.length+" 条记录";
+        selectRange("all");
+    }
+    function selectRange(whichRange){
+        which=timeAxis?whichRange:"all";
+        const last=rows.at(-1);
+        visible=which==="all"?rows:rows.filter(r=>r.ms>last.ms-(which==="day"?24:6)*3600000);
+        for (const id of ["day","six","all"]){
+            press(id,which===id);
+            $(id).disabled=!rows.length||(id!=="all"&&!timeAxis);
+        }
+        slot=visible.length-1;
+        const a=visible[0],b=visible.at(-1);
+        const reportDate=r=>r.date.slice(0,4)===a.date.slice(0,4)&&a.date.slice(0,4)===b.date.slice(0,4)?short(r):r.date;
+        put("spanText",!a?"暂无数据":timeAxis?rangeText(reportDate(a),reportDate(b)):visible.length===1?stamp(a):rangeText(iTag(a.seq),iTag(b.seq)));
+        put("rowsCount",visible.length===rows.length?rows.length+" 条记录":visible.length+" / "+rows.length+" 条记录");
+        put("fallback",dateError+"，已按记录次序排列，时间筛选暂不可用。");
+        show("fallback",!!dateError);
+        axisMin=timeAxis&&a?a.ms:0; axisMax=timeAxis&&b?b.ms:Math.max(visible.length-1,1);
+        xfrac=visible.map((r,i)=>visible.length===1?.5:((timeAxis?r.ms:i)-axisMin)/(axisMax-axisMin));
+        const steps=visible.slice(1).map((r,i)=>r.ms-visible[i].ms).sort((x,y)=>x-y);
+        const regular=steps[Math.floor((steps.length-1)/2)];
+        segs=visible.map((r,i)=>!i||((r.seq-visible[i-1].seq)>>>0)!==1||
+            (timeAxis&&regular>0&&r.ms-visible[i-1].ms>regular*1.75));
+        $("hit").setAttribute("aria-valuemax",String(Math.max(1,visible.length)));
+        for (const k of fields){
+            const p=visible.map(r=>r[k]).filter(v=>v!==null);
+            const lo=Math.min(...p), hi=Math.max(...p);
+            put(k+"-span",p.length?rangeText(fmt(k,lo),fmt(k,hi)):"无有效读数");
+        }
+        changeView(table);
+    }
+    function changeView(showTable){
+        table=showTable;
+        press("viewTable",table);press("viewPlot",!table);
+        $("viewPlot").disabled=$("viewTable").disabled=!visible.length;
+        show("chart",!table&&visible.length);show("tableView",table&&visible.length);
+        show("empty",!visible.length);
+        const prompt=table?"点击序号可在曲线上定位该条记录。横向滚动可查看三轴和光敏数据。":
+            "拖动曲线同步查看三个读数，断线代表缺测或间隔异常。气压为站点值。";
+        put("captionText",(source==="demo"?"当前显示合成示例。":"")+(visible.length?prompt:"保存前请检查来源和记录数。"));
+        show("hoverBox",false);
+        if (!visible.length) return;
+        if (table){page=Math.floor((slot+lead())/LIMIT); drawPage()}
+        else drawPlot();
+    }
+    const lead=()=>(LIMIT-visible.length%LIMIT)%LIMIT;
+    function drawPage(){
+        const body=$("tbody"),start=Math.max(0,page*LIMIT-lead());
+        body.replaceChildren();
+        const end=Math.min((page+1)*LIMIT-lead(),visible.length);
+        for(let i=start;i<end;++i){
+            const r=visible[i],tr=body.insertRow();
+            if (i===slot) tr.className="selected";
+            const jump=document.createElement("button");
+            jump.className="rowFocus";jump.textContent=iTag(r.seq);
+            jump.title="定位此记录";jump.addEventListener("click",()=>{slot=i;changeView(false);$("hit").focus()});
+            tr.insertCell().append(jump);
+            for (const v of [stamp(r),r.rtc,fmt("t",r.t),fmt("rh",r.rh),r.p===null?"—":Math.round(100*r.p),r.xyz?r.xyz.join(" / "):"—",r.adc??"—"]) tr.insertCell().textContent=v;
+        }
+        $("backPage").disabled=page===0;
+        $("forwardPage").disabled=end===visible.length;
+        put("tableMeta",(start+1)+"–"+end+" / "+visible.length+" 条");
+        $("tableClip").scrollTop=0;
+    }
+    const rnd=v=>Number(v.toFixed(2));
+    function gridTicks(width){
+        if(visible.length===1)return [{f:.5,label:timeAxis?short(visible[0]):iTag(visible[0].seq)}];
+        if(!timeAxis){
+            const longest=Math.max(...visible.map(r=>iTag(r.seq).length));
+            const count=Math.max(1,Math.min(visible.length,Math.floor(width/(longest*7.4+15))));
+            return Array.from({length:count},(_,n)=>{
+                const i=Math.round((visible.length-1)*(count===1?.5:n/(count-1)));
+                return {f:xfrac[i],label:iTag(visible[i].seq)};
+            });
+        }
+        const span=axisMax-axisMin;
+        const steps=[1,2,5,10,15,30,60,120,300,600,900,1800,3600,7200,10800,14400,21600,43200,86400,172800,432000,604800,1209600,2592000,7776000,15552000,31536000].map(s=>s*1000);
+        const gap=span<180000?91:width>=550?82:61;
+        const step=steps.find(s=>s*width/span>=gap) || Math.ceil(span/Math.max(1,Math.floor(width/92)));
+        const out=[];
+        for(let t=Math.ceil(axisMin/step)*step;t<=axisMax;t+=step){
+            const z=new Date(t).toISOString();
+            let label=step<60000?z.slice(11,19):z.slice(11,16);
+            if(step>=86400000 || (z.slice(11,16)==="00:00" && span>=3600000)) {
+                label=step>=2678400000?z.slice(0,7):z.slice(5,10).replace("-","/");
+            }
+            out.push({f:(t-axisMin)/span,label});
+        }
+        return out;
+    }
+    function drawPlot(){
+        if(table||!visible.length||$("chart").hidden) return;
+        const bounds=$("hit").getBoundingClientRect(),W=bounds.width;
+        if(W<=1) return;
+        const ticks=gridTicks(W);
+        const ticksSvg=[];
+        for(const k of fields){
+            const trace=$("trace-"+k),rect=trace.getBoundingClientRect(),h=rect.height;
+            trace.setAttribute("preserveAspectRatio","none");
+            if(h<20) continue;
+            const plotRight=rect.width-W;
+            const bottom=h-17,top=18;
+            const values=visible.map(r=>r[k]).filter(v=>v!==null);
+            const a=Math.min(...values),b=Math.max(...values);
+            const dp=k==="p"?1:2;
+            const margin=Math.max(.1,(b-a)*.08);
+            const floor=Math.floor((a-margin)*10**dp)/10**dp,ceil=Math.ceil((b+margin)*10**dp)/10**dp;
+            const y=n=>rnd(bottom-(bottom-top)*(n-floor)/(ceil-floor));
+            const xx=i=>rnd(W*xfrac[i]);
+            scale[k]={y,xx};
+            const ink=color(k);
+            const lines=['<defs><linearGradient x1="0" y1="0" x2="0" y2="1" id="wash-'+k+'"><stop offset="0" stop-color="'+ink+'" stop-opacity=".17"/><stop offset="1" stop-color="'+ink+'" stop-opacity=".012"/></linearGradient></defs>'];
+            const markDP=(ceil-floor)<.5?2:1;
+            for (const f of [0,.5,1]){
+                const v=rnd(top+(bottom-top)*f);
+                lines.push('<path d="M0 '+v+'H'+rnd(W)+'" class="gridStroke"'+(f===.5?' stroke-dasharray="3 4"':'')+'/>');
+                if (plotRight>22 && values.length) {
+                    const label=(ceil+(floor-ceil)*f).toFixed(markDP);
+                    const font=Math.min(12,(plotRight-3)/(label.length*.61));
+                    if (font>=9) lines.push('<text x="'+rnd(rect.width)+'" y="'+v+'" dy="0.35em" style="font-size:'+font+'px" text-anchor="end">'+label+'</text>');
+                }
+            }
+            for(const {f} of ticks) if(f>0&&f<1) lines.push('<path d="M'+rnd(f*W)+' '+top+'V'+bottom+'" stroke="#e5e9e2" stroke-dasharray="2 4" />');
+            if(!values.length) lines.push('<text x="'+rnd(W/2)+'" y="'+rnd(h/2)+'" text-anchor="middle">无气压数据</text>');
+            for(let i=0; i<visible.length; ){
+                if (visible[i][k]===null){i++;continue}
+                let j=i,cmd="M"+xx(i)+" "+y(visible[i][k]);
+                while (j+1<visible.length&&!segs[j+1]&&visible[j+1][k]!==null) {
+                    ++j;cmd+="L"+xx(j)+" "+y(visible[j][k]);
+                }
+                if (i===j) lines.push('<circle cx="'+xx(i)+'" cy="'+y(visible[i][k])+'" r="2.6" fill="'+ink+'"/>');
+                else lines.push('<path d="'+cmd+'L'+xx(j)+' '+bottom+'H'+xx(i)+'Z" fill="url(#wash-'+k+')" />',
+                    '<path d="'+cmd+'" fill="none" stroke="'+ink+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>');
+                i=j+1;
+            }
+            lines.push('<line id="guide-'+k+'" y1="'+top+'" y2="'+bottom+'" stroke="'+ink+'" opacity=".55" stroke-dasharray="3 2"/>',
+                '<g id="mark-'+k+'"><circle r="7.5" fill="'+ink+'" opacity=".15"/><circle r="4" fill="'+ink+'" stroke="var(--card)" stroke-width="1.6"/></g>');
+            trace.setAttribute("viewBox","0 0 "+rect.width+" "+h);
+            trace.innerHTML=lines.join("");
+        }
+        const offset=bounds.left-$("axis").getBoundingClientRect().left;
+        let lastRight=-100;
+        ticks.forEach(({f,label})=>{
+            const half=label.length*3.72;
+            const x=Math.max(half,Math.min(W-half,W*f));
+            if (x-half<=lastRight+7) return;
+            ticksSvg.push('<text x="'+rnd(offset+x)+'" y="15" text-anchor="middle" class="axisText">'+label+'</text>');
+            lastRight=x+half;
+        });
+        $("axis").innerHTML=ticksSvg.join("");
+        inspect(slot);
+    }
+    function inspect(i){
+        if (!visible.length) return;
+        i=Math.max(0,Math.min(visible.length-1,i));
+        const r=visible[i];
+        slot=i;
+        fields.forEach(k=>{
+            const val=fmt(k,r[k]);
+            const txt=$(k+"-num");
+            txt.classList.toggle("smallValue",val.length>=6);
+            txt.textContent=val;
+            const mark=$("mark-"+k);
+            if(!mark || !scale[k])return;
+            const x=scale[k].xx(i),guide=$("guide-"+k);
+            guide.setAttribute("x1",x); guide.setAttribute("x2",x);
+            mark.style.visibility=r[k]===null?"hidden":"visible";
+            if(r[k]!==null)mark.setAttribute("transform","translate("+x+" "+scale[k].y(r[k])+")");
+        });
+        put("idText",iTag(r.seq)); put("stamp",stamp(r));
+        put("rtcLabel",r.rtc==="OK"?"":RTC[r.rtc]);
+        put("mg",r.xyz?r.xyz.join(" / "):"—");put("adc",r.adc??"—");
+        $("prev").disabled=i===0;
+        $("next").disabled=$("latest").disabled=i===visible.length-1;
+        $("hit").setAttribute("aria-valuenow",String(i+1));
+        $("hit").setAttribute("aria-valuetext",stamp(r)+"，"+fields.map((k,n)=>labels[n]+(r[k]===null?"缺测":fmt(k,r[k])+units[n])).join("，"));
+    }
+    function hover(e){
+        if(!visible.length)return;
+        const hit=$("hit").getBoundingClientRect();
+        const f=(e.clientX-hit.left)/hit.width;
+        let i=0;
+        while(i+1<visible.length&&f>(xfrac[i]+xfrac[i+1])/2)++i;
+        inspect(i);
+        const r=visible[i];
+        put("hoverBox",timeAxis?short(r):iTag(r.seq));
+        show("hoverBox",true);
+        const w=$("hoverBox").offsetWidth,plot=$("plotWrap").getBoundingClientRect();
+        $("hoverBox").style.left=Math.min(plot.width-w,Math.max(0,hit.left-plot.left+xfrac[i]*hit.width-w/2))+"px";
+    }
+    const hit=$("hit");
+    hit.addEventListener("pointerdown",e=>{if(pointer!==null)return;pointer=e.pointerId;hit.setPointerCapture(pointer);hover(e)});
+    hit.addEventListener("pointermove",e=>{if(e.pointerId===pointer||e.pointerType==="mouse")hover(e)});
+    for(const ev of ["pointerleave","pointercancel","lostpointercapture","pointerup"]) hit.addEventListener(ev,e=>{if(pointer===e.pointerId)pointer=null;show("hoverBox",false)});
+    hit.addEventListener("keydown",e=>{
+        const key={ArrowRight:slot+1,ArrowLeft:slot-1,ArrowUp:slot+1,ArrowDown:slot-1,Home:0,End:visible.length-1,PageUp:slot-10,PageDown:slot+10};
+        if(Object.hasOwn(key,e.key)){inspect(key[e.key]);e.preventDefault()}
+    });
+    new ResizeObserver(()=>{cancelAnimationFrame(drawId);drawId=requestAnimationFrame(drawPlot)}).observe($("plotWrap"));
+    bind("viewTable",()=>changeView(true));bind("viewPlot",()=>changeView(false));
+    bind("prev",()=>inspect(slot-1)); bind("next",()=>inspect(slot+1));bind("latest",()=>inspect(visible.length-1));
+    bind("backPage",()=>{--page;drawPage()});bind("forwardPage",()=>{++page;drawPage()});
+    for (const key of ["all","six","day"])bind(key,()=>selectRange(key));
+    function loadDemo(){install(parseLog(DEMO,true),"demo","");announce("")}
+    bind("demo",loadDemo);
+    bind("save",()=>{
+        if(!rows.length)return;
+        const content=[HEADER,...rows.map(r=>r.line)].join("\r\n")+"\r\n";
+        const url=URL.createObjectURL(new Blob([content],{type:"text/csv;charset=utf-8"}));
+        const a=document.createElement("a");
+        a.download="orbit-lab-"+source+"-"+(rows.at(-1).date||"no-date")+"-"+rows.length+".csv";
+        a.href=url;document.body.append(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),20000);
+    });
+    return {install,loadDemo};
+})();
+
+/* Only one command may own the UART at a time. Unknown, truncated or
+   unsolicited records break the session; a known ERR response does not. */
+const errors={
+    ARGS:"命令参数不正确，请确认 LAB 固件版本。",
+    SCOPE:"暂无有效波形，请重新采集。",
+    NOR:"现场存储异常或导出中断。请重新读取状态，保留原有数据。",
+    FOREIGN:"介质格式未知，已禁止写入。",
+    CMD:"未识别命令，请确认已烧录 LAB 固件。",
+    BUSY:"设备正忙，请松开按键，结束编辑，或等待存储扫描完成。",
+    STATE:"计时状态不允许此操作，请先刷新。",
+    TIME:"日期时间超出范围，请使用 2000–2099 年。",
+    RANGE:"输入值超出设备支持范围。",
+    DISPLAY:"请先打开另一种输出，再关闭当前输出。",
+    UNSTABLE:"请将设备放稳，确认加速度计有读数后再试。",
+    LINE:"串口行错误，请检查波特率和 USB 线。",
+    EEPROM:"存储读回失败。先保留现有数据，待设备重扫后再试。",
+    EXPORT:"上次导出尚未结束，请等候设备发送完成后再连接。"
+};
+/* LAB, WAVE and HISTORY. The same reader validates files, demonstrations and hardware. */
+const labCodec=(()=>{
+ const rates=[100,500,2000,10000],limit=258048;
+ const waveform='sample,t_us,a_raw,b_raw,a_mv,b_mv';
+ const archive='seq,date,time,rtc,uptime_ms,temp_c,rh_pct,pressure_pa,x_mg,y_mg,z_mg,adc,bus_mv,current_ua,power_mw,energy_uwh,a_mv,b_mv,pwm_hz,duty_pct';
+ const headers={wave:waveform,history:archive};
+ const mv=n=>Math.floor((n*6600+2047)/4095);
+ const req=(yes,message)=>{if(!yes)throw new Error(message||'读数格式与 LAB 固件不匹配。')};
+ const int=(s,a=0,b=4294967295)=>{req((a<0?/^-?\d{1,10}$/:/^\d{1,10}$/).test(s)&&+s>=a&&+s<=b,'整数格式或取值超出范围。');return +s};
+ const dec=(s,a,b)=>{req(/^-?\d{1,3}\.\d{2}$/.test(s)&&+s>=a&&+s<=b,'温湿度格式或取值超出范围。');return +s};
+ const maybe=(s,a,b)=>s==='-'?null:int(s,a,b);
+ const statuses={
+   INA:['OK','LOST','SAT'],SCOPE:['EMPTY','BUSY','READY','FAIL'],
+   NOR:['LOST','SCAN','FOREIGN','ERROR','READY']
+ };
+ function parseStatus(line){
+    req(line.startsWith('OK LAB '),'未收到 LAB 状态。请确认已烧录六层 LAB 固件。');
+    const fields=Object.create(null);
+    for(const token of line.slice(7).split(' ')){
+        const pair=/^([A-Z][A-Z0-9_]*)=([!-<>-~]+)$/.exec(token);
+        req(pair&&!Object.hasOwn(fields,pair[1]),'状态字段重复或为空。');
+        fields[pair[1]]=pair[2];
+    }
+    const f=fields;
+    for(const k of Object.keys(statuses)) req(statuses[k].includes(f[k]),k+' 状态无效。');
+    const duty=f.PWM==='OFF'?null:(f.PWM||'').split(',');
+    const store=(f.STORE||'').split(',');
+    req((!duty||duty.length===2)&&store.length===2&&['ON','OFF'].includes(store[0]));
+    req(/^([0-9A-Fa-f]{6}|-)$/.test(f.ID),'存储器标识格式异常。');
+    const obj={ina:f.INA,mv:maybe(f.MV,0,36000),ua:maybe(f.UA,-819200,819175),mw:maybe(f.MW,-30000,30000),uwh:maybe(f.UWH,-2147483648,2147483647),
+       ovf:int(f.OVF,0,1),a:maybe(f.A_MV,0,6600),b:maybe(f.B_MV,0,6600),
+       pwm:duty?{hz:int(duty[0],1,20000),duty:int(duty[1],0,100)}:null,
+       scope:f.SCOPE,rate:maybe(f.RATE,0,10000),n:int(f.N,0,128),nor:f.NOR,id:f.ID.toUpperCase(),
+       enabled:store[0]==='ON',interval:int(store[1],1,3600),count:int(f.COUNT,0,limit),cap:int(f.CAP,0,limit),
+       last:maybe(f.LAST,0,4294967295),drop:int(f.DROP),bad:f.BAD===undefined?null:int(f.BAD,0,4096),line};
+    req(obj.count<=obj.cap,'日志数超出设备报告的容量。');
+    req(obj.scope==='READY'?obj.n===128:obj.n===0,'采样状态和样本数不符。');
+    req(obj.rate?rates.includes(obj.rate):!['READY','BUSY'].includes(obj.scope),'采样率无效。');
+    req(obj.ina!=='OK'||(obj.mv!==null&&obj.ua!==null&&obj.mw!==null),'量测字段不完整。');
+    if(obj.ina!=='OK'){obj.mv=null;obj.ua=null;obj.mw=null}
+    req((obj.a===null)===(obj.b===null),'缺少一个电压通道。');
+    return obj;
+ }
+ function waveRow(line,idx,rate){
+    const parts=line.split(',');
+    req(parts.length===6&&idx<128,'波形必须为 128 组、每组 6 列。');
+    const [i,t,ar,br,a,b]=parts.map(v=>int(v));
+    req(i===idx&&ar<=4095&&br<=4095,'ADC 原码或样本序号异常。');
+    req(a===mv(ar)&&b===mv(br),'毫伏值与 12 位原码不一致。');
+    if(!rate&&idx===1){rate=1000000/t;req(rates.includes(rate),'采样组率不受支持。')}
+    req(t===(idx?i*1000000/rate:0),'采样时间轴不连续。');
+    return {i,t,ar,br,a,b,rate};
+ }
+ function calendar(date,time,rtc){
+    req(['OK','SOFT','UNSET','LOST'].includes(rtc),'RTC 状态无效。');
+    if(time)req(/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(time),'时间格式有误。');
+    if(date){
+      req(/^20\d\d-\d\d-\d\d$/.test(date),'日期格式有误。');
+      const ms=Date.parse(date+'T00:00:00Z');
+      req(Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===date,'日期不存在。');
+    }
+ }
+ function checkRecord(line,previous){
+    req(line.length<=256,'记录过长。');
+    const f=line.split(',');
+    req(f.length===20,'现场日志须保留 20 列。');
+    const s=int(f[0]);
+    if(previous!==null){
+       const gap=(s-previous)>>>0;
+       req(gap>0&&gap<0x80000000,'序号重复或倒序。');
+    }
+    calendar(f[1],f[2],f[3]);int(f[4]);
+    function together(cols){
+       const found=cols.filter(j=>f[j]!=='').length;
+       req(found===0||found===cols.length,'同组读数不完整。');
+       return found>0;
+    }
+    if(together([5,6])){dec(f[5],-40,125);dec(f[6],0,100)}
+    if(f[7])int(f[7],30000,125000);
+    if(together([8,9,10]))for(let i=8;i<=10;i++)int(f[i],-2048,2048);
+    if(f[11])int(f[11],0,4095);
+    if(together([12,13,14])){int(f[12],0,36000);int(f[13],-819200,819175);int(f[14],-30000,30000)}
+    if(f[15])int(f[15],-2147483648,2147483647);
+    if(together([16,17])){int(f[16],0,6600);int(f[17],0,6600)}
+    int(f[18],0,20000);int(f[19],0,100);
+    req(+f[18]||+f[19]===0,'PWM 关闭时占空比应为零。');
+    return s;
+ }
+ class Batch{
+    constructor(kind,cap,rate=0){
+        this.kind=kind;this.rate=rate;this.seq=null;this.gaps=0;
+        this.cap=cap??(kind==='wave'?128:limit);
+        this.rows=[];this.header=false;this.end=false;this.samples=[];this.bytes=0;
+    }
+    push(line){
+        req(!this.end,'END 后出现多余内容。');
+        if(!this.header){req(line===headers[this.kind],'表头与所选数据类型不符。');this.header=true;return false}
+        const i=this.rows.length;
+        if(/^END \d+$/.test(line)){
+            req(line==='END '+i,'END 与实际行数不符。');
+            this.end=true;return true;
+        }
+        req(i<this.cap,'记录超过请求条数。');
+        try{
+            if(this.kind==='wave'){
+                const item=waveRow(line,i,this.rate);
+                this.rate=item.rate;this.samples.push(item);
+            }else{
+                const s=checkRecord(line,this.seq);
+                if(this.seq!==null&&((s-this.seq)>>>0)!==1)this.gaps++;
+                this.seq=s;
+            }
+        }catch(err){throw new Error('第 '+(i+2)+' 行，'+err.message)}
+        this.rows.push(line);this.bytes+=line.length+2;return false;
+    }
+    finish(serial=true){
+        req(this.header&&(!serial||this.end),'传输不完整，缺少表头或 END。');
+        if(serial)req(!this.gaps,'设备回传序号不连续，已保留原记录。');
+        if(this.kind==='wave')req(this.rows.length===128&&rates.includes(this.rate),'需要完整的 128 组数据。');
+        return this;
+    }
+    download(label){
+        const pieces=[headers[this.kind]+'\r\n'];
+        for(let i=0;i<this.rows.length;i+=1024)pieces.push(this.rows.slice(i,i+1024).join('\r\n')+'\r\n');
+        const a=document.createElement('a'),url=URL.createObjectURL(new Blob(pieces,{type:'text/csv;charset=utf-8'}));
+        a.href=url;a.download=label+'.csv';document.body.append(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }
+ }
+ function serialBatch(command,rate){
+    if(command==='WAVE')return new Batch('wave',128,rate||0);
+    const m=/^HISTORY(?: (ALL|\d+))?$/.exec(command);
+    return m?new Batch('history',m[1]==='ALL'?limit:(m[1]?int(m[1],1,limit):120)):null;
+ }
+ async function importFile(file,onProgress=()=>{}){
+    req(file.size>0&&file.size<=64*1024*1024,'文件为空或超过 64 MiB。');
+    const stream=file.stream().getReader(),codec=new TextDecoder('utf-8',{fatal:true});
+    let batch,buf='',bytes=0,empty=false,ok=false;
+    function line(s){
+        if(!s){empty=true;return}
+        req(!empty,'文件中间有空行。');
+        if(!batch){
+            const kind=s===archive?'history':s===waveform?'wave':'';
+            req(kind,'请选择 6 列波形或 20 列现场日志。11 列环境日志请切到「环境记录」导入。');
+            batch=new Batch(kind);
+        }
+        batch.push(s);
+    }
+    try{
+        for(;;){
+            const {value,done}=await stream.read();
+            if(done)break;
+            bytes+=value.byteLength;
+            const parts=(buf+codec.decode(value,{stream:true})).split('\n');
+            buf=parts.pop();
+            for(const s of parts)line(s.replace(/\r$/,''));
+            req(buf.length<512,'数据行过长或缺少换行符。');
+            await onProgress(bytes,file.size,batch?.rows.length||0);
+        }
+        buf+=codec.decode();
+        if(buf)line(buf.replace(/\r$/,''));
+        req(batch,'文件缺少表头。');
+        const result=batch.finish(false);ok=true;return result;
+    }finally{if(!ok)await stream.cancel().catch(()=>{});stream.releaseLock()}
+ }
+ return {parseStatus,Batch,serialBatch,importFile,headers,limit,calendar,int,mv,rates};
+})();
+
+function createLabPlots(L){
+  const scope=L('trace'),chart=L('trend'),spark=L('spark');
+  const tFmt=v=>v<1000?v+' μs':+(v/1000).toFixed(3)+' ms';
+  const get=(n,s)=>n==null||Number.isNaN(n)?'—':Number(n).toFixed(s);
+  const label=(id,v)=>{L(id).textContent=v};
+  let wave=null,ins=0,anchor=null,channels=[true,true],power=[];
+  let series=null,focus=0,choose=()=>{},z1=0,z2=0;
+  const vf=n=>get(n/1000,3);
+  function canvas(c){
+    const w=c.clientWidth,h=c.clientHeight;
+    if(!w||!h)return;
+    const scale=Math.min(2.5,Math.max(1,window.devicePixelRatio||1));
+    const W=Math.round(w*scale),H=Math.round(h*scale);
+    if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+    const pen=c.getContext('2d');
+    pen.setTransform(W/w,0,0,H/h,0,0);
+    pen.clearRect(0,0,w,h);
+    pen.lineCap='round';pen.lineJoin='round';
+    pen.font='12px "Cascadia Mono",Consolas,monospace';pen.textBaseline='middle';
+    return {pen,w,h};
+  }
+  function stroke(p,x,y,u,v,color,width=1){
+    p.beginPath();p.moveTo(x,y);p.lineTo(u,v);
+    p.strokeStyle=color;p.lineWidth=width;p.stroke();
+  }
+  function stamp(p,x,y,txt,clr,align='left'){
+    p.fillStyle=clr;p.textAlign=align;p.fillText(txt,x,y);
+  }
+  function dot(p,x,y,col,r=3.3,halo='#102e2b'){
+    p.beginPath();p.arc(x,y,r,0,Math.PI*2);p.fillStyle=col;p.fill();p.strokeStyle=halo;p.lineWidth=1.6;p.stroke();
+  }
+  function bindCursor(c,count,step,select){
+    let pressed=false;
+    const change=(ev,click=false)=>{
+       if(!count())return;
+       const a=c.getBoundingClientRect(),x=(ev.clientX-a.left-c.offsetL)/(c.offsetR-c.offsetL);
+       select(Math.max(0,Math.min(count()-1,Math.round((count()-1)*x))),click&&ev.shiftKey);
+    };
+    c.addEventListener('pointerdown',ev=>{if(!count())return;pressed=true;c.setPointerCapture(ev.pointerId);change(ev,true)});
+    c.addEventListener('pointermove',ev=>{if(pressed)change(ev)});
+    for(const type of ['lostpointercapture','pointercancel','pointerup'])c.addEventListener(type,()=>pressed=false);
+    c.addEventListener('keydown',ev=>{
+       const here=+c.getAttribute('aria-valuenow'),n=count();
+       if(!n)return;
+       const k={ArrowLeft:here-1,ArrowRight:here+1,ArrowUp:here+step,ArrowDown:here-step,Home:0,End:n-1,
+            PageUp:here+step,PageDown:here-step};
+       if(!Object.hasOwn(k,ev.key))return;
+       ev.preventDefault();select(Math.min(n-1,Math.max(0,k[ev.key])),false);
+    });
+  }
+  function drawWave(){
+    const result=canvas(scope);
+    if(!result)return;
+    const {pen:p,w,h}=result;
+    const left=w<480?32:39,right=w-10,top=12,bottom=h-27;
+    const W=right-left,H=bottom-top,n=wave?.samples.length||0;
+    scope.offsetL=left;scope.offsetR=right;
+    const max=wave?.samples.some(q=>q.a>5000||q.b>5000)?7000:wave?.samples.some(q=>q.a>4000||q.b>4000)?5000:4000;
+    const dx=(w<490?4:w<710?6:8);
+    const x=i=>left+i*W/127, y=v=>bottom-v*H/max;
+    const colors=['#ffc176','#6ae2cb'];
+    p.save();
+    p.font=(w<400?'11':'12')+'px Consolas,"SFMono-Regular",monospace';
+    for(let j=0;j<=max/500;j++){
+       const v=j*500,yy=y(v);
+       if(j%2===0){
+         stroke(p,left,yy,right,yy,'#42605a',.9);
+         stamp(p,left-8,yy,v/1000+(j===max/500?'V':''),'#abc7bd','right');
+       }else stroke(p,left,yy,right,yy,'#294943',.6);
+    }
+    for(let j=0;j<=dx;j++){
+       const xx=left+W*j/dx;
+       stroke(p,xx,top,xx,bottom,'#3b5d54',.8);
+       if(n){
+          const t=wave.samples[127].t*j/dx;
+          const txt=j===0?'0 ms':(t/1000).toFixed(t<20000?2:1).replace(/0$/,'').replace(/\.$/,'');
+          stamp(p,xx,bottom+16,txt,'#abc7bd',j===dx?'right':j===0?'left':'center');
+       }
+       if(j<dx)for(let k=1;k<5;k++){
+          const tx=xx+k*W/(dx*5);
+          stroke(p,tx,bottom-3,tx,bottom,'#537169',.8);
+          stroke(p,tx,(top+bottom)/2-2,tx,(top+bottom)/2+2,'#4f6e66',.75);
+       }
+    }
+    if(!n){p.restore();return}
+    if(anchor!==null){
+       const xx=x(anchor),yy=x(ins);
+       p.fillStyle='#d2ffe30b';p.fillRect(Math.min(xx,yy),top,Math.abs(yy-xx),H);
+       p.setLineDash([5,4]);stroke(p,xx,top,xx,bottom,'#dfd6b1',1.3);p.setLineDash([]);
+    }
+    for(const [j,key]of ['a','b'].entries()){
+       if(!channels[j])continue;
+       p.beginPath();
+       wave.samples.forEach((s,i)=>{if(!i)p.moveTo(x(i),y(s[key]));else p.lineTo(x(i),y(s[key]))});
+       p.strokeStyle=colors[j];p.lineWidth=w<500?1.75:2.15;
+       p.shadowBlur=6;p.shadowColor=colors[j]+'49';p.stroke();p.shadowBlur=0;
+       if(w>620)for(let i=0;i<n;i+=1){
+            p.beginPath();p.arc(x(i),y(wave.samples[i][key]),1.08,0,Math.PI*2);p.fillStyle=colors[j];p.fill();
+       }
+    }
+    const val=wave.samples[ins],xx=x(ins);
+    stroke(p,xx,top,xx,bottom,'#ebf2e6b9',1.1);
+    p.fillStyle='#e9f3e7';p.beginPath();p.moveTo(xx-4,top-3);p.lineTo(xx+4,top-3);p.lineTo(xx,top+3);p.fill();
+    if(channels[0])dot(p,xx,y(val.a),colors[0],4.1);
+    if(channels[1])dot(p,xx,y(val.b),colors[1],3.8);
+    p.restore();
+  }
+  const plotWave=()=>{cancelAnimationFrame(z1);z1=requestAnimationFrame(drawWave)};
+  function inspect(index){
+    if(!wave)return;
+    ins=Math.max(0,Math.min(127,index));
+    const q=wave.samples[ins];
+    scope.setAttribute('aria-valuenow',ins);
+    scope.setAttribute('aria-valuetext','第 '+(ins+1)+' 组 '+tFmt(q.t)+'，A '+q.a+' 毫伏，B '+q.b+' 毫伏');
+    label('av',vf(q.a));label('bv',vf(q.b));label('ar','码 '+q.ar);label('br','码 '+q.br);
+    label('at','#'+String(ins).padStart(3,'0'));label('atTime',tFmt(q.t));
+    const base=anchor!==null?wave.samples[anchor]:null;
+    const sign=n=>(n>0?'+':'')+n;
+    label('delta',base?'Δt '+(q.t<base.t?'−':'')+tFmt(Math.abs(q.t-base.t))+' · ΔA '+sign(q.a-base.a)+' · ΔB '+sign(q.b-base.b)+' mV':
+          'Δt '+tFmt(1e6/wave.rate)+' · 拖动或按 ← →');
+    label('pin',base?'清除参考点':'固定参考点');
+    L('pin').setAttribute('aria-pressed',String(!!base));
+    plotWave();
+  }
+  function installWave(b,name='待采样'){
+    wave=b;anchor=null;channels=[true,true];
+    for(const id of ['a','b','pin','waveSave'])L(id).disabled=!wave;
+    scope.tabIndex=wave?0:-1;
+    for(const id of ['a','b'])L(id).setAttribute('aria-pressed','true');
+    L('noTrace').hidden=!!wave;
+    L('excess').hidden=!wave?.samples.some(q=>q.a>5000||q.b>5000);
+    L('waveOrigin').title=name;label('waveOrigin',name);
+    label('samples',wave?(wave.rate>=1000?wave.rate/1000+' k':wave.rate+' ')+'组/s  ·  128 组':'');
+    if(!wave){
+       for(const id of ['av','bv','atTime'])label(id,'—');
+       for(const id of ['ar','br','at','waveStats'])label(id,'');
+       label('delta','先读取状态，再采集波形');label('pin','固定参考点');
+       L('pin').setAttribute('aria-pressed','false');plotWave();return;
+    }
+    L('waveStats').innerHTML=['a','b'].map(key=>{
+        const vals=b.samples.map(q=>q[key]);
+        const top=Math.max(...vals),btm=Math.min(...vals);
+        const avg=vals.reduce((x,y)=>x+y,0)/vals.length;
+        return '<div class="ch'+key.toUpperCase()+'"><span class="tagCh">'+key.toUpperCase()+'</span><span>峰峰值</span><strong>'+vf(top-btm)+' V</strong> &nbsp; <span>平均</span><strong>'+vf(avg)+' V</strong></div>';
+    }).join('');
+    inspect(51);
+  }
+  for(const [i,id]of ['a','b'].entries()){
+    L(id).onclick=()=>{
+       if(!wave)return;
+       if(channels[i]&&!channels[1-i])return;
+       channels[i]=!channels[i];
+       for(const [j,k]of ['a','b'].entries())L(k).setAttribute('aria-pressed',String(channels[j]));
+       plotWave();
+    };
+  }
+  L('pin').onclick=()=>{if(wave){anchor=anchor===null?ins:null;inspect(ins);scope.focus({preventScroll:true})}};
+  bindCursor(scope,()=>wave?128:0,10,(i,pin)=>{if(pin)anchor=i;inspect(i)});
+  function drawSpark(){
+    const z=canvas(spark);if(!z)return;
+    const {pen:p,w,h}=z;
+    const vals=power.filter(Number.isFinite);
+    stroke(p,2,h-3,w-3,h-3,'#dce5dc');
+    if(!vals.length)return;
+    const min=Math.min(...vals),max=Math.max(...vals);
+    const y=v=>max===min?h/2:5+(max-v)*(h-11)/(max-min);
+    const x=i=>power.length>1?3+(w-8)*i/(power.length-1):w/2;
+    const col='#19735e';let prev=false;
+    p.beginPath();
+    power.forEach((v,i)=>{
+       if(!Number.isFinite(v)){prev=false;return}
+       if(prev)p.lineTo(x(i),y(v));else p.moveTo(x(i),y(v));prev=true;
+    });
+    p.strokeStyle=col;p.lineWidth=1.6;p.stroke();
+    if(prev)dot(p,x(power.length-1),y(power.at(-1)),col,3.6,'#fffefa');
+  }
+  function sparkline(values,source){
+    power=values.slice(-60);
+    label('sparkLabel',source);drawSpark();
+  }
+  function makeSeries(rows,idx,meta){
+    const n=rows.length;let lo=Infinity,hi=-Infinity,valid=0;
+    const values=new Float64Array(n),gap=new Uint8Array(n);
+    let prev=null;
+    for(let i=0;i<n;i++){
+        const columns=rows[i].split(','),seq=+columns[0],s=columns[idx];
+        const v=s===''?NaN:Number(s)/meta[2];values[i]=v;
+        if(prev!==null&&((seq-prev)>>>0)!==1)gap[i]=1;
+        if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);valid++}
+        prev=seq;
+    }
+    return {rows,n,values,gap,lo,hi,valid,meta,width:0};
+  }
+  function compress(s,w){
+    if(s.width===w)return s.cache;
+    const {values:v,gap:g,n}=s;
+    // A bucket retains its first, last and both extrema in original order.
+    const points=[];
+    let interrupt=true,begin=-1,end=-1,min,max,bin=-1;
+    function flush(){
+       if(begin<0)return;
+       const ids=[begin,min,max,end].sort((a,b)=>a-b);let prior=-1;
+       for(const i of ids){
+           if(i!==prior)points.push([i,interrupt]);
+           interrupt=false;prior=i;
+       }
+       begin=-1;
+    }
+    for(let i=0;i<n;i++){
+        const q=Math.floor(i*w/n);
+        if(g[i]||!Number.isFinite(v[i])){flush();interrupt=true}
+        if(!Number.isFinite(v[i]))continue;
+        if(q!==bin){flush();bin=q}
+        if(begin<0){begin=min=max=i}
+        end=i;if(v[i]<v[min])min=i;if(v[i]>v[max])max=i;
+    }
+    flush();s.width=w;return s.cache=points;
+  }
+  function drawHistory(){
+    const z=canvas(chart);if(!z)return;
+    const {pen:p,w,h}=z;const v=series;
+    const right=w-9,top=12,bottom=h-26;
+    if(!v?.valid)return;
+    const n=v.n,span=v.hi-v.lo,pad=span?span*.12:Math.max(1,Math.abs(v.lo)*.01);
+    const a=v.lo-pad,b=v.hi+pad;
+    const dp=Math.min(5,Math.max(v.meta[3],Math.ceil(-Math.log10((b-a)/5))+1));
+    const ticks=Array.from({length:5},(_,i)=>(a+(b-a)*i/4).toFixed(dp));
+    const left=8+Math.ceil(Math.max(...ticks.map(t=>p.measureText(t).width)));
+    chart.offsetL=left;chart.offsetR=right;
+    const width=Math.max(1,right-left),height=bottom-top;
+    const x=i=>n===1?(left+right)*.5:left+i*width/(n-1);
+    const y=i=>bottom-(v.values[i]-a)*height/(b-a);
+    ticks.forEach((t,j)=>{const yy=bottom-height*j/4;stroke(p,left,yy,right,yy,'#dce5dc');stamp(p,left-7,yy,t,'#576e67','right')});
+    const many=Math.min(n-1,Math.max(1,Math.floor(width/160)));
+    for(let j=0;j<=many;j++){
+       const i=many?Math.round(j*(n-1)/many):0;
+       const current=v.rows[i].split(',');
+       stroke(p,x(i),top,x(i),bottom,'#e9eee8',.8);
+       stamp(p,x(i),bottom+16,'#'+current[0],'#556d65',!many?'center':j===0?'left':j===many?'right':'center');
+    }
+    const activeColor=v.meta[4]||'#167760';
+    const data=compress(v,Math.ceil(width));
+    p.lineWidth=1.65;p.strokeStyle=activeColor;p.beginPath();
+    for(let j=0;j<data.length;j++){
+       const [i,interrupt]=data[j];
+       if(interrupt){
+           p.moveTo(x(i),y(i));
+           if(!data[j+1]||data[j+1][1])p.lineTo(x(i)+.6,y(i));
+       }else p.lineTo(x(i),y(i));
+    }
+    p.stroke();
+    p.setLineDash([4,3]);stroke(p,x(focus),top,x(focus),bottom,'#59766c');p.setLineDash([]);
+    if(Number.isFinite(v.values[focus]))dot(p,x(focus),y(focus),activeColor,4.5,'#fffefa');
+  }
+  const redrawHistory=()=>{cancelAnimationFrame(z2);z2=requestAnimationFrame(drawHistory)};
+  function seek(i){
+    if(!series?.n)return;
+    focus=Math.max(0,Math.min(i,series.n-1));
+    const values=series.rows[focus].split(',');
+    const stamp='#'+values[0]+' · '+([values[1],values[2]].filter(Boolean).join(' ')||'未校时');
+    const value=get(series.values[focus],series.meta[3]);
+    label('cursor',stamp);label('hValue',value);
+    for(const el of document.querySelectorAll('.historyReads strong'))el.dataset.wide=el.textContent.length>=10;
+    chart.setAttribute('aria-valuenow',focus);chart.setAttribute('aria-valuetext',stamp+' '+value+' '+series.meta[1]);
+    choose(focus);redrawHistory();
+  }
+  function history(batch,col,meta,i,change){
+     choose=change;series=makeSeries(batch?.rows||[],col,meta);
+     const v=series;
+     label('hMin',v.valid?get(v.lo,meta[3]):'—');label('hMax',v.valid?get(v.hi,meta[3]):'—');
+     label('hCount',v.n.toLocaleString('zh-CN'));label('unit',meta[1]);
+     L('noHistory').hidden=!!v.valid;label('noHistory',!v.n?'暂无记录':meta[0]+'无有效读数');
+     chart.tabIndex=v.n?0:-1;chart.setAttribute('aria-valuemax',Math.max(0,v.n-1));
+     if(v.n)seek(i);
+     else {label('cursor','未载入日志');label('hValue','—');redrawHistory()}
+     return v.valid;
+  }
+  bindCursor(chart,()=>series?.n||0,12,seek);
+  const observer=new ResizeObserver(()=>{plotWave();drawSpark();redrawHistory()});
+  for(const q of [scope,chart,spark])observer.observe(q.parentNode);
+  return {installWave,sparkline,history,seek};
+}
+
+/* The demonstration never receives the transport or a serial callback. */
+function labSynthesis(){
+  const {Batch,headers,mv,parseStatus}=labCodec, length=720;
+  const clamp=n=>Math.max(0,Math.min(4095,Math.round(n*4095/6600)));
+  const synth={step:0,pwm:{hz:250,duty:50},rate:10000,energy:0};
+  function rc(phase,period,on,peak,tau){
+     if(!on)return 0;
+     if(on>=period)return peak;
+     const high=peak*(-Math.expm1(-on/tau))/(-Math.expm1(-period/tau));
+     const low=high*Math.exp(-(period-on)/tau);
+     return phase<on?peak-(peak-low)*Math.exp(-phase/tau):high*Math.exp(-(phase-on)/tau);
+  }
+  function wave(){
+      const p=synth.pwm,period=p?1e6/p.hz:1e6,on=p?period*p.duty/100:0;
+      const w=new Batch('wave',128,synth.rate);w.push(headers.wave);
+      for(let i=0;i<128;i++){
+         const t=i*1e6/synth.rate, f=(t+period*.1194)%period;
+         const ar=clamp(rc(f,period,on,3300*200/201,10));
+         const br=clamp(rc(f,period,on,3300*200/210,1000*200/210));
+         w.push([i,t,ar,br,mv(ar),mv(br)].join(','));
+      }
+      w.push('END 128');return w.finish();
+  }
+  function power(i){
+      const volts=4982+Math.round(7*Math.cos(i*.21)+3*Math.sin(i*.47));
+      const amps=25*Math.round(4600+525*Math.sin(i*.08)+190*Math.cos(i*.39)+610*Math.sin(i*.011)+(i%180>134?1660:0));
+      return [volts,amps,Math.round(volts*amps/1e6)];
+  }
+  const stored=new Batch('history');stored.push(headers.history);
+  for(let i=0;i<length;i++){
+     const now=new Date(Date.UTC(2026,11,27,6,i)).toISOString();
+     const [bus,ua,mw]=power(i), solar=Math.sin(i*Math.PI/length);
+     const skip=i>=322&&i<331;
+     if(!skip)synth.energy+=Math.round(mw*1000/60);
+     stored.push([i+1,now.slice(0,10),now.slice(11,19),'OK',i*60000,
+         (22.5+4.4*solar+.13*Math.sin(i*.13)).toFixed(2),(59-7*solar+.37*Math.cos(i*.16)).toFixed(2),
+         100351+Math.round(95*Math.sin(i*.008)),12+Math.round(4*Math.cos(i*.09)),961,254,3010-Math.round(1780*solar),
+         ...(skip?['','','']:[bus,ua,mw]),synth.energy,i%2?3283:0,Math.round(1570+1070*Math.sin(i*.23)),250,50].join(','));
+  }
+  stored.push('END '+length);stored.finish();
+  function history(count){
+     if(count>=length)return stored;
+     const v=new Batch('history',count);v.push(headers.history);
+     for(const row of stored.rows.slice(-count))v.push(row);
+     v.push('END '+count);return v.finish();
+  }
+  function status(tick=false){
+     if(tick)synth.step++;
+     const [volts,ua,mw]=power(length+synth.step);
+     if(tick)synth.energy+=Math.round(mw*2/3.6);
+     const p=synth.pwm;
+     const q=synth.last.samples[(synth.step+24)%128];
+     return parseStatus('OK LAB INA=OK MV='+volts+' UA='+ua+' MW='+mw+' UWH='+synth.energy+
+         ' OVF=0 A_MV='+q.a+' B_MV='+q.b+' PWM='+(p?p.hz+','+p.duty:'OFF')+
+         ' SCOPE=READY RATE='+synth.rate+' N=128 NOR=READY ID=EF4018 STORE=OFF,60 COUNT='+
+         length+' CAP=258048 LAST='+length+' DROP=0 BAD=0');
+  }
+  const powers=Array.from({length:60},(_,i)=>power(length-59+i)[2]);
+  synth.last=wave();
+  return {synth,wave,powers,status,history};
+}
+
+class PortLink {
+    constructor(port,onDrop,onRow){
+        this.port=port; this.onDrop=onDrop; this.onRow=onRow;
+        this.current=null;this.fragment="";this.dead=false;this.opened=false;
+    }
+    async open(){
+        await this.port.open({baudRate:115200,dataBits:8,stopBits:1,parity:"none",flowControl:"none",bufferSize:8192});
+        this.opened=true;
+        ensure(this.port.readable&&this.port.writable,"该端口没有可用的数据流。");
+        this.input=this.port.readable.getReader();
+        this.output=this.port.writable.getWriter();
+        this.onDetach=ev=>{if(ev.target===this.port)this.fatal("串口已断开。")};
+        navigator.serial.addEventListener("disconnect",this.onDetach);
+        this.listenTask=this.listen();
+    }
+    async listen(){
+        try{
+            while(!this.dead){
+                const {value,done}=await this.input.read();
+                if(this.dead)return;
+                if(done)bad("设备结束了数据传输。");
+                for(const b of value){
+                    if(this.dead) return;
+                    if(b===10){
+                        const line=this.fragment.replace(/\r$/,"");
+                        this.fragment="";
+                        if(line) this.line(line);
+                    }else{
+                        ensure(b===13||(b>=32&&b<=126),"回包包含异常字节，请检查串口速率和端口。");
+                        ensure(!this.fragment.endsWith("\r"),"行结束符无效。");
+                        this.fragment+=String.fromCharCode(b);
+                        ensure(this.fragment.length<=512,"设备回包超长，已停止读取。");
+                    }
+                }
+            }
+        } catch(e){if(!this.dead)this.fatal(e.message||"串口读取失败。")}
+    }
+    fatal(reason){
+        if(this.dead)return;
+        this.close(reason).catch(()=>{});
+        this.onDrop(this,reason);
+    }
+    async close(reason){
+        if(this.dead)return this.closing;
+        this.dead=true;
+        if(this.current)this.reject(reason||"已断开连接。");
+        if(this.onDetach) navigator.serial.removeEventListener("disconnect",this.onDetach);
+        this.closing=(async()=>{
+            const safe=async action=>{try{await action()}catch{}};
+            if(this.input){
+                await safe(()=>this.input.cancel()); await safe(()=>this.listenTask);
+                await safe(()=>this.input.releaseLock());
+            }
+            if(this.output){
+                await safe(()=>this.output.abort());
+                await safe(()=>this.output.releaseLock());
+            }
+            if(this.opened)await safe(()=>this.port.close());
+        })();
+        return this.closing;
+    }
+    write(command){
+        const payload=new TextEncoder().encode(command+"\r\n");
+        this.output.write(payload).catch(()=>this.fatal("串口写入失败，请检查设备是否已断开。"));
+    }
+    ask(command){
+        ensure(!this.dead&&this.opened&&this.output,"设备未连接。");
+        ensure(!this.current,"请等当前操作完成。");
+        ensure(/^[A-Z0-9 :-]{1,79}$/.test(command),"命令格式有误。");
+        return new Promise((resolve,reject)=>{
+            const csv=/^CSV( \d+)?$/.test(command);
+            const batch=labCodec.serialBatch(command,labDesk.rate());
+            const timer=batch?setInterval(()=>{
+                const op=this.current;
+                if(op&&op.batch===batch&&!op.cancelling&&Date.now()-op.last>15000)this.fatal('传输空闲超时，已断开串口，原数据保留。');
+            },500):setTimeout(()=>this.fatal(csv?"日志读取超时，已断开。原数据保留。":"设备未及时回复，请检查 J1 供电、J4 数据线和串口选择。"),csv?22000:4800);
+            this.current={resolve,reject,timer,command,csv,batch,last:Date.now(),lines:[],cancelling:false,limit:Number(command.split(" ")[1])||MAX};
+            if(batch||csv)labDesk.sync();
+            this.write(command);
+        });
+    }
+    emergencyStop(){
+        const op=this.current;
+        if(!op||op.emergency||(!op.csv&&!op.batch)||this.dead)return;
+        op.emergency=true;
+        clearTimeout(op.timer);
+        op.timer=setTimeout(()=>this.fatal('关断命令未获确认。必要时切断板上电源。'),4800);
+        this.write('PWM OFF');
+    }
+    stop(){
+        const op=this.current;
+        if(!op||(!op.csv&&op.batch?.kind!=='history')||op.cancelling||op.emergency)return;
+        op.cancelling=true;
+        clearTimeout(op.timer);
+        op.timer=setTimeout(()=>this.fatal("取消读取未获回应，已断开连接。"),4800);
+        this.write("CANCEL");
+    }
+    reject(msg){
+        const op=this.current;this.current=null;
+        clearTimeout(op.timer);op.reject(new Error(msg));
+    }
+    resolve(result){
+        const op=this.current;this.current=null;
+        clearTimeout(op.timer);op.resolve(result);
+    }
+    line(line){
+        const op=this.current;
+        ensure(op,"收到未请求的数据，已停止连接。请核对串口。");
+        if(op.emergency){
+            // Bytes queued before PWM OFF, including the old END, cannot commit a new dataset.
+            if(line!=='OK')return;
+            this.current=null;clearTimeout(op.timer);
+            this.ask('LAB').then(v=>{
+                 labDesk.offReply(v);
+                 op.reject(new Error(v.pwm?'回读显示 PWM 仍在输出，请检查设备。':'已确认 PWM 关闭。本次传输中止，原数据保留。'));
+            },e=>op.reject(e));
+            return;
+        }
+        if(op.cancelling){
+            if(line==="OK CANCEL")this.resolve(null);
+            return;
+        }
+        if(/^ERR [A-Z]+$/.test(line)){
+            if(line==="ERR EXPORT")bad(errors.EXPORT);
+            return this.reject(errors[line.slice(4)]||"设备拒绝操作（"+line+"）。");
+        }
+        if(op.batch){
+            op.last=Date.now();
+            if(op.batch.push(line))return this.resolve(op.batch.finish());
+            labDesk.progress(op);return;
+        }
+        if(op.command==='LAB')return this.resolve(labCodec.parseStatus(line));
+        if(op.csv){
+            if(!op.lines.length) ensure(line===HEADER,"未收到 ORBIT LAB 表头，请核对固件。");
+            else if(/^END \d+$/.test(line)) {
+                const rows=parseLog([...op.lines,line].join("\n"),true,op.limit);
+                return this.resolve(rows);
+            } else {
+                ensure(op.lines.length<=op.limit,"设备回传记录过多。");
+                csvRow(line);
+                this.onRow(op.lines.length);
+            }
+            op.lines.push(line);
+            return;
+        }
+        if(op.command==="STATUS")return this.resolve(parseStatus(line));
+        if(op.command==="IR")return this.resolve(parseIR(line));
+        if(op.command.startsWith("TIME ")||op.command.startsWith("CAPTURE "))ensure(line==="OK PENDING");
+        else if(op.command==="CANCEL")ensure(line==="OK CANCEL");
+        else ensure(line==="OK");
+        this.resolve(line);
+    }
+}
+
+let link=null, state=null, phase="off", busy="", activeTab="face", serialSupported=!!navigator.serial&&isSecureContext;
+const online=()=>phase==="ready"&&state&&link&&!link.dead;
+const allowed=()=>online()&&!busy;
+const controlMessage=(msg,error=false)=>{put("reply",msg);$("reply").dataset.tone=error?"error":"ok"};
+function closeSessions(){
+    for(const id of ["timeDialog","detailDialog","controlDialog"])if($(id).open)$(id).close();
+    $("poll").checked=false;state=null;
+}
+function setPhase(next){
+    phase=next;document.body.dataset.connected=next==="ready"?"yes":"no";
+    $("state").dataset.phase=next;
+    put("state",({off:"未连接",select:"选择端口",open:"识别中",ready:"已连接",closing:"断开中"})[next]);
+    $("connect").querySelector("span").textContent=next==="ready"?"断开串口":"连接串口";
+    if(next==="off"||next==="closing")closeSessions();
+    show("intro",next!=="ready"); show("offline",next!=="ready");
+    for(const id of ["capacity","online","deviceRead"])show(id,next==="ready");
+    updateButtons();labDesk.phase(next);
+}
+function updateButtons(){
+    labDesk.sync();
+    const ok=!!allowed(),locked=!!busy;
+    $("start").disabled=phase!=="off"||locked;
+    $("connect").disabled=!["ready","off"].includes(phase)||locked;
+    for(const id of ["refresh","control","sync","readKind","detail","detailRefresh","ctlRefresh","writeTime"])$(id).disabled=!ok;
+    $("read").disabled=!ok||!["HOLD","READY"].includes(state?.MEM);
+    for(const id of ["drop","open","demo"])$(id).disabled=busy==="csv"||busy==="file";
+    for(const el of all("#controlDialog .ctl button,#controlDialog select,#controlDialog input"))el.disabled=!ok;
+    if(ok){
+        const ready=state.run==="READY";
+        $("begin").disabled=state.run==="RUN";
+        $("pause").disabled=state.run!=="RUN";
+        for(const id of ["focus","rest","duration","changePeriod"])$(id).disabled=!ready;
+        $("zero").disabled=state.STABLE!=="1"||!state.angle;
+        $("stopIR").disabled=state.LEARN==="OFF";
+    }
+}
+const degrees=angle=>angle?angle.map(q=>(q/10).toFixed(1)+"°").join(" / "):"无读数";
+const enabled=v=>v==="ON"?"开":"关";
+const metric=(v,suffix)=>v==="-"?"—":v+suffix;
+const pairs=(id,rows)=>{
+    const root=$(id);root.replaceChildren();
+    for (const [label,value] of rows){
+        const dt=document.createElement("dt"),dd=document.createElement("dd");
+        dt.textContent=label;dd.textContent=value;root.append(dt,dd);
+    }
+};
+function present(v){
+    state=v;
+    put("clock",v.TIME==="-"?"--:--:--":v.TIME);
+    put("clockDate",v.DATE==="-"?"日期未知":v.DATE);
+    put("rtcState","RTC "+RTC[v.RTC]);$("rtcState").classList.toggle("warn",v.RTC!=="OK"||v.DATE==="-");
+    put("readTime","读取于 "+localStamp().slice(11));
+    $("clockGrid").replaceChildren();
+    for (const value of [metric(v.TEMP_C," °C"),metric(v.RH_PCT," %"),v.PA==="-"?"—":(Number(v.PA)/100).toFixed(1)+" hPa"]){
+        const tag=document.createElement("span");tag.textContent=value;$("clockGrid").append(tag);
+    }
+    put("capMeta",v.count+" / "+v.cap);
+    $("capBar").style.width=(v.cap?Math.min(100,v.count*100/v.cap):0)+"%";
+    const paused=v.enabled==="OFF"?"记录暂停":v.TEMP_C==="-"?"等待温湿度数据":"每 "+v.period+" 分钟记录";
+    const persisted=v.DIRTY==="1"?"待保存":v.MEM==="READY"?"已保存":MEM[v.MEM];
+    const tip=v.MEM==="READY"?paused+" · "+persisted:MEM[v.MEM];
+    put("capInfo",tip+(v.skip?" · 已隔离 "+v.skip+" 页":""));
+    put("dirty",persisted);$("dirty").classList.toggle("dirty",persisted!=="已保存");
+    const timer=(v.phase==="FOCUS"?"专注":"休息")+" · "+pad(Math.floor(v.seconds/60))+":"+pad(v.seconds%60)+" · "+TIMER_STATES[v.run];
+    put("timerText",timer);
+    const light=(v.LIGHT==="AUTO"?"自动":"L"+v.LIGHT)+" → L"+v.level;
+    const sensors=v.xyz?v.xyz.join(" / ")+" mg":"无读数";
+    pairs("pairs",[["日期与时间",v.DATE+" "+v.TIME],["RTC",RTC[v.RTC]],["页面",PAGES[v.PAGE]],["倒计时",timer],
+        ["亮度与光敏 ADC",light+" · "+v.ADC],["输出偏好","灯环"+enabled(v.RING)+" / OLED "+enabled(v.OLED)],
+        ["时钟与灯环","PLL "+v.PLL+" / DMA "+v.DMA],["SSD1306",v.PANEL==="OK"?"有应答":"未检测到"],
+        ["SHT40",metric(v.TEMP_C," °C")+" / "+metric(v.RH_PCT," %")],["BMP581",metric(v.PA," Pa")],
+        ["LIS3DH",sensors],["滚转 / 俯仰",degrees(v.angle)],["零点 / 双击",enabled(v.ZERO)+" / "+enabled(v.TAP)],
+        ["EEPROM",MEM[v.MEM]+" · 隔离 "+v.skip+" 页"],["日志",v.count+" / "+v.cap+" · "+paused],["设置",persisted],
+        ["红外学习",IR_NAMES[v.LEARN]]]);
+    put("raw",v.raw);
+    for(const item of all("#ctl-face [data-cmd^='PAGE ']"))item.setAttribute("aria-pressed",String(item.dataset.cmd==="PAGE "+v.PAGE));
+    $("light").value=v.LIGHT;$("unit").value=v.UNIT;$("interval").value=String(v.period);
+    for(const [id,name,key] of [["ring","灯环",v.RING],["oled","OLED ",v.OLED],["logging","自动记录",v.enabled],["tap","双击翻页",v.TAP]]){
+        const on=key==="ON";
+        put(id,(id==="ring"||id==="oled"?name:"")+enabled(key));
+        $(id).setAttribute("aria-label",(on?"关闭":"开启")+name);
+        press(id,on);
+    }
+    put("begin",v.run==="PAUSED"?"继续":"开始");
+    $("focus").value=v.focus;$("rest").value=v.rest;
+    put("angles",degrees(v.angle)+(v.STABLE==="1"?" · 已放稳":" · 等待静止"));
+    put("stopIR",v.LEARN==="OFF"?"取消学习":"取消"+IR_NAMES[v.LEARN]+"学习");
+    updateButtons();
+}
+function dropped(port,msg){
+    if(link!==port)return;
+    link=null;
+    setPhase("off");
+    announce(msg+" 原日志已保留。","error");
+}
+function reportRows(n){
+    $("meter").value=Math.min(n,$("meter").max);
+    put("progressLabel","已读取 "+n+" 条");
+}
+async function disconnect(){
+    if(!allowed()||!labDesk.allowDisconnect())return;
+    const port=link;link=null;setPhase("closing");
+    await port.close();
+    setPhase("off");announce("串口已断开，仍可查看或保存当前记录。");
+}
+async function connect(){
+    if(phase==="ready")return disconnect();
+    if(phase!=="off"||busy)return;
+    if(!serialSupported){
+        announce("当前页面无法使用 Web Serial。请在支持串口的桌面浏览器中单独打开本页，或导入日志。","warn");
+        $("helpDialog").showModal();return;
+    }
+    setPhase("select");announce("");
+    let candidate;
+    try{
+        const port=await navigator.serial.requestPort();
+        setPhase("open");
+        candidate=new PortLink(port,dropped,reportRows);link=candidate;
+        await candidate.open();
+        const v=await candidate.ask("STATUS");
+        if(candidate!==link||link.dead)return;
+        present(v);setPhase("ready");
+        announce("STATUS 已应答。点「读取状态」核对 LAB 扩展。环境日志请在「环境记录」中单独读取。");
+    }catch(error){
+        if(candidate&&candidate!==link)return;
+        if(candidate)await candidate.close();
+        link=null;setPhase("off");
+        if(error.name==="NotFoundError")return;
+        const msg=error.name==="SecurityError"?"浏览器阻止访问串口。请单独打开本页并允许串口权限。":
+            error.name==="NetworkError"?"无法打开，请关闭占用此端口的其他程序，检查数据线后重试。":error.message;
+        announce(msg||"连接失败，请核对端口和固件。","error");
+    }
+}
+async function task(kind,action){
+    if(!allowed())return;
+    const port=link;
+    busy=kind;updateButtons();
+    const ask=s=>port.ask(s);
+    try{
+        await action(ask);
+    }catch(e){
+        if(link!==port||port.dead)return;
+        if($("timeDialog").open)put("timeError",e.message);
+        else if($("controlDialog").open)controlMessage(e.message,true);
+        else if($("detailDialog").open){$("detailDialog").close();announce(e.message,"error")}
+        else announce(e.message,e.message.startsWith("已确认 PWM 关闭")?"ok":"error");
+    }finally{
+        if(kind==="csv")show("progress",false);
+        busy="";updateButtons();
+    }
+}
+const refresh=(quiet=false)=>task("status",async ask=>{
+    present(await ask("STATUS"));
+    if($("controlDialog").open)controlMessage("已刷新设备状态。");
+    else if(!$("detailDialog").open&&!quiet)announce("已刷新状态。设备面板显示本次读数，历史记录保持不变。");
+});
+bind("connect",connect);bind("start",connect);
+bind("refresh",()=>refresh());bind("detailRefresh",()=>refresh());bind("ctlRefresh",()=>refresh());
+bind("detail",()=>$("detailDialog").showModal());
+bind("read",()=>task("csv",async ask=>{
+    const limit=Number($("readKind").value);
+    announce("");
+    $("meter").max=Math.max(1,Math.min(limit,state.count));reportRows(0);
+    $("cancel").disabled=false;show("progress",true);
+    const rows=await ask(limit===MAX?"CSV":"CSV "+limit);
+    if(rows===null){announce("读取已取消，保留了之前的记录。","warn");return}
+    historyView.install(rows,"board","J4 · "+localStamp().slice(11));
+    announce("已校验 "+rows.length+" 条板上记录。可使用「保存 CSV」留存本次读取结果。");
+    present(await ask("STATUS"));
+}));
+bind("cancel",()=>{if(link&&busy==="csv"){$("cancel").disabled=true;put("progressLabel","等待设备确认取消");link.stop()}});
+setInterval(()=>{if(labDesk.area()==="env"&&$("poll").checked&&!document.hidden&&!document.querySelector("dialog[open]")&&allowed())refresh(true)},3000);
+function setTimeMode(){
+    $("timeValue").disabled=$("useNow").checked;
+    if($("useNow").checked)$("timeValue").value=localStamp();
+    put("timeError","");
+}
+bind("sync",()=>{$("useNow").checked=true;setTimeMode();$("timeDialog").showModal()});
+$("useNow").addEventListener("change",setTimeMode);
+setInterval(()=>{if($("timeDialog").open&&$("useNow").checked&&!busy)$("timeValue").value=localStamp()},1000);
+$("timeForm").addEventListener("submit",e=>{
+    e.preventDefault();
+    task("time",async ask=>{
+        let stamp=$("useNow").checked?localStamp():$("timeValue").value;
+        if(stamp.length===16)stamp+=":00";
+        const value=timeValue(stamp.slice(0,10),stamp.slice(11),"OK");
+        await ask("TIME "+stamp.replace("T"," "));
+        const v=await ask("STATUS");present(v);
+        ensure(v.RTC==="OK"&&v.ms!==null&&v.ms>=value&&v.ms-value<=3000,"回读未确认。请检查设备时间、RTC 状态和备电。");
+        $("timeDialog").close();announce("时钟已写入并回读，设备时间为 "+v.DATE+" "+v.TIME+"。");
+    });
+});
+function switchTab(tab){
+    activeTab=tab;
+    for(const el of all("[data-tab]")){
+        const yes=el.dataset.tab===tab;
+        el.setAttribute("aria-pressed",String(yes));show("ctl-"+el.dataset.tab,yes);
+    }
+    show("askBox",false);show("askClear",true);
+    controlMessage("");
+}
+bind("control",()=>{
+    switchTab(activeTab);present(state);$("controlDialog").showModal();
+    if(activeTab==="ir")queryIR();
+});
+for (const btn of all("[data-tab]"))btn.addEventListener("click",()=>{
+    switchTab(btn.dataset.tab);if(activeTab==="ir")queryIR();
+});
+const renderIR=v=>pairs("codes",[["最新键码",v.LAST==="00000000"?"—":v.LAST],
+    ...["MODE","MINUS","PLUS","HOLD"].map(k=>[IR_NAMES[k],v.LEARN===k?"等待遥控器":v[k]==="00000000"?"未绑定":v[k]])]);
+function queryIR(){return task("ir",async ask=>{
+    renderIR(await ask("IR"));
+    present(await ask("STATUS"));
+    controlMessage("已读取红外键码。");
+})}
+bind("readIR",queryIR);
+bind("askClear",()=>{show("askClear",false);show("askBox",true)});
+bind("keepIR",()=>{show("askClear",true);show("askBox",false)});
+function execute(command){
+    if(!allowed())return;
+    controlMessage("正在发送…");
+    const now=state;
+    return task("control",async ask=>{
+        try{
+            await ask(command);
+            if(["CANCEL","IR CLEAR"].includes(command)||command.startsWith("LEARN ")){
+                renderIR(await ask("IR"));show("askBox",false);show("askClear",true);
+            }
+            const v=await ask("STATUS");present(v);
+            const msg=v.LEARN!=="OFF"?"请在 10 秒内按一次遥控器，再读取键码。":
+                v.DIRTY==="1"?"已执行，设置仍待写入。稍后刷新可查看保存状态。":"设备已确认 "+command+"。";
+            if($("controlDialog").open)controlMessage(msg);else announce(msg);
+        }catch(e){if(online())present(now);throw e}
+    });
+}
+for(const el of all("[data-cmd]"))el.addEventListener("click",()=>execute(el.dataset.cmd));
+for(const el of all("[data-set]"))el.addEventListener("change",()=>execute(el.dataset.set+" "+el.value));
+for(const el of all("[data-toggle]"))el.addEventListener("click",()=>{
+    const k=el.dataset.toggle,v=k==="LOG"?state.enabled:state[k];execute(k+" "+(v==="ON"?"OFF":"ON"));
+});
+$("timerForm").addEventListener("submit",e=>{
+    e.preventDefault();execute("TIMER "+Number($("focus").value)+" "+Number($("rest").value));
+});
+for (const id of ["guide","help"])bind(id,()=>$("helpDialog").showModal());
+for(const close of all("button.close"))close.addEventListener("click",()=>close.closest("dialog").close());
+bind("dismiss",()=>announce(""));
+bind("open",()=>$("file").click());bind("drop",()=>$("file").click());
+async function upload(list){
+    if(labDesk.area()!=="env")return labDesk.upload(list);
+    if(busy){announce("请等当前操作完成后再导入。","warn");return}
+    if(!list||!list.length)return;
+    busy="file";updateButtons();
+    try{
+        ensure(list.length===1,"一次只导入一个文件。");
+        const file=list[0];
+        ensure(file.size<131072,"文件超过 128 KiB，请选择 ORBIT LAB 直接导出的 CSV。");
+        const rows=parseLog(await file.text());
+        historyView.install(rows,"file",file.name);
+        announce("已导入 "+rows.length+" 条记录，原文件未改动。");
+    }catch(e){announce(e.message+" 已保留原数据。","error")}
+    finally{busy="";updateButtons()}
+}
+$("file").addEventListener("change",e=>{const files=[...e.target.files];e.target.value="";upload(files)});
+let dragDepth=0;
+for(const event of ["dragenter","dragover","dragleave","drop"])window.addEventListener(event,e=>{
+    if(!e.dataTransfer||![...e.dataTransfer.types].includes("Files"))return;
+    e.preventDefault();
+    if(event==="dragenter")dragDepth++;
+    if(event==="dragleave")dragDepth=Math.max(0,dragDepth-1);
+    if(event==="drop"){dragDepth=0;if(!document.querySelector("dialog[open]"))upload(e.dataTransfer.files)}
+    show("cover",dragDepth>0&&!document.querySelector("dialog[open]"));
+});
+window.addEventListener("pagehide",()=>{if(link)link.close();link=null;setPhase("off")});
+if(!serialSupported){
+    put("introHint","此页面无法直接访问串口。可导入 CSV，或查看如何连接设备。");$("introHint").classList.add("unsupported");
+    put("start","查看连接帮助");$("start").classList.add("spanTwo");show("guide",false);
+}
+const labDesk=(()=>{
+  const L=id=>$('lx-'+id),txt=(id,v)=>put('lx-'+id,v),on=(id,f)=>bind('lx-'+id,f);
+  const mark=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
+  const plots=createLabPlots(L),demo=labSynthesis(),fmt=n=>n.toLocaleString('zh-CN');
+  const clock=()=>localStamp().slice(11),rateName=n=>n>=1000?(n/1000)+' k':String(n);
+  const field={
+    14:['功率','mW',1,0],13:['电流','mA',1000,3,'#a95724'],12:['总线电压','V',1000,3],
+    15:['净能耗','mWh',1000,3],16:['输入 A','V',1000,3],17:['输入 B','V',1000,3,'#a95724'],
+    18:['PWM 频率','Hz',1,0],19:['占空比','%',1,0],
+    5:['温度','°C',1,2,'#a95724'],6:['相对湿度','%',1,2],7:['气压','hPa',100,2],
+    8:['加速度 X','mg',1,0],9:['加速度 Y','mg',1,0],10:['加速度 Z','mg',1,0],11:['光敏 ADC','码',1,0]
+  };
+  const names=['序号','日期','时间','RTC','开机 ms','温度 °C','湿度 %','气压 Pa','X mg','Y mg','Z mg','光敏码','总线 mV','电流 μA','功率 mW','能耗 μWh','A mV','B mV','PWM Hz','占空 %'];
+  const views={power:[0,1,2,12,13,14,15,16,17,18,19],env:[0,1,2,3,4,5,6,7,8,9,10,11],all:names.map((_,i)=>i)};
+  for(const i of [14,13,12,15,16,17,18,19,5,6,7,8,9,10,11])L('field').add(new Option(field[i][0],i));
+  function model(){return {lab:null,wave:null,archive:null,powers:[],stamp:'',rate:10000,page:1,index:0,hz:250,duty:50,period:60}}
+  const virtual=Object.assign(model(),{lab:demo.status(),powers:demo.powers});
+  const source=(batch,kind,desc='')=>({batch,kind,desc});
+  const simulated=batch=>source(batch,'synthetic','合成输入');
+  virtual.wave=simulated(demo.synth.last);virtual.archive=simulated(demo.history(labCodec.limit));
+  virtual.index=virtual.archive.batch.rows.length-1;
+  let board=model(),m=virtual,area='scope',cols='power',cancel=false,startTime=0,reportTime=0;
+  let pendingPWM=false,orphan=false,confirming=false;
+  const fake=()=>m===virtual,active=()=>!fake()&&!!online(),risk=()=>!!(board.lab?.pwm||pendingPWM);
+  const label=s=>!s?'等待数据':s.kind==='device'?((active()?'设备':'已断开')+' · '+s.desc):s.kind==='file'?'文件 · '+s.desc:s.desc;
+  const media=()=>!!(m.lab?.nor==='READY'&&m.lab.id==='EF4018');
+  const snapshot=()=>!fake()&&!active(),historyReady=()=>!!m.archive?.batch.rows.length;
+  const setBadge=(id,str,tone='')=>{txt(id,str);L(id).dataset.tone=tone};
+  function note(message='',level='ok'){
+    txt('alertText',message);L('alert').hidden=!message;L('alert').dataset.severity=level;
+    if(message&&level==='error'&&L('alert').getBoundingClientRect().bottom<0)L('alert').scrollIntoView({block:'nearest'});
+  }
+  function pins(){
+    const names=['GND','IN A','IN B','GND','OUT','FILT'];
+    const art='<svg viewBox="0 0 306 80" role="img" aria-label="J5 从 1 到 6 脚依次为 GND、IN A、IN B、GND、OUT、FILT。断电后将 5 接 2、6 接 3。">'+
+       '<path d="M76 43V25Q76 18 84 18H221Q229 18 229 25V43" fill="none" stroke="#ad5b22" stroke-width="2.4"/>'+
+       '<path d="M127 43V13Q127 6 135 6H272Q280 6 280 13V43" fill="none" stroke="#fffefa" stroke-width="6"/>'+
+       '<path d="M127 43V13Q127 6 135 6H272Q280 6 280 13V43" fill="none" stroke="#177760" stroke-width="2.4"/>'+
+       names.map((name,i)=>{
+          const x=25+i*51,c=['#606d64','#ad5b22','#177760'][i%3];
+          return '<g transform="translate('+x+' 42)" text-anchor="middle" font-family="ui-monospace,monospace" font-weight="bold" font-size="13">'+
+              '<rect x="-12" y="-12" width="24" height="24" rx="'+(i?12:3)+'" fill="'+c+'"/><text y="4.5" fill="#fff">'+(i+1)+'</text><text y="32" fill="'+c+'">'+name+'</text></g>';
+       }).join('')+'</svg>';
+    L('wires').innerHTML=art;L('pinout').innerHTML=art;
+  }
+  function intro(){
+    txt('head',area==='history'?'现场日志':'双通道示波器');
+    txt('badge',fake()?'合成输入':snapshot()?'设备已断开':m.lab?'设备 · '+m.stamp:'待核实 LAB');
+    txt('infoText',fake()?(area==='history'?'合成日志可在本机浏览和导出。此处的记录与 EEPROM 独立。':'回环演示使用合成信号和合成功耗。调节频率和占空比，观察 A 方波与 B 低通响应。'):
+         snapshot()?'已断开串口。屏幕保留上次快照，设备可能仍在运行。':
+         !m.lab?'请先读取 LAB 状态，确认固件和输出。J1 独立供 5 V，J4 仅传数据。':
+         area==='history'?'现场日志来自 16 MiB W25Q128JVSIQ。读取期间会暂停写入，请先保存重要数据。':
+         '只接共地 0 至 5 V 信号。断电后接线，5 接 2、6 接 3。开启输出后须手动关闭。');
+    L('real').textContent=online()?'已连接':'接入设备';L('refresh').hidden=!active();
+    mark(L('demo'),fake());mark(L('real'),active());
+    txt('manual',area==='history'?'接线说明':'接线图');
+    txt('apply',fake()?'更新回环':'设置输出');
+    txt('capture',fake()?'模拟采集':'采集 128 组');txt('off',fake()?'模拟关闭':'关闭 PWM');
+    txt('download',fake()?'载入示例':'读取日志');
+    txt('resetEnergy',fake()?'模拟归零':'重置累计');
+    txt('liveLabel',fake()?'每 2 秒模拟':'每 2 秒读取');
+    txt('controls','设备控制');
+    L('controls').hidden=!online()||area==='env';
+    L('storeGroup').hidden=fake();
+    txt('flashNote',fake()?'合成示例共 720 条，不会写入设备。':'仅支持 1 至 3,600 秒。读取全部可能耗时数十分钟。');
+  }
+  function outputWarning(){
+    const v=board.lab,p=v?.pwm;
+    L('outputBar').hidden=!(risk()||orphan);
+    txt('riskTitle',(active()&&risk()?'PWM 输出'+(pendingPWM?'待确认':'已开启'):'离线设备可能仍有输出'));
+    txt('riskText',(p?p.hz+' Hz · '+p.duty+'% 。':'')+(active()&&risk()?'断开串口不会关断 PWM，结束后请手动关闭。':'请先断电再换线。重新连接原设备并核对输出。'));
+    const op=link?.current,stream=!!op&&(op.csv||op.batch);
+    L('riskOff').hidden=!active()||!risk();L('riskOff').disabled=!allowed()&&(!stream||op.emergency);
+    txt('riskOff',stream?'停 PWM 并中止传输':'关闭输出');
+  }
+  function hint(){
+    const hz=+L('hz').value, d=+L('duty').value,rate=m.rate;
+    const valid=Number.isInteger(d)&&d>=0&&d<=100;
+    const waveform=valid?(d===0?'M3 23H89':d===100?'M3 5H89':'M3 23V5h'+(d*.43)+'V23H46V5h'+(d*.43)+'V23H89'):'';
+    L('miniWave').querySelector('path').setAttribute('d',waveform);
+    if(valid)L('dutySlider').value=d;
+    for(const el of all('[data-rate]'))mark(el,+el.dataset.rate===rate);
+    const time=127000/rate;
+    txt('window',time>=1000?(time/1000).toFixed(2)+' s':time+' ms');
+    const val=!valid||!Number.isInteger(hz)||hz<1||hz>20000?'请输入 1 至 20,000 Hz 和 0 至 100% 的整数。':
+       d===0||d===100?'此占空比为恒定电平，不产生边沿。':rate<=hz*2?'组率不足，可能混叠。请降低信号频率。':
+       rate/hz>127?'时间窗短于一个周期。请降低采样组率。':'每周期约 '+(rate/hz).toFixed(1).replace(/\.0$/,'')+' 组，两路依次采样。';
+    txt('sampleHint',val);
+  }
+
+  function metrics(){
+     const v=m.lab,p=v?.pwm;
+     intro();
+     setBadge('pwmState',!v?'待查询':p?p.hz+' Hz · '+p.duty+'%':'已关闭',p?(fake()?'ok':'warn'):'');
+     setBadge('inaBadge',!v?'待查询':v.ina==='OK'?(fake()?'模拟':'上次正常'):v.ina==='SAT'?'超量程':'无应答',!v?'':v.ina==='OK'?'ok':'err');
+     for(const [id,key,div,dp] of [['vbus','mv',1000,3],['current','ua',1000,3],['mw','mw',1,0],['energy','uwh',1000,3]])
+        txt(id,v?.[key]==null?'—':(v[key]/div).toFixed(dp));
+     for(const el of all('.powerMetrics strong'))el.dataset.wide=el.textContent.length>=10;
+     plots.sparkline(m.powers,m.powers.length?(fake()?'合成功率':'最近功率')+' · '+m.powers.length+' 次':'等待读数');
+     const msg=!v?'读取状态后显示最近一次测量。':v.ovf?'净能耗已达到数值范围边界，请核查累计值。':
+        v.ina!=='OK'?'电流计异常，缺测区间不参与能量积分。':fake()?'合成演示仅用于比较读数，净能耗按模拟时间积分。':
+        'V5P 分流后的负载侧，缺测不积分。'+(v.a!==null?' 最近 A / B 为 '+(v.a/1000).toFixed(3)+' / '+(v.b/1000).toFixed(3)+' V。':'');
+     txt('powerNote',msg+(v&&(v.a>5000||v.b>5000)?' 输入超过允许范围，请立即断电检查。':''));
+     txt('rawText',v?(fake()?'合成输入\n':m.stamp+' 读取\n')+v.line:'等待 LAB 状态');
+     const nor=v?.nor;
+     const memory={READY:'就绪',SCAN:'扫描中',LOST:'未检测到',FOREIGN:'未知格式',ERROR:'读写异常'};
+     txt('store',v?.enabled?'更新间隔':'开启记录');
+     setBadge('flashStatus',!v?'待查询':fake()?'合成样本':media()?(v.enabled?'每 '+v.interval+' 秒':'记录已关'):
+           nor==='READY'?'存储器型号待核对':memory[nor],!v?'':media()?(v.enabled?'ok':''):(nor==='SCAN'?'warn':'err'));
+     txt('fill',media()?fmt(v.count)+' / '+fmt(v.cap)+' 条':'W25Q128JVSIQ · 16 MiB');
+     const use=media()&&v.cap?v.count/v.cap:0;
+     txt('count',media()?(100*use).toFixed(2)+'%':'');
+     L('memoryFill').style.width=(100*use)+'%';
+     txt('memoryInfo',!v?'请先读取状态。':media()?'最新序号 '+(v.last??'—')+' · 漏记 '+v.drop+' · 隔离扇区 '+(v.bad??'未知')+' · '+v.id:
+          'ID '+v.id+' · '+(nor==='FOREIGN'?'检测到其他格式，禁止写入。':nor==='SCAN'?'稍后重新读取状态。':'请核对存储器后再操作。'));
+     outputWarning();
+  }
+  function sync(){
+    const lock=!!busy||!['ready','off'].includes(phase),ok=!lock&&(fake()||(active()&&!!allowed()&&!!m.lab));
+    for(const el of all('[data-area]'))el.disabled=lock&&busy!=='labLive';
+    for(const id of ['fileOpen','field','length','number','hz','duty','dutySlider','period'])L(id).disabled=lock&&busy!=='labLive';
+    for(const el of all('[data-rate]'))el.disabled=lock&&busy!=='labLive';
+    L('controls').disabled=!allowed();L('refresh').disabled=!active()||!allowed();
+    L('demo').disabled=lock||!!online();L('demo').title=online()?'请先断开串口':'体验合成数据';
+    L('real').disabled=lock||!!online();
+    for(const id of ['apply','capture','resetEnergy'])L(id).disabled=!ok;
+    L('live').disabled=!ok&&busy!=='labLive';
+    L('off').disabled=!ok||(!fake()&&!m.lab?.pwm&&!pendingPWM);
+    L('last').disabled=!ok||m.lab?.scope!=='READY';
+    L('capture').disabled=!ok||m.lab?.scope==='BUSY';
+    L('store').disabled=!active()||!ok||!media();
+    L('stopStore').disabled=!active()||!ok||!m.lab?.enabled;
+    L('download').disabled=!ok||!media();
+    L('save').disabled=!m.archive;L('waveSave').disabled=!m.wave;L('locate').disabled=!historyReady();
+    outputWarning();
+  }
+  function read(v,reconcile=true){
+    m.lab=v;
+    if(!fake()){
+      m.stamp=clock();pendingPWM=false;orphan=false;
+      if(reconcile){m.hz=v.pwm?.hz||m.hz;m.duty=v.pwm?.duty??m.duty;m.period=v.interval;inputs()}
+    }
+    m.powers.push(v.mw);if(m.powers.length>60)m.powers.shift();
+    metrics();sync();
+  }
+  function inputs(){
+    L('hz').value=m.hz;L('duty').value=m.duty;L('period').value=m.period;
+    hint();
+  }
+  const pageSize=12;
+  function paintRows(){
+    const rows=m.archive?.batch.rows||[],count=rows.length,pages=Math.max(1,Math.ceil(count/pageSize));
+    m.page=Math.max(1,Math.min(pages,m.page));const first=(m.page-1)*pageSize;
+    L('page').value=m.page;L('page').max=pages;L('page').disabled=!count;
+    txt('total','共 '+fmt(count?pages:0)+' 页');L('back').disabled=m.page<=1;L('next').disabled=m.page>=pages;
+    const head=document.createElement('tr');
+    for(const idx of views[cols]){const th=document.createElement('th');th.textContent=names[idx];th.scope='col';head.append(th)}
+    L('headRow').replaceChildren(head);
+    const pack=document.createDocumentFragment();
+    for(let i=first;i<Math.min(count,first+pageSize);i++){
+        const row=document.createElement('tr'),parts=rows[i].split(',');
+        row.dataset.index=i;row.setAttribute('aria-current',String(i===m.index));
+        for(const idx of views[cols]){
+           const td=document.createElement('td');
+           if(idx===0){
+             const button=document.createElement('button');
+             button.textContent='#'+parts[0];button.title='在曲线上定位';
+             button.onclick=()=>{plots.seek(i);L('trend').focus({preventScroll:true});L('trend').scrollIntoView({block:'nearest'})};
+             td.append(button);
+           }else td.textContent=parts[idx]||'—';
+           row.append(td);
+        }
+        pack.append(row);
+    }
+    L('rows').replaceChildren(pack);L('rows').closest('.lxTable').scrollTop=0;
+  }
+  function inspect(i){
+     m.index=i;
+     for(const row of L('rows').children)row.setAttribute('aria-current',String(+row.dataset.index===i));
+  }
+  function archiveChanged(){
+    const v=m.archive?.batch,c=+L('field').value;
+    const count=plots.history(v,c,field[c],m.index,inspect);
+    txt('archiveBadge',label(m.archive));L('archiveBadge').title=label(m.archive);
+    txt('hNote',v?'横轴按记录顺序 · 缺测 '+fmt(v.rows.length-count)+' 条 · 序号中断 '+v.gaps+' 处':'可读取设备日志，或导入 20 列 CSV。');
+    m.page=1+Math.floor(m.index/pageSize);paintRows();
+    sync();
+  }
+  function useArchive(s){
+     m.archive=s;m.index=Math.max(0,s.batch.rows.length-1);archiveChanged();
+  }
+  function useWave(s){m.wave=s;plots.installWave(s?.batch,label(s));sync()}
+  function locate(){
+     m.page=1+Math.floor(m.index/pageSize);paintRows();
+     const row=L('rows').querySelector('[aria-current="true"]');if(!row)return;
+     const wrap=row.closest('.lxTable');
+     wrap.scrollLeft=0;wrap.scrollTop=Math.max(0,row.offsetTop-wrap.clientHeight/2);
+     row.querySelector('button').focus({preventScroll:true});wrap.scrollIntoView({block:'nearest'});
+  }
+  function changeArea(next,setHash=true){
+    area=['scope','history','env'].includes(next)?next:'scope';
+    for(const b of all('[data-area]'))mark(b,b.dataset.area===area);
+    show('envIntro',area==='env');show('envGrid',area==='env');
+    L('root').hidden=area==='env';L('scope').hidden=area!=='scope';L('history').hidden=area!=='history';
+    if(area!=='scope')L('live').checked=false;
+    if(area!=='env')$('poll').checked=false;
+    intro();
+    if(setHash&&location.hash!=='#'+area)try{history.replaceState(null,'','#'+area)}catch{}
+  }
+  function showModel(target){
+     m=target;L('live').checked=false;inputs();metrics();useWave(m.wave);archiveChanged();note();
+  }
+
+  function integer(id,a,b,name){
+    const el=L(id);
+    try{return labCodec.int(el.value,a,b)}catch{
+      el.focus();el.select();note(name+'须为 '+fmt(a)+' 至 '+fmt(b)+' 的整数。','error');return null;
+    }
+  }
+  function confirmAction(title,purpose,caution,agree,verb){
+    const d=L('confirmDialog'),session=link;
+    if(!allowed()||!active()||d.open||confirming)return Promise.resolve(false);
+    confirming=true;
+    txt('confirmTitle',title);txt('purpose',purpose);txt('caution',caution);
+    txt('agreeText',agree);txt('okay',verb);
+    L('agree').checked=false;L('agreement').hidden=!agree;L('okay').disabled=!!agree;
+    d.returnValue='';d.showModal();L('abort').focus();
+    return new Promise(resolve=>d.addEventListener('close',()=>{confirming=false;resolve(d.returnValue==='yes'&&
+       (!agree||L('agree').checked)&&session===link&&active()&&!!allowed())},{once:true}));
+  }
+  const getLab=async(ask,reconcile=false)=>{const v=await ask('LAB');read(v,reconcile);return v};
+  function run(fn,kind='lab'){
+    if(!active()||!allowed())return;
+    if(kind!=='labLive'){note();announce('')}
+    return task(kind,async ask=>{
+      try{await fn(ask)}
+      catch(err){
+        if(kind==='labLive')L('live').checked=false;
+        if(active())note(err.message||'请检查固件和串口。',err.message?.startsWith('已确认 PWM 关闭')?'ok':'error');
+      }
+    });
+  }
+  function readStatus(live=false){
+     if(fake()){if(!busy)read(demo.status(true));return}
+     if(!active())return;
+     return run(async ask=>{
+        const first=!m.lab,v=await getLab(ask,first);
+        if(!live)note('已读取 LAB · '+m.stamp+'。'+(v.scope==='READY'?'可读取上次 '+rateName(v.rate)+' 组/秒波形。':v.scope==='BUSY'?'设备正在采样。':''));
+     },live?'labLive':'lab');
+  }
+  async function setPWM(stop=false){
+    if(busy||(!fake()&&!active()))return;
+    const hz=stop?0:integer('hz',1,20000,'频率');if(hz===null)return;
+    const duty=stop?0:integer('duty',0,100,'占空比');if(duty===null)return;
+    if(fake()){
+       if(!stop){m.hz=hz;m.duty=duty}
+       demo.synth.pwm=stop?null:{hz,duty};
+       demo.synth.rate=m.rate;demo.synth.last=demo.wave();read(demo.status(true));useWave(simulated(demo.synth.last));
+       note(stop?'模拟已关闭，回环回到零电平。':'已更新合成回环，没有向设备发送指令。');return;
+    }
+    if(!m.lab)return;
+    if(!stop&&!await confirmAction('设置 J5 物理输出','将向设备请求 '+fmt(hz)+' Hz、'+duty+'% 占空比。'+
+        (duty===100?'此设置为持续高电平。':duty===0?'此设置为持续低电平。':''),
+        '5 OUT 与 6 FILT 共用 PB1。禁止短路、对接其他输出或驱动负载。断开串口不会关闭信号。',
+        '接线时已断电，并确认共地、输入范围与负载安全。','设置输出'))return;
+    return run(async ask=>{
+       pendingPWM=true;outputWarning();
+       await ask(stop?'PWM OFF':'PWM '+hz+' '+duty);
+       const v=await getLab(ask,true);
+       ensure(stop?!v.pwm:v.pwm&&v.pwm.hz===hz&&v.pwm.duty===duty,'设备回读与请求参数不符。请检查输出。');
+       note(stop?'已回读确认 PWM 关闭。':'设备已接受输出参数。请重新采集，图中保留上次波形。');
+    });
+  }
+  async function capture(replay=false){
+     if(busy)return;
+     if(fake()){
+        if(!replay){demo.synth.rate=m.rate;demo.synth.last=demo.wave();read(demo.status(true))}
+        useWave(simulated(demo.synth.last));note('已显示 128 组合成输入。');return;
+     }
+     if(!active()||!m.lab)return;
+     const rate=m.rate;
+     return run(async ask=>{
+       if(!replay){
+          await ask('CAPTURE '+rate);
+          const until=Date.now()+6500;
+          note('正在采集 128 组 A、B 读数…');
+          for(;;){
+             await wait(rate===100?160:60);
+             const v=await getLab(ask);
+             if(v.scope==='READY'){ensure(v.rate===rate,'读取的采样组率与请求不同。');break}
+             ensure(v.scope==='BUSY','采集未完成。请先检查硬件状态，再重新采样。');
+             ensure(Date.now()<until,'采集尚未完成。请稍后重读 LAB 状态。');
+          }
+       }
+       const wave=await ask('WAVE');
+       ensure(wave.rate===m.lab.rate,'组率与设备状态不一致。');
+       useWave(source(wave,'device',clock()));
+       const high=wave.samples.some(q=>q.a>5000||q.b>5000);
+       note(high?'检测到读数超过 5 V，请立即断电检查。':'已校验 128 组原码、毫伏读数与名义时间。',high?'error':'ok');
+     });
+  }
+  async function reset(){
+     if(fake()){demo.synth.energy=0;read(demo.status());note('合成能耗已归零，历史示例仍保留。');return}
+     if(!await confirmAction('重置本次净能耗','将清零本次开机以来的能耗积分。','原累计值无法恢复，历史记录不受影响。设备会继续积分。','已留存所需的累计值。','清零累计'))return;
+     return run(async ask=>{
+         await ask('ENERGY RESET');await getLab(ask);
+         note('设备已应答重置，显示的是随后重新读取的累计值。');
+     });
+  }
+  async function store(stop=false){
+    if(!active()||!m.lab||(!stop&&!media()))return;
+    const sec=stop?0:integer('period',1,3600,'间隔');if(sec===null)return;
+    if(!stop&&!await confirmAction('开启现场记录','将每隔 '+fmt(sec)+' 秒写入一条 20 列记录。','介质写满后旧日志可能被覆盖。先导出需要保留的数据，避免不必要的频繁写入。',
+          '我已核实目标设备，允许按上述间隔记录。','开启记录'))return;
+    return run(async ask=>{
+      await ask(stop?'STORE OFF':'STORE ON '+sec);
+      const v=await getLab(ask,true);
+      ensure(stop?!v.enabled:v.enabled&&v.interval===sec,'未能确认现场记录设置，请刷新状态。');
+      note(stop?'已回读确认现场记录暂停，历史保留。':'已确认记录间隔为 '+sec+' 秒。');
+    });
+  }
+  function startJob(label,max,canStop){
+     startTime=reportTime=performance.now();cancel=false;
+     txt('job',label);L('meter').max=Math.max(1,max);L('meter').value=0;
+     L('cancel').hidden=!canStop;L('cancel').disabled=false;
+     txt('eta','正在校验表头和数据…');L('progress').hidden=false;
+  }
+  function progress(op){
+     const now=performance.now(),b=op.batch;
+     if(!b||b.kind!=='history'||op.cancelling||now-reportTime<120)return;
+     reportTime=now;const n=b.rows.length;
+     L('meter').value=n;
+     txt('eta','已校验 '+fmt(n)+' 条 · '+fmt(Math.round(b.bytes/1024))+' KiB · '+Math.floor((now-startTime)/1000)+' 秒');
+  }
+  async function download(){
+    const how=L('length').value,count=how==='ALL'?labCodec.limit:how==='custom'?integer('number',1,labCodec.limit,'条数'):+how;
+    if(!count||busy)return;
+    if(fake()){useArchive(simulated(demo.history(count)));note('已载入 '+fmt(m.archive.batch.rows.length)+' 条合成日志。');return}
+    if(!active()||!media())return;
+    const total=Math.min(count,m.lab.count);
+    if((how==='ALL'||count>2000||risk())&&!await confirmAction('开始导出现场日志','读取期间暂停现场存储写入。预期最多 '+fmt(count)+' 条，可随时取消。',
+        risk()?'PWM 可能仍在输出。请优先关闭信号。传输中点击停 PWM 会中止本次读取。':'大批量导出可能持续数十分钟。请保持页面可见和设备供电。','','开始读取'))return;
+    return run(async ask=>{
+       startJob('读取现场日志',total,true);
+       try{
+          const logs=await ask('HISTORY '+(how==='ALL'?'ALL':count));
+          if(!logs){note('已取消本次读取，原记录未替换。','warn');return}
+          useArchive(source(logs,'device',clock()));
+          note('已校验 '+fmt(logs.rows.length)+' 条记录和结束标志。'+(logs.gaps?'部分序号不连续。':''));
+       }finally{L('progress').hidden=true}
+    },'labArchive');
+  }
+
+  async function upload(list){
+     if(!list?.length)return;
+     if(busy||!['off','ready'].includes(phase)){note('请等待当前操作结束。','warn');return}
+     if(list.length!==1){note('一次只导入一个文件。','error');return}
+     busy='labFile';updateButtons();note();announce('');
+     const file=list[0];
+     startJob('读取本机文件',file.size,true);
+     try{
+       const batch=await labCodec.importFile(file,async(bytes,size,n)=>{
+          if(cancel)bad('已取消导入。');
+          if(performance.now()-reportTime>40){
+             reportTime=performance.now();L('meter').value=bytes;txt('eta','已校验 '+fmt(n)+' 行 · '+Math.floor(bytes/size*100)+'%');
+             await wait(0);
+          }
+       });
+       if(cancel)bad('已取消导入。');
+       const s=source(batch,'file',file.name);
+       if(batch.kind==='history'){changeArea('history');useArchive(s)}else{changeArea('scope');useWave(s)}
+       note('已校验 '+fmt(batch.rows.length)+' 行文件数据。来自本机文件，其他仪表仍显示'+(fake()?'合成输入。':snapshot()?'断开前的结果。':'设备状态。')+
+         (batch.gaps?'文件中发现 '+batch.gaps+' 处序号不连续。':''),batch.gaps?'warn':'ok');
+     }catch(error){note(error.message+' 原数据未替换。',cancel?'warn':'error')}
+     finally{busy='';L('progress').hidden=true;updateButtons()}
+  }
+  function save(s){
+    if(!s)return;
+    const tag=s.kind==='file'&&/synthetic/i.test(s.desc)?'file-synthetic':s.kind;
+    s.batch.download('orbit-lab-'+s.batch.kind+'-'+tag+'-'+s.batch.rows.length+'-'+localStamp().replace(/:/g,''));
+  }
+  function phaseChanged(next){
+     if(next==='ready'){
+        board=model();pendingPWM=false;
+        showModel(board);
+     }else if(next==='closing'||next==='off'){
+        if(L('confirmDialog').open)L('confirmDialog').close();
+        if(!fake()){
+           L('live').checked=false;
+           if(risk())orphan=true;
+           metrics();txt('waveOrigin',label(m.wave));txt('archiveBadge',label(m.archive));
+           L('waveOrigin').title=label(m.wave);L('archiveBadge').title=label(m.archive);
+        }
+     }
+     sync();
+  }
+  function allowDisconnect(){
+     if(!risk())return true;
+     return confirm('设备可能正在输出。断开串口不会停止 PWM。建议取消后先手动关闭，再断开。\n仍要断开串口吗？');
+  }
+  function changePage(n){
+     const count=m.archive?.batch.rows.length||0;
+     m.page=n>0&&Number.isInteger(n)?Math.min(n,Math.ceil(count/pageSize)):m.page;paintRows();
+  }
+  for(const b of all('[data-area]'))b.addEventListener('click',()=>{if(!busy||busy==='labLive'){changeArea(b.dataset.area);note();if($('notice').dataset.tone==='ok')announce('')}});
+  for(const b of all('[data-rate]'))b.addEventListener('click',()=>{m.rate=+b.dataset.rate;hint()});
+  for(const b of all('[data-cols]'))b.addEventListener('click',()=>{
+      cols=b.dataset.cols;for(const x of all('[data-cols]'))mark(x,b===x);paintRows();
+  });
+  for(const id of ['hz','duty'])L(id).addEventListener('input',hint);
+  L('dutySlider').addEventListener('input',e=>{L('duty').value=e.target.value;hint()});
+  L('field').addEventListener('change',archiveChanged);
+  L('length').addEventListener('change',()=>{L('number').hidden=L('length').value!=='custom'});
+  L('page').addEventListener('change',e=>changePage(+e.target.value));
+  L('page').addEventListener('keydown',e=>{if(e.key==='Enter')changePage(+e.target.value)});
+  L('file').addEventListener('change',e=>{const files=[...e.target.files];e.target.value='';upload(files)});
+  L('agree').addEventListener('change',e=>L('okay').disabled=!e.target.checked);
+  on('okay',()=>L('confirmDialog').close('yes'));on('abort',()=>L('confirmDialog').close(''));
+  on('clear',()=>note());on('controls',()=>$('control').click());on('refresh',()=>readStatus(false));
+  on('real',()=>{if(!online()&&!busy)connect()});
+  on('demo',()=>{
+     if(online()||busy)return;
+     if(fake()){
+        if(area==='history')useArchive(simulated(demo.history(labCodec.limit)));else useWave(simulated(demo.synth.last));
+        note('已恢复合成数据。');
+     }else showModel(virtual);
+  });
+  for(const id of ['guide','manual'])on(id,()=>L('guideDialog').showModal());
+  on('energyHistory',()=>{
+      if(busy)return;changeArea('history');L('field').value=14;archiveChanged();note();
+      L('head').scrollIntoView({block:'nearest'});
+  });
+  on('apply',()=>setPWM());on('off',()=>setPWM(true));on('riskOff',()=>{
+      if(!active())return;
+      if(!busy)return setPWM(true);
+      const op=link.current;
+      if(!op||(!op.csv&&!op.batch)||op.emergency)return;
+      pendingPWM=true;link.emergencyStop();outputWarning();
+      if(op.csv)$('cancel').disabled=true;else L('cancel').disabled=true;
+    });
+  on('capture',()=>capture());on('last',()=>capture(true));on('resetEnergy',reset);
+  on('store',()=>store());on('stopStore',()=>store(true));on('download',download);
+  on('locate',locate);on('next',()=>changePage(m.page+1));on('back',()=>changePage(m.page-1));
+  on('fileOpen',()=>L('file').click());on('save',()=>save(m.archive));on('waveSave',()=>save(m.wave));
+  on('cancel',()=>{
+     L('cancel').disabled=true;cancel=true;txt('job','正在取消…');
+     if(busy==='labArchive'&&link)link.stop();
+  });
+  setInterval(()=>{
+    if(!busy&&area==='scope'&&L('live').checked&&!document.hidden&&!document.querySelector('dialog[open]'))readStatus(true);
+  },2000);
+  addEventListener('beforeunload',e=>{if(risk()&&active()){e.preventDefault();e.returnValue=true}});
+  addEventListener('hashchange',()=>{if(!busy)changeArea(location.hash.slice(1),false)});
+  pins();changeArea(location.hash.slice(1),false);showModel(virtual);
+  return {phase:phaseChanged,sync,progress,allowDisconnect,upload,offReply:v=>read(v,true),area:()=>area,rate:()=>m.lab?.rate||0};
+})();
+
+setPhase("off");historyView.loadDemo();
+if (!serialSupported) $("connect").querySelector("span").textContent="连接帮助";
+if(location.hostname==="127.0.0.1"&&location.pathname==="/orbit-console")document.querySelector(".back").hidden=true;
+
+})();
+</script>
+</body>
+</html>

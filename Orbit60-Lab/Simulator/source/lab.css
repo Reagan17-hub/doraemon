@@ -1,0 +1,146 @@
+/* Rev.C instrument pages. Keep measured values and physical buttons together. */
+.nav button{font-size:clamp(12px,3.6cqw,15px);gap:6px}
+.nav button .icon{width:clamp(17px,5.1cqw,22px);height:clamp(17px,5.1cqw,22px)}
+.nav button[data-page="6"]::before{content:"";position:absolute;left:0;top:0;height:75%;border-left:1px solid var(--line)}
+#running{left:calc(50% + 11px)}
+.labPane{min-width:0;gap:clamp(10px,1.55svh,17px);font-variant-numeric:tabular-nums}
+.labPane .overline h2{margin:0}
+.labPane .textbtn{font-size:clamp(12px,3.65cqw,14px)}
+.labPane button,.labPane input,.labPane select{touch-action:manipulation}
+.sampleTray{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
+.sampleTray button{min-width:0;padding:0 3px;min-height:35px;white-space:nowrap;font-size:clamp(12px,3.65cqw,14px)}
+.sampleTray button:disabled,.labOps button:disabled,.labPane button:disabled{opacity:.44;cursor:default}
+.labOps{gap:9px;display:flex;align-items:center}
+.labOps button:not(.textbtn){font-size:14px;font-weight:600;border-radius:10px;border:1px solid var(--line);min-height:41px;background:var(--control);flex:1;white-space:nowrap;padding:4px 8px}
+.labOps button.labPrimary{background:#155f50;color:#fff;border-color:#155f50}
+.labOps button.labStop:not(:disabled){color:var(--hot);border-color:currentColor}
+.labOps button.textbtn{min-height:38px;font-size:clamp(12px,3.7cqw,14px);padding:5px}
+.labOps button:not(.textbtn):not(:disabled):hover{box-shadow:0 0 0 1px var(--accent)}
+.labOps button:not(:disabled):active{transform:translateY(1px)}
+.labFoot,.axisRow{font-size:clamp(12px,3.6cqw,14px);color:var(--sub);gap:7px}
+.labFoot{min-height:21px}
+.labFoot .icon{width:16px;height:16px}
+.labSelect,.labFormRow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+.labSelect select,.labFormRow select,.labFormRow input{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:9px;background:var(--control);padding:8px;min-height:39px;max-width:50%;outline-offset:2px}
+.labSelect select{flex:1;max-width:40%}
+.labFormRow{margin-bottom:20px}
+.labFormRow select,.labFormRow input{width:min(50%,200px)}
+.labFormRow input{text-align:right}
+.labDrawer .sensorLine{display:block;margin-bottom:21px}
+.labDrawer .inside p{font-size:14px;line-height:1.72;color:var(--sub);margin:0 0 22px}
+.labDrawer form{margin-top:27px}
+.labDrawer .labOps{margin-top:26px}
+.labDrawer .powerDiag{padding:17px 0;border-block:1px solid var(--line);margin:25px 0;font:600 20px var(--num)}
+.labDrawer .inside p.warn{color:var(--hot);font-weight:600}
+.labDrawer input[type=range]{width:100%}
+/* Scope reticle: real 12-bit points are displayed with a common voltage scale. */
+.osc{padding:12px 15px 11px;color:#d1e9df;background:#102e2b;box-shadow:inset 0 0 0 1px #fff2;border-radius:15px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.oscInfo,.oscMeta{gap:6px;line-height:1.4;font-size:clamp(11px,3.55cqw,14px)}
+.oscInfo span{white-space:nowrap}
+.oscInfo b{font-weight:600}
+.oscInfo .chanA{color:#ffbd71}
+.oscInfo .chanB{color:#66e0dd}
+.oscMeta{color:#c6ddd7;font-family:var(--font);font-size:clamp(11px,3.35cqw,13px)}
+.oscPlot{height:clamp(104px,14.5svh,151px);position:relative;margin:11px 0 9px 30px;cursor:crosshair;touch-action:pan-y;outline-offset:4px;
+ background:linear-gradient(90deg,#d8fff514 1px,transparent 1px) 0 0 /12.5% 100%,linear-gradient(#d8fff514 1px,transparent 1px) 0 0 /100% 20%;
+ box-shadow:inset 0 0 0 1px #c3e9dc17}
+.oscPlot[aria-disabled=true]{cursor:default}
+.oscPlot>svg{width:100%;height:100%;display:block;overflow:visible}
+.oscPlot path{stroke-width:2;vector-effect:non-scaling-stroke;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.oscPlot #probe{stroke-width:1}
+.oscPlot .oscMax,.oscPlot .oscZero{position:absolute;left:-30px;line-height:1;font-size:11px;color:#aecdc1}
+.oscMax{top:-4px}
+.oscZero{bottom:-4px}
+#oscBlank{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;text-align:center;font:14px/1.5 var(--font)}
+#oscBlank small{font-size:12px;color:#a9d0c5}
+#oscBlank b{font-weight:600;color:#e6fff7}
+#scopeCheck{min-height:42px}
+#scopeTime{color:#d1e9df;font-size:clamp(11px,3.25cqw,13px)}
+#scopeCard .labFoot{min-height:20px}
+#scopeCard .labFoot span{line-height:1.45}
+#scopeCard .labFoot.warn{color:var(--hot)}
+/* Signed energy and recent history. */
+.powerMain{display:flex;align-items:baseline;gap:7px;line-height:1.1;padding-top:4px}
+.powerMain>strong{font:500 clamp(52px,17cqw,76px)/1 var(--num);letter-spacing:-.04em}
+.powerMain>span{color:var(--sub);font:500 clamp(15px,4.4cqw,19px) var(--num)}
+.powerMain>div{display:flex;flex-direction:column;justify-content:center;align-self:center;align-items:flex-end;gap:8px;margin-left:auto}
+.powerMain>div b{font:600 clamp(15px,4.65cqw,20px)/1.1 var(--num);color:var(--accent)}
+.powerMain small{font-size:clamp(11px,3.15cqw,13px);color:var(--sub)}
+#storeCard .powerMain>strong{font-size:clamp(38px,14cqw,61px)}
+#powerCard .powerMain>strong.long{font-size:clamp(34px,11.5cqw,53px)}
+.axisRow{display:flex;align-items:baseline;justify-content:space-between;white-space:nowrap}
+.axisRow b{margin-left:7px;color:var(--ink);font:500 clamp(18px,5.3cqw,23px)/1.1 var(--num)}
+.powerPlot,.historyPlot{position:relative;display:grid;gap:7px;margin:3px 0}
+.powerPlot svg,.historyPlot svg{color:var(--accent);width:100%;height:clamp(52px,8.2svh,82px);background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 8.33333%);overflow:visible}
+.powerPlot .row,.historyPlot .row{font-size:clamp(11px,3.2cqw,13px);color:var(--sub)}
+.historyPlot svg{background:linear-gradient(0deg,var(--line),var(--line)) 0 79% / 100% 1px no-repeat}
+.historyPlot #flashEmpty{position:absolute;left:0;right:0;top:25%;color:var(--sub);font-size:13px;text-align:center}
+#flashState{white-space:nowrap}
+.archiveTable{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin:20px 0}
+.archiveTable td,.archiveTable th{text-align:right;padding:10px 4px;border-bottom:1px solid var(--line)}
+.archiveTable th{font-weight:550;color:var(--sub);font-size:13px}
+.archiveTable td:first-child,.archiveTable th:first-child{text-align:left}
+@media(min-width:861px) and (max-height:810px){
+  .stack:has(.labPane:not([hidden])){gap:14px}
+  .labPane{gap:10px}
+  .labPane .overline{min-height:26px}
+  .oscPlot{height:clamp(87px,13svh,110px)}
+  .labPane:not([hidden])~.remote .buttons button{height:73px}
+  .labPane:not([hidden])~.remote .hint{margin-top:12px}
+}
+@media(max-width:860px){
+  .labPane{gap:11px}
+  .osc{padding:12px}
+  .oscPlot{height:clamp(98px,13.5svh,138px)}
+  .nav button{gap:5px}
+  .nav button[data-page="6"]::before{height:66%}
+  .powerMain>strong{font-size:clamp(43px,16cqw,69px)}
+  .labOps button:not(.textbtn){font-size:13px;min-height:39px}
+  .labDrawer .labFormRow input,.labDrawer .labFormRow select{font-size:16px}
+}
+@media(max-width:354px){
+  .nav button{font-size:12px}
+  .labOps,.labSelect{gap:6px}
+  .labOps button:not(.textbtn){padding:5px 4px}
+  .labOps button.textbtn{padding:2px}
+  .labDrawer .inside p{font-size:13px}
+  .osc{padding:10px}
+  .archiveTable td,.archiveTable th{font-size:12px;padding-inline:1px}
+}
+@media(max-width:306px){
+  .nav button{font-size:11px}
+  .nav button .icon{width:17px;height:17px}
+  .sampleTray button{font-size:11px}
+  .powerMain>div b{font-size:13px}
+  .powerMain small{font-size:10px}
+  .powerMain{gap:4px}
+  .powerMain>strong{font-size:39px}
+  .oscInfo{font-size:10px}
+  #scopeTime{font-size:10px}
+  .labSelect label{font-size:12px}
+}
+
+/* The 150 mm front projection uses y upwards. Keep adjacent J5 and R19
+   targets separate. The tab strip remains accessible on small touch screens. */
+#pcbMeter{left:28.2%;top:5.58%;width:8%;height:7%}
+#pcbFlash{left:54.29333%;top:59.13333%;width:8%;height:6.2%}
+#pcbBuffer{left:31.26667%;top:60.1%;width:6%;height:5%}
+#pcbProbe{left:21.86667%;top:57.23333%;width:3.8%;height:11.33333%}
+#pcbLight{left:25.73333%;top:63.66667%;width:3.2%;height:6%}
+@media(hover:hover){
+  .app:has(#scopeSetup:hover,#scopeTab:hover) :is(#pcbBuffer,#pcbProbe),
+  .app:has(#powerTab:hover,#powerMore:hover) #pcbMeter,
+  .app:has(#storeTab:hover,#storeInspect:hover) #pcbFlash{
+    border-color:#ffdfb3;box-shadow:0 0 10px #ff9e5099;background:#ffe3b130
+  }
+}
+@media(max-width:860px){
+  .embedded .stack:has(.labPane:not([hidden])){gap:13px;padding-top:13px}
+  .embedded .labPane{gap:8px}
+  .embedded .oscPlot{height:103px}
+  .embedded .labPane:not([hidden])~.remote .hint{margin-top:10px}
+  .embedded .powerPlot svg,.embedded .historyPlot svg{height:65px}
+}
+@media(max-width:330px){
+  #running{left:calc(50% + 7px);top:-2px}
+}

@@ -1,0 +1,85 @@
+{
+  "project": "ORBIT / 60 LAB Rev.C",
+  "scope": "U1.22 到第一只 SDA2 过孔的 L1 拐点调整。仅核对机械适用性。原装配未建铜箔，未重导装配 STEP，未做实物试装、电气或可靠性验证。",
+  "sha256_order": [
+    "原交付",
+    "本版"
+  ],
+  "inputs": {
+    "Checks/routed.json": [
+      "8010beac65843c6ce73fe4bf5d8371f001e6e9c9bf942bab3f9a2a1815318565",
+      "6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45"
+    ],
+    "Fab/Orbit60_Gerber.zip": [
+      "17533f6b333706f70a7b3475aa379ddb38fe1902432fece9f5d619e335ed6fef",
+      "d16a298d64e8bd4694330139eba6fd933528ff7fbdac978a3b34c6bc19106697"
+    ],
+    "Orbit60Lab-JLCEDA-RevC.zip": [
+      "8c536c99c34190b2746ed3aa291d0dcca7f902dbf6d207c86638cef2b4352535",
+      "9cb73322029d48d2db4437b63d221139afb5993e3f733318a77ba57de1d258d3"
+    ]
+  },
+  "pcb_source": [
+    "6cf8cb5a94ada0567e749211f5a9891c3c9802a7b9325a81507f2e3ec22fef0f",
+    "d4a51ddefe74bf41590c71e4928dbc63ac17accee6f318513691141103db8115"
+  ],
+  "L1_SDA2_mm": {
+    "start": [
+      76.7510022,
+      61.7499908
+    ],
+    "bend": [
+      [
+        76.7500116,
+        63.9800092
+      ],
+      [
+        76.7620004,
+        63.991998
+      ]
+    ],
+    "end": [
+      77.1500108,
+      64.3800084
+    ],
+    "width": 0.1778,
+    "source": "原生 LINE、重新打开后的布线快照、顶层 Gerber 三方核对。两段端点不变，拐点 X 和 Y 各增加 0.0119888 mm。"
+  },
+  "equivalence": {
+    "layout": "255 个位号、805 个器件焊盘、11 个自由焊盘、388 个过孔、板形、叠层及 123 个网络一致。BOM、贴片表和 PCB 网表的 CSV 或 NET 原件逐字节一致。",
+    "layout_digest": "b9d69c5adafcc6058e6ab3bee05a75e27b655724571ccb13922c30019cb70075",
+    "cam": "制造包除 GTL 外的 19 个成员复核一致。Gerber 按实际选用的光圈参数比较，不计未选用定义、注释和生成标识。钻孔比较工具与指令。其余成员逐字节比较。",
+    "cam_digest": "c3b32ef734d2c51b130aeaabeb910b87f9142a9bae8aeab7d6af0126cf23598c",
+    "native": "原生 PCB 还含铺铜缓存、页头及末条底丝印 POLY 13929 记录状态差异。复核以导出的有效图形为准，两版 GBO 的有效指令相同。",
+    "assets": "47 件原资产字节一致，含三套 AP214、端子登记表、PDF、DXF、支架及夹具。原参考 STEP、GLB 和外形包络只作未变几何的来源。",
+    "assets_digest": "07b001f5071ddeb08aee8df28a75cbab95eb76beca46562a4965eb4de31b4159",
+    "digest_method": "聚合摘要使用 UTF-8 紧凑 JSON，按键排序。layout 顺序为 components、layoutEvidence、vias、board_outline、stackup、nets。cam 和 assets 分别按制造包成员名与交付相对路径映射到 SHA-256。"
+  },
+  "checks": [
+    "回读 PDF 矢量和 508 dpi 栅格、DXF，复查 J5 六孔、U10 预弯及安装孔。",
+    "用新布局重新生成桌架接口并复算，几何与间隙未变。",
+    "夹具按新制造包读取 438 条钻孔记录与四个 TP，重读 PCBA STEP 的 255 个位号和 772 个实体，复算支点、接触、两侧 USB 和表笔通道。重新生成核验记录后再以只读模式复验通过。"
+  ],
+  "reports_sha256": {
+    "Mechanical/fit.json": [
+      "683e0611d197a6f2371c5c3d9eeb4a10d2368ab9b1295568d7bd752fe489f4eb",
+      "aadae484c81cdbba1f77ae55de254613f6ce94a8373d91dcfebeef5b3533242b"
+    ],
+    "Mechanical/CAD/verification.json": [
+      "d2fb5d6fe7971b83033a1b24b56ec8b34c36eaf5ea202f326e45a79148f68cba",
+      "ac5dd6f0021d6abac5c05e9d9f4352f4d9c8b70e7dbe32b66c6dae3be2eec188"
+    ],
+    "Stand/source/pcb-interface.json": [
+      "a1afb1e125aa616df55d097c385865384af5279c01614b31aa5d33edb7cc18f6",
+      "9ee7d5a1b694d982a0a4d16a56e443024b490fb632c27eb0f37242e117725cf5"
+    ],
+    "Stand/verification.json": [
+      "5161cd0b16a7fdad277de4fff0a3b53946f482045dc921c81f7ab11551dfbdb9",
+      "121200a89c98cd3c692ca2af42ad898835593316a07fb98ecb0a5042a3215650"
+    ],
+    "Fixture/verification.json": [
+      "e2336f3743c0b685d707f12663ddcedc9062cf78d52e7a91264b5d4a5338201d",
+      "00e3d26b011ae3a0ae0eb99171523621d9e9c718acd8c6abf7775919a7fbdda1"
+    ]
+  }
+}

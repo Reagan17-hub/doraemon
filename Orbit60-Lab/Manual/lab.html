@@ -1,0 +1,159 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>实验接口与回环 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html" aria-current="page"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>固件与数据<i>/</i><span>13 / 25</span><a href="../Firmware/LAB.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab-revc--实验接口与回环">实验接口与回环</h1>
+<p><a href="firmware.html">首次烧录</a> · <a href="protocol.html">串口协议</a> · <a href="storage.html">现场日志格式</a> · <a href="build.html">硬件与电流预算</a></p>
+<p>实验页可独立查看电源、两路电压和现场记录状态。若只有本板和两根跳线，可以先做下方的回环实验。时机数据依据寄存器设置推算，电气指标、精度和抗干扰能力需要实板复核。</p>
+<h2 id="j5-接线">J5 接线</h2>
+<p>沿 <a href="https://item.szlcsc.com/125655.html" rel="noopener noreferrer" target="_blank">J5，B-2100S06P-A110</a> 的 1 脚标记至 6 脚依次排列。断电接线，核实丝印和原理图。板子与 USB 主机共地，接口没有隔离。输入只接与本板共地的 0–5 V 低压信号源，黑表笔接 1 或 4 脚。不要接市电、负压、外部电源轨或带地电位差的设备，板子断电时也不要从外部给信号脚施压。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>脚</th>
+<th>网络</th>
+<th>方向与用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>GND</td>
+<td>输入参考地</td>
+</tr>
+<tr>
+<td>2</td>
+<td>PROBE_A</td>
+<td>A 输入，经分压与 U15 缓冲到 PA2</td>
+</tr>
+<tr>
+<td>3</td>
+<td>PROBE_B</td>
+<td>B 输入，经分压与 U15 缓冲到 PA3</td>
+</tr>
+<tr>
+<td>4</td>
+<td>GND</td>
+<td>输出参考地，与 1 脚相通</td>
+</tr>
+<tr>
+<td>5</td>
+<td>SQUARE</td>
+<td>PB1 经 R42 串联 1 kΩ 的 3.3 V 方波</td>
+</tr>
+<tr>
+<td>6</td>
+<td>SMOOTH</td>
+<td>同一 PB1 经 R43 10 kΩ、C50 100 nF 低通滤波</td>
+</tr>
+</tbody>
+</table></div>
+<p>5、6 脚只驱动高阻测量端，以 ≥100 kΩ 为实验负载建议。禁止短接电源、相互并联、驱动电机、继电器或未限流的灯。两端共用一路定时器。100 kΩ 下拉 R44 位于 PB1 端。复位期间由硬件下拉，固件初始化后主动拉低。<code>PWM OFF</code> 会关闭 TIM3 并把 PB1 设为低电平 GPIO。滤波输出仍需时间放电。</p>
+<h2 id="两根跳线看方波与滤波">两根跳线看方波与滤波</h2>
+<ol>
+<li>断电，将 J5-5 接 J5-2，将 J5-6 接 J5-3。不再连接其他信号源。接好 J1 主供电和 J4 数据线。</li>
+<li>用串口终端逐行发送。每一行等完整应答。<code>PWM</code> 设置只保留在运行内存中，关掉终端不会自动关输出。</li>
+</ol>
+<pre><code class="language-text">LAB
+PAGE SCOPE
+PWM 125 50
+CAPTURE 2000
+LAB
+</code></pre>
+<ol start="3">
+<li><code>CAPTURE</code> 返回 <code>OK PENDING</code>。等 <code>LAB</code> 显示 <code>SCOPE=READY RATE=2000 N=128</code> 后发送 <code>WAVE</code>。如显示 <code>BUSY</code>，稍后再查。预期约 16 个采样间隔为一个周期，128 组能看到约 8 个周期。A 接近方波，B 边沿更缓。没有边沿同步触发，第一组的相位取决于命令开始时刻。</li>
+<li>可再用 <code>PWM 1000 50</code> 和 <code>CAPTURE 10000</code> 比较。B 路的纹波应减小，均值接近半幅。结束时发 <code>PWM OFF</code>，回查 <code>LAB</code> 中的 <code>PWM=OFF</code>，断电拆线。波形页长按 MODE 也能停机。紧急停止会使正在导出的串口流失效。</li>
+</ol>
+<p>计算按名义电阻和理想轨到轨方波。输入 100 kΩ 加 100 kΩ 约为 200 kΩ。回环时 A 的高电平约 <code>3.3 × 200 / 201 = 3.284 V</code>。B 的满幅约 <code>3.3 × 200 / 210 = 3.143 V</code>，50% 占空比时理想均值约 1.571 V。加载后时间常数约 <code>(10 kΩ ∥ 200 kΩ) × 100 nF = 0.952 ms</code>。输出内阻、漏电、分压误差、运放失调、滤波器容差及 ADC 参考误差均会影响读数。若另接仪表，按其输入阻抗重算。</p>
+<h3 id="直接保存两路原码">直接保存两路原码</h3>
+<pre><code class="language-sh">python -B tools/orbit.py -p COM7 LAB
+python -B tools/orbit.py -p COM7 WAVE -o loop-125.csv
+python -B tools/orbit.py -p COM7 PWM OFF
+</code></pre>
+<p><code>WAVE</code> 只读最近一次完成的采样。脚本检查表头、序号、名义时间、原码及毫伏换算。捕获 128 组数据并不依赖串口逐点发送。</p>
+<h2 id="adc-与定时器">ADC 与定时器</h2>
+<p>两个输入按名义 2∶1 分压，用 <a href="https://item.szlcsc.com/7854.html" rel="noopener noreferrer" target="_blank">U15，MCP6002T-I/SN，SOIC-8</a> 的两路跟随器隔离前端，再经各自的 1 kΩ 与 10 nF 送到 ADC1。名义时间常数 10 µs，单极点约 15.9 kHz。这一滤波不足以排除超出采样带宽的频率分量，需在输入端限制带宽，避免把混叠当作真实信号。电压按 <code>round(raw × 6600 / 4095)</code> mV 换算，读数的数学上限 6600 mV 不代表端子允许超过 5 V。正常慢速读数约每 200 ms 一组。</p>
+<ul>
+<li>TIM4 的 CC4 仅作内部事件，定时器以 1 MHz 计数。ARR 为 <code>1000000 / rate − 1</code>，CCR4 为 1。ADC1 规则组 SCAN 顺序为 IN2、IN3，EXTSEL=101。每个事件开始一次两路转换。DMA1 通道 1 用非循环、内存递增和半字宽度，接收 256 个值共 512 字节。TIM1 灯链的通道 2 仍为最高优先级，ADC 次之，I²C 随后。TIM2 继续为 NEC 计时。</li>
+<li>正常 ADC 时钟 12 MHz。PA2 和 PA3 各采 71.5 周期，加转换 12.5 周期，每路约 7 µs。两路存在约 7 µs 的先后差。启动 PLL 失败时 ADC 改用 4 MHz，每路约 21 µs。<code>WAVE</code> 的 <code>t_us</code> 以第一组 A 的触发为零点，按组间隔给出名义时间。该功能适合低频演示和回环诊断。</li>
+<li>正常完成须有 TC、无 TE 且剩余长度为零。错误、短传输、超时或原码越界时置 <code>FAIL</code>，不提供半帧。停 TIM4、关闭 ADC 触发与 DMA，清标志后重新校准 ADC，再恢复 PA0 与双路慢速读数。采集期间 PA0 自动亮度和两路慢读保留最近数值。超时检查按主循环执行，真实释放时刻还受当前总线事务影响。</li>
+</ul>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th style="text-align:right">组率 Hz</th>
+<th style="text-align:right">组间隔 µs</th>
+<th style="text-align:right">首末触发跨度 ms</th>
+<th style="text-align:right">软件超时阈值 ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">100</td>
+<td style="text-align:right">10000</td>
+<td style="text-align:right">1270</td>
+<td style="text-align:right">1305</td>
+</tr>
+<tr>
+<td style="text-align:right">500</td>
+<td style="text-align:right">2000</td>
+<td style="text-align:right">254</td>
+<td style="text-align:right">281</td>
+</tr>
+<tr>
+<td style="text-align:right">2000</td>
+<td style="text-align:right">500</td>
+<td style="text-align:right">63.5</td>
+<td style="text-align:right">89</td>
+</tr>
+<tr>
+<td style="text-align:right">10000</td>
+<td style="text-align:right">100</td>
+<td style="text-align:right">12.7</td>
+<td style="text-align:right">38</td>
+</tr>
+</tbody>
+</table></div>
+<p>测试输出用 TIM3_CH4、PWM 模式 1、预装载、默认引脚。名义频率为 <code>timer_clock / ((PSC + 1) × (ARR + 1))</code>，占空比取最接近的比较值。请求范围 1–20000 Hz、0–100%。0% 强制低，100% 常高。命令回读的是请求值，实际频率与 HSI、分频取整相关。内部时序及 DMA 映射依据 <a href="https://www.st.com/resource/en/reference_manual/rm0008-stm32f103xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf" rel="noopener noreferrer" target="_blank">ST RM0008 的 ADC、DMA、通用定时器与 SPI 章节</a>。</p>
+<h2 id="u13-功率与净能量">U13 功率与净能量</h2>
+<p><a href="https://item.szlcsc.com/338717.html" rel="noopener noreferrer" target="_blank">R29，RL1206FR-070R1L</a> 为名义 100 mΩ、1% 的 1206 高侧分流器。电流由 <code>V5_SW</code> 经 R29 流向 <code>V5P</code> 时为正。U13 的 IN+、IN− 分别经 R30、R31 采样两端，VBUS 接负载侧 V5P。测量不包含 J4 电脑侧的串口桥、上游开关损耗或 C2 的充电电流。电流的负号只表示检测到反向分流电压，不能据此向板子反灌电流。</p>
+<p><a href="https://item.szlcsc.com/50860.html" rel="noopener noreferrer" target="_blank">U13，INA226AIDGSR，VSSOP-10</a> 的 A1、A0 接地，I²C2 七位地址 <code>0x40</code>，ALERT 未用。先核对厂商寄存器 <code>0xFE = 0x5449</code>，再核对 <code>0xFF = 0x2260</code> 或 <code>0x2261</code>。写 <code>0x4323</code> 触发一次转换，取四组分流与总线平均，每次各 1.1 ms，典型总计 8.8 ms。约 12 ms 后查寄存器 <code>0x06</code> 的转换完成标志。在同一触发结果上依次读 <code>0x01</code> 和 <code>0x02</code>。正常约每 100 ms 启动一次，超时或失联则重试识别。换算依据 <a href="https://www.ti.com/lit/ds/symlink/ina226.pdf" rel="noopener noreferrer" target="_blank">TI INA226 数据表的寄存器映射与转换时间表</a>。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>计算</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MV</td>
+<td>无符号总线原码 × 1.25 mV，四舍五入</td>
+</tr>
+<tr>
+<td>UA</td>
+<td>有符号分流原码 × 2.5 µV ÷ 0.100 Ω，即每码 25 µA</td>
+</tr>
+<tr>
+<td>MW</td>
+<td>MV × UA ÷ 1000000，保留符号，取最近整数</td>
+</tr>
+<tr>
+<td>UWH</td>
+<td>相邻有效毫瓦之和 × 毫秒间隔 ÷ 7200，保留带符号余数继续累计</td>
+</tr>
+</tbody>
+</table></div>
+<p>转换结果达到分流两端极值或总线超过 36 V 的编码时显示 <code>SAT</code>。丢失、饱和及相隔超过 500 ms 的间隔不积分。累计达到 ±2147483647 µWh 后置 <code>OVF=1</code>，后续现场记录的能耗字段留空。启动或 <code>ENERGY RESET</code> 后从零开始。约 10 Hz 的测量可能漏掉短脉冲，毫瓦整数取整也会引入误差。计量结果只供趋势和实验参考，不能用于故障限流。首板应以独立仪表比对 V5P、电流方向、0 点与多档稳定负载。</p>
+<h2 id="u14-现场日志">U14 现场日志</h2>
+<p>等待 <code>LAB</code> 的 <code>NOR=READY ID=EF4018</code>，确认芯片内容允许写入后发送 <code>STORE ON 5</code>。约 20 秒后发送 <code>STORE OFF</code>，待一次已开始的提交完成，再发送 <code>HISTORY 4</code>。需要跨重启保留开关时先等 <code>STATUS</code> 确认 <code>MEM=READY</code> 与 <code>DIRTY=0</code>。<code>CSV</code> 仍读取 U9 上的环境日志。两套记录的默认开关、间隔、容量和无效值处理方式不同。</p>
+<p>SPI1 模式 0，8 位，MSB 先发，PA4 手动片选，主频四分频得到标称 12 MHz 或备用 2 MHz。使用轮询，避免与灯链争用 DMA 通道。单次传输轮询超时约 8 ms，内部编程和擦除分开等待。保护状态、程序格式和掉电恢复见<a href="storage.html">存储说明</a>。上板请核对 CS# 的上电高电平、读 ID、读回校验及双存储写入电流。</p>
+</article><div class="step"><a href="firmware.html"><small>← 上一章</small>按键与固件</a><a href="protocol.html"><small>下一章 →</small>实验串口命令</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#j5-接线">J5 接线</a><a href="#两根跳线看方波与滤波">两根跳线看方波与滤波</a><a href="#adc-与定时器">ADC 与定时器</a><a href="#u13-功率与净能量">U13 功率与净能量</a><a href="#u14-现场日志">U14 现场日志</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

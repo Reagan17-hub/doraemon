@@ -1,0 +1,95 @@
+{
+  "ok": true,
+  "manifestComplete": true,
+  "prefix": "Orbit60",
+  "pageCount": 10,
+  "pages": [
+    {
+      "pageName": "P1",
+      "pageUuid": "18418654ad17cb9d",
+      "schematicName": "Schematic1",
+      "fileName": "Orbit60_P1.png",
+      "rendered": true,
+      "componentCount": 29
+    },
+    {
+      "pageName": "P2",
+      "pageUuid": "131f027bc95029cd",
+      "schematicName": "Schematic1",
+      "fileName": "Orbit60_P2.png",
+      "rendered": true,
+      "componentCount": 30
+    },
+    {
+      "pageName": "P3",
+      "pageUuid": "62b92a4986bad2f7",
+      "schematicName": "Schematic1",
+      "fileName": "Orbit60_P3.png",
+      "rendered": true,
+      "componentCount": 32
+    },
+    {
+      "pageName": "P4",
+      "pageUuid": "a305ac94aaeb61b3",
+      "schematicName": "Schematic1",
+      "fileName": "Orbit60_P4.png",
+      "rendered": true,
+      "componentCount": 32
+    },
+    {
+      "pageName": "P5",
+      "pageUuid": "c191d70cd111efe4",
+      "schematicName": "Schematic1",
+      "fileName": "Orbit60_P5.png",
+      "rendered": true,
+      "componentCount": 32
+    },
+    {
+      "pageName": "P6",
+      "pageUuid": "1b7f25edb66c6de3",
+      "schematicName": "Schematic1",
+      "fileName": "Orbit60_P6.png",
+      "rendered": true,
+      "componentCount": 32
+    },
+    {
+      "pageName": "P7",
+      "pageUuid": "143d8ee96d57d94e",
+      "schematicName": "Schematic1",
+      "fileName": "Orbit60_P7.png",
+      "rendered": true,
+      "componentCount": 17
+    },
+    {
+      "pageName": "P8",
+      "pageUuid": "0498c5fd058e214d",
+      "schematicName": "Schematic1",
+      "fileName": "Orbit60_P8.png",
+      "rendered": true,
+      "componentCount": 17
+    },
+    {
+      "pageName": "P9",
+      "pageUuid": "ae24e7c6165d503e",
+      "schematicName": "Schematic1",
+      "fileName": "Orbit60_P9.png",
+      "rendered": true,
+      "componentCount": 13
+    },
+    {
+      "pageName": "P10",
+      "pageUuid": "b2e3fd94a94e827d",
+      "schematicName": "Schematic1",
+      "fileName": "Orbit60_P10.png",
+      "rendered": true,
+      "componentCount": 21
+    }
+  ],
+  "drc": {
+    "passed": true,
+    "raw": [],
+    "totalCount": 0
+  },
+  "netlistExported": true,
+  "componentManifestCount": 255
+}

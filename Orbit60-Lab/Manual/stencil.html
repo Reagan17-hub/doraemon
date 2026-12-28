@@ -1,0 +1,69 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>钢网开口 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html" aria-current="page"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>元件与电路<i>/</i><span>09 / 25</span><a href="../Footprints/Stencil-Review.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab-revc--钢网开口与脱模">钢网开口与脱模</h1>
+<p><strong>建议把 0.10 mm 作为与贴片厂讨论的首轮厚度。</strong> 本版最小开口集中在 <a href="../Footprints/index.html#U7">U7 · BMP581</a> 的 10 个引脚。若沿用 0.12 mm 钢片，先让工厂确认脱模能力、实际钢网图与首印锡膏体积。只改变两个 USB-C 接口的壳脚工艺，无法改善 U7 的脱模条件。</p>
+<h2 id="两种工序选一个">两种工序选一个</h2>
+<ul>
+<li><a href="../Fab/Orbit60_Gerber.zip">嘉立创原生制造包</a>内的 <code>Gerber_TopPasteMaskLayer.GTP</code> 有 <strong>771</strong> 个开口，包括 J1、J4 各四个金属壳脚槽。若选择对这些槽孔印锡，须单独确定通孔锡量、焊后填充与补焊要求。</li>
+<li><a href="../Footprints/Orbit60Lab-SMT-only.GTP">可选表贴钢网</a>有 <strong>763</strong> 个开口，保留所有表贴窗。J1、J4 仍照常贴装，另排八个壳脚槽的焊接工序。若用本文件替换顶层锡膏层，先与工厂约定以哪个文件为准，避免两份叠加。原生制造包保持原样。</li>
+</ul>
+<p>复算脚本直接读取两份 GTP，校验<a href="../Footprints/stencil.json">两份摘要</a>，按坐标回查<a href="../Footprints/Land-Map.json">封装记录</a>中的实际位号与焊盘。原图 771 窗全部一一匹配，可选图只移除八个壳脚窗。下表对两种方案的结论相同。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>钢片厚度</th>
+<th style="text-align:right">U7 面积比</th>
+<th style="text-align:right">U6 面积比</th>
+<th>低于 0.66 的开口</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.08 mm</td>
+<td style="text-align:right">0.975</td>
+<td style="text-align:right">1.172</td>
+<td>0</td>
+</tr>
+<tr>
+<td><strong>0.10 mm</strong></td>
+<td style="text-align:right"><strong>0.780</strong></td>
+<td style="text-align:right"><strong>0.938</strong></td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>0.12 mm</td>
+<td style="text-align:right">0.650</td>
+<td style="text-align:right">0.781</td>
+<td>10 个，均为 U7</td>
+</tr>
+<tr>
+<td>0.15 mm</td>
+<td style="text-align:right">0.520</td>
+<td style="text-align:right">0.625</td>
+<td>14 个，含 U7、U6 全部引脚</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="sda2-改线后的复核">SDA2 改线后的复核</h2>
+<p>本次改动只涉及 U1 第 22 脚至原过孔之间的顶层走线。按新版 Gerber 重新计算 805 枚焊盘的覆盖率，只有 U1.22 的顶层铜覆盖率从 99.9328% 变为 99.9324%。焊盘本身的尺寸、坐标和开窗均未改变。</p>
+<p>重新解析两版锡膏层，逐个比较开口的位置、形状和数量。新版原图的 771 个开口与改线前一致。从新版原图中移除 J1、J4 各四个壳脚槽开口后，763 个表贴窗逐一对应 763 枚表贴盘。重新计算的逐孔 CSV 与原记录完全相同。<a href="../Footprints/Placement-Check.json">复核记录</a>保留了新版源文件摘要、走线转角坐标和装配图册复用依据。</p>
+<h2 id="如何读表">如何读表</h2>
+<p>对直壁开口，面积比 AR = 开口面积 ÷（开口周长 × 钢片厚度）。<a href="https://www.ti.com/lit/pdf/spraav2#page=7" rel="noopener noreferrer" target="_blank">TI SPRAAV2A 第 6.1 节</a>介绍这一几何指标。这里借用 0.66 作工艺筛查参考，具体能否印好仍取决于钢片、孔壁、锡膏、印刷和脱模条件。实际转移率须靠首件锡膏检测（SPI）评估。</p>
+<p>以原生图的 U7 为例，单窗 0.32499 × 0.30000 mm，面积 0.097497 mm²，周长 1.24998 mm。若目标 AR 为 0.66，对应厚度约 0.118 mm。钢片过薄也会减少大焊盘上的锡量，BT1 电池座、灯珠、USB-C 与细间距 LGA 需要一起确认。请按 <a href="https://www.jlc.com/portal/q7i49013.html" rel="noopener noreferrer" target="_blank">嘉立创钢网工艺说明</a>复核最终改孔，改动孔形或局部厚度后应重新评估每个受影响的孔。U7 的整体阻焊退让与 10 个独立锡膏窗用途不同。U6 中央保持无锡膏。</p>
+<h3 id="u7-首件工艺要求">U7 首件工艺要求</h3>
+<p><a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp581-ds004.pdf#page=71" rel="noopener noreferrer" target="_blank">Bosch BMP581 手册第 71 页</a>要求回流后焊料高度至少 <strong>25 µm</strong>，并提醒避免过量印锡。钢片厚度与焊后高度须分别确认。建议记录首印 SPI 和首件截面测量值。<a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp581-ds004.pdf#page=68" rel="noopener noreferrer" target="_blank">第 68–69 页</a>给出 2.0 ± 0.1 mm 外形。现有窗口按标称 2.0 mm 每边外扩 0.02 mm，得到 2.04 mm，最大外形达 2.10 mm。请让板厂及贴装厂合并核对阻焊偏移、成品台阶、器件位置公差，确认阻焊不会接触传感器底面。</p>
+<h2 id="查阅逐孔记录">查阅逐孔记录</h2>
+<p><a href="../Footprints/Stencil-Review.csv">逐孔数据 CSV</a>列出每个窗的位号、脚号、料号、形心坐标、开口面积、周长与四种厚度的面积比。<code>T_at_AR066_um</code> 是达到参考值时的钢片厚度，单位为微米。<code>X_mm</code>、<code>Y_mm</code> 是开口几何形心，带内切等异形开口可能与焊盘中心略有不同。以 <code>Type=Shell</code> 区分壳脚，重复的 J1.7 可用坐标区分。</p>
+<h2 id="离线复算">离线复算</h2>
+<p>在当前目录使用 Python 3.9 或更高版本执行 <code>python -B stencil-review.py</code>。程序仅用标准库，读回本版的原图、可选图和 CSV，核对实际开口及计算结果，全程只读。该脚本仅支持本版 Gerber 语法，不能直接验收加工厂重绘的任意 CAM 文件。</p>
+</article><div class="step"><a href="budget.html"><small>← 上一章</small>限流与功耗</a><a href="analysis.html"><small>下一章 →</small>采样与计量推演</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#两种工序选一个">两种工序选一个</a><a href="#sda2-改线后的复核">SDA2 改线后的复核</a><a href="#如何读表">如何读表</a><a href="#查阅逐孔记录">查阅逐孔记录</a><a href="#离线复算">离线复算</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

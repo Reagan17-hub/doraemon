@@ -1,0 +1,137 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>桌架装配 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html" aria-current="page"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>机械与工装<i>/</i><span>22 / 25</span><a href="../Stand/README.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab-revc-双弧桌架">双弧桌架</h1>
+<p><strong>选装结构试制稿。</strong> 已完成 CAD 实体、安装净距和静态倾覆计算，尚未实物打印、装机或测力。适配六层 Ø150 mm 圆板的四个安装孔。板面向后仰 15°，下缘离桌约 11.56 mm。两侧架由圆板定位，中间留给焊脚和背面测试点，顶部 J1 供电、右侧 J4 串口均可接线。</p>
+<p>桌架外廓宽 107.75 mm、深 134.40 mm。含防滑垫时板背中心高 84 mm。若需要单手操作，推荐装入可拆卸的 <strong>Ø10 × 100 mm 实心钢棒</strong>，再实测脚垫在常用桌面上的抓地力。</p>
+<p>装入本版主板及参考屏幕后，<a href="../Mechanical/CAD/Orbit60Lab-Desktop.step">整机装配 STEP</a> 的标称宽 × 深 × 高为 <strong>150.47 × 134.40 × 157.96 mm</strong>，包含右侧 USB-C 口，不计电池、插头与线缆。桌架实体与四孔装配基准沿用原几何，已重新核对 255 个元件位置。</p>
+<p><img alt="双弧桌架的侧视、孔位及四处安装剖面" loading="lazy" src="../Stand/assembly-guide.png"/></p>
+<p><a href="../Stand/assembly-guide.svg">放大查看矢量装配图</a> · <a href="../Mechanical/Orbit60Lab-Fit-A4.pdf">圆板 1:1 对位图</a> · <a href="standcheck.html">尺寸、受力假设与复算</a> · <a href="../Stand/verification.json">机器可读结果</a></p>
+<h2 id="双线摆放">双线摆放</h2>
+<p>按 <a href="standcheck.html#%E5%8F%8C%E7%BA%BF%E5%BC%AF%E6%9B%B2%E7%A9%BA%E9%97%B4">插头和首弯示例</a> 预留空间。两条直插线采用直径 6 mm 的包络，中心线按 60 mm 半径向板背转弯。建议从桌面起留高 <strong>280 mm</strong>、从板背中心竖直投影向右留 <strong>200 mm</strong>、向后留 <strong>110 mm</strong>。这只覆盖插头和第一次转弯。还要为手指、松弛段及后续走线留额外空间。硬编织线、转角头和磁吸头须另测。</p>
+<p>两口外形相近。主电源接 12 点方向 J1，串口数据线接 3 点方向 J4。J4 不承担整板供电。架体较轻，插拔时一手托住侧架，另一手握插头沿接口轴向操作。先松开束带，再逐根拆线，避免侧扳两个接口。</p>
+<p><strong>J5 在左下，方盘 1 脚靠近 BT1。</strong> 先断开电源和所有信号线。预留沿板面法向插入的直母座，按 3.2 × 16.0 mm 外廓估算时，最近的电池座还余约 0.90 mm。使用宽护套前应实测，禁止斜压排针。J5 无电源脚。按<a href="assembly.html">回环接线</a>核 1 脚和公共地，外部输入只限共地 0–5 V。避免线束遮住 R19 或在插拔时拖动支架。</p>
+<h2 id="先拿哪些文件">先拿哪些文件</h2>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>用途</th>
+<th>文件</th>
+<th>数量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>低耗材试装</td>
+<td><a href="../Stand/print/fit-gauge-optional.stl">试装条</a></td>
+<td>可先印 1 件，检查两个孔和钢棒盲孔</td>
+</tr>
+<tr>
+<td>正式打印</td>
+<td><a href="../Stand/print/leg-left.stl">左侧架</a> 和 <a href="../Stand/print/leg-right.stl">右侧架</a></td>
+<td>各 1 件，盲孔向上</td>
+</tr>
+<tr>
+<td>编辑与加工</td>
+<td><a href="../Stand/cad/leg-left.step">左侧架 STEP</a> 和 <a href="../Stand/cad/leg-right.step">右侧架 STEP</a></td>
+<td>已按打印方向放置</td>
+</tr>
+<tr>
+<td>装配审阅</td>
+<td><a href="../Stand/cad/stand-world.step">装配 STEP</a> 或 <a href="../Stand/assembly/assembly.json">分件清单与坐标</a></td>
+<td>含钢棒、五金和脚垫，圆板另载入</td>
+</tr>
+<tr>
+<td>改参数或复算</td>
+<td><a href="../Stand/source/twin_arc.py">CAD 源文件</a> 和 <a href="../Stand/source/verify.py">校验程序</a></td>
+<td>Python 3.12，见 <a href="standcheck.html">复算说明</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>切片时按 <strong>毫米、100%</strong> 导入 <code>print</code> 下的文件。<code>assembly</code> 下的网格已经放在装配位置，供查看和渲染。</p>
+<h2 id="备料">备料</h2>
+<p>下列尺寸以毫米计。左右方向以面对时钟正面为准。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>零件</th>
+<th style="text-align:right">数量</th>
+<th>选型与检验</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>左、右打印侧架</td>
+<td style="text-align:right">各 1</td>
+<td>单片约 134.4 × 132.23 × 13，建议称重，每片 20–50 g</td>
+</tr>
+<tr>
+<td>M3 × 25 内六角圆柱头螺钉</td>
+<td style="text-align:right">4</td>
+<td>头下长 25，头径约 5.5，头高约 3，螺纹能锁至螺母处</td>
+</tr>
+<tr>
+<td>正面尼龙绝缘垫片</td>
+<td style="text-align:right">4</td>
+<td>内径 3.2、外径 7、厚 0.5</td>
+</tr>
+<tr>
+<td>尼龙通孔隔离柱</td>
+<td style="text-align:right">4</td>
+<td>长 12、外径 6、内径 3.4，无内螺纹，四根等长</td>
+</tr>
+<tr>
+<td>背面金属平垫片</td>
+<td style="text-align:right">4</td>
+<td>内径 3.2、外径 7、厚 0.5</td>
+</tr>
+<tr>
+<td>M3 普通六角螺母</td>
+<td style="text-align:right">4</td>
+<td>对边 5.5、厚 2.4，按实际螺纹配套</td>
+</tr>
+<tr>
+<td>自粘高摩擦硅胶脚垫</td>
+<td style="text-align:right">4</td>
+<td>横宽 10、前后长 14、厚 1，包含胶层</td>
+</tr>
+<tr>
+<td>光面实心钢棒，推荐选装</td>
+<td style="text-align:right">1</td>
+<td>外径 10，长 100 ±0.5，实称 60–64 g，端面去毛刺</td>
+</tr>
+<tr>
+<td>软束带，选装</td>
+<td style="text-align:right">1</td>
+<td>例如宽 6、厚 1，先确认能穿过后脚 12 × 4 的长圆孔</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="打印和试装">打印和试装</h2>
+<ol>
+<li>以平整、稳定的材料为先。可从 PETG 或 PLA、0.4 mm 喷嘴、0.20 mm 层高、4 道外壁、上下各 5 层和 35–45% 填充起试。上述是试制起点，按实际材料收缩与称重调整。</li>
+<li>先印试装条。平整大面贴热床，圆形盲孔朝上，螺钉穿过带 45° 斜顶的横孔。正常切片可先关闭支撑，预览斜顶及孔底路径，清除象脚和拉丝。</li>
+<li>横孔内切圆标称 Ø3.80。用实际 M3 螺钉自由穿过两孔，再与板孔同时对准，目标孔距 94.7524 ±0.20。若螺钉发卡，先修正打印件的孔补偿和收缩。<strong>不要扩板孔或借锁螺丝拉正孔位。</strong></li>
+<li>钢棒盲孔标称 Ø10.60、深 10.25，建议实测深度 10.25 ±0.20，钢棒应能用手插入、拔出。两架内面净距目标 81.7524 ±0.30。若轻晃有响声，可在端部加薄软片消隙，试装时仍须保留轴向余量，避免钢棒顶开两架。</li>
+<li>左右各打印一片。双面核对两架内侧均有盲孔、外侧均为平面，长脚位于圆板后方。四块脚垫横向居中，分别贴在前后平直接触面。圆头最外端至对应脚垫外缘的退距均为 <strong>5.2 mm</strong>，目标误差不超过 ±0.5 mm。</li>
+</ol>
+<h2 id="装配与拆卸">装配与拆卸</h2>
+<ol>
+<li>断开 J1、J4、J5 和调试器，取下电池。按<a href="../Mechanical/Orbit60Lab-IR-Form.pdf">成形图</a>确认红外接收头 U10 已向上预弯，透镜朝前。先让两片侧架的盲孔相对。如果选装配重，先将钢棒两端插入盲孔并托住两架，避免钢棒滑落。</li>
+<li>让 J1 朝 12 点、J4 朝 3 点。每个孔由前向后依次装入 <strong>螺钉头 → 尼龙垫 → 圆板 → 尼龙隔离柱 → 打印侧架 → 金属平垫 → M3 螺母</strong>。四处先虚拧几圈。</li>
+<li>用细杆内六角工具从正面旋入，侧面用 5.5 mm 小开口扳手扶住螺母。建议扳手头宽不超过 13、厚不超过 3.5。对角轻紧，垫片刚贴平且四脚不摇即可。按板厚 1.60 计算，标称螺纹露出约 1.00 mm。确认隔离柱未压到焊点，PCB 没有弯曲。</li>
+<li>如需 J5 回环，断电插好 5→2、6→3，再扶稳侧架接 J1，需要串口时再接 J4。两线分别出线，先越过尾套，再自然弯向板后。需要时在后脚长圆孔穿软束带，将线缆低位松束。孔内仅穿束带，避免把侧线扯向另一侧，或挡住背面 TP1–TP4。</li>
+<li>一手扶住侧架，另一手沿板面法向试按三颗按键。若脚垫滑动、前脚抬起、板面摇摆或接插件受力，先调整脚垫、配重和线缆。桌面摩擦未知时，双手操作。</li>
+<li>拆卸时先断电，解开束带，逐根拔下两条线。托住钢棒和两架，逐步松开四处螺母，再移开圆板和隔离柱。两架分开后即可取出配重。</li>
+</ol>
+<p>侧架没有横向锁杆。安装时由四个孔定位，配重靠两侧盲孔限位。移动整机请托住底座，避免用圆板、接口或线缆提起。</p>
+</article><div class="step"><a href="cad.html"><small>← 上一章</small>STEP 与焊端</a><a href="standcheck.html"><small>下一章 →</small>桌架复算</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#双线摆放">双线摆放</a><a href="#先拿哪些文件">先拿哪些文件</a><a href="#备料">备料</a><a href="#打印和试装">打印和试装</a><a href="#装配与拆卸">装配与拆卸</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

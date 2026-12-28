@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#11322e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>电路推演 · ORBIT / 60 LAB</title>
+<style>:root{--paper:#f3f2ec;--card:#fffefa;--ink:#19332d;--sub:#53665e;--line:#d8ded4;--forest:#0b4b3f;--mint:#9ce6c3;--copper:#9e4926;--brass:#ffbd83;--mono:"Cascadia Mono",Consolas,"Liberation Mono",monospace;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.6 "Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif}button,input,select{font:inherit;color:inherit}a{color:var(--forest);text-underline-offset:3px}button,select,input[type=number]{border:1px solid #bccbc2;background:var(--card);border-radius:7px;min-height:37px;padding:6px 12px}button{font-size:13px;font-weight:600;cursor:pointer}button:hover,button.active{border-color:var(--forest);background:#e3efe6}button.active,.primary{color:white;background:var(--forest)}.primary:hover{background:#096755}:focus-visible{outline:3px solid #be7443;outline-offset:3px}button:disabled{opacity:.6}a:hover{color:var(--copper)}
+header{background:#14322d;color:white}.bar,main{width:min(1220px,94%);margin:auto}.bar,nav,.brand,.title,.title>div,.scene,.readtop,.legend,.select,.subtitle,.downloads,.calrow,.path{display:flex;align-items:center;gap:12px}.bar,.title,.readtop,.subtitle{justify-content:space-between}.bar{min-height:70px}.brand{gap:6px;font-weight:700;letter-spacing:1.4px;font-size:19px}.brand svg{width:43px;margin-right:5px}.brand b{color:var(--mint)}.brand em{color:#dfb284;font:12px var(--mono);letter-spacing:1px;margin-left:5px}nav{gap:24px}nav a{color:#e4f2ea;text-decoration:none;font-size:14px}nav a:hover{color:var(--brass)}main{padding:24px 0 38px}h1,h2,h3,p{margin:0}h1{font-size:31px;letter-spacing:.04em}h2{font-size:19px;letter-spacing:.02em;margin:0 0 8px}h3{font-size:17px;margin:26px 0 6px;color:var(--forest)}.badge{font-size:12px;background:#f4e0c9;font-weight:600;color:#773714;padding:4px 9px;border-radius:5px}.intro{color:var(--sub);font-size:14px;margin:3px 0 17px}
+#tabs{display:flex;gap:34px;border-bottom:1px solid #c9d2c8}#tabs a{font-size:15px;font-weight:650;padding:8px 0 10px;letter-spacing:.03em;text-decoration:none;color:var(--sub);border-bottom:3px solid transparent;margin-bottom:-1px}#tabs a[aria-current]{color:var(--forest);border-color:#106452}.scene{flex-wrap:wrap;margin:18px 0 14px;gap:8px;color:var(--sub);font-size:13px}.scene span{margin-right:7px}.scene button{min-height:33px;padding:4px 12px;border-radius:18px}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(294px,28%);gap:18px;align-items:start}.maincell{min-width:0}
+.scope,.panel{border-radius:14px;padding:21px 24px}.panel{border:1px solid var(--line);background:var(--card)}.scope{background:linear-gradient(133deg,#183b34 0%,#112d29 67%);color:#f6f6ed}.radio{display:flex;gap:3px;background:#0c221f;border-radius:7px;padding:3px}.radio button{background:none;color:#c8ddd4;font-size:12px;min-height:30px;border:0;padding:3px 11px}.radio button.active{color:white;background:#37685b}.legend{flex-wrap:wrap;gap:6px 20px;margin:11px 0;font:12px/1.5 var(--mono);color:#c0d6cb}.legend span:last-child{margin-left:auto}.ca{color:var(--mint)}.cb{color:var(--brass)}.readtop strong{font-size:17px;letter-spacing:.05em}.scope small,.scope .small{color:#c1d5ce}canvas{display:block;width:100%;height:clamp(225px,28vh,305px)}#graph{cursor:crosshair;touch-action:pan-y}.select{font-size:12px;color:#cbded5;gap:15px;margin:8px 0 15px}.select label{white-space:nowrap;width:75px}.select output,#scale{font:13px var(--mono)}input[type=range]{min-width:0;width:100%;margin:0;accent-color:#12604f;cursor:pointer}.scope input[type=range]{accent-color:#afe8bf;flex:1}.readings{display:grid;gap:8px;grid-template-columns:repeat(4,1fr);border-top:1px solid #396057;padding-top:12px}.metric{display:flex;flex-direction:column;gap:3px;min-width:0}.metric>span{font-size:12px}.metric>b{font:600 clamp(17px,1.45vw,23px)/1.45 var(--mono);letter-spacing:-.04em}.metric>small{font-size:12px}.hint{margin-top:13px;padding:11px 15px;border-left:3px solid #619980;background:#e2ece3;color:#264d41;font-size:14px;border-radius:2px 7px 7px 2px}.hint.warn{border-color:#bc7145;color:#784021;background:#f6e7d6}.downloads{flex-wrap:wrap;margin-top:14px;gap:8px}.downloads small{margin-left:6px}
+small,.fine,.small{font-size:13px;color:var(--sub)}.fine{margin-top:14px;font-size:12.5px}.eyebrow{color:var(--copper);font:600 12px/1.5 var(--mono);letter-spacing:.08em;margin-bottom:3px}.f{margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr) 105px;gap:5px 8px;align-items:center}.f label,.calrow label{display:block;font-size:13px;font-weight:600}.f input[type=range]{grid-column:span 2;height:17px}.f input[type=number],.calrow input,.f select{width:100%;padding:5px 7px;background:#f4f6f0;min-height:33px;font:14px var(--mono);text-align:right}.f select{font-family:inherit;font-size:13px;text-align:left;cursor:pointer}.f input:invalid,.calrow input:invalid{border-color:var(--copper)}details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}summary{font-size:14px;color:var(--forest);font-weight:600;cursor:pointer}.block{margin-top:18px}.subtitle{flex-wrap:wrap;gap:0 16px}.subtitle h2{margin-bottom:2px}.path{margin:12px 0;gap:8px}.path>div{background:#edf3ed;padding:10px 14px;border-radius:7px;flex:1;min-width:0}.path>b{font:18px var(--mono);color:#81998a}.path span,.path small{display:block;font-size:12px;color:#526e5f}.path strong{font:600 16px/1.8 var(--mono);color:#0b5745}#pathB>div{background:#f8efe4}#pathB span,#pathB small{color:#6e5840}#pathB strong{color:#944819}.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;border-top:1px solid var(--line);padding-top:16px;margin-top:16px}.facts small,.facts span{color:var(--sub)}.facts .metric b{font-size:18px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px}td,th{text-align:right;padding:7px;border-bottom:1px solid #e5e9df;font:14px/1.5 var(--mono)}th,td:first-child{font-family:inherit;font-size:13px;text-align:left}th{text-align:right;color:var(--sub);background:#eef1eb}th:first-child{text-align:left}#dcTable td:nth-child(2){color:#086553}#dcTable td:nth-child(3){color:#954617}.calrow{flex-wrap:wrap;margin:18px 0;gap:8px}#calInputs{display:flex;gap:9px;align-items:center}#calInputs input{display:block;max-width:102px;margin-top:3px}#calResult{color:var(--forest);font-size:15px;font-weight:650}.notes{padding:25px clamp(18px,5vw,76px)}.notes p{max-width:76em;font-size:14px;color:#41564f;margin:8px 0;line-height:1.85}#parts{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}#parts a{display:grid;grid-template-columns:42px 84px 1fr;gap:3px;padding:8px 1px;text-decoration:none;border-bottom:1px solid var(--line);font:14px/1.45 var(--mono);overflow-wrap:anywhere}#parts a:hover{background:#eef2eb}#parts small{grid-column:3;font-size:12px}
+footer{display:grid;grid-template-columns:1.6fr 1fr;gap:28px;padding-top:18px;margin-top:22px;border-top:1px solid #c5d0c6;color:var(--sub);font-size:13px}footer strong{font-size:14px;color:#7d4224}footer p{margin-top:5px}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr) 268px;gap:12px}.scope,.panel{padding:16px}.metric>b{font-size:16px}.metric small{font-size:11px}.legend span:last-child{margin-left:0}.readings{grid-template-columns:repeat(2,1fr)}.path strong{font-size:14px}.path>div{padding:8px}}
+@media(max-width:790px){.bar{min-height:63px}.brand{font-size:16px}.brand svg{width:35px;margin-right:0}nav{gap:12px}nav a{font-size:12px}nav a:nth-child(2){display:none}.grid{display:flex;flex-direction:column;gap:16px}.grid>*{width:100%}#tabs{justify-content:space-between;gap:10px}#tabs a{font-size:14px}.scene span{display:none}.facts{grid-template-columns:1fr 1fr}.path{display:grid;grid-template-columns:1fr 1fr;gap:5px}.path>b{display:none}#parts{grid-template-columns:1fr}footer{grid-template-columns:1fr;gap:12px}.f{grid-template-columns:minmax(0,1fr) 111px}.f input[type=range]{height:23px}.f input[type=number],.f select,.calrow input{font-size:16px}.calrow{display:grid;grid-template-columns:1fr 1fr}#calInputs,#calResult{grid-column:span 2}#calInputs input{max-width:none}#powerGraph{height:192px}}
+@media(max-width:540px){nav a:first-child{display:none}main{padding-top:16px}.bar,main{width:93%}.title,.title>div{gap:7px}h1{font-size:23px}.intro{font-size:13px;margin:7px 0 12px}.badge{font-size:11px;padding:3px 5px}.title button{font-size:12px;padding:5px 8px}.brand{letter-spacing:.6px}#tabs{display:grid;grid-template-columns:1fr 1fr;gap:0 8px;border:0}#tabs a{border-bottom:1px solid #ccd3ca;padding:7px 4px;margin:0}#tabs a[aria-current]{border-bottom:2px solid #12604f}.scene{gap:5px;margin:12px 0}.scene button{font-size:12px;min-height:34px;padding:4px 9px}.scope,.panel{padding:14px;border-radius:11px}.readtop{gap:3px}.readtop strong{font-size:15px}.readtop small{display:block;font-size:11px}.radio button{font-size:12px;padding:4px 9px}.legend{gap:4px 14px}.select{gap:8px}.metric>b{font-size:17px}.facts .metric b{font-size:16px}.downloads small{margin-left:0}.select label{width:auto}.select output,#scale{font-size:11px}td,th,td:first-child{font-size:12px;padding:6px 3px}.small,.hint{font-size:13px}.path strong{font-size:14px}.notes p{font-size:13px}.readings{gap:9px}.notes h3{font-size:16px}.metric small{font-size:12px}}
+@media(max-width:365px){.brand em{display:none}.scene{display:grid;grid-template-columns:1fr 1fr}.badge{max-width:80px;text-align:center}.path strong{font-size:13px}.metric>b{font-size:15px}.calrow label{font-size:12px}.downloads button{font-size:12px;padding:5px 8px}td,th,td:first-child{font-size:11px}.metric small{font-size:11px}.select{gap:5px}.select label{font-size:11px}#parts a{font-size:12px;grid-template-columns:34px 65px 1fr}}
+@media print{header,.scene,button,input[type=range],#tabs,.radio,.downloads{display:none}body{background:#fff}main{padding:0}.scope{print-color-adjust:exact;-webkit-print-color-adjust:exact}.grid{display:block}.grid>*{margin-bottom:12px}.panel,.scope,table{break-inside:avoid}.notes{break-inside:auto}.path{display:grid;grid-template-columns:1fr 1fr}.path>b{display:none}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<div class="brand"><svg viewBox="0 0 42 42" role="presentation"><circle cx="21" cy="21" r="17" fill="none" stroke="#a7d3b4" stroke-width="3" stroke-dasharray="2.04 2.41"/><path d="M7 22h7l4-10 6 18 4-8h7" fill="none" stroke="#f6bd83" stroke-width="2.2" stroke-linejoin="round"/></svg>ORBIT <b>/ 60</b> LAB <em>REV.C</em></div>
+<nav><a href="../Footprints/index.html#J5">位号图</a><a href="../Schematic/Orbit60Lab-Schematic.pdf">原理图</a><a href="../Console/index.html#scope">串口工作台 ↗</a></nav></div>
+</header>
+<main>
+<div class="title"><div><h1>电路推演</h1><span class="badge">离线仿真 · 无实测数据</span></div><button id="reset" title="恢复所有仿真参数">↺　恢复标称</button></div>
+<p class="intro">把同一个方波送进两条通道，观察滤波、采样时差和电源读数。所有输入均为计算假设，页面不会连接设备。</p>
+<noscript>交互模型需要启用 JavaScript。也可以直接阅读同目录的 README.md 和 CSV。</noscript>
+<div id="tabs" aria-label="分析项目">
+<a href="#loop">01　回环采样</a><a href="#dc">02　直流校准</a><a href="#meter">03　功率与能量</a><a href="#notes">04　计算依据</a>
+</div>
+<section id="loop">
+<div class="scene"><span>选择现象</span><button data-preset="base">基准回环</button><button data-preset="alias">高频折回</button><button data-preset="lock">采到同一相位</button><button data-preset="fast">放大采样时差</button></div>
+<div class="grid">
+<div class="maincell">
+<div class="scope">
+<div class="readtop"><div><strong>双通道</strong> <small>ADC 引脚 × 2　/　V</small></div><div class="radio"><button id="whole">128 组</button><button id="two">2 周期</button></div></div>
+<div class="legend"><span class="ca">●　A　OUT → IN A</span><span class="cb">◆　B　FILT → IN B</span><span>线为模拟值，点为固件示值</span></div>
+<canvas id="graph" height="315" aria-label="回环波形与采样点。拖动光标或使用下方滑块查看数值。"></canvas>
+<div class="select"><label for="cursor">游标 <output id="ix"></output></label><input id="cursor" type="range" min="0" max="127" value="6" step="1"><span id="scale"></span></div>
+<div id="readout" class="readings"></div>
+</div>
+<div class="hint" id="explain"></div>
+<div class="downloads"><button class="primary" id="waveCSV">↓ 导出合成波形</button><button id="extraCSV">↓ 含时差的明细</button><small>第一份可在串口工作台离线导入。</small></div>
+</div>
+<aside class="panel">
+<div class="eyebrow">TIM3 · CH4　/　TIM4 · ADC1</div>
+<h2>激励与采样</h2>
+<div id="pwm"></div>
+<details><summary>时钟、高电平与容差</summary><div id="pwmMore"></div></details>
+<p class="fine">共用参数会同步。RC 偏差不含分压器和分流器。相位指第 0 组 A 采样点距上升沿的周期占比。使用周期稳态，忽略启动过程。</p>
+</aside>
+</div>
+<div class="panel block">
+<div class="subtitle"><h2>信号经过了哪些节点</h2><small>假定断电接好 J5.5 → J5.2 和 J5.6 → J5.3</small></div>
+<div id="pathA" class="path"></div><div id="pathB" class="path"></div>
+<div class="facts" id="loopFacts"></div>
+<p class="fine" id="timerNote"></p></div>
+</section>
+<section id="dc" hidden>
+<div class="scene"><span>选择现象</span><button data-preset="dc0">低阻基准</button><button data-preset="weak">高阻信号源</button><button data-preset="deviate">两臂反向偏差</button></div>
+<div class="grid">
+<div class="maincell">
+<div class="panel">
+<div class="eyebrow">SOURCE　/　J5.2 &amp; J5.3　/　U15</div><h2>逐级定位直流误差</h2>
+<p class="small">假定已断电拆除回环。每路各接一组参数相同、彼此独立的戴维南信号源，不并接两个输入。</p>
+<div id="dcPath" class="path"></div>
+<table id="dcTable"></table>
+<div class="hint" id="dcNote"></div>
+</div>
+</div>
+<aside class="panel"><div class="eyebrow">DC　/　INPUT</div><h2>输入与测量条件</h2><div id="source"></div><p class="fine">探头的纯电阻负载并在每个输入端。上臂正偏时，A 路下臂反向偏移，B 路两臂取相反方向。失调只用于直流页。</p></aside>
+</div>
+<div class="panel block">
+<div class="subtitle"><h2>两点校准计算器</h2><small>每个通道单独计算，不写入固件。</small></div>
+<p class="small">在 J5 插针处用电压表确认 0.500 V 和 4.500 V 两个校准点，分别输入多次稳定读数取整后的原始码。也可直接试用模拟值。</p>
+<div class="calrow"><button id="copyA">填入模拟 A</button><button id="copyB">填入模拟 B</button><div id="calInputs"></div><div id="calResult" role="status"></div></div>
+<p class="fine">公式为 500 + 4000 × (本次码 − 低点码) / (高点码 − 低点码)，单位 mV。只修正当前参考与温度附近的线性增益、偏置。负载压降、钳位、非线性和动态误差仍会存在。</p>
+</div>
+</section>
+<section id="meter" hidden>
+<div class="scene"><span>选择现象</span><button data-preset="steady">预算点</button><button data-preset="pulse">漏掉短脉冲</button><button data-preset="caught">采到短脉冲</button><button data-preset="drift">分流器温漂</button></div>
+<div class="grid">
+<div class="maincell">
+<div class="scope">
+<div class="readtop"><div><strong>V5P 负载</strong>　<small>mA　/　100 ms</small></div><span class="small">U13　INA226</span></div>
+<div class="legend"><span class="ca">━━　负载电流</span><span class="cb">▉　分流窗口</span><span>▉　母线窗口</span></div>
+<canvas id="powerGraph" height="210" aria-label="一个触发周期内，假设的真实负载与八个积分窗口"></canvas><div class="readings" id="meterRead"></div>
+</div><div class="hint" id="powerNote"></div>
+<div class="panel block"><div class="subtitle"><h2>从电阻两端到固件示值</h2><small>持续 1 小时的假设</small></div><table id="meterTable"></table></div>
+</div>
+<aside class="panel"><div class="eyebrow">V5_SW　/　R29　/　V5P</div><h2>每 100 ms 重复的负载</h2><div id="power"></div>
+<details><summary>分流与芯片偏差</summary><div id="meterMore"></div></details>
+<p class="fine">高电平电流取输入值，低电平为其 25%。相位从每次触发起算，跨界部分绕回。占满 100 ms 即恒流。372 mA 是整板预算分析点，不能据此另接负载。</p>
+</aside>
+</div>
+<div class="panel block"><h2>四对转换窗口</h2>
+<div id="windows" class="facts"></div>
+<p id="powerTiming" class="fine"></p></div>
+</section>
+<section id="notes" hidden>
+<div class="panel block notes"><div class="eyebrow">REV.C　/　NETLIST → NODES → SAMPLES</div><h2>模型如何复算</h2>
+<p>从嘉立创导出网表提取元件值，逐一对照布线焊盘和已冻结的立创商城快照。15 个专用网络全部比对，6 个共享网络核对关键引脚。详见同目录 <a href="README.md">中文工程复核</a>、<a href="network.json">节点及器件快照</a> 和 <a href="checks.json">独立复验记录</a>。</p>
+<div id="counts" class="facts"></div>
+<h3>保存与复现当前工况</h3>
+<p>本地 JSON 包含所有模型参数，不含自填校准码。载入时将检查版本、网表摘要、参数范围和步长，只更改页面中的计算设置。</p>
+<div class="downloads"><button id="saveCase" class="primary">↓ 保存模拟工况</button><button id="loadCase">载入本机工况</button><input type="file" hidden id="caseFile" accept=".json,application/json"><small id="caseStatus" role="status"></small></div>
+<h3>01　回环的分压与两个时间常数</h3>
+<p>J5 的两根跳线各接一条独立回路。R42 或 R43 驱动约 200 kΩ 的输入，探头阻抗与之并联。FILT 的 C50 看到 R43 与总负载并联。U15 按理想跟随器处理。两路 ADC 前各有 1 kΩ 与 10 nF。B 路对两个一阶网络求精确级联，不能把时间常数直接相加。</p>
+<p>浅色实线为 ADC 引脚电压的两倍。点为固件固定按 3.300 V 与 2 倍换算后的报告值，位于各自的有效采样时刻。首个 A 样点定义为 0。B 比 A 晚 84 个 ADC 时钟，默认晚 7 µs，8 MHz 回退时晚 21 µs。两点并列读数属于同一组。低通不能阻断所有高次谐波，单凭样点不能排除混叠。</p>
+<p><a href="https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-stm32f105xx-and-stm32f107xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=225">ST RM0008</a> 给出采样与转换时序。按 71.5 + 12.5 周期计算，忽略共同触发延迟、时钟误差与抖动。表中方波频率由固件定时器整数分频反推。</p>
+<p><a href="WaveSweep.csv" download>波形工况表</a>列出每个设定频率与定时器实际值。<a href="AC-response.csv" download>小信号幅相表</a>显示在 5 kHz 时，标称 A 路只比直流衰减 0.41 dB，B 路则衰减约 29.93 dB。</p>
+<h3>02　直流误差与限度</h3>
+<p>按 ADC 满量程端点 4095 换算，原始码限于 0 至 4095。固件显示固定量程，实际输入上限仍为 5 V。电阻、电容滑块对应初始容差，不能覆盖温度、寄生、直流偏压与老化。偏差是有意设置的单个组合，不能代替全部容差分析。</p>
+<p><a href="https://www.st.com/resource/en/datasheet/stm32f103c8.pdf#page=76">STM32F103x8 数据表第 76 页</a>的总未调整误差 ±5 LSB 取自校准后、PCLK2 56 MHz、ADC 14 MHz、源阻抗低于 10 kΩ 和 VDDA 2.4–3.6 V 的表征条件。本板时钟不同，页面不把它当作保证。<a href="https://www.microchip.com/en-us/product/MCP6002">MCP6002</a> 的 4.5 mV 失调用于直流敏感性分析。波形忽略压摆率、近地端饱和、ADC 开关电容和串扰，边沿应在实板上复查。</p>
+<p><a href="DC-screen.csv" download>直流偏差表</a>独立枚举电阻、参考、运放失调及 ADC 偏差。另按 <a href="https://www.st.com/resource/en/datasheet/stm32f103c8.pdf#page=74">ST 表 47</a> 的 1 kΩ 开关和 8 pF 采样电容取值，假设前一通道残留 2.5 V 差值。12 MHz 采样条件下，标称 10 nF 支路在采样结束时可能仍相差约 1.10 mV。<a href="ADC-switch.csv" download>采样电容敏感性表</a>单独展示该假设，主图不叠加这项误差。</p>
+<h3>03　母线功率的采样盲区</h3>
+<p>V5_SW 经 R29 到 V5P，U13.10 为正、U13.9 为负、U13.8 读取下游电压。J4 串口桥、U2 自身与上游损耗不在此功率内。<a href="https://www.ti.com/lit/ds/symlink/ina226.pdf#page=5">INA226 电气表</a>中两路增益最大误差 0.1%，分流及总线失调最大 10 µV、7.5 mV，基准条件为 25 °C、供电 3.3 V、共模及总线 12 V。此处让两路增益同向偏移，仅用于比较敏感度。</p>
+<p>按 <a href="https://www.ti.com/lit/ds/symlink/ina226.pdf#page=11">转换顺序</a> 和固件配置 0x4323，分流与母线各 1.1 ms，轮流 4 对。用矩形窗口近似数字滤波，忽略调度抖动和供电电容的动态响应。100 ms 重触发对齐的短脉冲能持续被漏采或高估。1 小时推算假设每组有效、节拍锁定，固件在间隔大于 500 ms 时不跨段积分。</p>
+<p><a href="https://www.ti.com/lit/ds/symlink/tps2553.pdf#page=6">TPS2553 DBV</a> 默认用 135 mΩ 作为导通压降筛查参数，不包含线缆、焊盘和铜箔。温度滑块仅改变分流器阻值。<a href="../Docs/budget.md">供电预算</a>与<a href="../Docs/lab.md">实装指南</a>列出工作限制。</p>
+<p>对照 <a href="PowerSweep.csv" download>功率工况表</a> 第 4 和第 5 号工况。仅把 5 ms 脉冲从 35 ms 移到 0 ms，在相同平均负载下，示值从 463 mW 变到 1,338 mW。</p>
+<h3>04　位号、商城料号与实库封装</h3><p>点位号可进入对应的板卡查询。U13 的商城名 VSSOP-10 对应本工程 MSOP-10 库名，U15 使用 150 mil 窄体 SOIC-8。核对厂家封装图与实际焊盘间距，不能只比较文本。</p>
+<div id="parts"></div>
+</div>
+</section>
+<footer>
+<div><strong>实板边界</strong><p>J5 仅限已知共地的 0–5 V 低压输入，1、4 脚为地。断电接线，上电后给信号，关机前撤外部激励。禁止市电、高压、负压、浮地、输出互接或短路。保护管仅防静电。严禁将接地探头地夹接在 R29 任一端。</p></div>
+<div><strong>供电与停机</strong><p>J1 单独接稳压 5 V、额定至少 1 A 的电源。J4 只作数据连接。实板先发 PWM OFF 并确认停机再断开，关闭浏览器不能保证停止输出。</p></div>
+</footer>
+</main>
+<script>/* ORBIT / 60 LAB • Rev.C • deterministic educational model. V, Ω, µs, mA, mW.
+   Each solve is stateless. network.si comes from topology.py, in SI units.
+   Browser and Node use exactly the same functions. No DOM, serial, network or timers. */
+function makeOrbit(network){
+  "use strict";
+  const N=Object.freeze({...network.si});
+  const {floor,ceil,round,exp,expm1,min,max,abs,PI,trunc}=Math;
+  const clip=(x,a,b)=>max(a,min(b,x));
+  const phase=(t,T)=>{const u=t-T*floor(t/T);return u>=T-1e-9||u<1e-9?0:u;};
+  const divider=(a,b)=>b/(a+b);
+  const parallel=(a,b)=>a*b/(a+b);
+  const load=(r,M)=> M>0?parallel(r,M*1e6):r;
+  const defaults=Object.freeze({
+    hz:250,duty:40,rate:10000,phase:0.7,core:48,probe:0,high:3.3,ref:3.3,
+    mismatch:0,rdev:0,cdev:0,source:3.3,rs:10000,offset:0,
+    vin:5,switchR:135,ma:372,trim:0,tc:0,temp:25,gain:0,vos:0,bos:0,
+    span:100,delay:15
+  });
+  function adc(v,ref){return clip(round(4095*v/ref),0,4095);}
+  function volts(code){return floor((code*6600+2047)/4095);}
+  function timer(p){
+    const clock=p.core*1e6,div=ceil(clock/(65535*p.hz));
+    const n=floor((clock+floor(div*p.hz/2))/(div*p.hz));
+    const cc=floor((n*p.duty+50)/100),T=n*div/p.core,ton=cc*div/p.core;
+    const hz=1e6/T,beat=abs(hz-round(hz/p.rate)*p.rate);
+    const skew=84/(p.core===48?12:4);
+    return {n,div,cc,hz,T,ton,actual:100*cc/n,beat,skew,step:1e6/p.rate,t0:p.phase*T/100,live:cc>0&&cc<n};
+  }
+  // Unit-height pulse train through one real pole. Integral of output over [0,t)
+  // follows from tau*dV/dt + V = excitation. Works across the period boundary.
+  function filter(T,ton,tau){
+    const top=-expm1(-ton/tau)/(-expm1(-T/tau)),bottom=top*exp(-(T-ton)/tau);
+    function at(t){const x=phase(t,T);return x<ton?
+      bottom-(1-bottom)*expm1(-x/tau):top*exp(-(x-ton)/tau);}
+    function integral(t){
+      const k=floor(t/T),x=t-k*T;
+      return k*ton+min(x,ton)-tau*(at(t)-bottom);
+    }
+    return {top,bottom,at,integral,tau};
+  }
+  function passive(p){
+    const e=p.mismatch*.01,r=1+p.rdev*.01,c=1+p.cdev*.01;
+    // Test opposite error signs on the two channels. rdev excludes dividers.
+    const au=N.R36*(1+e),al=N.R37*(1-e),bu=N.R38*(1-e),bl=N.R39*(1+e);
+    const aZ=load(au+al,p.probe),bZ=load(bu+bl,p.probe),ka=divider(au,al),kb=divider(bu,bl);
+    const oa=N.R42*r,ob=N.R43*r;
+    const aPeak=p.high*divider(oa,aZ),bPeak=p.high*divider(ob,bZ);
+    const aTau=N.R40*r*N.C47*c*1e6,bTau=N.R41*r*N.C48*c*1e6,fTau=parallel(ob,bZ)*N.C50*c*1e6;
+    const iRise=1000*(p.high/(N.R44*r)+p.high/(oa+aZ)+p.high/ob);
+    const vTau=N.R45*r*(N.C49+N.C51)*c*1e6;
+    return {aZ,bZ,ka,kb,oa,ob,aPeak,bPeak,aTau,bTau,fTau,iRise,vTau};
+  }
+  function wave(input={}){
+    const p={...defaults,...input},t=timer(p),h=passive(p);
+    const a=filter(t.T,t.ton,h.aTau),b=filter(t.T,t.ton,h.bTau),f=filter(t.T,t.ton,h.fTau);
+    const ac=x=>h.aPeak*h.ka*a.at(x+t.t0);
+    const bc=x=>h.bPeak*h.kb*(h.fTau*f.at(x+t.t0)-h.bTau*b.at(x+t.t0))/(h.fTau-h.bTau);
+    const out=x=>phase(x+t.t0,t.T)<t.ton?h.aPeak:0;
+    const filt=x=>h.bPeak*f.at(x+t.t0);
+    const samples=Array.from({length:128},(_,i)=>{
+      const x=i*t.step,y=x+t.skew;
+      const av=ac(x),bv=bc(y),ra=adc(av,p.ref),rb=adc(bv,p.ref);
+      return {i,x,y,av,bv,ra,rb,ma:volts(ra),mb:volts(rb),out:out(x),filt:filt(y),
+              bSync:bc(x),late:1000*(bv-bc(x))/h.kb,stale:volts(rb)-volts(adc(bc(x),p.ref))};
+    });
+    const maxLate=max(...samples.map(s=>abs(s.late)));
+    // Largest deviation from settled high/low would occur at switching. Report
+    // instead the peak-to-peak of the loaded FILT header, before U15 and ADC.
+    return {p,t,h,filt,out,ac,bc,samples,maxLate,bMin:h.bPeak*f.bottom,bMax:h.bPeak*f.top,
+      bAvg:h.bPeak*t.ton/t.T,pp:h.bPeak*(f.top-f.bottom),a90:h.aTau*Math.log(9),
+      f90:h.fTau*Math.log(9),poles:[h.aTau,h.bTau,h.fTau].map(v=>1e6/(2*PI*v))};
+  }
+  function dc(input={}){
+    const p={...defaults,...input},h=passive(p);
+    return [['A',h.ka,h.aZ],['B',h.kb,h.bZ]].map(([id,k,z])=>{
+      const v=p.source*divider(p.rs,z),pin=u=>clip(k*u+p.offset/1000,0,p.ref);
+      const raw=u=>adc(pin(u),p.ref);
+      const code=raw(v),mv=volts(code),r0=raw(.5),r1=raw(4.5);
+      return {id,k,z,v,pin:pin(v),code,mv,r0,r1,cal:calibrate(code,r0,r1),
+        loading:(v-p.source)*1000,chain:mv-v*1000,total:mv-p.source*1000,
+        lsb:p.ref*1000/(4095*k),rail:k*v+p.offset/1000<=0,extrap:v<.5||v>4.5};
+    });
+  }
+  function calibrate(raw,r0,r1){
+    if(![raw,r0,r1].every(n=>Number.isInteger(n)&&n>=0&&n<=4095)||r1<=r0)return NaN;
+    return 500+(raw-r0)*4000/(r1-r0);
+  }
+  function meter(input={}){
+    const p={...defaults,...input},r=N.R29*(1+p.trim/100)*(1+p.tc*1e-6*(p.temp-25));
+    const tau=(N.R30+N.R31)*(1+p.rdev/100)*N.C43*(1+p.cdev/100)*1e6;
+    // A square load with high level p.ma and a 0.25*p.ma pedestal every 100 ms.
+    // p.ma means TOTAL current during the pulse, not additional current.
+    const period=100000,ton=p.span*1000,base=.25*p.ma,delta=p.ma-base;
+    const train=filter(period,ton,tau);
+    const v=i=>p.vin-i*(p.switchR/1000+r)/1000;
+    const loss=i=>i*i*r/1000;
+    const power=i=>v(i)*i;
+    const real=(power(p.ma)*p.span+power(base)*(100-p.span))/100;
+    const windows=[];
+    function charge(t){
+      const k=floor(t/period),x=t-k*period;
+      return k*ton+min(x,ton);
+    }
+    for(let j=0;j<4;++j){
+      const start=j*2200-p.delay*1000;
+      const ia=base+delta*(train.integral(start+1100)-train.integral(start))/1100;
+      const ib=base+delta*(charge(start+2200)-charge(start+1100))/1100;
+      windows.push({j,ia,v:v(ib)});
+    }
+    const ia=windows.reduce((a,b)=>a+b.ia/4,0),ub=windows.reduce((a,b)=>a+b.v/4,0);
+    const gain=1+p.gain/100,raw=round((ia*r*1000*gain+p.vos)/2.5),bus=round((ub*1000*gain+p.bos)/1.25);
+    const sat=raw<=-32768||raw>=32767||bus>28800||bus<0;
+    const mv=floor((5*bus+2)/4),product=mv*raw;
+    const mw=sat?NaN:trunc((product+(product<0?-20000:20000))/40000);
+    return {r,tau,windows,ia,ub,raw,bus,sat,mv,mw,measured:raw*.025,v5p:v(p.ma),
+      v5sw:p.vin-p.ma*p.switchR/1e6,drop:r*p.ma,loss:loss(p.ma),base,real,peak:power(p.ma),
+      err:mw-real,energy:mw*1000,realEnergy:real*1000,mean:base+delta*p.span/100};
+  }
+  const csvHead='sample,t_us,a_raw,b_raw,a_mv,b_mv';
+  function csv(w,detail=false){
+    const extra=',b_t_us,out_a_V,filt_b_V,adc_a_V,adc_b_V,adc_b_if_sync_V,skew_referred_mV,skew_display_mV';
+    const rows=w.samples.map(s=>{
+      const x=[s.i,s.x,s.ra,s.rb,s.ma,s.mb];
+      if(detail)x.push(...[s.y,s.out,s.filt,s.av,s.bv,s.bSync,s.late,s.stale].map(v=>+v.toFixed(9)));
+      return x.join(',');
+    });
+    return [csvHead+(detail?extra:''),...rows,''].join('\r\n');
+  }
+  return {defaults,wave,dc,calibrate,meter,csv,passive,filter};
+}
+if(typeof module!=='undefined'&&module.exports)module.exports=makeOrbit;
+</script>
+<script>const net={"sha256":{"net":"9c424bdd6e0825d5464d9b918f3e6472d2be7baed770a8aa9312bb8ee30280aa","routed":"6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45","catalog":"e6b0bd5ca42aa0acb43fd5956c14c076b5e65e29b535002bad8877747a2a87c4"},"counts":{"signals":123,"uniquePins":766,"physicalPads":805,"connectedPads":769,"refs":255,"codes":49,"exclusive":15,"shared":6},"exclusive":{"PROBE_A":["D69.1","J5.2","R36.1"],"PROBE_B":["D70.1","J5.3","R38.1"],"DIV_A":["R36.2","R37.1","U15.3"],"DIV_B":["R38.2","R39.1","U15.5"],"BUF_A":["R40.1","U15.1","U15.2"],"BUF_B":["R41.1","U15.6","U15.7"],"ADC_A":["C47.1","R40.2","U1.12"],"ADC_B":["C48.1","R41.2","U1.13"],"VBUF":["C49.1","C51.1","R45.2","U15.8"],"LAB_PWM":["R42.1","R43.1","R44.1","U1.19"],"SQUARE":["D71.1","J5.5","R42.2"],"SMOOTH":["C50.1","D72.1","J5.6","R43.2"],"V5_SW":["C2.1","R29.1","R30.1","U2.6"],"IS_P":["C43.1","R30.2","U13.10"],"IS_N":["C43.2","R31.2","U13.9"]},"shared":{"V5P":["R29.2","R31.1","U13.8"],"V3V3":["R45.1","U13.6","U1.9"],"VBUS":["J1.A9","J1.B9","U2.1","U2.3"],"GND":["J5.1","J5.4","U13.1","U13.2","U13.7","U15.4","R44.2","R37.2","R39.2","C47.2","C48.2","C49.2","C50.2","C51.2","D69.2","D70.2","D71.2","D72.2","U1.8","U2.2","C2.2"],"SCL2":["U1.21","U13.5"],"SDA2":["U1.22","U13.4"]},"parts":{"J5":{"code":"C124380","mpn":"B-2100S06P-A110","footprint":"HDR-TH_6P-P2.54-V_Z-211-0611-0021-001","catalogPackage":"插件,P=2.54mm","netPackage":"插件,P=2.54mm","value":""},"U1":{"code":"C8734","mpn":"STM32F103C8T6","footprint":"LQFP-48_L7.0-W7.0-P0.50-LS9.0-BL","catalogPackage":"LQFP-48(7x7)","netPackage":"LQFP-48(7x7)","value":""},"U2":{"code":"C55266","mpn":"TPS2553DBVR","footprint":"SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR","catalogPackage":"SOT-23-6","netPackage":"SOT-23-6","value":""},"U13":{"code":"C49851","mpn":"INA226AIDGSR","footprint":"MSOP-10_L3.0-W3.0-P0.50-LS5.0-BL","catalogPackage":"VSSOP-10","netPackage":"MSOP-10","value":""},"U15":{"code":"C7377","mpn":"MCP6002T-I/SN","footprint":"SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL","catalogPackage":"SOIC-8","netPackage":"SOIC-8_150mil","value":""},"D69":{"code":"C3712135","mpn":"TPD1E10B06DYAR","footprint":"SOD-523_L1.2-W0.8-LS1.6-BI","catalogPackage":"SOT-5X3","netPackage":"SOT-5X3","value":""},"D70":{"code":"C3712135","mpn":"TPD1E10B06DYAR","footprint":"SOD-523_L1.2-W0.8-LS1.6-BI","catalogPackage":"SOT-5X3","netPackage":"SOT-5X3","value":""},"D71":{"code":"C3712135","mpn":"TPD1E10B06DYAR","footprint":"SOD-523_L1.2-W0.8-LS1.6-BI","catalogPackage":"SOT-5X3","netPackage":"SOT-5X3","value":""},"D72":{"code":"C3712135","mpn":"TPD1E10B06DYAR","footprint":"SOD-523_L1.2-W0.8-LS1.6-BI","catalogPackage":"SOT-5X3","netPackage":"SOT-5X3","value":""},"R29":{"code":"C364357","mpn":"RL1206FR-070R1L","footprint":"R1206","catalogPackage":"1206","netPackage":"1206","value":"100mΩ","tolerance":"±1%"},"R30":{"code":"C22859","mpn":"0603WAF100JT5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"10Ω","tolerance":"±1%"},"R31":{"code":"C22859","mpn":"0603WAF100JT5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"10Ω","tolerance":"±1%"},"R45":{"code":"C22859","mpn":"0603WAF100JT5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"10Ω","tolerance":"±1%"},"R36":{"code":"C25803","mpn":"0603WAF1003T5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"100kΩ","tolerance":"±1%"},"R37":{"code":"C25803","mpn":"0603WAF1003T5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"100kΩ","tolerance":"±1%"},"R38":{"code":"C25803","mpn":"0603WAF1003T5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"100kΩ","tolerance":"±1%"},"R39":{"code":"C25803","mpn":"0603WAF1003T5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"100kΩ","tolerance":"±1%"},"R44":{"code":"C25803","mpn":"0603WAF1003T5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"100kΩ","tolerance":"±1%"},"R40":{"code":"C21190","mpn":"0603WAF1001T5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"1kΩ","tolerance":"±1%"},"R41":{"code":"C21190","mpn":"0603WAF1001T5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"1kΩ","tolerance":"±1%"},"R42":{"code":"C21190","mpn":"0603WAF1001T5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"1kΩ","tolerance":"±1%"},"R43":{"code":"C25804","mpn":"0603WAF1002T5E","footprint":"R0603","catalogPackage":"0603","netPackage":"0603","value":"10kΩ","tolerance":"±1%"},"C43":{"code":"C14663","mpn":"CC0603KRX7R9BB104","footprint":"C0603","catalogPackage":"0603","netPackage":"0603","value":"100nF","tolerance":"±10%"},"C49":{"code":"C14663","mpn":"CC0603KRX7R9BB104","footprint":"C0603","catalogPackage":"0603","netPackage":"0603","value":"100nF","tolerance":"±10%"},"C50":{"code":"C14663","mpn":"CC0603KRX7R9BB104","footprint":"C0603","catalogPackage":"0603","netPackage":"0603","value":"100nF","tolerance":"±10%"},"C47":{"code":"C57112","mpn":"0603B103K500NT","footprint":"C0603","catalogPackage":"0603","netPackage":"0603","value":"10nF","tolerance":"±10%"},"C48":{"code":"C57112","mpn":"0603B103K500NT","footprint":"C0603","catalogPackage":"0603","netPackage":"0603","value":"10nF","tolerance":"±10%"},"C51":{"code":"C19666","mpn":"CL10A475KO8NNNC","footprint":"C0603","catalogPackage":"0603","netPackage":"0603","value":"4.7uF","tolerance":"±10%"}},"si":{"R29":0.1,"R30":10.0,"R31":10.0,"R45":10.0,"R36":100000.0,"R37":100000.0,"R38":100000.0,"R39":100000.0,"R44":100000.0,"R40":1000.0,"R41":1000.0,"R42":1000.0,"R43":10000.0,"C43":1.0000000000000001e-07,"C49":1.0000000000000001e-07,"C50":1.0000000000000001e-07,"C47":1e-08,"C48":1e-08,"C51":4.7e-06}};"use strict";
+const M=makeOrbit(net),$=id=>document.getElementById(id),all=s=>[...document.querySelectorAll(s)];
+const F=(n,d=2)=>Number(n).toFixed(d),signed=(n,d=2)=>(n>=.5*10**-d?'+':'')+F(n,d);
+const m=(title,value,description='',cls='')=>'<div class="metric '+cls+'"><span>'+title+'</span><b>'+value+'</b><small>'+description+'</small></div>';
+const td=(a,b,c='')=>'<tr><td>'+a+'</td><td>'+b+'</td>'+(c!==''?'<td>'+c+'</td>':'')+'</tr>';
+const th=(a,b,c)=>'<tr><th>'+a+'</th><th>'+b+'</th><th>'+c+'</th></tr>';
+const step=(...stages)=>stages.map(([a,b,c])=>'<div><span>'+a+'</span><strong>'+b+'</strong><small>'+c+'</small></div>').join('<b>→</b>');
+const p={...M.defaults},cfg={
+  hz:['PWM 频率 / Hz',1,20000,1],duty:['占空比 / %',0,100,1],
+  rate:['采样率 / 组每秒',{100:'100',500:'500',2000:'2,000',10000:'10,000'}],
+  phase:['起始相位 / %',0,99.9,.1],probe:['并联探头',{0:'无',1:'1 MΩ',10:'10 MΩ'}],
+  core:['主频',{48:'48 MHz',8:'8 MHz'}],high:['PB1 高电平 / V',2.8,3.6,.01],
+  ref:['ADC 参考 / V',3,3.6,.001],mismatch:['分压偏差 / %',-1,1,.1],
+  rdev:['RC 电阻偏差 / %',-1,1,.1],cdev:['RC 电容偏差 / %',-10,10,.1],
+  source:['开路电压 / V',0,5,.001],rs:['信号源电阻 / Ω',0,100000,1],offset:['跟随器失调 / mV',-4.5,4.5,.1],
+  vin:['J1 输入 / V',4.75,5.25,.01],switchR:['U2 电阻 / mΩ',85,135,1],ma:['峰值电流 / mA',0,372,.1],
+  trim:['R29 初差 / %',-1,1,.1],tc:['温度系数 / ppm/K',-600,600,1],temp:['R29 温度 / °C',0,75,1],
+  gain:['两路增益偏差 / %',-.1,.1,.01],vos:['分流失调 / µV',-10,10,.1],bos:['母线失调 / mV',-7.5,7.5,.1],
+  span:['高电平宽 / ms',.1,100,.1],delay:['高电平起点 / ms',0,99.9,.1]
+};
+const groups={pwm:'hz duty rate phase probe',pwmMore:'core high ref mismatch rdev cdev',
+              source:'source rs probe ref mismatch offset',power:'ma span delay vin switchR',
+              meterMore:'trim tc temp gain vos bos rdev cdev'};
+const presets={base:{},alias:{hz:9750},lock:{hz:10000,phase:23},fast:{hz:2200,duty:50,core:8,phase:1},
+ dc0:{rs:0},weak:{rs:100000,probe:1},deviate:{source:4,rs:0,ref:3.267,mismatch:1,offset:4.5},
+ steady:{},pulse:{span:5,delay:35},caught:{span:5,delay:0},drift:{trim:1,tc:600,temp:65,gain:.1,vos:10,bos:7.5}};
+let tab='loop',zoom=false,w,dcData,mt,frame,preset='base',calMode=0;
+for(const [id,keys]of Object.entries(groups)){
+  $(id).innerHTML=keys.split(' ').map(k=>{
+    const [label,lo,hi,inc]=cfg[k],uid=id+'-'+k,sel=typeof lo==='object';
+    const data=' data-key="'+k+'" ',num=sel?'':' min="'+lo+'" max="'+hi+'" step="'+inc+'"';
+    return '<div class="f"><label for="'+uid+'">'+label+'</label>'+
+      (sel?'<select id="'+uid+'"'+data+'>'+Object.entries(lo).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select>':
+        '<input type="number" id="'+uid+'"'+data+num+'><input type="range" aria-label="'+label+'"'+data+num+'>')+'</div>';
+  }).join('');
+}
+function sync(skip){for(const e of all('[data-key]'))if(e!==skip)e.value=p[e.dataset.key];}
+for(const el of all('[data-key]')){
+  el.oninput=()=>{
+    if(el.value===''||!el.validity.valid||!Number.isFinite(+el.value))return;
+    p[el.dataset.key]=+el.value;preset='';sync(el);render();
+  };
+  el.onchange=el.onblur=()=>{el.value=p[el.dataset.key];};
+}
+function route(){
+  const key=location.hash.slice(1);
+  tab=['loop','dc','meter','notes'].includes(key)?key:'loop';
+  for(const el of all('section'))el.hidden=el.id!==tab;
+  for(const a of all('#tabs a'))a.hash==='#'+tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  render();
+}
+for(const a of all('#tabs a'))a.onclick=e=>{e.preventDefault();history.pushState(null,'',a.hash);route();};
+addEventListener('popstate',route);
+addEventListener('hashchange',route);
+function choose(name,reset=false){
+  preset=name;
+  const keys=reset?Object.keys(p):(tab==='loop'?groups.pwm+' '+groups.pwmMore:tab==='dc'?groups.source:groups.power+' '+groups.meterMore).split(' ');
+  for(const k of keys)p[k]=M.defaults[k];
+  Object.assign(p,presets[name]);zoom=false;
+  if(tab==='loop'||reset)$('cursor').value=6;
+  if(reset||tab==='dc')calMode=0;
+  sync();render();
+}
+$('reset').onclick=()=>choose('base',true);
+for(const b of all('[data-preset]'))b.onclick=()=>choose(b.dataset.preset);
+$('whole').onclick=()=>{zoom=false;render();};
+$('two').onclick=()=>{zoom=true;render();};
+function save(name,text,mime='text/csv;charset=utf-8'){
+  const url=URL.createObjectURL(new Blob([text],{type:mime}));
+  const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+$('waveCSV').onclick=()=>save('ORBIT-synthetic-wave-'+p.hz+'Hz-'+p.rate+'.csv',M.csv(w));
+$('extraCSV').onclick=()=>save('ORBIT-synthetic-detail-'+p.hz+'Hz-'+p.rate+'.csv',M.csv(w,true));
+function loop(){
+  w=M.wave(p);
+  const {h,t}=w,hi=F(h.aPeak,3)+' V',lo=F(h.bPeak,3)+' V';
+  for(const [id,act]of [['whole',!zoom],['two',zoom]]){
+    $(id).classList.toggle('active',act);$(id).setAttribute('aria-pressed',act);
+  }
+  $('pathA').innerHTML=step(['J5.5　OUT','≤ '+hi,'R42 串联 '+F(h.oa/1e3,2)+' kΩ'],
+    ['J5.2　IN A',F(h.aZ/1e3,1)+' kΩ','R36 + R37 与探头并联'],
+    ['U15　1 → 2',F(h.ka,4)+' ×','正端为 3 脚，1 脚反馈'],
+    ['U1.12　PA2',F(h.aTau,2)+' µs','R40 与 C47 的时间常数']);
+  $('pathB').innerHTML=step(['J5.6　FILT',F(w.pp,3)+' Vpp','直流高态 '+lo],
+    ['J5.3　IN B',F(h.bZ/1e3,1)+' kΩ','R38 + R39 与探头并联'],
+    ['U15　7 → 6',F(h.kb,4)+' ×','正端为 5 脚，7 脚反馈'],
+    ['U1.13　PA3',F(h.bTau,2)+' µs','R41 与 C48 的时间常数']);
+  $('loopFacts').innerHTML=m('PWM 实际频率',t.live?F(t.hz,2)+' Hz':'恒定电平',F(t.actual,3)+'% 占空比')+
+    m('FILT 带载时间常数',F(h.fTau,2)+' µs','截止 '+F(w.poles[2],1)+' Hz · 10–90% '+F(w.f90/1000,3)+' ms')+
+    m('ADC 前置低通',F(w.poles[0]/1000,3)+' kHz','10–90% '+F(w.a90,2)+' µs')+
+    m('B 路组内时差影响',F(w.maxLate,2)+' mV','128 组中最大值，折回输入端');
+  $('timerNote').textContent=(t.live?'TIM3 分频 '+t.div+'，周期 '+t.n+' 个计数，比较值 '+t.cc+'。':'占空比在端点，频率和折回量不适用。')+
+    '从第 0 到第 127 组历时 '+F(t.step*127/1000,2)+' ms。FILT 平均值 '+F(w.bAvg,3)+' V。PB1 从放空的 C50 起跳时预计供电流 '+F(h.iRise,3)+' mA，含 R44 下拉。U15 供电 R45、C49、C51 的空载时间常数 '+F(h.vTau,2)+' µs。';
+  const danger=t.live&&t.hz>=p.rate/2;
+  $('explain').classList.toggle('warn',danger);
+  let msg=!t.live?'输出保持'+(p.duty?'高':'低')+'电平。':danger?t.beat<1e-6?
+    '所有采样组都落在同一相位，画面上的采样点可能像直流。改变起始相位或采样率即可验证。':
+    '实际基频 '+F(t.hz,2)+' Hz，采样后折到 '+F(t.beat,2)+' Hz。与基准回环对比，点列可能相似，真实波形不同。':
+    '基频 '+F(t.hz,2)+' Hz 低于奈奎斯特频率 '+F(p.rate/2,0)+' Hz。方波高次谐波仍可能折回。';
+  if(t.live&&!zoom&&(127*t.step+t.skew)/t.T>26)msg+=' 密集区用包络显示，切到「2 周期」查看连续波形。';
+  $('explain').textContent=msg+' B 在 A 后 '+t.skew+' µs 采样。';
+  if(zoom)$('cursor').max=Math.min(127,Math.floor((2*t.T-t.skew)/t.step));
+  else $('cursor').max=127;
+  if(+ $('cursor').value>+ $('cursor').max)$('cursor').value=0;
+  read();
+}
+function read(){
+  const n=+$('cursor').value,s=w.samples[n];$('ix').textContent='#'+String(n).padStart(3,'0');
+  $('readout').innerHTML=m('A　固件示值',F(s.ma/1000,3)+' V',s.ra+' 码 · '+s.x+' µs','ca')+
+    m('B　固件示值',F(s.mb/1000,3)+' V',s.rb+' 码 · '+s.y+' µs','cb')+
+    m('B　若与 A 同时',F(s.bSync*2,3)+' V','ADC × 2，未量化')+
+    m('B　时差影响',signed(s.late,2)+' mV','按分压比折回输入');
+  drawLoop();
+}
+$('cursor').oninput=read;
+function paint(id,end,yMax,yStep,xUnit,xDiv){
+  const c=$(id),f=Math.min(3,window.devicePixelRatio||1),W=c.clientWidth,H=c.clientHeight;
+  c.width=Math.round(W*f);c.height=Math.round(H*f);const g=c.getContext('2d');
+  g.scale(f,f);g.font='11px Consolas, monospace';g.lineJoin='round';
+  const L=34,R=W-12,B=H-25,U=7,x=v=>L+v*(R-L)/end,y=v=>B-v*(B-U)/yMax;
+  const line=(x0,y0,x1,y1,color,width=1)=>{g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.strokeStyle=color;g.lineWidth=width;g.stroke();};
+  g.textBaseline='middle';g.textAlign='right';g.fillStyle='#b9d4c8';
+  for(let j=0;j<=yMax+1e-9;j+=yStep){
+    line(L,y(j),R,y(j),'#33584e');g.fillText(F(j,0),L-7,y(j));}
+  const count=W>480?8:4;
+  for(let j=0;j<=count;j++){
+    let X=x(j*end/count);line(X,U,X,B,'#325349');
+    g.textAlign=j===0?'left':j===count?'right':'center';
+    const t=j*end/(count*xDiv);
+    g.fillText(String(+F(t,end/xDiv<10?2:1))+(j===count?' '+xUnit:''),X,H-10);
+  }
+  g.save();g.beginPath();g.rect(L-2,U-3,R-L+4,B-U+6);g.clip();
+  return {c,g,L,R,B,U,W,H,x,y,line};
+}
+function drawLoop(){
+  const {t,h}=w,end=zoom?2*t.T:127*t.step+t.skew,div=end>=1000?1000:1;
+  const {g,L,R,B,U,x,y,line}=paint('graph',end,4,1,div===1?'µs':'ms',div);
+  const n=+$('cursor').value,selected=w.samples[n],cycles=end/t.T;
+  $('scale').textContent=F(end/div,2)+(div===1?' µs':' ms');
+  const a='#95e7bc',b='#ffbd83';
+  function path(fn,k,color){
+    // Explicitly include points near each switching edge so a long-period plot
+    // can show both RC shoulders without an enormous time-stepping grid.
+    const ts=new Set([0,end]);
+    const tau=k?h.fTau:h.aTau;
+    if(!t.live){line(L,y(2*fn(0)),R,y(2*fn(0)),color,1.8);return;}
+    for(let i=-1;i<=Math.ceil(cycles)+1;i++)for(const edge of [i*t.T-t.t0,i*t.T+t.ton-t.t0]){
+      if(edge>end||edge<-t.T)continue;
+      for(const z of [0,.025,.08,.15,.25,.35,.5,.7,.9,1,1.3,1.6,2,2.5,3,4,5,7,10]){
+        for(const q of [tau,h.bTau]){const tt=edge+q*z;if(tt>=0&&tt<=end)ts.add(tt);}
+      }
+    }
+    g.beginPath();
+    for(const tt of [...ts].sort((a,b)=>a-b))g.lineTo(x(tt),y(2*fn(tt)));
+    g.lineWidth=1.8;g.strokeStyle=color;g.globalAlpha=.86;g.stroke();g.globalAlpha=1;
+  }
+  if(cycles<=26||!t.live){path(w.ac,0,a);path(w.bc,1,b);}
+  else{
+    for(const [fn,col]of [[w.ac,a],[w.bc,b]]){
+      const vals=Array.from({length:4096},(_,i)=>2*fn(i*t.T/4096));
+      const t1=y(Math.max(...vals)),t2=y(Math.min(...vals));g.fillStyle=col+'12';g.fillRect(L,t1,R-L,t2-t1);
+      line(L,t1,R,t1,col+'99');line(L,t2,R,t2,col+'99');
+    }
+  }
+  const X=x(selected.x);g.setLineDash([4,4]);line(X,U,X,B,'#f4f7dfbd');g.setLineDash([]);
+  for(const s of w.samples){
+    for(const [tm,v,c,diamond]of [[s.x,s.ma/1000,a,false],[s.y,s.mb/1000,b,true]]){
+      if(tm>end+1e-7)continue;
+      const xx=x(tm),yy=y(v),r=(s.i===n?4.7:2.2)+(diamond?.6:0);
+      g.beginPath();
+      if(diamond){g.moveTo(xx,yy-r);g.lineTo(xx+r,yy);g.lineTo(xx,yy+r);g.lineTo(xx-r,yy);g.closePath();}
+      else g.arc(xx,yy,r,0,Math.PI*2);
+      g.fillStyle=c;g.fill();g.lineWidth=s.i===n?1.8:.65;g.strokeStyle=s.i===n?'white':'#17352d';g.stroke();
+    }
+  }g.restore();
+}
+function pointer(e){
+  const rect=$('graph').getBoundingClientRect(),end=zoom?2*w.t.T:127*w.t.step+w.t.skew;
+  const ratio=(e.clientX-rect.left-34)/(rect.width-46);
+  $('cursor').value=Math.round(ratio*end/w.t.step);read();
+}
+$('graph').onpointerdown=e=>{$('graph').setPointerCapture(e.pointerId);pointer(e);};
+$('graph').onpointermove=e=>{if(e.buttons)pointer(e);};
+function source(){
+  const [a,b]=dcData=M.dc(p);
+  $('dcPath').innerHTML=step(['开路电压',F(p.source,3)+' V',p.rs+' Ω 源内阻'],
+    ['探头与分压器',F(a.z/1000,2)+' kΩ','每路等效输入电阻'],
+    ['J5 端电压',F(a.v,4)+' V','接入后下降 '+F(-a.loading,2)+' mV'],
+    ['ADC 参考',F(p.ref,3)+' V','固件按 3.300 V 换算']);
+  let rows=th('节点 / 单位','通道 A','通道 B');
+  for(const [label,key,format]of [
+    ['分压系数','k',v=>F(v,4)],['ADC 引脚 / V','pin',v=>F(v,5)],
+    ['端点步长 / mV','lsb',v=>F(v,4)],['12 位原始码','code',String],
+    ['固件示值 / mV','mv',String],['相对 J5 / mV','chain',signed],
+    ['相对开路 / mV','total',signed],['两点校正 / mV','cal',v=>F(v,2)],
+    ['校正后相对 J5 / mV','cal',v=>signed(v-a.v*1e3)]
+  ])rows+=td(label,format(a[key]),format(b[key]));
+  $('dcTable').innerHTML=rows;
+  $('dcNote').classList.toggle('warn',a.rail||b.rail||a.extrap);
+  $('dcNote').textContent=(a.rail||b.rail?'模型已到低端限幅区域。实际输出摆幅和零点附近的误差须实测。':a.extrap?'当前电压落在校准区间外，表中为外推值。':'表中按各通道的模拟校准码独立换算。')+
+    '接入负载后，J5 端电压比开路值低 '+F(-a.loading,2)+' mV。校准无法补回这部分源内阻压降。';
+  if(calMode!==null)fillCal(calMode);
+}
+$('calInputs').innerHTML=['低点原始码','高点原始码','本次原始码'].map((x,i)=>'<label>'+x+'<input type="number" min="0" max="4095" step="1" id="cal'+i+'"></label>').join('');
+for(const e of all('#calInputs input'))e.oninput=()=>{calMode=null;calc();};
+$('copyA').onclick=()=>fillCal(0);$('copyB').onclick=()=>fillCal(1);
+function fillCal(k){
+  calMode=k;const d=dcData[k];[d.r0,d.r1,d.code].forEach((v,i)=>$('cal'+i).value=v);calc();
+}
+function calc(){
+  const [a,b,c]=[0,1,2].map(i=>$('cal'+i).valueAsNumber),v=M.calibrate(c,a,b);
+  $('calResult').textContent=Number.isFinite(v)?
+    (calMode===null?'自填':'模拟 '+(calMode?'B':'A'))+'　'+F(v,2)+' mV'+(c<a||c>b?' · 外推':'')+
+      (b-a<100?' · 两点过近，请核实校准值':''):'请输入 0–4095 整数，且高点码应大于低点码。';
+}
+function power(){
+  const q=mt=M.meter(p),v=x=>F(x,5)+' V',i=x=>F(x,3)+' mA';
+  $('meterRead').innerHTML=m('周期均值',i(q.mean),'100 ms 电流均值','ca')+
+      m('窗口示值',i(q.measured),'按 100 mΩ 标称值','cb')+
+      m('平均负载功率',F(q.real,1)+' mW','按瞬时 U × I 求均值')+
+      m('固件功率',q.mw+' mW','两路分别平均后相乘');
+  $('powerNote').classList.toggle('warn',Math.abs(q.err)>3);
+  $('powerNote').textContent='若负载与触发持续锁相，1 小时累计示值将比本模型的负载能量'+(q.err>=0?'多 ':'少 ')+
+    F(Math.abs(q.err),3)+' mWh。'+(p.span===100?'稳态的差异来自器件假设、寄存器和固件取整。':'试着移动脉冲起点。改变相对相位就会改变读数，实际负载与采集并不一定锁相。');
+  $('meterTable').innerHTML=th('测量位置','按设定推算','标记')+
+    td('V5_SW 峰值负载下',v(q.v5sw),'R29.1')+td('V5P 峰值负载下',v(q.v5p),'R29.2')+
+    td('R29 阻值',F(q.r*1000,3)+' mΩ','温度模型')+
+    td('峰值压降',F(q.drop,3)+' mV','V5_SW − V5P')+
+    td('峰值耗散',F(q.loss,3)+' mW','I²R')+
+    td('分流寄存器',q.raw+' 码','2.5 µV / 码')+td('母线寄存器',q.bus+' 码','1.25 mV / 码')+
+    td('母线示值',q.mv+' mV','固件取整')+
+    td('模型能量',F(q.realEnergy/1e6,6)+' Wh','连续负载')+
+    td('示值积分',F(q.energy/1e6,6)+' Wh','无断点');
+  $('windows').innerHTML=q.windows.map(u=>m('第 '+(u.j+1)+' 对 · '+F(2.2*u.j,1)+' ms 起',i(u.ia),v(u.v)+' · 后 1.1 ms')).join('');
+  $('powerTiming').textContent='R30、R31 和 C43 的差分时间常数 '+F(q.tau,3)+' µs，截止频率 '+F(1000/(Math.PI*2*q.tau),2)+' kHz。每对先分流后母线，四对名义持续 8.8 ms。结果以 100 ms 触发周期近似，矩形窗口用于展示漏采风险。';
+  drawPower();
+}
+function drawPower(){
+  const {g,L,R,B,U,x,y,line}=paint('powerGraph',100,400,100,'ms',1);
+  for(let j=0;j<8;j++){
+    g.fillStyle=j%2?'#b3ccce44':'#ffb2747a';
+    g.fillRect(x(j*1.1),U,x(1.1)-L,B-U);
+  }
+  const b=mt.base,starts=[p.delay-100,p.delay];
+  let last=0;
+  for(const t of starts){
+    const s=Math.max(t,0),e=Math.min(100,t+p.span);
+    if(e<=s)continue;
+    if(s>last){line(x(last),y(b),x(s),y(b),'#9de4c1',2);line(x(s),y(b),x(s),y(p.ma),'#9de4c1',2);}
+    line(x(s),y(p.ma),x(e),y(p.ma),'#9de4c1',2);
+    if(e<100&&p.span<100)line(x(e),y(p.ma),x(e),y(b),'#9de4c1',2);
+    last=e;
+  }
+  if(last<100)line(x(last),y(b),R,y(b),'#9de4c1',2);
+  g.restore();
+}
+function notes(){
+  const c=net.counts;
+  $('counts').innerHTML=m('位号',c.refs,'网表与商城关联')+m('商城料号',c.codes,'料号、厂家型号、封装')+m('网络',c.signals,c.uniquePins+' 个唯一电气端点')+m('实体焊盘',c.physicalPads,c.connectedPads+' 个有网络的焊盘');
+  $('parts').innerHTML=Object.entries(net.parts).map(([r,v])=>'<a href="../Footprints/index.html#'+r+'"><b>'+r+'</b><span>'+v.code+'</span><span>'+v.mpn+'</span><small>'+v.footprint+(v.value?' · '+v.value+' '+v.tolerance:'')+'</small></a>').join('');
+}
+function render(){
+  for(const b of all('[data-preset]')){const on=preset===b.dataset.preset;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on);}
+  if(tab==='loop')loop();else if(tab==='dc')source();else if(tab==='meter')power();else notes();
+}
+addEventListener('resize',()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{if(tab==='loop')drawLoop();if(tab==='meter')drawPower();});});
+sync();route();
+
+// Explicit, local parameters only. Never evaluate file data or place it in HTML.
+const spec='ORBIT60LAB-C/analysis-1';
+$('saveCase').onclick=()=>{
+  const body=JSON.stringify({schema:spec,synthetic:true,net_sha256:net.sha256.net,params:p},null,2)+'\n';
+  save('ORBIT-synthetic-settings.json',body,'application/json;charset=utf-8');
+  $('caseStatus').textContent='已生成模拟参数文件。';
+};
+$('loadCase').onclick=()=>$('caseFile').click();
+$('caseFile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  try{
+    if(file.size>8192)throw Error();
+    const data=JSON.parse(await file.text()),a=data.params;
+    if(data.schema!==spec||data.synthetic!==true||data.net_sha256!==net.sha256.net||
+       !a||Object.keys(a).length!==Object.keys(M.defaults).length)throw Error();
+    for(const k of Object.keys(M.defaults)){
+      const val=a[k],[,lo,hi,inc]=cfg[k];
+      if(!Number.isFinite(val))throw Error();
+      if(typeof lo==='object'){if(!Object.prototype.hasOwnProperty.call(lo,val))throw Error();}
+      else if(val<lo||val>hi||Math.abs((val-lo)/inc-Math.round((val-lo)/inc))>1e-7)throw Error();
+    }
+    Object.assign(p,a);sync();preset='';zoom=false;calMode=0;
+    $('cursor').value=6;render();$('caseStatus').textContent='参数已应用，请切回对应分析页查看。';
+  }catch{
+    $('caseStatus').textContent='文件不匹配或参数无效，保留原有设置。';
+  }
+};
+</script>
+</body></html>

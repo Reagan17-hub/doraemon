@@ -1,0 +1,284 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>基础串口与红外 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html" aria-current="page"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>固件与数据<i>/</i><span>15 / 25</span><a href="../Firmware/SERIAL.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab--本地串口红外学习与-csv">本地串口、红外学习与 CSV</h1>
+<p><a href="firmware.html">面板与首次烧录</a> · <a href="protocol.html">仪器与现场记录扩展</a> · <a href="storage.html">EEPROM 格式</a></p>
+<p>希望用图形界面操作时，直接打开 <a href="../Console/index.html">串口工作台</a>。它可同步校时、调整设置、查询状态、学习红外按键和导出曲线数据。若浏览器不支持串口，可按下面的方法导出 CSV 再导入工作台。</p>
+<h2 id="连接和快速试用">连接和快速试用</h2>
+<p>J1 提供主板 5 V。J4 用支持 USB 数据的线连接电脑，HOST5 给 CH340N 一侧供电，TXU0202 在主板和串口桥之间转换逻辑电平。两端共地，没有电气隔离。两根线均需接好。不要把 RS-232 电平直接接到 MCU。</p>
+<p>串口设置为 <strong>115200 bit/s，8 位数据，无校验，1 位停止，无流控</strong>。设备不回显输入，不会主动输出启动文字。每个命令使用一行 ASCII，可用 CR、LF 或 CRLF 结束。允许大小写混用和空格或水平制表符分隔，最多 79 个输入字节。每条响应以 CRLF 结束。收到完整响应后再发下一条，避免多个程序同时打开同一端口。</p>
+<p>下面这组命令可由普通串口终端逐行发送。第二行需替换为实际日期时间。</p>
+<pre><code class="language-text">STATUS
+TIME 2028-02-29 10:09:36
+STATUS
+TIMER 25 5
+LIGHT AUTO
+INTERVAL 15
+LOG ON
+PAGE AIR
+</code></pre>
+<p>一般成功返回 <code>OK</code>。<code>TIME</code> 先返回 <code>OK PENDING</code>，主循环随即写入并回读 RTC。检查后续 <code>STATUS</code> 的 <code>RTC=OK</code>、日期和时间。<code>RTC=SOFT</code> 表示只在本次开机生效。配置保存走独立的 EEPROM 流程，收到 <code>OK</code> 后仍需等 <code>MEM=READY DIRTY=0</code> 两个条件同时满足。两个字段在响应中间隔着日志信息。</p>
+<h3 id="使用随附的-python-工具">使用随附的 Python 工具</h3>
+<p>只在使用电脑端脚本时需要 <a href="https://pypi.org/project/pyserial/3.5/" rel="noopener noreferrer" target="_blank">pyserial 3.5</a>。可在自己的 Python 环境中安装，固件编译和离线测试无需串口库。进入本目录运行。</p>
+<pre><code class="language-sh">python -m pip install pyserial==3.5
+python -m serial.tools.list_ports
+python -B tools/orbit.py -p COM7
+python -B tools/orbit.py -p COM7 SYNC
+python -B tools/orbit.py -p COM7 LIGHT 3
+python -B tools/orbit.py -p COM7 CSV 24 -o last24.csv
+python -B tools/orbit.py -p COM7 CSV -o history.csv
+python -B tools/orbit.py -p COM7 LAB
+python -B tools/orbit.py -p COM7 HISTORY 120 -o lab-history.csv
+python -B tools/orbit.py -p COM7 WAVE -o lab-wave.csv
+</code></pre>
+<p>把 <code>COM7</code> 换成实际端口，例如 Linux 常见的 <code>/dev/ttyUSB0</code>。省略命令默认读取 <code>STATUS</code>。<code>SYNC</code> 由电脑端转成含当地日期和时间的 <code>TIME</code> 命令，再自动请求 <code>STATUS</code> 确认 RTC 状态。没有时区、夏令时或联网自动对时。电脑时间应先校准。</p>
+<p>导出时，脚本核对表头、列数、时间格式、数值范围、序号顺序和 <code>END</code> 行数，收到完整响应后才新建文件。已有同名文件会拒绝写入。<code>HISTORY</code> 和 <code>WAVE</code> 使用相同的 <code>-o</code> 选项。脚本用临时文件逐行暂存数据，日志须通过序号连续性与 INA226 换算校验，波形须通过组率、时间、原码和电压校验。中途失败会尝试发送 <code>CANCEL</code>。未指定 <code>-o</code> 时边收边输出到标准输出，可能留下不完整的屏幕内容。默认每行超时 20 秒，慢速链路可加 <code>--timeout 40</code>。中途断开后若设备仍在导出，可用 <code>CANCEL</code> 终止，等之前的发送队列排空后重试。</p>
+<h2 id="命令表">命令表</h2>
+<p>下表的斜线代表可选其一，方括号内为可选参数。输入时不写斜线或方括号。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>输入</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HELP</code></td>
+<td>输出可用命令</td>
+</tr>
+<tr>
+<td><code>STATUS</code></td>
+<td>一行返回当前状态和最新有效采样</td>
+</tr>
+<tr>
+<td><code>TIME [YYYY-MM-DD] HH:MM:SS</code></td>
+<td>24 小时制，年份限 2000–2099，月份、日期及时间各两位。只设时分秒时沿用可信日期</td>
+</tr>
+<tr>
+<td><code>TIMER 25 5</code></td>
+<td>仅就绪时设置专注、休息分钟数并进入专注就绪页。范围分别为 1–90 和 1–30</td>
+</tr>
+<tr>
+<td><code>START</code></td>
+<td>开始或继续计时，并显示计时页</td>
+</tr>
+<tr>
+<td><code>PAUSE</code></td>
+<td>暂停运行中的计时</td>
+</tr>
+<tr>
+<td><code>RESET</code></td>
+<td>当前阶段恢复满时长，回到就绪。此命令只控制倒计时</td>
+</tr>
+<tr>
+<td><code>NEXT</code></td>
+<td>仅就绪时切换到另一阶段</td>
+</tr>
+<tr>
+<td><code>LIGHT AUTO</code> 或 <code>LIGHT 1</code> 至 <code>LIGHT 5</code></td>
+<td>选择自动或手动档。夜间、时间不可信或 ADC 故障时仍限亮</td>
+</tr>
+<tr>
+<td><code>PAGE CLOCK/TIMER/AIR/LEVEL/LOG/DISPLAY/POWER/SCOPE/STORE</code></td>
+<td>进入指定页面，不影响后台计时</td>
+</tr>
+<tr>
+<td><code>VIEW TEMP/RH/PRESS</code></td>
+<td>进入环境页，选择突出显示温度、相对湿度或气压</td>
+</tr>
+<tr>
+<td><code>UNIT C/F</code></td>
+<td>控制屏幕温标。串口和日志固定摄氏度</td>
+</tr>
+<tr>
+<td><code>ZERO</code> / <code>UNZERO</code></td>
+<td>静止时记下当前位置为相对零点，或恢复绝对角度</td>
+</tr>
+<tr>
+<td><code>TAP ON/OFF</code></td>
+<td>打开或关闭轻敲两次翻页</td>
+</tr>
+<tr>
+<td><code>LOG ON/OFF</code></td>
+<td>启用或暂停自动记录，保留历史</td>
+</tr>
+<tr>
+<td><code>INTERVAL 1/5/15/30/60</code></td>
+<td>修改记录间隔，单位为分钟。修改后重新等待一个间隔</td>
+</tr>
+<tr>
+<td><code>RING ON/OFF</code> / <code>OLED ON/OFF</code></td>
+<td>开关灯环或屏幕。先开启另一个再关闭当前唯一输出</td>
+</tr>
+<tr>
+<td><code>CSV</code> / <code>CSV 24</code></td>
+<td>导出全部或最近 N 条，N 为 1–496。数量不足时仅返回已有数据</td>
+</tr>
+<tr>
+<td><code>LAB</code> / <code>ENERGY RESET</code></td>
+<td>查询实验页状态和测量读数，或清零本次净能耗</td>
+</tr>
+<tr>
+<td><code>PWM 125 50</code> / <code>PWM OFF</code></td>
+<td>打开或关闭测试输出，接线及典型用途见<a href="lab.html">实验步骤</a></td>
+</tr>
+<tr>
+<td><code>CAPTURE 2000</code> / <code>WAVE</code></td>
+<td>请求短采样，或读取上次完成的采样。详见<a href="protocol.html">协议</a></td>
+</tr>
+<tr>
+<td><code>STORE ON 60</code> / <code>STORE OFF</code></td>
+<td>按秒设置并启用现场记录，或关闭记录</td>
+</tr>
+<tr>
+<td><code>HISTORY</code> / <code>HISTORY 120</code> / <code>HISTORY ALL</code></td>
+<td>导出 U14。数值范围 1–258048，省略默认取最近 120 条</td>
+</tr>
+<tr>
+<td><code>LEARN MODE/MINUS/PLUS/HOLD</code></td>
+<td>开启 10 秒学习窗口，学习下一个有效的经典 NEC 命令</td>
+</tr>
+<tr>
+<td><code>IR</code></td>
+<td>查询最近收到的有效码、学习状态和四个映射</td>
+</tr>
+<tr>
+<td><code>IR CLEAR</code></td>
+<td>清除所有红外映射</td>
+</tr>
+<tr>
+<td><code>CANCEL</code></td>
+<td>结束导出和红外学习，响应 <code>OK CANCEL</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="读懂-status">读懂 STATUS</h3>
+<p>下例使用演示传感器数值。输出实际为一行，工具和终端可能自动折行。</p>
+<pre><code class="language-text">OK PRO PAGE=AIR RTC=OK DATE=2028-02-29 TIME=10:09:36 TIMER=FOCUS,READY,1500,25,5 LIGHT=AUTO LEVEL=5 ADC=3400 RING=ON OLED=ON PANEL=OK PLL=OK DMA=OK TEMP_C=25.00 RH_PCT=56.50 PA=100653 MG=-10,966,259 DEG10=-6,150 STABLE=1 ZERO=OFF TAP=OFF UNIT=C MEM=READY LOG=ON,15,128 DIRTY=0 LEARN=OFF SKIP=0 CAP=496
+</code></pre>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>单位和顺序</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RTC DATE TIME</code></td>
+<td>RTC 状态、当地日历、时分秒。未知值用 <code>-</code>。状态为 <code>LOST</code> 时，若曾有可信时间，可继续显示软计时</td>
+</tr>
+<tr>
+<td><code>TIMER</code></td>
+<td>当前阶段、运行状态、剩余整秒向上取整、专注分钟数、休息分钟数</td>
+</tr>
+<tr>
+<td><code>LIGHT LEVEL ADC</code></td>
+<td>用户亮度偏好、实际输出档、PA0 滤波值 0–4095</td>
+</tr>
+<tr>
+<td><code>RING OLED PANEL PLL DMA</code></td>
+<td>两个输出偏好、屏幕应答、时钟锁定及灯环 DMA 状态。偏好可能因失效保护暂时被覆盖</td>
+</tr>
+<tr>
+<td><code>TEMP_C RH_PCT PA</code></td>
+<td>摄氏度、相对湿度百分比、BMP581 测得的站点气压，30,000–125,000 Pa。显示的小数位数不代表测量精度</td>
+</tr>
+<tr>
+<td><code>MG DEG10 STABLE ZERO</code></td>
+<td>滤波后的 X/Y/Z 加速度 mg、滚转与俯仰的十分之一度、判稳标记、相对零点开关</td>
+</tr>
+<tr>
+<td><code>TAP UNIT</code></td>
+<td>双击翻页开关、屏幕温标</td>
+</tr>
+<tr>
+<td><code>MEM LOG DIRTY</code></td>
+<td>存储状态，记录开关/间隔分钟/有效条数，是否有尚未确认落盘的配置</td>
+</tr>
+<tr>
+<td><code>LEARN SKIP CAP</code></td>
+<td>红外学习目标、隔离页总数、当前有效日志容量上限。正常空片分别为 <code>OFF 0 496</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="csv">CSV</h2>
+<p><code>CSV 1</code> 的实际 ARM 数字仿真回包如下。时间、传感器和 ADC 均由测试台注入。终端手工保存时，从表头开始，截止最后一条记录，去掉 <code>END 1</code>。</p>
+<pre><code class="language-text">seq,date,time,rtc,temp_c,rh_pct,pressure_pa,x_mg,y_mg,z_mg,adc
+1,2028-02-29,10:10:39,OK,25.00,56.50,100653,-10,966,259,3400
+END 1
+</code></pre>
+<ul>
+<li>按写入先后返回，最近 N 条里最早的排在前面。序号为无符号 32 位数，溢出后回到 0。日历或时分秒无效时对应列为空，压力、加速度和 ADC 缺失时也留空。RTC 状态始终保留。温湿度没有有效读数时不新增记录。</li>
+<li>在扫描、写入或失联期间，导出会返回 <code>ERR BUSY</code>。进入导出后冻结新写入，每个空闲总线轮次最多读一条。每条再次进行格式和 CRC 校验，失败时中止并返回 <code>ERR EEPROM</code>。未收到正确 <code>END N</code> 的数据视为不完整。</li>
+<li>导出期间可发送 <code>CANCEL</code>。紧急停止 <code>PWM OFF</code> 也会中止导出并拉低 PB1。其他命令返回 <code>ERR EXPORT</code>，多余回复会使原始 CSV 数据流失去连续性。停止后重新请求。</li>
+</ul>
+<h2 id="经典-nec-遥控">经典 NEC 遥控</h2>
+<p>使用 38 kHz 的经典 NEC 遥控器。先发 <code>LEARN MODE</code>，10 秒内按一次想用的按键，再发 <code>IR</code>。如已学习，可见类似 <code>MODE=00FF45BA</code> 的字段。按同样方式学习 <code>MINUS</code>、<code>PLUS</code> 和 <code>HOLD</code>，其中 <code>HOLD</code> 直接触发中键长按动作。</p>
+<p>固件按物理接收的地址、地址反码、命令、命令反码四个字节依次显示八位十六进制。一个码只对应一个动作，重复学习到另一键会移动原映射。默认没有绑定。短重复帧被忽略，相同完整帧须间隔至少约 210 ms。扩展地址 NEC、RC5、其他私有格式及长按自动连发不在本版支持范围内。光照、距离和接收头遮挡均会影响接收。</p>
+<h2 id="常见错误">常见错误</h2>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>回包</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ERR LINE</code></td>
+<td>检查串口速率、编码、控制字节、溢出和 79 字节上限，重新发送完整一行</td>
+</tr>
+<tr>
+<td><code>ERR COMMAND</code>、<code>ERR ARGS</code>、<code>ERR RANGE</code></td>
+<td>查看 <code>HELP</code>，核对参数个数和数值范围</td>
+</tr>
+<tr>
+<td><code>ERR TIME</code>、<code>ERR PAGE</code>、<code>ERR VIEW</code>、<code>ERR KEY</code></td>
+<td>检查日期时间或枚举拼写</td>
+</tr>
+<tr>
+<td><code>ERR STATE</code></td>
+<td>检查计时状态。修改时长、切换阶段前先 <code>RESET</code></td>
+</tr>
+<tr>
+<td><code>ERR BUSY</code></td>
+<td>松开实体按键，退出编辑，或等待存储扫描及写入结束</td>
+</tr>
+<tr>
+<td><code>ERR DISPLAY</code></td>
+<td>至少保持一种显示输出开启</td>
+</tr>
+<tr>
+<td><code>ERR UNSTABLE</code></td>
+<td>将设备放稳，确认 <code>MG</code> 有读数且 <code>STABLE=1</code> 后再试</td>
+</tr>
+<tr>
+<td><code>ERR EEPROM</code>、<code>ERR EXPORT</code></td>
+<td>检查存储状态，必要时用 <code>CANCEL</code> 后重新导出</td>
+</tr>
+<tr>
+<td><code>ERR NOR</code>、<code>ERR FOREIGN</code></td>
+<td>现场记录存储不可用或格式无法识别。勿强行清除，先备份再排查</td>
+</tr>
+<tr>
+<td><code>ERR SCOPE</code></td>
+<td>先请求采样，等 <code>LAB</code> 返回 <code>SCOPE=READY</code> 后再读 <code>WAVE</code></td>
+</tr>
+<tr>
+<td><code>ERR RESPONSE</code></td>
+<td>响应超出内部长度限制，保留输入与版本信息，停止批量操作</td>
+</tr>
+</tbody>
+</table></div>
+</article><div class="step"><a href="protocol.html"><small>← 上一章</small>实验串口命令</a><a href="storage.html"><small>下一章 →</small>存储与断电恢复</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#连接和快速试用">连接和快速试用</a><a href="#命令表">命令表</a><a href="#csv">CSV</a><a href="#经典-nec-遥控">经典 NEC 遥控</a><a href="#常见错误">常见错误</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

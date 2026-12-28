@@ -1,0 +1,269 @@
+{
+  "rectangle": {
+    "width_mm": 2,
+    "length_mm": 10,
+    "current_ma": 100,
+    "thickness_um": 15.2,
+    "expected_uv": 567.1381578947368,
+    "mesh_uv": 567.1381578947443,
+    "max_linear_error_uv": 7.958078640513122e-12,
+    "triangles": 2092
+  },
+  "annulus": {
+    "outer_radius_mm": 5,
+    "inner_radius_mm": 0.15,
+    "current_ma": 100,
+    "thickness_um": 15.2,
+    "expected_uv": 63.302375760424304,
+    "mesh_uv": 63.1865193152437,
+    "error_pct": -0.18302069043834024,
+    "triangles": 78034
+  },
+  "reciprocity_V5P_max_mohm": 1.1546319456101628e-14,
+  "reciprocity_GND_max_mohm": 1.021405182655144e-14,
+  "max_kcl_ma": 3.255991032347083e-10,
+  "max_closure_ma": 6.06974026595708e-09,
+  "max_energy_residual_nw": 2.0753941498696804e-06,
+  "max_gradient_residual_nw": 4.6298373490571976e-07,
+  "max_change_uv": 4.491716680644004,
+  "max_change_pct": 0.38145882267978104,
+  "max_loss_change_pct": 0.43654897892037026,
+  "last_two_meshes": [
+    {
+      "net": "V5_SW",
+      "case": "clock",
+      "terminal": "R29.1",
+      "delta_uv": 2.360643318077564,
+      "relative_pct": 0.11059902482480899,
+      "loss_pct": 0.11059902482480899
+    },
+    {
+      "net": "V5_SW",
+      "case": "mean",
+      "terminal": "R29.1",
+      "delta_uv": 1.425942042227689,
+      "relative_pct": 0.11059902482470907,
+      "loss_pct": 0.11059902482469797
+    },
+    {
+      "net": "V5_SW",
+      "case": "south",
+      "terminal": "R29.1",
+      "delta_uv": 2.360643318077564,
+      "relative_pct": 0.11059902482480899,
+      "loss_pct": 0.11059902482480899
+    },
+    {
+      "net": "V5_SW",
+      "case": "north",
+      "terminal": "R29.1",
+      "delta_uv": 2.360643318077564,
+      "relative_pct": 0.11059902482480899,
+      "loss_pct": 0.11059902482480899
+    },
+    {
+      "net": "V5_SW",
+      "case": "chime",
+      "terminal": "R29.1",
+      "delta_uv": 2.360643318077564,
+      "relative_pct": 0.11059902482480899,
+      "loss_pct": 0.11059902482480899
+    },
+    {
+      "net": "V5_SW",
+      "case": "idle",
+      "terminal": "R29.1",
+      "delta_uv": 1.3453128586904768,
+      "relative_pct": 0.11059902482490891,
+      "loss_pct": 0.11059902482489781
+    },
+    {
+      "net": "V5_SW",
+      "case": "trim",
+      "terminal": "R29.1",
+      "delta_uv": 2.210184035623115,
+      "relative_pct": 0.11059902482462025,
+      "loss_pct": 0.11059902482462025
+    },
+    {
+      "net": "V5P",
+      "case": "clock",
+      "terminal": "U3.1",
+      "delta_uv": 3.8876813696545014,
+      "relative_pct": 0.2512710550711228,
+      "loss_pct": 0.2312908627143173
+    },
+    {
+      "net": "V5P",
+      "case": "mean",
+      "terminal": "U3.1",
+      "delta_uv": 3.2336188762365055,
+      "relative_pct": 0.2621723605543802,
+      "loss_pct": 0.2527879720430115
+    },
+    {
+      "net": "V5P",
+      "case": "south",
+      "terminal": "U3.1",
+      "delta_uv": 3.8921520765666173,
+      "relative_pct": 0.25009014338363,
+      "loss_pct": 0.22524207858718448
+    },
+    {
+      "net": "V5P",
+      "case": "north",
+      "terminal": "U3.1",
+      "delta_uv": 3.8252644247843364,
+      "relative_pct": 0.2583490170136149,
+      "loss_pct": 0.25115668566233484
+    },
+    {
+      "net": "V5P",
+      "case": "chime",
+      "terminal": "U3.1",
+      "delta_uv": 4.491716680644004,
+      "relative_pct": 0.25566156170491183,
+      "loss_pct": 0.23657346342751406
+    },
+    {
+      "net": "V5P",
+      "case": "idle",
+      "terminal": "U3.1",
+      "delta_uv": 3.1770386025839343,
+      "relative_pct": 0.2634291493692209,
+      "loss_pct": 0.25559614461954094
+    },
+    {
+      "net": "V5P",
+      "case": "trim",
+      "terminal": "U3.1",
+      "delta_uv": 3.426505774849147,
+      "relative_pct": 0.24891547997348829,
+      "loss_pct": 0.22772835829872884
+    },
+    {
+      "net": "V3V3",
+      "case": "clock",
+      "terminal": "U14.8",
+      "delta_uv": 2.777219338161899,
+      "relative_pct": 0.2947651580512467,
+      "loss_pct": 0.3120520363943835
+    },
+    {
+      "net": "V3V3",
+      "case": "mean",
+      "terminal": "U14.8",
+      "delta_uv": 2.777219338161899,
+      "relative_pct": 0.2947651580512467,
+      "loss_pct": 0.3120520363943835
+    },
+    {
+      "net": "V3V3",
+      "case": "south",
+      "terminal": "U14.8",
+      "delta_uv": 2.777219338161899,
+      "relative_pct": 0.2947651580512467,
+      "loss_pct": 0.3120520363943835
+    },
+    {
+      "net": "V3V3",
+      "case": "north",
+      "terminal": "U14.8",
+      "delta_uv": 2.777219338161899,
+      "relative_pct": 0.2947651580512467,
+      "loss_pct": 0.3120520363943835
+    },
+    {
+      "net": "V3V3",
+      "case": "chime",
+      "terminal": "U14.8",
+      "delta_uv": 3.389167567511322,
+      "relative_pct": 0.296614129226469,
+      "loss_pct": 0.3197232172981179
+    },
+    {
+      "net": "V3V3",
+      "case": "idle",
+      "terminal": "U14.8",
+      "delta_uv": 2.777219338161899,
+      "relative_pct": 0.2947651580512467,
+      "loss_pct": 0.3120520363943835
+    },
+    {
+      "net": "V3V3",
+      "case": "trim",
+      "terminal": "U14.8",
+      "delta_uv": 2.409915264170536,
+      "relative_pct": 0.29401879032548983,
+      "loss_pct": 0.3180750975617208
+    },
+    {
+      "net": "GND",
+      "case": "clock",
+      "terminal": "U1.23",
+      "delta_uv": 1.7766562303976343,
+      "relative_pct": 0.35738331748502716,
+      "loss_pct": 0.4023057878971392
+    },
+    {
+      "net": "GND",
+      "case": "mean",
+      "terminal": "U1.23",
+      "delta_uv": 1.2147866188092848,
+      "relative_pct": 0.34029144885978635,
+      "loss_pct": 0.39183973621560453
+    },
+    {
+      "net": "GND",
+      "case": "south",
+      "terminal": "D31.3",
+      "delta_uv": 2.047086063627603,
+      "relative_pct": 0.3571282438448953,
+      "loss_pct": 0.3598682264593145
+    },
+    {
+      "net": "GND",
+      "case": "north",
+      "terminal": "U1.23",
+      "delta_uv": 1.7657540433144732,
+      "relative_pct": 0.38145882267978104,
+      "loss_pct": 0.43654897892037026
+    },
+    {
+      "net": "GND",
+      "case": "chime",
+      "terminal": "D30.3",
+      "delta_uv": 1.876348371548147,
+      "relative_pct": 0.33741722932144613,
+      "loss_pct": 0.36984738385682503
+    },
+    {
+      "net": "GND",
+      "case": "idle",
+      "terminal": "U1.23",
+      "delta_uv": 1.166338937119633,
+      "relative_pct": 0.33832939253689576,
+      "loss_pct": 0.39004972326251997
+    },
+    {
+      "net": "GND",
+      "case": "trim",
+      "terminal": "U1.23",
+      "delta_uv": 1.6074375508892444,
+      "relative_pct": 0.36228072361392805,
+      "loss_pct": 0.4050086269398512
+    }
+  ],
+  "superposition_30_uv": 3.410605131648481e-12,
+  "superposition_57_uv": 2.0463630789890885e-12,
+  "display_grid": {
+    "side": 600,
+    "max_error_mm": 2.842170943040401e-14,
+    "valid_pixels": {
+      "4": 269713,
+      "3": 269290,
+      "2": 272510,
+      "5": 272510
+    }
+  }
+}

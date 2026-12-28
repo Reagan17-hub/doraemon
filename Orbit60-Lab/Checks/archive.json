@@ -1,0 +1,21 @@
+{
+  "name": "Orbit60Lab-JLCEDA-RevC.zip",
+  "sha256": "9cb73322029d48d2db4437b63d221139afb5993e3f733318a77ba57de1d258d3",
+  "sources": {
+    "Orbit60Lab.eprj3": "613ee1a6d64a6446d988f2eb7377d9327db9e77e68e15ec0adeeb0bde08a802f",
+    "panel/Panel1.epan2": "99c27892b9487bea0d8a9e3dcffc1eede2a471d4fad267a8984607249a26ab74",
+    "pcb/PCB1.epcb2": "d4a51ddefe74bf41590c71e4928dbc63ac17accee6f318513691141103db8115",
+    "sch/Schematic1/P1.esch2": "3c10ddcd80c6a48c2972ace54beb2442a706da4a67d1be64051c4a8d27559f4a",
+    "sch/Schematic1/P10.esch2": "72210940b6a8397faf219508276f4a525a88a3b2092e7821122f393cf4332908",
+    "sch/Schematic1/P2.esch2": "738f1f3a298f51e9739d487e3058e44af2e834ead6838aaf8320c23716743e75",
+    "sch/Schematic1/P3.esch2": "eaa64d5d357d36c629b43fb95998c8596824a4ea1b67bd18608e4d818d9b4057",
+    "sch/Schematic1/P4.esch2": "3c7546f238ef67a91cbce40bfcb5b6252a9cc85a1e4d6295b9cf25b510e0c5bd",
+    "sch/Schematic1/P5.esch2": "7a319d61d0b20f2e3573799819c68393911e59d77dd014e4988b219dae577e7d",
+    "sch/Schematic1/P6.esch2": "80a1a7b003b2ae62ce7fa8840cbf394132fdac245145954569f19c786dc5e661",
+    "sch/Schematic1/P7.esch2": "74ef855c55deb4e41dc4107568320d905ad11bf467242dbf2f78620de0f7a0d9",
+    "sch/Schematic1/P8.esch2": "2477f1c89f8b2d3af5b44cee4f655a7e9e850ce2bd7090120ef0909023030d32",
+    "sch/Schematic1/P9.esch2": "896f31206f9e24a41ba777d250d52ae332056e728269b37c210f01510464b72a",
+    "sch/Schematic1/Schematic1.ecfg": "9d65726bf868525320c480f6264e57532ca023e19ac30a11f350a731a689f8c6"
+  },
+  "cleanExtract": true
+}

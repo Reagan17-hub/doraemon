@@ -1,0 +1,694 @@
+﻿case,label,net,supply_terminal,return_terminal,demand_mA,group
+clock,MCU 分摊,V3V3,U1.9,U1.8,3,mcu
+clock,MCU 分摊,V3V3,U1.24,U1.23,14,mcu
+clock,MCU 分摊,V3V3,U1.36,U1.35,14,mcu
+clock,MCU 分摊,V3V3,U1.48,U1.47,14,mcu
+clock,时钟,V3V3,U4.2,U4.13,1,rtc
+clock,外接屏,V3V3,J2.2,J2.1,40,display
+clock,I²C1 SDA,V3V3,R11.2,U1.47,0.7,misc
+clock,I²C1 SCL,V3V3,R12.2,U1.47,0.7,misc
+clock,按键 1,V3V3,R16.2,SW1.3,0.33,misc
+clock,按键 2,V3V3,R17.2,SW2.3,0.33,misc
+clock,按键 3,V3V3,R18.2,SW3.3,0.33,misc
+clock,光敏分压,V3V3,R19.1,R13.2,0.3,misc
+clock,按键与分压预留,V3V3,U1.36,U1.35,3.31,reserve
+clock,温湿度,V3V3,U6.3,U6.4,0.5,sensors
+clock,气压 VDD,V3V3,U7.10,U7.8,0.2,sensors
+clock,气压 VDDIO,V3V3,U7.1,U7.3,0.06,sensors
+clock,加速度 VDD,V3V3,U8.14,U8.12,0.4,sensors
+clock,加速度 VDDIO,V3V3,U8.1,U8.5,0.1,sensors
+clock,EEPROM,V3V3,U9.8,U9.4,3,sensors
+clock,红外供电支路,V3V3,R22.1,U10.2,1,sensors
+clock,I²C2 SDA,V3V3,R20.2,U1.23,1.67,sensors
+clock,I²C2 SCL,V3V3,R21.2,U1.23,1.67,sensors
+clock,串口上拉 TX,V3V3,R25.2,U1.47,0.33,sensors
+clock,串口上拉 RX,V3V3,R26.2,U12.2,0.33,sensors
+clock,串口 A 侧,V3V3,U12.3,U12.2,0.34,sensors
+clock,传感与串口动态预留,V3V3,U6.3,U6.4,1.4,reserve
+clock,传感与串口动态预留,V3V3,U9.8,U9.4,4,reserve
+clock,传感与串口动态预留,V3V3,U8.14,U8.12,1,reserve
+clock,传感与串口动态预留,V3V3,U7.10,U7.8,1,reserve
+clock,传感与串口动态预留,V3V3,U12.3,U12.2,3,reserve
+clock,SPI NOR,V3V3,U14.8,U14.4,25,lab
+clock,电流计,V3V3,U13.6,U13.7,0.5,lab
+clock,运放供电支路,V3V3,R45.1,U15.4,0.5,lab
+clock,SPI 动态预留,V3V3,U1.24,U1.23,5,reserve
+clock,PWM 动态预留,V3V3,U1.48,U1.47,5,reserve
+clock,蜂鸣器及开关,V3V3,BZ1.1,Q1.2,0,sound
+clock,逻辑缓冲,V5P,U5.5,U5.3,3,logic
+clock,稳压器自耗,V5P,U3.1,U3.2,1,regulator
+clock,3.3 V 下游合计,V5P,U3.1,@V3V3,148,pass-through
+clock,D1,V5P,D1.1,D1.3,21,pixels
+clock,D2,V5P,D2.1,D2.3,1,pixels
+clock,D3,V5P,D3.1,D3.3,1,pixels
+clock,D4,V5P,D4.1,D4.3,1,pixels
+clock,D5,V5P,D5.1,D5.3,1,pixels
+clock,D6,V5P,D6.1,D6.3,1,pixels
+clock,D7,V5P,D7.1,D7.3,1,pixels
+clock,D8,V5P,D8.1,D8.3,1,pixels
+clock,D9,V5P,D9.1,D9.3,41,pixels
+clock,D10,V5P,D10.1,D10.3,1,pixels
+clock,D11,V5P,D11.1,D11.3,1,pixels
+clock,D12,V5P,D12.1,D12.3,1,pixels
+clock,D13,V5P,D13.1,D13.3,1,pixels
+clock,D14,V5P,D14.1,D14.3,1,pixels
+clock,D15,V5P,D15.1,D15.3,1,pixels
+clock,D16,V5P,D16.1,D16.3,1,pixels
+clock,D17,V5P,D17.1,D17.3,1,pixels
+clock,D18,V5P,D18.1,D18.3,1,pixels
+clock,D19,V5P,D19.1,D19.3,1,pixels
+clock,D20,V5P,D20.1,D20.3,1,pixels
+clock,D21,V5P,D21.1,D21.3,1,pixels
+clock,D22,V5P,D22.1,D22.3,1,pixels
+clock,D23,V5P,D23.1,D23.3,1,pixels
+clock,D24,V5P,D24.1,D24.3,1,pixels
+clock,D25,V5P,D25.1,D25.3,1,pixels
+clock,D26,V5P,D26.1,D26.3,1,pixels
+clock,D27,V5P,D27.1,D27.3,1,pixels
+clock,D28,V5P,D28.1,D28.3,1,pixels
+clock,D29,V5P,D29.1,D29.3,1,pixels
+clock,D30,V5P,D30.1,D30.3,1,pixels
+clock,D31,V5P,D31.1,D31.3,21,pixels
+clock,D32,V5P,D32.1,D32.3,1,pixels
+clock,D33,V5P,D33.1,D33.3,1,pixels
+clock,D34,V5P,D34.1,D34.3,21,pixels
+clock,D35,V5P,D35.1,D35.3,21,pixels
+clock,D36,V5P,D36.1,D36.3,1,pixels
+clock,D37,V5P,D37.1,D37.3,1,pixels
+clock,D38,V5P,D38.1,D38.3,1,pixels
+clock,D39,V5P,D39.1,D39.3,1,pixels
+clock,D40,V5P,D40.1,D40.3,1,pixels
+clock,D41,V5P,D41.1,D41.3,1,pixels
+clock,D42,V5P,D42.1,D42.3,1,pixels
+clock,D43,V5P,D43.1,D43.3,1,pixels
+clock,D44,V5P,D44.1,D44.3,1,pixels
+clock,D45,V5P,D45.1,D45.3,1,pixels
+clock,D46,V5P,D46.1,D46.3,1,pixels
+clock,D47,V5P,D47.1,D47.3,1,pixels
+clock,D48,V5P,D48.1,D48.3,1,pixels
+clock,D49,V5P,D49.1,D49.3,1,pixels
+clock,D50,V5P,D50.1,D50.3,1,pixels
+clock,D51,V5P,D51.1,D51.3,41,pixels
+clock,D52,V5P,D52.1,D52.3,1,pixels
+clock,D53,V5P,D53.1,D53.3,1,pixels
+clock,D54,V5P,D54.1,D54.3,1,pixels
+clock,D55,V5P,D55.1,D55.3,1,pixels
+clock,D56,V5P,D56.1,D56.3,1,pixels
+clock,D57,V5P,D57.1,D57.3,1,pixels
+clock,D58,V5P,D58.1,D58.3,1,pixels
+clock,D59,V5P,D59.1,D59.3,1,pixels
+clock,D60,V5P,D60.1,D60.3,1,pixels
+mean,MCU 分摊,V3V3,U1.9,U1.8,3,mcu
+mean,MCU 分摊,V3V3,U1.24,U1.23,14,mcu
+mean,MCU 分摊,V3V3,U1.36,U1.35,14,mcu
+mean,MCU 分摊,V3V3,U1.48,U1.47,14,mcu
+mean,时钟,V3V3,U4.2,U4.13,1,rtc
+mean,外接屏,V3V3,J2.2,J2.1,40,display
+mean,I²C1 SDA,V3V3,R11.2,U1.47,0.7,misc
+mean,I²C1 SCL,V3V3,R12.2,U1.47,0.7,misc
+mean,按键 1,V3V3,R16.2,SW1.3,0.33,misc
+mean,按键 2,V3V3,R17.2,SW2.3,0.33,misc
+mean,按键 3,V3V3,R18.2,SW3.3,0.33,misc
+mean,光敏分压,V3V3,R19.1,R13.2,0.3,misc
+mean,按键与分压预留,V3V3,U1.36,U1.35,3.31,reserve
+mean,温湿度,V3V3,U6.3,U6.4,0.5,sensors
+mean,气压 VDD,V3V3,U7.10,U7.8,0.2,sensors
+mean,气压 VDDIO,V3V3,U7.1,U7.3,0.06,sensors
+mean,加速度 VDD,V3V3,U8.14,U8.12,0.4,sensors
+mean,加速度 VDDIO,V3V3,U8.1,U8.5,0.1,sensors
+mean,EEPROM,V3V3,U9.8,U9.4,3,sensors
+mean,红外供电支路,V3V3,R22.1,U10.2,1,sensors
+mean,I²C2 SDA,V3V3,R20.2,U1.23,1.67,sensors
+mean,I²C2 SCL,V3V3,R21.2,U1.23,1.67,sensors
+mean,串口上拉 TX,V3V3,R25.2,U1.47,0.33,sensors
+mean,串口上拉 RX,V3V3,R26.2,U12.2,0.33,sensors
+mean,串口 A 侧,V3V3,U12.3,U12.2,0.34,sensors
+mean,传感与串口动态预留,V3V3,U6.3,U6.4,1.4,reserve
+mean,传感与串口动态预留,V3V3,U9.8,U9.4,4,reserve
+mean,传感与串口动态预留,V3V3,U8.14,U8.12,1,reserve
+mean,传感与串口动态预留,V3V3,U7.10,U7.8,1,reserve
+mean,传感与串口动态预留,V3V3,U12.3,U12.2,3,reserve
+mean,SPI NOR,V3V3,U14.8,U14.4,25,lab
+mean,电流计,V3V3,U13.6,U13.7,0.5,lab
+mean,运放供电支路,V3V3,R45.1,U15.4,0.5,lab
+mean,SPI 动态预留,V3V3,U1.24,U1.23,5,reserve
+mean,PWM 动态预留,V3V3,U1.48,U1.47,5,reserve
+mean,蜂鸣器及开关,V3V3,BZ1.1,Q1.2,0,sound
+mean,逻辑缓冲,V5P,U5.5,U5.3,3,logic
+mean,稳压器自耗,V5P,U3.1,U3.2,1,regulator
+mean,3.3 V 下游合计,V5P,U3.1,@V3V3,148,pass-through
+mean,D1,V5P,D1.1,D1.3,1.23529411765,pixels
+mean,D2,V5P,D2.1,D2.3,1,pixels
+mean,D3,V5P,D3.1,D3.3,1,pixels
+mean,D4,V5P,D4.1,D4.3,1,pixels
+mean,D5,V5P,D5.1,D5.3,1,pixels
+mean,D6,V5P,D6.1,D6.3,1,pixels
+mean,D7,V5P,D7.1,D7.3,1,pixels
+mean,D8,V5P,D8.1,D8.3,1,pixels
+mean,D9,V5P,D9.1,D9.3,5.78431372549,pixels
+mean,D10,V5P,D10.1,D10.3,1,pixels
+mean,D11,V5P,D11.1,D11.3,1,pixels
+mean,D12,V5P,D12.1,D12.3,1,pixels
+mean,D13,V5P,D13.1,D13.3,1,pixels
+mean,D14,V5P,D14.1,D14.3,1,pixels
+mean,D15,V5P,D15.1,D15.3,1,pixels
+mean,D16,V5P,D16.1,D16.3,1,pixels
+mean,D17,V5P,D17.1,D17.3,1,pixels
+mean,D18,V5P,D18.1,D18.3,1,pixels
+mean,D19,V5P,D19.1,D19.3,1,pixels
+mean,D20,V5P,D20.1,D20.3,1,pixels
+mean,D21,V5P,D21.1,D21.3,1,pixels
+mean,D22,V5P,D22.1,D22.3,1,pixels
+mean,D23,V5P,D23.1,D23.3,1,pixels
+mean,D24,V5P,D24.1,D24.3,1,pixels
+mean,D25,V5P,D25.1,D25.3,1,pixels
+mean,D26,V5P,D26.1,D26.3,1,pixels
+mean,D27,V5P,D27.1,D27.3,1,pixels
+mean,D28,V5P,D28.1,D28.3,1,pixels
+mean,D29,V5P,D29.1,D29.3,1,pixels
+mean,D30,V5P,D30.1,D30.3,1,pixels
+mean,D31,V5P,D31.1,D31.3,1.23529411765,pixels
+mean,D32,V5P,D32.1,D32.3,1,pixels
+mean,D33,V5P,D33.1,D33.3,1,pixels
+mean,D34,V5P,D34.1,D34.3,1.70588235294,pixels
+mean,D35,V5P,D35.1,D35.3,3.66666666667,pixels
+mean,D36,V5P,D36.1,D36.3,1,pixels
+mean,D37,V5P,D37.1,D37.3,1,pixels
+mean,D38,V5P,D38.1,D38.3,1,pixels
+mean,D39,V5P,D39.1,D39.3,1,pixels
+mean,D40,V5P,D40.1,D40.3,1,pixels
+mean,D41,V5P,D41.1,D41.3,1,pixels
+mean,D42,V5P,D42.1,D42.3,1,pixels
+mean,D43,V5P,D43.1,D43.3,1,pixels
+mean,D44,V5P,D44.1,D44.3,1,pixels
+mean,D45,V5P,D45.1,D45.3,1,pixels
+mean,D46,V5P,D46.1,D46.3,1,pixels
+mean,D47,V5P,D47.1,D47.3,1,pixels
+mean,D48,V5P,D48.1,D48.3,1,pixels
+mean,D49,V5P,D49.1,D49.3,1,pixels
+mean,D50,V5P,D50.1,D50.3,1,pixels
+mean,D51,V5P,D51.1,D51.3,5.07843137255,pixels
+mean,D52,V5P,D52.1,D52.3,1,pixels
+mean,D53,V5P,D53.1,D53.3,1,pixels
+mean,D54,V5P,D54.1,D54.3,1,pixels
+mean,D55,V5P,D55.1,D55.3,1,pixels
+mean,D56,V5P,D56.1,D56.3,1,pixels
+mean,D57,V5P,D57.1,D57.3,1,pixels
+mean,D58,V5P,D58.1,D58.3,1,pixels
+mean,D59,V5P,D59.1,D59.3,1,pixels
+mean,D60,V5P,D60.1,D60.3,1,pixels
+south,MCU 分摊,V3V3,U1.9,U1.8,3,mcu
+south,MCU 分摊,V3V3,U1.24,U1.23,14,mcu
+south,MCU 分摊,V3V3,U1.36,U1.35,14,mcu
+south,MCU 分摊,V3V3,U1.48,U1.47,14,mcu
+south,时钟,V3V3,U4.2,U4.13,1,rtc
+south,外接屏,V3V3,J2.2,J2.1,40,display
+south,I²C1 SDA,V3V3,R11.2,U1.47,0.7,misc
+south,I²C1 SCL,V3V3,R12.2,U1.47,0.7,misc
+south,按键 1,V3V3,R16.2,SW1.3,0.33,misc
+south,按键 2,V3V3,R17.2,SW2.3,0.33,misc
+south,按键 3,V3V3,R18.2,SW3.3,0.33,misc
+south,光敏分压,V3V3,R19.1,R13.2,0.3,misc
+south,按键与分压预留,V3V3,U1.36,U1.35,3.31,reserve
+south,温湿度,V3V3,U6.3,U6.4,0.5,sensors
+south,气压 VDD,V3V3,U7.10,U7.8,0.2,sensors
+south,气压 VDDIO,V3V3,U7.1,U7.3,0.06,sensors
+south,加速度 VDD,V3V3,U8.14,U8.12,0.4,sensors
+south,加速度 VDDIO,V3V3,U8.1,U8.5,0.1,sensors
+south,EEPROM,V3V3,U9.8,U9.4,3,sensors
+south,红外供电支路,V3V3,R22.1,U10.2,1,sensors
+south,I²C2 SDA,V3V3,R20.2,U1.23,1.67,sensors
+south,I²C2 SCL,V3V3,R21.2,U1.23,1.67,sensors
+south,串口上拉 TX,V3V3,R25.2,U1.47,0.33,sensors
+south,串口上拉 RX,V3V3,R26.2,U12.2,0.33,sensors
+south,串口 A 侧,V3V3,U12.3,U12.2,0.34,sensors
+south,传感与串口动态预留,V3V3,U6.3,U6.4,1.4,reserve
+south,传感与串口动态预留,V3V3,U9.8,U9.4,4,reserve
+south,传感与串口动态预留,V3V3,U8.14,U8.12,1,reserve
+south,传感与串口动态预留,V3V3,U7.10,U7.8,1,reserve
+south,传感与串口动态预留,V3V3,U12.3,U12.2,3,reserve
+south,SPI NOR,V3V3,U14.8,U14.4,25,lab
+south,电流计,V3V3,U13.6,U13.7,0.5,lab
+south,运放供电支路,V3V3,R45.1,U15.4,0.5,lab
+south,SPI 动态预留,V3V3,U1.24,U1.23,5,reserve
+south,PWM 动态预留,V3V3,U1.48,U1.47,5,reserve
+south,蜂鸣器及开关,V3V3,BZ1.1,Q1.2,0,sound
+south,逻辑缓冲,V5P,U5.5,U5.3,3,logic
+south,稳压器自耗,V5P,U3.1,U3.2,1,regulator
+south,3.3 V 下游合计,V5P,U3.1,@V3V3,148,pass-through
+south,D1,V5P,D1.1,D1.3,1,pixels
+south,D2,V5P,D2.1,D2.3,1,pixels
+south,D3,V5P,D3.1,D3.3,1,pixels
+south,D4,V5P,D4.1,D4.3,1,pixels
+south,D5,V5P,D5.1,D5.3,1,pixels
+south,D6,V5P,D6.1,D6.3,1,pixels
+south,D7,V5P,D7.1,D7.3,1,pixels
+south,D8,V5P,D8.1,D8.3,1,pixels
+south,D9,V5P,D9.1,D9.3,1,pixels
+south,D10,V5P,D10.1,D10.3,1,pixels
+south,D11,V5P,D11.1,D11.3,1,pixels
+south,D12,V5P,D12.1,D12.3,1,pixels
+south,D13,V5P,D13.1,D13.3,1,pixels
+south,D14,V5P,D14.1,D14.3,1,pixels
+south,D15,V5P,D15.1,D15.3,1,pixels
+south,D16,V5P,D16.1,D16.3,1,pixels
+south,D17,V5P,D17.1,D17.3,1,pixels
+south,D18,V5P,D18.1,D18.3,1,pixels
+south,D19,V5P,D19.1,D19.3,1,pixels
+south,D20,V5P,D20.1,D20.3,1,pixels
+south,D21,V5P,D21.1,D21.3,1,pixels
+south,D22,V5P,D22.1,D22.3,1,pixels
+south,D23,V5P,D23.1,D23.3,1,pixels
+south,D24,V5P,D24.1,D24.3,1,pixels
+south,D25,V5P,D25.1,D25.3,1,pixels
+south,D26,V5P,D26.1,D26.3,1,pixels
+south,D27,V5P,D27.1,D27.3,1,pixels
+south,D28,V5P,D28.1,D28.3,1,pixels
+south,D29,V5P,D29.1,D29.3,1,pixels
+south,D30,V5P,D30.1,D30.3,61,pixels
+south,D31,V5P,D31.1,D31.3,61,pixels
+south,D32,V5P,D32.1,D32.3,41,pixels
+south,D33,V5P,D33.1,D33.3,1,pixels
+south,D34,V5P,D34.1,D34.3,1,pixels
+south,D35,V5P,D35.1,D35.3,1,pixels
+south,D36,V5P,D36.1,D36.3,1,pixels
+south,D37,V5P,D37.1,D37.3,1,pixels
+south,D38,V5P,D38.1,D38.3,1,pixels
+south,D39,V5P,D39.1,D39.3,1,pixels
+south,D40,V5P,D40.1,D40.3,1,pixels
+south,D41,V5P,D41.1,D41.3,1,pixels
+south,D42,V5P,D42.1,D42.3,1,pixels
+south,D43,V5P,D43.1,D43.3,1,pixels
+south,D44,V5P,D44.1,D44.3,1,pixels
+south,D45,V5P,D45.1,D45.3,1,pixels
+south,D46,V5P,D46.1,D46.3,1,pixels
+south,D47,V5P,D47.1,D47.3,1,pixels
+south,D48,V5P,D48.1,D48.3,1,pixels
+south,D49,V5P,D49.1,D49.3,1,pixels
+south,D50,V5P,D50.1,D50.3,1,pixels
+south,D51,V5P,D51.1,D51.3,1,pixels
+south,D52,V5P,D52.1,D52.3,1,pixels
+south,D53,V5P,D53.1,D53.3,1,pixels
+south,D54,V5P,D54.1,D54.3,1,pixels
+south,D55,V5P,D55.1,D55.3,1,pixels
+south,D56,V5P,D56.1,D56.3,1,pixels
+south,D57,V5P,D57.1,D57.3,1,pixels
+south,D58,V5P,D58.1,D58.3,1,pixels
+south,D59,V5P,D59.1,D59.3,1,pixels
+south,D60,V5P,D60.1,D60.3,1,pixels
+north,MCU 分摊,V3V3,U1.9,U1.8,3,mcu
+north,MCU 分摊,V3V3,U1.24,U1.23,14,mcu
+north,MCU 分摊,V3V3,U1.36,U1.35,14,mcu
+north,MCU 分摊,V3V3,U1.48,U1.47,14,mcu
+north,时钟,V3V3,U4.2,U4.13,1,rtc
+north,外接屏,V3V3,J2.2,J2.1,40,display
+north,I²C1 SDA,V3V3,R11.2,U1.47,0.7,misc
+north,I²C1 SCL,V3V3,R12.2,U1.47,0.7,misc
+north,按键 1,V3V3,R16.2,SW1.3,0.33,misc
+north,按键 2,V3V3,R17.2,SW2.3,0.33,misc
+north,按键 3,V3V3,R18.2,SW3.3,0.33,misc
+north,光敏分压,V3V3,R19.1,R13.2,0.3,misc
+north,按键与分压预留,V3V3,U1.36,U1.35,3.31,reserve
+north,温湿度,V3V3,U6.3,U6.4,0.5,sensors
+north,气压 VDD,V3V3,U7.10,U7.8,0.2,sensors
+north,气压 VDDIO,V3V3,U7.1,U7.3,0.06,sensors
+north,加速度 VDD,V3V3,U8.14,U8.12,0.4,sensors
+north,加速度 VDDIO,V3V3,U8.1,U8.5,0.1,sensors
+north,EEPROM,V3V3,U9.8,U9.4,3,sensors
+north,红外供电支路,V3V3,R22.1,U10.2,1,sensors
+north,I²C2 SDA,V3V3,R20.2,U1.23,1.67,sensors
+north,I²C2 SCL,V3V3,R21.2,U1.23,1.67,sensors
+north,串口上拉 TX,V3V3,R25.2,U1.47,0.33,sensors
+north,串口上拉 RX,V3V3,R26.2,U12.2,0.33,sensors
+north,串口 A 侧,V3V3,U12.3,U12.2,0.34,sensors
+north,传感与串口动态预留,V3V3,U6.3,U6.4,1.4,reserve
+north,传感与串口动态预留,V3V3,U9.8,U9.4,4,reserve
+north,传感与串口动态预留,V3V3,U8.14,U8.12,1,reserve
+north,传感与串口动态预留,V3V3,U7.10,U7.8,1,reserve
+north,传感与串口动态预留,V3V3,U12.3,U12.2,3,reserve
+north,SPI NOR,V3V3,U14.8,U14.4,25,lab
+north,电流计,V3V3,U13.6,U13.7,0.5,lab
+north,运放供电支路,V3V3,R45.1,U15.4,0.5,lab
+north,SPI 动态预留,V3V3,U1.24,U1.23,5,reserve
+north,PWM 动态预留,V3V3,U1.48,U1.47,5,reserve
+north,蜂鸣器及开关,V3V3,BZ1.1,Q1.2,0,sound
+north,逻辑缓冲,V5P,U5.5,U5.3,3,logic
+north,稳压器自耗,V5P,U3.1,U3.2,1,regulator
+north,3.3 V 下游合计,V5P,U3.1,@V3V3,148,pass-through
+north,D1,V5P,D1.1,D1.3,1,pixels
+north,D2,V5P,D2.1,D2.3,1,pixels
+north,D3,V5P,D3.1,D3.3,1,pixels
+north,D4,V5P,D4.1,D4.3,1,pixels
+north,D5,V5P,D5.1,D5.3,1,pixels
+north,D6,V5P,D6.1,D6.3,1,pixels
+north,D7,V5P,D7.1,D7.3,1,pixels
+north,D8,V5P,D8.1,D8.3,1,pixels
+north,D9,V5P,D9.1,D9.3,1,pixels
+north,D10,V5P,D10.1,D10.3,1,pixels
+north,D11,V5P,D11.1,D11.3,1,pixels
+north,D12,V5P,D12.1,D12.3,1,pixels
+north,D13,V5P,D13.1,D13.3,1,pixels
+north,D14,V5P,D14.1,D14.3,1,pixels
+north,D15,V5P,D15.1,D15.3,1,pixels
+north,D16,V5P,D16.1,D16.3,1,pixels
+north,D17,V5P,D17.1,D17.3,1,pixels
+north,D18,V5P,D18.1,D18.3,1,pixels
+north,D19,V5P,D19.1,D19.3,1,pixels
+north,D20,V5P,D20.1,D20.3,1,pixels
+north,D21,V5P,D21.1,D21.3,1,pixels
+north,D22,V5P,D22.1,D22.3,1,pixels
+north,D23,V5P,D23.1,D23.3,1,pixels
+north,D24,V5P,D24.1,D24.3,1,pixels
+north,D25,V5P,D25.1,D25.3,1,pixels
+north,D26,V5P,D26.1,D26.3,1,pixels
+north,D27,V5P,D27.1,D27.3,1,pixels
+north,D28,V5P,D28.1,D28.3,1,pixels
+north,D29,V5P,D29.1,D29.3,1,pixels
+north,D30,V5P,D30.1,D30.3,1,pixels
+north,D31,V5P,D31.1,D31.3,1,pixels
+north,D32,V5P,D32.1,D32.3,1,pixels
+north,D33,V5P,D33.1,D33.3,1,pixels
+north,D34,V5P,D34.1,D34.3,1,pixels
+north,D35,V5P,D35.1,D35.3,1,pixels
+north,D36,V5P,D36.1,D36.3,1,pixels
+north,D37,V5P,D37.1,D37.3,1,pixels
+north,D38,V5P,D38.1,D38.3,1,pixels
+north,D39,V5P,D39.1,D39.3,1,pixels
+north,D40,V5P,D40.1,D40.3,1,pixels
+north,D41,V5P,D41.1,D41.3,1,pixels
+north,D42,V5P,D42.1,D42.3,1,pixels
+north,D43,V5P,D43.1,D43.3,1,pixels
+north,D44,V5P,D44.1,D44.3,1,pixels
+north,D45,V5P,D45.1,D45.3,1,pixels
+north,D46,V5P,D46.1,D46.3,1,pixels
+north,D47,V5P,D47.1,D47.3,1,pixels
+north,D48,V5P,D48.1,D48.3,1,pixels
+north,D49,V5P,D49.1,D49.3,1,pixels
+north,D50,V5P,D50.1,D50.3,1,pixels
+north,D51,V5P,D51.1,D51.3,1,pixels
+north,D52,V5P,D52.1,D52.3,1,pixels
+north,D53,V5P,D53.1,D53.3,1,pixels
+north,D54,V5P,D54.1,D54.3,1,pixels
+north,D55,V5P,D55.1,D55.3,1,pixels
+north,D56,V5P,D56.1,D56.3,1,pixels
+north,D57,V5P,D57.1,D57.3,61,pixels
+north,D58,V5P,D58.1,D58.3,61,pixels
+north,D59,V5P,D59.1,D59.3,41,pixels
+north,D60,V5P,D60.1,D60.3,1,pixels
+chime,MCU 分摊,V3V3,U1.9,U1.8,3,mcu
+chime,MCU 分摊,V3V3,U1.24,U1.23,14,mcu
+chime,MCU 分摊,V3V3,U1.36,U1.35,14,mcu
+chime,MCU 分摊,V3V3,U1.48,U1.47,14,mcu
+chime,时钟,V3V3,U4.2,U4.13,1,rtc
+chime,外接屏,V3V3,J2.2,J2.1,40,display
+chime,I²C1 SDA,V3V3,R11.2,U1.47,0.7,misc
+chime,I²C1 SCL,V3V3,R12.2,U1.47,0.7,misc
+chime,按键 1,V3V3,R16.2,SW1.3,0.33,misc
+chime,按键 2,V3V3,R17.2,SW2.3,0.33,misc
+chime,按键 3,V3V3,R18.2,SW3.3,0.33,misc
+chime,光敏分压,V3V3,R19.1,R13.2,0.3,misc
+chime,按键与分压预留,V3V3,U1.36,U1.35,3.31,reserve
+chime,温湿度,V3V3,U6.3,U6.4,0.5,sensors
+chime,气压 VDD,V3V3,U7.10,U7.8,0.2,sensors
+chime,气压 VDDIO,V3V3,U7.1,U7.3,0.06,sensors
+chime,加速度 VDD,V3V3,U8.14,U8.12,0.4,sensors
+chime,加速度 VDDIO,V3V3,U8.1,U8.5,0.1,sensors
+chime,EEPROM,V3V3,U9.8,U9.4,3,sensors
+chime,红外供电支路,V3V3,R22.1,U10.2,1,sensors
+chime,I²C2 SDA,V3V3,R20.2,U1.23,1.67,sensors
+chime,I²C2 SCL,V3V3,R21.2,U1.23,1.67,sensors
+chime,串口上拉 TX,V3V3,R25.2,U1.47,0.33,sensors
+chime,串口上拉 RX,V3V3,R26.2,U12.2,0.33,sensors
+chime,串口 A 侧,V3V3,U12.3,U12.2,0.34,sensors
+chime,传感与串口动态预留,V3V3,U6.3,U6.4,1.4,reserve
+chime,传感与串口动态预留,V3V3,U9.8,U9.4,4,reserve
+chime,传感与串口动态预留,V3V3,U8.14,U8.12,1,reserve
+chime,传感与串口动态预留,V3V3,U7.10,U7.8,1,reserve
+chime,传感与串口动态预留,V3V3,U12.3,U12.2,3,reserve
+chime,SPI NOR,V3V3,U14.8,U14.4,25,lab
+chime,电流计,V3V3,U13.6,U13.7,0.5,lab
+chime,运放供电支路,V3V3,R45.1,U15.4,0.5,lab
+chime,SPI 动态预留,V3V3,U1.24,U1.23,5,reserve
+chime,PWM 动态预留,V3V3,U1.48,U1.47,5,reserve
+chime,蜂鸣器及开关,V3V3,BZ1.1,Q1.2,40,sound
+chime,逻辑缓冲,V5P,U5.5,U5.3,3,logic
+chime,稳压器自耗,V5P,U3.1,U3.2,1,regulator
+chime,3.3 V 下游合计,V5P,U3.1,@V3V3,188,pass-through
+chime,D1,V5P,D1.1,D1.3,1,pixels
+chime,D2,V5P,D2.1,D2.3,1,pixels
+chime,D3,V5P,D3.1,D3.3,1,pixels
+chime,D4,V5P,D4.1,D4.3,1,pixels
+chime,D5,V5P,D5.1,D5.3,1,pixels
+chime,D6,V5P,D6.1,D6.3,1,pixels
+chime,D7,V5P,D7.1,D7.3,1,pixels
+chime,D8,V5P,D8.1,D8.3,1,pixels
+chime,D9,V5P,D9.1,D9.3,1,pixels
+chime,D10,V5P,D10.1,D10.3,1,pixels
+chime,D11,V5P,D11.1,D11.3,1,pixels
+chime,D12,V5P,D12.1,D12.3,1,pixels
+chime,D13,V5P,D13.1,D13.3,1,pixels
+chime,D14,V5P,D14.1,D14.3,1,pixels
+chime,D15,V5P,D15.1,D15.3,1,pixels
+chime,D16,V5P,D16.1,D16.3,1,pixels
+chime,D17,V5P,D17.1,D17.3,1,pixels
+chime,D18,V5P,D18.1,D18.3,1,pixels
+chime,D19,V5P,D19.1,D19.3,1,pixels
+chime,D20,V5P,D20.1,D20.3,1,pixels
+chime,D21,V5P,D21.1,D21.3,1,pixels
+chime,D22,V5P,D22.1,D22.3,1,pixels
+chime,D23,V5P,D23.1,D23.3,1,pixels
+chime,D24,V5P,D24.1,D24.3,1,pixels
+chime,D25,V5P,D25.1,D25.3,1,pixels
+chime,D26,V5P,D26.1,D26.3,1,pixels
+chime,D27,V5P,D27.1,D27.3,1,pixels
+chime,D28,V5P,D28.1,D28.3,1,pixels
+chime,D29,V5P,D29.1,D29.3,1,pixels
+chime,D30,V5P,D30.1,D30.3,61,pixels
+chime,D31,V5P,D31.1,D31.3,61,pixels
+chime,D32,V5P,D32.1,D32.3,1,pixels
+chime,D33,V5P,D33.1,D33.3,1,pixels
+chime,D34,V5P,D34.1,D34.3,1,pixels
+chime,D35,V5P,D35.1,D35.3,1,pixels
+chime,D36,V5P,D36.1,D36.3,1,pixels
+chime,D37,V5P,D37.1,D37.3,1,pixels
+chime,D38,V5P,D38.1,D38.3,1,pixels
+chime,D39,V5P,D39.1,D39.3,1,pixels
+chime,D40,V5P,D40.1,D40.3,1,pixels
+chime,D41,V5P,D41.1,D41.3,1,pixels
+chime,D42,V5P,D42.1,D42.3,1,pixels
+chime,D43,V5P,D43.1,D43.3,1,pixels
+chime,D44,V5P,D44.1,D44.3,1,pixels
+chime,D45,V5P,D45.1,D45.3,1,pixels
+chime,D46,V5P,D46.1,D46.3,1,pixels
+chime,D47,V5P,D47.1,D47.3,1,pixels
+chime,D48,V5P,D48.1,D48.3,1,pixels
+chime,D49,V5P,D49.1,D49.3,1,pixels
+chime,D50,V5P,D50.1,D50.3,1,pixels
+chime,D51,V5P,D51.1,D51.3,1,pixels
+chime,D52,V5P,D52.1,D52.3,1,pixels
+chime,D53,V5P,D53.1,D53.3,1,pixels
+chime,D54,V5P,D54.1,D54.3,1,pixels
+chime,D55,V5P,D55.1,D55.3,1,pixels
+chime,D56,V5P,D56.1,D56.3,1,pixels
+chime,D57,V5P,D57.1,D57.3,1,pixels
+chime,D58,V5P,D58.1,D58.3,1,pixels
+chime,D59,V5P,D59.1,D59.3,1,pixels
+chime,D60,V5P,D60.1,D60.3,1,pixels
+idle,MCU 分摊,V3V3,U1.9,U1.8,3,mcu
+idle,MCU 分摊,V3V3,U1.24,U1.23,14,mcu
+idle,MCU 分摊,V3V3,U1.36,U1.35,14,mcu
+idle,MCU 分摊,V3V3,U1.48,U1.47,14,mcu
+idle,时钟,V3V3,U4.2,U4.13,1,rtc
+idle,外接屏,V3V3,J2.2,J2.1,40,display
+idle,I²C1 SDA,V3V3,R11.2,U1.47,0.7,misc
+idle,I²C1 SCL,V3V3,R12.2,U1.47,0.7,misc
+idle,按键 1,V3V3,R16.2,SW1.3,0.33,misc
+idle,按键 2,V3V3,R17.2,SW2.3,0.33,misc
+idle,按键 3,V3V3,R18.2,SW3.3,0.33,misc
+idle,光敏分压,V3V3,R19.1,R13.2,0.3,misc
+idle,按键与分压预留,V3V3,U1.36,U1.35,3.31,reserve
+idle,温湿度,V3V3,U6.3,U6.4,0.5,sensors
+idle,气压 VDD,V3V3,U7.10,U7.8,0.2,sensors
+idle,气压 VDDIO,V3V3,U7.1,U7.3,0.06,sensors
+idle,加速度 VDD,V3V3,U8.14,U8.12,0.4,sensors
+idle,加速度 VDDIO,V3V3,U8.1,U8.5,0.1,sensors
+idle,EEPROM,V3V3,U9.8,U9.4,3,sensors
+idle,红外供电支路,V3V3,R22.1,U10.2,1,sensors
+idle,I²C2 SDA,V3V3,R20.2,U1.23,1.67,sensors
+idle,I²C2 SCL,V3V3,R21.2,U1.23,1.67,sensors
+idle,串口上拉 TX,V3V3,R25.2,U1.47,0.33,sensors
+idle,串口上拉 RX,V3V3,R26.2,U12.2,0.33,sensors
+idle,串口 A 侧,V3V3,U12.3,U12.2,0.34,sensors
+idle,传感与串口动态预留,V3V3,U6.3,U6.4,1.4,reserve
+idle,传感与串口动态预留,V3V3,U9.8,U9.4,4,reserve
+idle,传感与串口动态预留,V3V3,U8.14,U8.12,1,reserve
+idle,传感与串口动态预留,V3V3,U7.10,U7.8,1,reserve
+idle,传感与串口动态预留,V3V3,U12.3,U12.2,3,reserve
+idle,SPI NOR,V3V3,U14.8,U14.4,25,lab
+idle,电流计,V3V3,U13.6,U13.7,0.5,lab
+idle,运放供电支路,V3V3,R45.1,U15.4,0.5,lab
+idle,SPI 动态预留,V3V3,U1.24,U1.23,5,reserve
+idle,PWM 动态预留,V3V3,U1.48,U1.47,5,reserve
+idle,蜂鸣器及开关,V3V3,BZ1.1,Q1.2,0,sound
+idle,逻辑缓冲,V5P,U5.5,U5.3,3,logic
+idle,稳压器自耗,V5P,U3.1,U3.2,1,regulator
+idle,3.3 V 下游合计,V5P,U3.1,@V3V3,148,pass-through
+idle,D1,V5P,D1.1,D1.3,1,pixels
+idle,D2,V5P,D2.1,D2.3,1,pixels
+idle,D3,V5P,D3.1,D3.3,1,pixels
+idle,D4,V5P,D4.1,D4.3,1,pixels
+idle,D5,V5P,D5.1,D5.3,1,pixels
+idle,D6,V5P,D6.1,D6.3,1,pixels
+idle,D7,V5P,D7.1,D7.3,1,pixels
+idle,D8,V5P,D8.1,D8.3,1,pixels
+idle,D9,V5P,D9.1,D9.3,1,pixels
+idle,D10,V5P,D10.1,D10.3,1,pixels
+idle,D11,V5P,D11.1,D11.3,1,pixels
+idle,D12,V5P,D12.1,D12.3,1,pixels
+idle,D13,V5P,D13.1,D13.3,1,pixels
+idle,D14,V5P,D14.1,D14.3,1,pixels
+idle,D15,V5P,D15.1,D15.3,1,pixels
+idle,D16,V5P,D16.1,D16.3,1,pixels
+idle,D17,V5P,D17.1,D17.3,1,pixels
+idle,D18,V5P,D18.1,D18.3,1,pixels
+idle,D19,V5P,D19.1,D19.3,1,pixels
+idle,D20,V5P,D20.1,D20.3,1,pixels
+idle,D21,V5P,D21.1,D21.3,1,pixels
+idle,D22,V5P,D22.1,D22.3,1,pixels
+idle,D23,V5P,D23.1,D23.3,1,pixels
+idle,D24,V5P,D24.1,D24.3,1,pixels
+idle,D25,V5P,D25.1,D25.3,1,pixels
+idle,D26,V5P,D26.1,D26.3,1,pixels
+idle,D27,V5P,D27.1,D27.3,1,pixels
+idle,D28,V5P,D28.1,D28.3,1,pixels
+idle,D29,V5P,D29.1,D29.3,1,pixels
+idle,D30,V5P,D30.1,D30.3,1,pixels
+idle,D31,V5P,D31.1,D31.3,1,pixels
+idle,D32,V5P,D32.1,D32.3,1,pixels
+idle,D33,V5P,D33.1,D33.3,1,pixels
+idle,D34,V5P,D34.1,D34.3,1,pixels
+idle,D35,V5P,D35.1,D35.3,1,pixels
+idle,D36,V5P,D36.1,D36.3,1,pixels
+idle,D37,V5P,D37.1,D37.3,1,pixels
+idle,D38,V5P,D38.1,D38.3,1,pixels
+idle,D39,V5P,D39.1,D39.3,1,pixels
+idle,D40,V5P,D40.1,D40.3,1,pixels
+idle,D41,V5P,D41.1,D41.3,1,pixels
+idle,D42,V5P,D42.1,D42.3,1,pixels
+idle,D43,V5P,D43.1,D43.3,1,pixels
+idle,D44,V5P,D44.1,D44.3,1,pixels
+idle,D45,V5P,D45.1,D45.3,1,pixels
+idle,D46,V5P,D46.1,D46.3,1,pixels
+idle,D47,V5P,D47.1,D47.3,1,pixels
+idle,D48,V5P,D48.1,D48.3,1,pixels
+idle,D49,V5P,D49.1,D49.3,1,pixels
+idle,D50,V5P,D50.1,D50.3,1,pixels
+idle,D51,V5P,D51.1,D51.3,1,pixels
+idle,D52,V5P,D52.1,D52.3,1,pixels
+idle,D53,V5P,D53.1,D53.3,1,pixels
+idle,D54,V5P,D54.1,D54.3,1,pixels
+idle,D55,V5P,D55.1,D55.3,1,pixels
+idle,D56,V5P,D56.1,D56.3,1,pixels
+idle,D57,V5P,D57.1,D57.3,1,pixels
+idle,D58,V5P,D58.1,D58.3,1,pixels
+idle,D59,V5P,D59.1,D59.3,1,pixels
+idle,D60,V5P,D60.1,D60.3,1,pixels
+trim,MCU 分摊,V3V3,U1.9,U1.8,3,mcu
+trim,MCU 分摊,V3V3,U1.24,U1.23,14,mcu
+trim,MCU 分摊,V3V3,U1.36,U1.35,14,mcu
+trim,MCU 分摊,V3V3,U1.48,U1.47,14,mcu
+trim,时钟,V3V3,U4.2,U4.13,1,rtc
+trim,外接屏,V3V3,J2.2,J2.1,40,display
+trim,I²C1 SDA,V3V3,R11.2,U1.47,0.7,misc
+trim,I²C1 SCL,V3V3,R12.2,U1.47,0.7,misc
+trim,按键 1,V3V3,R16.2,SW1.3,0.33,misc
+trim,按键 2,V3V3,R17.2,SW2.3,0.33,misc
+trim,按键 3,V3V3,R18.2,SW3.3,0.33,misc
+trim,光敏分压,V3V3,R19.1,R13.2,0.3,misc
+trim,按键与分压预留,V3V3,U1.36,U1.35,0,reserve
+trim,温湿度,V3V3,U6.3,U6.4,0.5,sensors
+trim,气压 VDD,V3V3,U7.10,U7.8,0.2,sensors
+trim,气压 VDDIO,V3V3,U7.1,U7.3,0.06,sensors
+trim,加速度 VDD,V3V3,U8.14,U8.12,0.4,sensors
+trim,加速度 VDDIO,V3V3,U8.1,U8.5,0.1,sensors
+trim,EEPROM,V3V3,U9.8,U9.4,3,sensors
+trim,红外供电支路,V3V3,R22.1,U10.2,1,sensors
+trim,I²C2 SDA,V3V3,R20.2,U1.23,1.67,sensors
+trim,I²C2 SCL,V3V3,R21.2,U1.23,1.67,sensors
+trim,串口上拉 TX,V3V3,R25.2,U1.47,0.33,sensors
+trim,串口上拉 RX,V3V3,R26.2,U12.2,0.33,sensors
+trim,串口 A 侧,V3V3,U12.3,U12.2,0.34,sensors
+trim,传感与串口动态预留,V3V3,U6.3,U6.4,0,reserve
+trim,传感与串口动态预留,V3V3,U9.8,U9.4,0,reserve
+trim,传感与串口动态预留,V3V3,U8.14,U8.12,0,reserve
+trim,传感与串口动态预留,V3V3,U7.10,U7.8,0,reserve
+trim,传感与串口动态预留,V3V3,U12.3,U12.2,0,reserve
+trim,SPI NOR,V3V3,U14.8,U14.4,25,lab
+trim,电流计,V3V3,U13.6,U13.7,0.5,lab
+trim,运放供电支路,V3V3,R45.1,U15.4,0.5,lab
+trim,SPI 动态预留,V3V3,U1.24,U1.23,0,reserve
+trim,PWM 动态预留,V3V3,U1.48,U1.47,0,reserve
+trim,蜂鸣器及开关,V3V3,BZ1.1,Q1.2,0,sound
+trim,逻辑缓冲,V5P,U5.5,U5.3,3,logic
+trim,稳压器自耗,V5P,U3.1,U3.2,1,regulator
+trim,3.3 V 下游合计,V5P,U3.1,@V3V3,124.29,pass-through
+trim,D1,V5P,D1.1,D1.3,21,pixels
+trim,D2,V5P,D2.1,D2.3,1,pixels
+trim,D3,V5P,D3.1,D3.3,1,pixels
+trim,D4,V5P,D4.1,D4.3,1,pixels
+trim,D5,V5P,D5.1,D5.3,1,pixels
+trim,D6,V5P,D6.1,D6.3,1,pixels
+trim,D7,V5P,D7.1,D7.3,1,pixels
+trim,D8,V5P,D8.1,D8.3,1,pixels
+trim,D9,V5P,D9.1,D9.3,41,pixels
+trim,D10,V5P,D10.1,D10.3,1,pixels
+trim,D11,V5P,D11.1,D11.3,1,pixels
+trim,D12,V5P,D12.1,D12.3,1,pixels
+trim,D13,V5P,D13.1,D13.3,1,pixels
+trim,D14,V5P,D14.1,D14.3,1,pixels
+trim,D15,V5P,D15.1,D15.3,1,pixels
+trim,D16,V5P,D16.1,D16.3,1,pixels
+trim,D17,V5P,D17.1,D17.3,1,pixels
+trim,D18,V5P,D18.1,D18.3,1,pixels
+trim,D19,V5P,D19.1,D19.3,1,pixels
+trim,D20,V5P,D20.1,D20.3,1,pixels
+trim,D21,V5P,D21.1,D21.3,1,pixels
+trim,D22,V5P,D22.1,D22.3,1,pixels
+trim,D23,V5P,D23.1,D23.3,1,pixels
+trim,D24,V5P,D24.1,D24.3,1,pixels
+trim,D25,V5P,D25.1,D25.3,1,pixels
+trim,D26,V5P,D26.1,D26.3,1,pixels
+trim,D27,V5P,D27.1,D27.3,1,pixels
+trim,D28,V5P,D28.1,D28.3,1,pixels
+trim,D29,V5P,D29.1,D29.3,1,pixels
+trim,D30,V5P,D30.1,D30.3,1,pixels
+trim,D31,V5P,D31.1,D31.3,21,pixels
+trim,D32,V5P,D32.1,D32.3,1,pixels
+trim,D33,V5P,D33.1,D33.3,1,pixels
+trim,D34,V5P,D34.1,D34.3,21,pixels
+trim,D35,V5P,D35.1,D35.3,21,pixels
+trim,D36,V5P,D36.1,D36.3,1,pixels
+trim,D37,V5P,D37.1,D37.3,1,pixels
+trim,D38,V5P,D38.1,D38.3,1,pixels
+trim,D39,V5P,D39.1,D39.3,1,pixels
+trim,D40,V5P,D40.1,D40.3,1,pixels
+trim,D41,V5P,D41.1,D41.3,1,pixels
+trim,D42,V5P,D42.1,D42.3,1,pixels
+trim,D43,V5P,D43.1,D43.3,1,pixels
+trim,D44,V5P,D44.1,D44.3,1,pixels
+trim,D45,V5P,D45.1,D45.3,1,pixels
+trim,D46,V5P,D46.1,D46.3,1,pixels
+trim,D47,V5P,D47.1,D47.3,1,pixels
+trim,D48,V5P,D48.1,D48.3,1,pixels
+trim,D49,V5P,D49.1,D49.3,1,pixels
+trim,D50,V5P,D50.1,D50.3,1,pixels
+trim,D51,V5P,D51.1,D51.3,41,pixels
+trim,D52,V5P,D52.1,D52.3,1,pixels
+trim,D53,V5P,D53.1,D53.3,1,pixels
+trim,D54,V5P,D54.1,D54.3,1,pixels
+trim,D55,V5P,D55.1,D55.3,1,pixels
+trim,D56,V5P,D56.1,D56.3,1,pixels
+trim,D57,V5P,D57.1,D57.3,1,pixels
+trim,D58,V5P,D58.1,D58.3,1,pixels
+trim,D59,V5P,D59.1,D59.3,1,pixels
+trim,D60,V5P,D60.1,D60.3,1,pixels

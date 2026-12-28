@@ -1,0 +1,120 @@
+{
+  "ok": true,
+  "pageCount": 10,
+  "pages": [
+    {
+      "pageName": "P1",
+      "components": 29,
+      "flags": 0,
+      "wireGroups": 103,
+      "compCollisions": 0,
+      "flagCollisions": 0,
+      "tbIntrusions": 0,
+      "verticalNamedWires": 0,
+      "stubRatioPct": 0
+    },
+    {
+      "pageName": "P2",
+      "components": 30,
+      "flags": 0,
+      "wireGroups": 75,
+      "compCollisions": 0,
+      "flagCollisions": 0,
+      "tbIntrusions": 0,
+      "verticalNamedWires": 0,
+      "stubRatioPct": 0
+    },
+    {
+      "pageName": "P3",
+      "components": 32,
+      "flags": 0,
+      "wireGroups": 82,
+      "compCollisions": 0,
+      "flagCollisions": 0,
+      "tbIntrusions": 0,
+      "verticalNamedWires": 0,
+      "stubRatioPct": 0
+    },
+    {
+      "pageName": "P4",
+      "components": 32,
+      "flags": 0,
+      "wireGroups": 82,
+      "compCollisions": 0,
+      "flagCollisions": 0,
+      "tbIntrusions": 0,
+      "verticalNamedWires": 0,
+      "stubRatioPct": 0
+    },
+    {
+      "pageName": "P5",
+      "components": 32,
+      "flags": 0,
+      "wireGroups": 82,
+      "compCollisions": 0,
+      "flagCollisions": 0,
+      "tbIntrusions": 0,
+      "verticalNamedWires": 0,
+      "stubRatioPct": 0
+    },
+    {
+      "pageName": "P6",
+      "components": 32,
+      "flags": 0,
+      "wireGroups": 81,
+      "compCollisions": 0,
+      "flagCollisions": 0,
+      "tbIntrusions": 0,
+      "verticalNamedWires": 0,
+      "stubRatioPct": 0
+    },
+    {
+      "pageName": "P7",
+      "components": 17,
+      "flags": 0,
+      "wireGroups": 58,
+      "compCollisions": 0,
+      "flagCollisions": 0,
+      "tbIntrusions": 0,
+      "verticalNamedWires": 0,
+      "stubRatioPct": 0
+    },
+    {
+      "pageName": "P8",
+      "components": 17,
+      "flags": 0,
+      "wireGroups": 61,
+      "compCollisions": 0,
+      "flagCollisions": 0,
+      "tbIntrusions": 0,
+      "verticalNamedWires": 0,
+      "stubRatioPct": 0
+    },
+    {
+      "pageName": "P9",
+      "components": 13,
+      "flags": 0,
+      "wireGroups": 32,
+      "compCollisions": 0,
+      "flagCollisions": 0,
+      "tbIntrusions": 0,
+      "verticalNamedWires": 0,
+      "stubRatioPct": 0
+    },
+    {
+      "pageName": "P10",
+      "components": 21,
+      "flags": 0,
+      "wireGroups": 41,
+      "compCollisions": 0,
+      "flagCollisions": 0,
+      "tbIntrusions": 0,
+      "verticalNamedWires": 0,
+      "stubRatioPct": 0
+    }
+  ],
+  "issueCount": 0,
+  "warningCount": 0,
+  "issues": [],
+  "warnings": []
+}

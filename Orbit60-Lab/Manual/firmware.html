@@ -1,0 +1,198 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>按键与固件 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html" aria-current="page"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>固件与数据<i>/</i><span>12 / 25</span><a href="../Firmware/README.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab-revc--六层实验板固件">六层实验板固件</h1>
+<p>这份固件适配 STM32F103C8T6、DS3231、60 颗 WS2812B-MINI-V6、可选 SSD1306，以及 SHT40、BMP581、LIS3DH、AT24C256C 和 TSOP38238。单板可独立运行。Rev.C 增加 INA226 双向功率监测、W25Q128JVSIQ 现场记录、MCP6002 缓冲双路电压采样和一路 PWM 实验输出。连接电脑可同步日期、学习红外按键、导出波形和两套独立的日志。</p>
+<p><strong>使用 <a href="../Firmware/release/orbit-lab.bin">orbit-lab.bin</a>，写入地址 <code>0x08000000</code>。</strong> <a href="../Firmware/release/orbit-lab.elf">调试用 ELF</a> 与 BIN 对应同一份程序。固件已交叉编译、执行主机逻辑测试与 Cortex-M3 指令仿真，尚未烧录实板。首次上电需核实供电、灯环波形、传感器方向及串口稳定性。</p>
+<p><a href="lab.html">实验接口与回环步骤</a> · <a href="protocol.html">LAB 命令</a> · <a href="serial.html">串口与 CSV</a> · <a href="build.html">构建与硬件核验</a> · <a href="storage.html">存储格式与恢复</a> · <a href="../Firmware/release/test.log">实跑日志</a> · <a href="../Firmware/release/build.json">版本与源码摘要</a> · <a href="../Firmware/release/SHA256SUMS">文件摘要</a></p>
+<h2 id="首次使用">首次使用</h2>
+<ol>
+<li><p>断电核对 OLED 模块的针序。采用支持 3.3 V 供电和逻辑电平的四针 I²C SSD1306，分辨率 128×64。先看丝印，再接电源和地。模块可不装。</p>
+</li>
+<li><p>接 SWDIO、SWCLK、GND 及调试器要求的目标电压参考。若有 NRST 可一并接入。BOOT0 保持低电平，目标板由 J1 独立 5 V 供电，避免调试器与主板电源互相驱动。</p>
+</li>
+<li><p>在 <a href="https://www.st.com/en/development-tools/stm32cubeprog.html" rel="noopener noreferrer" target="_blank">STM32CubeProgrammer</a> 中通过 ST-LINK / SWD 核对 MCU，先备份需要保留的原程序。选择 ELF，或选择 BIN 并填写 <code>0x08000000</code>。执行写入、校验、复位。</p>
+</li>
+<li><p>首帧清灯。约 1.2 秒内，三个低亮度红、绿、蓝点绕环移动，屏幕显示 <code>SELF TEST</code> 及 RTC、ADC 状态。按键可提前结束动画。此时 EEPROM 仍可能显示 <code>SCAN</code>，扫描期间可正常操作面板。</p>
+</li>
+<li><p>第一次使用建议通过 J4 数据线连接电脑，发送 <code>TIME 2028-02-29 10:09:36</code> 这类完整日期与时间，替换为当前当地时间。也可以运行下方的 <code>SYNC</code>。仅用面板校时可设置时分，无法补齐缺失的日期。</p>
+</li>
+<li><p>检查 <code>STATUS</code>。正常应观察到 <code>RTC=OK</code>、<code>MEM=READY</code> 及有效的温湿度、气压、三轴值。保存设置后等 <code>DIRTY=0</code> 再断电。传感器数值应与环境相符，手摸或灯环发热会影响读数。</p>
+</li>
+<li><p>发送 <code>LAB</code>。U13 正常时 <code>INA=OK</code>，U14 扫描结束应显示 <code>NOR=READY ID=EF4018</code>。首次上电通常为 <code>PWM=OFF STORE=OFF,60</code>。测试 J5 前先按<a href="lab.html">回环示例</a>核对脚号、电平和共地。</p>
+</li>
+</ol>
+<h3 id="电脑端快速操作">电脑端快速操作</h3>
+<p>可以直接打开 <a href="../Console/index.html">串口工作台</a> 选择设备，先刷新状态再读取日志。连接、校时与曲线浏览方法见<a href="console.html">工作台说明</a>。若需通过脚本操作，可使用下列命令。</p>
+<p>使用 J1 供电，同时用支持数据的 USB-C 线将 J4 接至电脑。J4 供电给串口桥，无法替代 J1。示例中的 <code>COM7</code> 改成本机实际串口。已装 Python 3.10+ 和 pyserial 3.5 时，可直接在本目录运行。</p>
+<pre><code class="language-sh">python -B tools/orbit.py -p COM7 STATUS
+python -B tools/orbit.py -p COM7 SYNC
+python -B tools/orbit.py -p COM7 PAGE AIR
+python -B tools/orbit.py -p COM7 CSV 24 -o orbit-history.csv
+python -B tools/orbit.py -p COM7 LAB
+python -B tools/orbit.py -p COM7 HISTORY 120 -o lab-last120.csv
+</code></pre>
+<p>任意串口终端也可使用 <strong>115200，8N1，无流控，ASCII，回车或换行结束</strong>。先发 <code>HELP</code> 查看命令。<code>SYNC</code> 是电脑端工具的快捷操作。端口配置、响应、错误码与 CSV 示例见<a href="serial.html">串口说明</a>。</p>
+<h2 id="面板">面板</h2>
+<p>从正面看，按键自左向右为 <strong>−、MODE、+</strong>。短按 MODE 在松开时生效，依次切换 <strong>时钟 → 计时 → 环境 → 水平仪 → 日志 → 显示 → 能源 → 波形 → 现场记录 → 时钟</strong>。中键按住 0.8 秒触发长按。按键消抖 25 ms，多键同时操作会被忽略，全部松开后再试。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>页面或状态</th>
+<th>−</th>
+<th>+</th>
+<th>长按 MODE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>时钟 <code>CLOCK</code></td>
+<td>降一档亮度</td>
+<td>升一档亮度</td>
+<td>进入校时</td>
+</tr>
+<tr>
+<td>计时 <code>READY</code></td>
+<td>切换专注和休息</td>
+<td>开始本段</td>
+<td>设置专注及休息时长</td>
+</tr>
+<tr>
+<td>计时 <code>RUN</code> / <code>PAUSED</code></td>
+<td>本段复位</td>
+<td>暂停或继续</td>
+<td>保持原状态</td>
+</tr>
+<tr>
+<td>环境 <code>AIR</code></td>
+<td>上一项</td>
+<td>下一项</td>
+<td>切换摄氏与华氏</td>
+</tr>
+<tr>
+<td>水平仪 <code>LEVEL</code></td>
+<td>清除相对零点</td>
+<td>静止时记为零点</td>
+<td>开关双击翻页</td>
+</tr>
+<tr>
+<td>日志 <code>LOG</code></td>
+<td>上一档间隔</td>
+<td>下一档间隔</td>
+<td>暂停或恢复自动记录</td>
+</tr>
+<tr>
+<td>显示 <code>DISPLAY</code></td>
+<td>灯环开关</td>
+<td>OLED 开关</td>
+<td>两者全部打开</td>
+</tr>
+<tr>
+<td>能源 <code>POWER</code></td>
+<td>保留</td>
+<td>保留</td>
+<td>本次净能耗归零</td>
+</tr>
+<tr>
+<td>波形 <code>SCOPE</code></td>
+<td>循环切换组率，清除上次捕获</td>
+<td>启动一次 128 组双路采样</td>
+<td>关闭 PWM，PB1 置低</td>
+</tr>
+<tr>
+<td>现场记录 <code>STORE</code></td>
+<td>上一档秒数</td>
+<td>下一档秒数</td>
+<td>介质就绪时开关记录</td>
+</tr>
+<tr>
+<td>编辑中</td>
+<td>减一</td>
+<td>加一</td>
+<td>放弃更改</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>校时</strong>依次编辑 <code>SET HOUR</code> 和 <code>SET MIN</code>。短按 MODE 推进，最后一次保存，秒归零。日期可信时沿用当前日期。编辑时加减键按住 0.5 秒后每 0.1 秒重复一次，越过端点循环，30 秒无操作则放弃。</li>
+<li><strong>专注与休息</strong>默认 25 分钟和 5 分钟，可调范围分别为 1–90 和 1–30 分钟。切到其他页面时继续倒计时。到点切到下一阶段的就绪页，按 + 才开始下一段。若正在编辑，则保留编辑界面。日间每次响约 80 ms，两声之间停约 100 ms，有效按键可停止提示。时钟校时不会修改剩余时长。</li>
+<li><strong>环境</strong>依次放大显示温度、湿度、站点气压。未收到有效测量时显示 <code>--.-</code> 和 <code>NO DATA</code>。气压未换算为海平面气压，温湿度会受自热、风道和安装位置影响。</li>
+<li><strong>水平仪</strong>按板右、板上、朝向观察者为 X/Y/Z 正方向。静置至 <code>STEADY</code> 后按 + 设置相对零点，按 − 返回绝对角度。倾斜过大、正在晃动或缺少有效重力参考时不允许置零。双击翻页默认关，启用后在板边短促轻敲两次，间隔约 0.16–0.55 秒。属于软件手势，桌面振动也可能触发。</li>
+<li><strong>日志</strong>默认每 15 分钟记录一次，可选 1、5、15、30、60 分钟。有效温湿度是写入前提。开机或修改记录间隔后先等待一个完整周期。正常容量 496 条，15 分钟档约覆盖 5 天 4 小时，满后循环覆盖最早一条。<code>SCAN</code> 表示扫描中，<code>LOST</code> 表示失联，<code>ERROR</code> 表示读写校验失败，<code>HOLD</code> 表示只读保护。坏页会单独留存，容量随之减少。</li>
+<li><strong>显示</strong>至少保留一种输出。面板关闭最后一个输出时会切换到另一个。OLED 缺失时自动恢复灯环指示，检测到 DMA 或 PLL 异常时尝试显示 OLED。串口同时关闭两路的请求会收到 <code>ERR DISPLAY</code>。</li>
+<li><strong>能源</strong>显示 R29 后端总线电压、电流、功率与本次运行累计净能耗。仅统计通过 R29 的负载。负读数保留符号。断电或手动清零会开启新的累计段。</li>
+<li><strong>波形</strong>可选 100、500、2000、10000 组/秒，A 和 B 依次转换。两条图线来自最近一次完成的短采样，顶部电压为当前慢速读数。采样时会短暂暂停 PA0 与慢速读数。PWM 上电默认关闭，只能主动发命令开启。</li>
+<li><strong>现场记录</strong>可选 1、5、15、60、300、900、1800、3600 秒。串口支持 1–3600 任意整数秒。容量上限 258048 条，关闭记录保留原数据。<code>STORE</code> 与 <code>LOG</code> 分别控制 U14 与 U9。媒体状态异常时先备份可导出的数据。</li>
+<li><strong>记忆</strong>自动保存亮度偏好、专注与休息时长、温标、零点、轻敲开关、两套记录的开关与间隔、显示偏好和四个红外码。首次改动稳定约 2.5 秒后可落盘，连续写配置至少相隔 30 秒。当前页面和倒计时进度不会跨重启保留。时间由 DS3231 及其备电维持。</li>
+</ul>
+<h2 id="保护与失效提示">保护与失效提示</h2>
+<p>时钟页亮度在 <code>AUTO → L1 → L2 → L3 → L4 → L5 → AUTO</code> 间循环。自动模式读取 PA0 光敏分压。设备本地时间 <strong>22:00 至次日 06:59</strong> 固定 L1 且静音。设备尚无可信时间时同样限亮、静音。退出保护后恢复原偏好。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>提示</th>
+<th>含义与建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RTC OK</code></td>
+<td>时钟寄存器读回正常。若 <code>DATE=-</code>，用包含日期的 <code>TIME</code> 命令建立日历</td>
+</tr>
+<tr>
+<td><code>SET TIME</code></td>
+<td>停振标志、生效中的备电振荡器关闭设置、非法寄存器或时钟停滞，请校时</td>
+</tr>
+<tr>
+<td><code>RTC LOST</code></td>
+<td>从上次有效时间继续软计时。首次无读数则从 12:00:00 演示计时，日志留空日期与时间</td>
+</tr>
+<tr>
+<td><code>SOFT</code></td>
+<td>写入或回读失败。本次开机沿用刚设的时间，修复后需再次保存</td>
+</tr>
+<tr>
+<td><code>ADC FAIL</code></td>
+<td>强制最低亮度并周期重试</td>
+</tr>
+<tr>
+<td><code>PLL FAIL</code></td>
+<td>停止灯环传输和鸣响，启动时 PLL 未锁定会降至 8 MHz。检查后复位</td>
+</tr>
+<tr>
+<td><code>LED FAIL</code></td>
+<td>传输错误时静音并尝试重发黑场。恢复很快时提示可能短于一帧</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="只看灯环">只看灯环</h2>
+<p>第 0 颗在 12 点方向，沿顺时针到 59 号。</p>
+<ul>
+<li><p>时钟页蓝色标出四个方位。琥珀色时针每 12 分钟前进一步，青色分针每分钟前进一步，红色秒针带一个暗尾点。RTC 异常时仅保留 0、30 两个蓝刻度，28、32 号红闪。</p>
+</li>
+<li><p>校时期间，小时由琥珀点指向整点，46 号红点代表上午，16 号代表下午。编辑分钟时青点直接指向分钟值。无屏调亮度时，四个青色方位点代表自动，12 点起 1–5 个琥珀点代表手动档位。</p>
+</li>
+<li><p>专注用青绿色，休息用琥珀色。每隔十格留一个进度标记，暂停时末端变红。编辑时长时，从第 45 颗起读红点偏移量作为十位，第 0 颗起读青点偏移量作为个位。第 15 颗的青色或琥珀色区分专注与休息。</p>
+</li>
+<li><p>环境页以 38 号为起点，顺时针跨 44 格分别表示 −10 到 50 °C、0 到 100% RH 或 950 到 1050 hPa。超出量程时指向端点。水平仪偏差不超过 0.5° 时四个方位点变绿。环境或角度失效时 30 号红亮。</p>
+</li>
+<li><p>日志页指针反映已用容量，显示页五格反映实际亮度。无屏时可用串口查询精确数值、当前页和记录状态。</p>
+</li>
+<li><p>能源页每格对应约 10 mA。由 12 点沿顺时针指示正电流，逆时针指示负电流。波形页 A 和 B 分别在左右两个半环显示电压指针，A 顺时针，B 逆时针。现场记录页显示占用比例。仪器页测量或媒体不可用时 30 号灯红亮。</p>
+</li>
+</ul>
+<h2 id="真实帧缓冲预览">真实帧缓冲预览</h2>
+<p>下方 20 幅画面均由同版固件的 <code>orbit_draw</code> 输出。数值来自测试输入，颜色只用于预览。依次为日夜时钟、校时和专注、休息和 RTC 缺失、待校时和启动、温湿度、气压和失联、水平仪和日志、显示与遥控学习、能源和波形、现场记录正常与保护状态。</p>
+<p><img alt="ORBIT LAB 固件屏显" loading="lazy" src="../Firmware/release/oled.png"/></p>
+<h2 id="离线核验">离线核验</h2>
+<p>在本目录运行 <code>python -B build.py --verify</code>。只需要 Python 3.10 或更新版本。脚本会比对源文件和产物的摘要，解析 ELF、重建 BIN 内容并检查中断向量。重新编译、执行所有测试及上板检查见<a href="build.html">工程说明</a>。</p>
+</article><div class="step"><a href="power.html"><small>← 上一章</small>铜面压降</a><a href="lab.html"><small>下一章 →</small>实验接口与回环</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#首次使用">首次使用</a><a href="#面板">面板</a><a href="#保护与失效提示">保护与失效提示</a><a href="#只看灯环">只看灯环</a><a href="#真实帧缓冲预览">真实帧缓冲预览</a><a href="#离线核验">离线核验</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

@@ -1,0 +1,155 @@
+{
+  "status": "PASS",
+  "scope": "Frozen exports, circuit calculations and browser replay only. No physical hardware.",
+  "environment": {
+    "python": "3.12.14",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "node": "26.14.0"
+  },
+  "browser": {
+    "status": "PASS",
+    "engine": "Chromium / Edge 159.0.4402.78",
+    "widths": [
+      1440,
+      390,
+      320,
+      360,
+      375,
+      414,
+      540,
+      541,
+      611,
+      790,
+      791,
+      820,
+      912,
+      1000,
+      1001,
+      1024,
+      1280,
+      1920
+    ],
+    "layout_checks": 72,
+    "settings_roundtrip": true,
+    "settings_rejected": 8,
+    "tested_preset_views": 33,
+    "control_extremes": true,
+    "calibration_check_mV": 2500,
+    "exported_csv_matches": 2,
+    "console_imported_pairs": 128,
+    "index_sha256": "61276ada9772d34e89cd6700a72abe8ae9db53571d85befa5d872cc814d9b96c",
+    "console_sha256": "047a0e99cf924dda8b3fa31c74832de49827406ecfe37c5baae0a15435bb7fe5",
+    "errors": [],
+    "automatic_remote_requests": []
+  },
+  "simulation": {
+    "switch_sensitivity_rows": 36,
+    "frequency_response_rows": 378,
+    "status": "PASS",
+    "method": "simulated only; no hardware measurements",
+    "topology": {
+      "signals": 123,
+      "uniquePins": 766,
+      "physicalPads": 805,
+      "connectedPads": 769,
+      "refs": 255,
+      "codes": 49,
+      "exclusive": 15,
+      "shared": 6
+    },
+    "firmware_sha256": {
+      "board.c": "bc992494badff7610fec5fa00b48e8dc400dec2d1ef9fbe1db035bce842dbae0",
+      "lab.c": "80e4cc3035b91b55c1aa368985dfd7cebefaa8d018d2ee51245cdeaad5e3b20a",
+      "orbit-lab.bin": "b863cd1ef1b9f33881d20ff83d6da9e98d606fbb5204c46eebe3a000dda69479"
+    },
+    "constants_checked": 15,
+    "wave_cases": 61,
+    "adc_pairs": 7808,
+    "matrix_max_delta_V": 7.366995902202689e-12,
+    "signed_power_cases": 61,
+    "converted_windows": 488,
+    "dc_sensitivity_cases": 224,
+    "model_sha256": "232bc3e99d67091f1e4578d94b9e80cbc51402893fe47b2f9b8ee5d93c496cb9",
+    "network_sha256": "c0fb2035748f273e0cc97fa12f4aaad0d5a317f306d5aac637f8823972adb6d8"
+  },
+  "csv_rows": {
+    "AC-response.csv": 378,
+    "ADC-switch.csv": 36,
+    "DC-screen.csv": 224,
+    "ORBIT-synthetic-detail.csv": 128,
+    "ORBIT-synthetic-wave.csv": 128,
+    "PowerSweep.csv": 61,
+    "WaveSweep.csv": 61
+  },
+  "mutations_rejected": [
+    "swapped INA226 sense pins",
+    "J5 OUT and FILT swapped",
+    "extra ADC_B terminal",
+    "divider value",
+    "U15 model",
+    "R29 LCSC order code",
+    "R29 footprint",
+    "C50 tolerance",
+    "physical J5.6 pad net"
+  ],
+  "sha256": {
+    "AC-response.csv": "ded56cc5358343b2d273b1f7b9ab804f769088093725a5dea6ccc60cca9866b5",
+    "ADC-switch.csv": "c5caa944779f9e15e3cc7fcb50ce2223b52640f54ff195cb37ed577ec47f02fa",
+    "DC-screen.csv": "bb709e4b05c244ef38e5bc11cfa91a96feb2bca255098855dae2b47acacdc54d",
+    "index.html": "61276ada9772d34e89cd6700a72abe8ae9db53571d85befa5d872cc814d9b96c",
+    "model.js": "232bc3e99d67091f1e4578d94b9e80cbc51402893fe47b2f9b8ee5d93c496cb9",
+    "network.json": "c0fb2035748f273e0cc97fa12f4aaad0d5a317f306d5aac637f8823972adb6d8",
+    "numerical.json": "343882b5481f09736a6192d7efaa7003a13fdf1b6c59693fff1147dd132c90ae",
+    "ORBIT-synthetic-detail.csv": "aafdfd281baf468b325ce838a8da8ae10c765eeddf48c92d773d0a3f603bf047",
+    "ORBIT-synthetic-wave.csv": "510e44d9ab7646b09c093fac0dcd7ff0aee067cae770a3559e82bf4dfdf641d2",
+    "PowerSweep.csv": "ea3ca906e5070fc590521b968cf7f162a2374b7e8df6c7a915d2c2d92b7ebbcc",
+    "README.md": "cd090690b6a1ec63f44b6ca69ae8aec3287ddd54a91f2ab4d06b8a734c3f7f9d",
+    "topology.py": "ff022281bbb1d5329482910e3afb0f804c9c0ab62d29398ae212f51889aaf663",
+    "verify.py": "b682b0926cde5fc9e5fc6ba198c6a82fd206c7092c5ec3a19bedcc9bdcee3301",
+    "WaveSweep.csv": "339d679d3517618db5f0780c917a5064be34c1415577cd8a5f8a5de08ac6cf41"
+  },
+  "reroute_validation": {
+    "manufacturing_inputs": {
+      "net": "9c424bdd6e0825d5464d9b918f3e6472d2be7baed770a8aa9312bb8ee30280aa",
+      "routed": "6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45",
+      "catalog": "e6b0bd5ca42aa0acb43fd5956c14c076b5e65e29b535002bad8877747a2a87c4"
+    },
+    "previous_inputs": {
+      "net": "9c424bdd6e0825d5464d9b918f3e6472d2be7baed770a8aa9312bb8ee30280aa",
+      "routed": "8010beac65843c6ce73fe4bf5d8371f001e6e9c9bf942bab3f9a2a1815318565",
+      "catalog": "e6b0bd5ca42aa0acb43fd5956c14c076b5e65e29b535002bad8877747a2a87c4"
+    },
+    "previous_network_sha256": "7a64af2fde586304cadbf91b09685690668d2cf965087f44465bf9dfae358509",
+    "native_pcb_sha256": "d4a51ddefe74bf41590c71e4928dbc63ac17accee6f318513691141103db8115",
+    "topology_and_part_values_unchanged": true,
+    "compared_fields": [
+      "counts",
+      "exclusive",
+      "parts",
+      "shared",
+      "si"
+    ],
+    "full_recalculations_compared": 2,
+    "repeated_run_identical": [
+      "AC-response.csv",
+      "ADC-switch.csv",
+      "DC-screen.csv",
+      "ORBIT-synthetic-detail.csv",
+      "ORBIT-synthetic-wave.csv",
+      "PowerSweep.csv",
+      "WaveSweep.csv",
+      "numerical.json"
+    ],
+    "csv_identical_to_previous": [
+      "AC-response.csv",
+      "ADC-switch.csv",
+      "DC-screen.csv",
+      "ORBIT-synthetic-detail.csv",
+      "ORBIT-synthetic-wave.csv",
+      "PowerSweep.csv",
+      "WaveSweep.csv"
+    ],
+    "scope": "Fresh extraction and two numerical runs. Only the routed snapshot binding changed within the network. The model does not evaluate SDA2 transmission-line behavior."
+  }
+}

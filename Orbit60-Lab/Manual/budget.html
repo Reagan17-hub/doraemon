@@ -1,0 +1,288 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>限流与功耗 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html" aria-current="page"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>元件与电路<i>/</i><span>08 / 25</span><a href="../Docs/budget.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab-revc--双口供电与电流预算">双口供电与电流预算</h1>
+<p><strong>J1 接配套稳压 5 V、额定至少 1 A 的电源，J4 接电脑的数据线。</strong> 主板与 USB 串口桥共地，正电源分开。J4 单独接电脑时，预期只有串口桥枚举，灯环和 MCU 不启动。这里给出电路估算，样板判据见<a href="bench.html">台架验收</a>。不得把限流器、保护管或仿真结果视作 USB 合规证明。数量关系已经由<a href="../Docs/crosscheck.py">本地复查程序</a>从封装、网表和 BOM 复算，随附<a href="../Docs/crosscheck.json">数字记录</a>。</p>
+<h2 id="主板的限流余量">主板的限流余量</h2>
+<p>J1 输入 VBUS 经 U2 <a href="https://www.lcsc.com/product-detail/C55266.html" rel="noopener noreferrer" target="_blank">TPS2553DBVR · C55266</a> 到 V5_SW，再经 <a href="https://item.szlcsc.com/338717.html" rel="noopener noreferrer" target="_blank">R29 100 mΩ</a> 到 V5P。U3 <a href="https://www.lcsc.com/product-detail/C51118.html" rel="noopener noreferrer" target="_blank">AP2112K-3.3TRG1 · C51118</a> 再将 V5P 降至 3.3 V。U2.1 与高有效使能脚 3 接 VBUS，2 接地，4 为开漏故障脚，5 通过 <a href="https://www.lcsc.com/product-detail/C23206.html" rel="noopener noreferrer" target="_blank">R3 56 kΩ ±1% · C23206</a> 到地，6 接 V5_SW，与 C2.1、R29.1 和 R30.1 相连。ILIM 回路短接安静地，远离数据和开关电流。</p>
+<p>按 <a href="https://www.ti.com/lit/ds/symlink/tps2553.pdf#page=17" rel="noopener noreferrer" target="_blank">TI 限流公式及公差示例，第 16–17 页</a>，R 取 kΩ，电流为 mA。计算已计入电阻初始公差，未另计温漂与老化。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>门限</th>
+<th>公式</th>
+<th style="text-align:right">R = 56</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>下沿</td>
+<td>25230 / (1.01 × R)^1.016</td>
+<td style="text-align:right">418.18 mA</td>
+</tr>
+<tr>
+<td>典型</td>
+<td>23950 / R^0.977</td>
+<td style="text-align:right">469.17 mA</td>
+</tr>
+<tr>
+<td>上沿</td>
+<td>22980 / (0.99 × R)^0.94</td>
+<td style="text-align:right">527.42 mA</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>限流上沿可能超过 500 mA。</strong> 计算下沿用于筛查正常负载余量，上沿用于核对电源及故障发热。限流器不能约束已充电电容的瞬时放电，故障灯 D61 也不能捕获所有短脉冲。选择电源时还要单独计入 U2 自耗、输入保护器件漏电及故障灯电流。</p>
+<h3 id="33-v-支路和新增预留">3.3 V 支路和新增预留</h3>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th style="text-align:right">预算</th>
+<th>取值说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U1 MCU</td>
+<td style="text-align:right">45 mA</td>
+<td><a href="https://www.st.com/resource/en/datasheet/stm32f103c8.pdf#page=41" rel="noopener noreferrer" target="_blank">ST 48 MHz 条件</a>留有余量，HSI + PLL、外设开关及 6 层实物温升需测</td>
+</tr>
+<tr>
+<td>U4 时钟</td>
+<td style="text-align:right">1 mA</td>
+<td><a href="https://www.analog.com/media/en/technical-documentation/data-sheets/ds3231.pdf#page=2" rel="noopener noreferrer" target="_blank">DS3231 电气表</a>含温度转换</td>
+</tr>
+<tr>
+<td>J2 OLED</td>
+<td style="text-align:right">40 mA</td>
+<td>按外接屏暂分配，屏幕型号、电荷泵启动和图案需实测</td>
+</tr>
+<tr>
+<td>按键、分压、I²C1 上拉等</td>
+<td style="text-align:right">6 mA</td>
+<td>包含外接屏上拉的预留，检查模块有无 5 V 上拉</td>
+</tr>
+<tr>
+<td>U6–U10、总线上拉与串口主板侧</td>
+<td style="text-align:right"><strong>20 mA</strong></td>
+<td>包含下表各项。严禁重复计入</td>
+</tr>
+<tr>
+<td>U13–U15、SPI1 与低压台架</td>
+<td style="text-align:right"><strong>36 mA</strong></td>
+<td>其中 25 mA 留给 NOR 动态峰值，其余 11 mA 合计覆盖电流计、运放、上拉、PWM 输出和其他动态偏差。按 J5 高阻观测或规定回环估算</td>
+</tr>
+<tr>
+<td>BZ1 响铃时另加</td>
+<td style="text-align:right">40 mA</td>
+<td><a href="https://atta.szlcsc.com/upload/public/pdf/source/20200925/C781847_A50BA0C189E3E52F6E474989C5FCC3AC.pdf#page=2" rel="noopener noreferrer" target="_blank">3 V 有源蜂鸣器</a>额定条件的 30 mA 不能代替 3.3 V 实物启动电流</td>
+</tr>
+<tr>
+<td><strong>V3V3 合计</strong></td>
+<td style="text-align:right"><strong>148 / 188 mA</strong></td>
+<td>静音 / 鸣响</td>
+</tr>
+<tr>
+<td>U3 自耗与 U5 逻辑缓冲</td>
+<td style="text-align:right">1 + 3 mA</td>
+<td>线性稳压器输入电流按输出加自耗估算，另计 AHCT 独立供电</td>
+</tr>
+<tr>
+<td><strong>V5P 非灯环合计</strong></td>
+<td style="text-align:right"><strong>152 / 192 mA</strong></td>
+<td>静音 / 鸣响</td>
+</tr>
+</tbody>
+</table></div>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>20 mA 内的负载</th>
+<th style="text-align:right">复核量</th>
+<th>条件和限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U6 温湿度</td>
+<td style="text-align:right">0.50 mA</td>
+<td><a href="https://sensirion.com/media/documents/33FD6951/6A7C10A0/HT_DS_Datasheet_SHT4x_V7.3.pdf#page=9" rel="noopener noreferrer" target="_blank">高精度测量，加热关闭</a>。最高档加热典型 60 mA，最大 100 mA，默认禁止加热</td>
+</tr>
+<tr>
+<td>U7 气压</td>
+<td style="text-align:right">0.26 mA</td>
+<td><a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp581-ds004.pdf#page=12" rel="noopener noreferrer" target="_blank">BMP581 表 4</a>的 260 µA 最大直流值。上电浪涌需另测</td>
+</tr>
+<tr>
+<td>U8 加速度</td>
+<td style="text-align:right">0.50 mA</td>
+<td>工程分配，含 <a href="https://www.st.com/resource/en/datasheet/lis3dh.pdf#page=9" rel="noopener noreferrer" target="_blank">SA0 内部上拉</a>与转换。使用 0x18 时 SA0 接地仍有静态消耗</td>
+</tr>
+<tr>
+<td>U9 写入</td>
+<td style="text-align:right">3.00 mA</td>
+<td><a href="https://onlinedocs.microchip.com/oxy/GUID-FEEC2B39-7B05-43C4-AB92-C76A6F28FB70-en-US-2/GUID-AADCB707-CCAB-4817-9900-0A1111A495C6.html" rel="noopener noreferrer" target="_blank">Microchip 直流参数</a>给出 5 V、400 kHz 写入值。实装 3.3 V、约 166.7 kHz 需复测</td>
+</tr>
+<tr>
+<td>U10 红外</td>
+<td style="text-align:right">1.00 mA</td>
+<td><a href="https://www.vishay.com/docs/82491/tsop382.pdf#page=3" rel="noopener noreferrer" target="_blank">3.3 V 暗态上限 0.45 mA</a>，按环境光及 OUT 预留</td>
+</tr>
+<tr>
+<td>R20、R21</td>
+<td style="text-align:right">3.34 mA</td>
+<td>按 2.0 kΩ −1% 及两线同时为低，2 × 3.3 V / 1.98 kΩ，向上取整</td>
+</tr>
+<tr>
+<td>R25、R26 与 U12 的 A 侧</td>
+<td style="text-align:right">1.00 mA</td>
+<td>两只 10 kΩ 同时低约 0.66 mA，另留转换器消耗</td>
+</tr>
+<tr>
+<td><strong>上述筛查量合计</strong></td>
+<td style="text-align:right"><strong>约 9.60 mA</strong></td>
+<td>各项试验条件不同。20 mA 分配尚余约 10.40 mA，留给动态耗流及偏差</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="采样存储和台架的-36-ma-分配">采样、存储和台架的 36 mA 分配</h3>
+<p><a href="https://atta.szlcsc.com/upload/public/pdf/source/20260408/B620936905D454AABCDCC26887628FFB.pdf#page=64" rel="noopener noreferrer" target="_blank">W25Q128JV 电气表</a>的读写、擦除与静态电流按模式区分。这里把 25 mA 与其他负载直接叠加做压力筛查。U13 取 <a href="https://www.ti.com/lit/ds/symlink/ina226.pdf" rel="noopener noreferrer" target="_blank">INA226 电气特性</a>复核供电和输入偏流，U15 按 <a href="https://atta.szlcsc.com/upload/public/pdf/source/20211007/C2652308_16CD27EF1CBBCC5C76CD15A9E54E0A60.pdf" rel="noopener noreferrer" target="_blank">MCP6002</a>两路和输出负载复核。示例回环时 R42 高电平稳态电流约 16.4 µA，R43 刚开始充电时约 0.33 mA。J5 无外部供电能力，禁止借输出脚带载。11 mA 为整组分配，不能逐项重复使用。</p>
+<h3 id="灯环与蜂鸣切换">灯环与蜂鸣切换</h3>
+<p>D1–D60 为 <a href="https://www.world-semi.com/downloads/datasheets/en/ws2812b-mini-v6-1.0.pdf#page=3" rel="noopener noreferrer" target="_blank">WS2812B-MINI-V6</a>，逐灯配置 100 nF。厂商每色 12 mA 的光学试验条件不能直接代表实际峰值。以下压力模型按每颗芯片 1 mA、每个亮色通道 20 mA 假设。一个像素有三个颜色通道，瞬时按所有活动通道同时导通计算。S 是单帧 180 个颜色字节之和，按线性 PWM 模型，灯环平均为 60 + 20 × S / 255 mA。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>验收工况</th>
+<th style="text-align:right">灯环平均模型</th>
+<th style="text-align:right">灯环瞬时</th>
+<th style="text-align:right">其余 V5P</th>
+<th style="text-align:right">V5P 瞬时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>普通画面，最多 8 通道，每通道 ≤40，S ≤320</td>
+<td style="text-align:right">≤85.10 mA</td>
+<td style="text-align:right">220 mA</td>
+<td style="text-align:right">152 mA</td>
+<td style="text-align:right"><strong>372 mA</strong></td>
+</tr>
+<tr>
+<td>蜂鸣锁定，最多 6 通道，每通道 ≤40，S ≤240</td>
+<td style="text-align:right">≤78.83 mA</td>
+<td style="text-align:right">180 mA</td>
+<td style="text-align:right">192 mA</td>
+<td style="text-align:right"><strong>372 mA</strong></td>
+</tr>
+<tr>
+<td>两次鸣响之间继续保持 6 通道以内</td>
+<td style="text-align:right">≤78.83 mA</td>
+<td style="text-align:right">180 mA</td>
+<td style="text-align:right">152 mA</td>
+<td style="text-align:right">332 mA</td>
+</tr>
+</tbody>
+</table></div>
+<p>相邻帧须用新旧活动通道的<strong>并集</strong>检查切换。<a href="build.html">固件联锁</a>先发新旧通道的交集帧，再发最多 6 个通道的就绪帧。两次均核对 DMA 完成条件并各等 3 个系统节拍，满足时钟、空闲和计数条件后才拉高 PB0。蜂鸣及间隔期间不再发帧，停声后至少再等 3 个节拍才恢复。若在 8 通道时提前发声，估算达 412 mA，距下沿仅约 6.18 mA。正常 372 mA 的模型余量为 <strong>46.18 mA</strong>。若再误开 U6 最高档加热，额外约 60–100 mA 可能使限流动作。</p>
+<p>灯环平均目标 ≤120 mA，按该目标的 V5P 持续分配为 272 / 312 mA。平均、峰值、刷新误码及掉电时灯珠保持状态均须单独验证。主机上的画面计数无法替代灯珠锁存、电流探头或热试验。禁止直接注入全白大电流帧。</p>
+<h2 id="两个-usb-口的边界">两个 USB 口的边界</h2>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>电源域</th>
+<th style="text-align:right">直接并联的标称电容</th>
+<th>约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>J1 VBUS</td>
+<td style="text-align:right">C1 共 1 µF</td>
+<td>U2 的 EN 接 VBUS，不检测主机的供电能力</td>
+</tr>
+<tr>
+<td>V5_SW</td>
+<td style="text-align:right">C2 共 10 µF</td>
+<td>位于 R29 之前，充放电电流不经过 R29</td>
+</tr>
+<tr>
+<td>V5P</td>
+<td style="text-align:right">C3、C13、C21–C28、C101–C160 共 186.8 µF</td>
+<td>含 8 × 22 µF 和 60 × 100 nF，位于 R29 之后。偏压会降低有效容量</td>
+</tr>
+<tr>
+<td>V3V3</td>
+<td style="text-align:right">直接并联 37.51 µF</td>
+<td>另有 IR_3V 经 33 Ω 后 4.8 µF、控制支路和外接屏</td>
+</tr>
+<tr>
+<td>VBUF</td>
+<td style="text-align:right">经 R45 10 Ω 之后并联 4.8 µF</td>
+<td>U15 独立滤波。ADC_A 与 ADC_B 各 10 nF，SMOOTH 100 nF，均属信号支路</td>
+</tr>
+<tr>
+<td>J4 HOST5</td>
+<td style="text-align:right">C39、C40、C42 共 1.2 µF</td>
+<td>U11、U12 的 B 侧及其上拉。U11.8 的 C38 100 nF 在 USB_V3，不能并入 HOST5 或主板</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="https://www.ti.com/lit/eb/slyy228/slyy228.pdf#page=54" rel="noopener noreferrer" target="_blank">TI Type-C 指南第 54–55 页</a>讨论了超过 10 µF 的 VBUS 负载以及连接建立后的额外电容接入。两口的 CC 下拉仅声明受电端。J1 后级储能较大，按 418.18 mA 理想恒流充 V5_SW 与 V5P 合计 196.8 µF 至 5 V 约需 2.35 ms，实际还受软启动、并联负载及电容偏压影响。必须实测插拔波形，不能仅凭 C1 和串接限流芯片判定通用 USB-C 合规。</p>
+<p><a href="https://datasheet.lcsc.com/datasheet/pdf/a3b2ca2c7638da2635df3f5b1d90bcc0.pdf?productCode=C2977777#page=5" rel="noopener noreferrer" target="_blank">WCH 第 5 页</a>给出 U11 在 5 V、25°C 的工作电流典型 7 mA、最大 20 mA，挂起最大 0.15 mA。R27、R28 都低时另有约 1 mA，另计 U12 B 侧动态电流及其他损耗。J4 暂按 25 mA 作为工作检查点，挂起另测。它不占用 J1 的 20 mA 新增预留。CH340N 5 V 模式的 VCC 范围为 4.0–5.3 V，要求实测 HOST5，不得依赖 D66 代替稳压或持续过压保护。</p>
+<p><a href="https://www.ti.com/lit/ds/symlink/txu0202.pdf#page=21" rel="noopener noreferrer" target="_blank">TI TXU0202 第 8、21、25 页</a>说明另一电源在正常工作范围时，任一电源低于 100 mV 或断开可使输出呈高阻。断开前厂商建议输入保持低，UART 空闲却为高，须实测异步拔线和缓慢掉电，特别检查 100 mV 到正常供电之间的过渡。A 侧 OE 接 V3V3。两侧本地 10 kΩ 上拉用于保持空闲高，不能据此声称反灌为零。电平转换器两侧共地，无电气隔离。</p>
+<p><strong>反向电流要分成两项。</strong> 先核 J4 与主板之间，参照网表，HOST5 只连 J4、D66、U11.5、U12.7、C39/C40/C42 和 R27/R28，USB_V3 仅连 U11.8、C38。MCU_RX 的本地上拉 R26 不得送至 HOST5。再核 J1 自身。<a href="https://www.ti.com/lit/ds/symlink/tps2553.pdf#page=15" rel="noopener noreferrer" target="_blank">TPS2553 的反向电压保护</a>具有典型 135 mV 的压差门限和 4 ms 滤波。拔掉 J1 后 V5P 电容仍储能，开关动作前可能回流至 VBUS。请用安全的限流转接治具测瞬态电流方向、幅度、持续时间和最终稳态。不能把板内滤波过渡与两个插口长期并联混为一谈。</p>
+<h2 id="传感器电源与总线">传感器电源与总线</h2>
+<p>在 C30、C31 信号端分别测 U7 的两路电源，用各自稳定电压的 10% 和 90% 作门限。<a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp581-ds004.pdf#page=10" rel="noopener noreferrer" target="_blank">BMP581 表 4</a>要求 10 µs 至 10 ms。J1、U2、U3 的爬升波形各不相同，测量须靠近 U7。若快于 10 µs，暂停反复上电，并按<a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp581-ds004.pdf#page=49" rel="noopener noreferrer" target="_blank">图 28</a>评估 10 Ω 串阻和本地去耦的改版方案。本版未加该电阻。慢于 10 ms、明显非单调、反复重启或掉压时也应先排查。</p>
+<p>R20、R21 是 2.0 kΩ ±1%。按低阻端 1.98 kΩ、3.3 V 计算，单线钳至 0 V 时约 1.667 mA，若低电平为 0.4 V 则约 1.465 mA。两根线均为开漏，实际拉低能力由当前发送方决定。下表是资料条件，不构成实物的全温限值承诺。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>节点</th>
+<th>查到的依据</th>
+<th>台架复核</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U6</td>
+<td><a href="https://sensirion.com/media/documents/33FD6951/6A7C10A0/HT_DS_Datasheet_SHT4x_V7.3.pdf#page=9" rel="noopener noreferrer" target="_blank">SHT4x 表 4</a>给出 VDD &gt; 2 V 且 Rp &gt; 390 Ω 时低电平 ≤0.4 V</td>
+<td>发起读数，抓设备 ACK、数据中连续低电平及最后的 NACK</td>
+</tr>
+<tr>
+<td>U7</td>
+<td><a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp581-ds004.pdf#page=13" rel="noopener noreferrer" target="_blank">BMP581 输出电平</a>按 VDDIO 比例给出，<a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp581-ds004.pdf#page=35" rel="noopener noreferrer" target="_blank">驱动表</a>另列驱动条件</td>
+<td>不能仅凭其驱动电流数字断言所有 ACK 在 0.4 V 以下。核实默认驱动档与总线电平</td>
+</tr>
+<tr>
+<td>U8</td>
+<td><a href="https://www.st.com/resource/en/datasheet/lis3dh.pdf#page=12" rel="noopener noreferrer" target="_blank">LIS3DH 直流表</a>列 VOL 上限为 0.1 × VDD_IO，未在该行给出 IOL 测试值</td>
+<td>3.3 V 名义条件下，实测器件输出低电平应 ≤0.33 V</td>
+</tr>
+<tr>
+<td>U9</td>
+<td><a href="https://ww1.microchip.com/downloads/en/DeviceDoc/AT24C128C-AT24C256C-Data-Sheet-DS20006270B.pdf#page=10" rel="noopener noreferrer" target="_blank">AT24C256C 电气表</a>列 IOL = 2.1 mA 时 VOL ≤0.4 V</td>
+<td>逐字节读写核 ACK。在同一台样机上分别测主机输出及各器件输出</td>
+</tr>
+<tr>
+<td>U13</td>
+<td><a href="https://www.ti.com/lit/ds/symlink/ina226.pdf" rel="noopener noreferrer" target="_blank">INA226 数据表</a>的 SDA 开漏与 I²C 时序</td>
+<td>将 0x40 的 ACK 与其余四路分别测量。确认 A0、A1 接地，不能误用 8 位地址</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="https://www.ti.com/lit/an/slva689a/slva689a.pdf#page=3" rel="noopener noreferrer" target="_blank">TI 公式 5</a>中，30% 到 70% 的上升时间约为 0.8473 × Rp × Cb。取上拉高阻端 2020 Ω，300 ns 对应总电容约 175.3 pF。100 pF 时约 171.2 ns。上限已包含输入、电路板、接插件及探头。实际下降沿取决于当前驱动器，必须分开测。详细判据见<a href="bench.html">台架验收</a>。</p>
+<h2 id="降压和发热">降压和发热</h2>
+<p>U2 DBV 导通电阻按 <a href="https://www.ti.com/lit/ds/symlink/tps2553.pdf#page=6" rel="noopener noreferrer" target="_blank">135 mΩ 上限</a>筛查，372 mA 时约降 50.2 mV。R29 标称 0.100 Ω，另降 37.2 mV，耗散约 13.84 mW。取 R29 正偏 1% 时两者共降 87.79 mV。输入脚若为 4.75 V，距离 <a href="https://www.ti.com/lit/ds/symlink/sn74ahct1g125.pdf#page=4" rel="noopener noreferrer" target="_blank">AHCT 4.5 V 工作下限</a>约余 162 mV，供线路、回流和动态跌落使用。按实际 VBUS、V5_SW 与 V5P 同步实测。U13 读负载侧 V5P，不能覆盖 C2 充电、U2 自耗、输入支路和 J4 串口侧。</p>
+<p>U3 按 5.25 V 输入、188 mA 输出、自耗 1 mA 筛查，损耗约 0.372 W。<a href="https://datasheet.lcsc.com/datasheet/pdf/5b29baebdc4332b382a530ff21092301.pdf?productCode=C51118#page=3" rel="noopener noreferrer" target="_blank">参考热阻 184°C/W</a>对应约 68.4°C 温升。板层、覆铜和外壳都会改变温升。不要以这个估值作为允许运行温度，实测 U6 温漂、U2 故障热循环及 U3 最坏负载下的温度。长期负载与瞬态峰值分别记录。</p>
+<p><a href="../Docs/index.html#calc">工作台估算器</a>可改变亮灯通道、蜂鸣状态和额外负载。以设计值为基准，记录实测峰值、测量带宽、仪器误差、环境温度与复测条件。</p>
+</article><div class="step"><a href="assembly.html"><small>← 上一章</small>新增器件装配</a><a href="stencil.html"><small>下一章 →</small>钢网开口</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#主板的限流余量">主板的限流余量</a><a href="#两个-usb-口的边界">两个 USB 口的边界</a><a href="#传感器电源与总线">传感器电源与总线</a><a href="#降压和发热">降压和发热</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

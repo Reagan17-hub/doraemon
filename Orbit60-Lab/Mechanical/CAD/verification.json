@@ -1,0 +1,940 @@
+{
+  "frozen_geometry": {
+    "Orbit60_BOM.csv": "a532d2d7918779e2899bae4a1966e476f719fcff13b43c5527f346a034089749",
+    "Orbit60_PickAndPlace.csv": "32a2e498687491b61c7cf5e6b0227a6cdd28a590487760ccc55e2d18e6f03633",
+    "Orbit60_PCB.net": "4283cf95130b010afa3cc6b0045017f0a337f5fd25c6bb6d7e217a5ee3721ff2",
+    "manufacturing_archive_sha256": "d16a298d64e8bd4694330139eba6fd933528ff7fbdac978a3b34c6bc19106697",
+    "outline_and_drill_commands_sha256": {
+      "Gerber_BoardOutlineLayer.GKO": "1e9457d79dac02b4f05c9521a9e4ee5a257bebe73eb90e414c650bc8a8c01531",
+      "Drill_PTH_Through.DRL": "496364249fc34eb2eb437e450f37fce7f5e2560a4f1bfeda470987eebb97a3e4",
+      "Drill_NPTH_Through.DRL": "8d1b9c4e1a7a7c2bf7e25debf1e0610a4436e29961310f6fbfeb9f70fe37cf70",
+      "Drill_PTH_Through_Via.DRL": "0213a5ab5e175461e47aeb6a3e5e9821cce06b1bc103b75be201faf36a19158e"
+    },
+    "surface_fiducials": "Three unconnected top-side optical registration dots relocated after the initial assembly. Copper artwork omitted in the solid model.",
+    "routed_snapshot_sha256": "6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45",
+    "positions": 255,
+    "land_count": 805,
+    "description": "Final PCB outline, all NC drill paths, component and land records checked against the geometry input for the AP214 assembly."
+  },
+  "rev_c": {
+    "new_positions": 34,
+    "new_skus": 7,
+    "nominal_envelope_models": [
+      "J5",
+      "R29",
+      "R30",
+      "R31",
+      "R40",
+      "R41",
+      "R42",
+      "R45",
+      "U13",
+      "U14"
+    ],
+    "header_pins": 6,
+    "header_min_radial_clearance_mm": 0.14731024,
+    "unchanged_legacy_positions": 221,
+    "drawings": [
+      {
+        "code": "C124380",
+        "mpn": "B-2100S06P-A110",
+        "refs": [
+          "J5"
+        ],
+        "url": "https://atta.szlcsc.com/upload/public/pdf/source/20170821/C124381_1503303309126901535.pdf",
+        "sha256": "53219f777f842b9c4552c9b0cebe7a9b0d3cd4359781e84dc912006c6c6606af",
+        "device": "bda3b2d6ac334fea9ce174a379df9c08",
+        "footprint": "318f2bd131404318bec6e34655f9bb0e",
+        "embedded": "e7678425fe3853d4",
+        "model": "60739dffc9b04830a286435b0fefbd4a"
+      },
+      {
+        "code": "C364357",
+        "mpn": "RL1206FR-070R1L",
+        "refs": [
+          "R29"
+        ],
+        "url": "https://atta.szlcsc.com/upload/public/pdf/source/20241025/BA2A5E48045C99C076A7F356BAC4797B.pdf",
+        "sha256": "a222719aba3461370fbcd2c95711a1b9f7b1dbc45460d5939751cae05531804e",
+        "device": "5904d9b7ccab4577a6bed00cd615abb5",
+        "footprint": "5a1c051c2d374964995f659053b54f02",
+        "embedded": "bfed06ba17be4e77",
+        "model": "89a1f13db2384da588040e0b3c55bf66"
+      },
+      {
+        "code": "C22859",
+        "mpn": "0603WAF100JT5E",
+        "refs": [
+          "R30",
+          "R31",
+          "R45"
+        ],
+        "url": "https://atta.szlcsc.com/upload/public/pdf/source/20200306/C422600_1E6D84923E4A46A82E41ADD87F860B5C.pdf",
+        "sha256": "11cd644d5d8a34a6d12775afb80bf58d8fc11f0c3b700dbd0f7a59942ceaa5ef",
+        "device": "5cb4c73985f54777a122052b348caa70",
+        "footprint": "50b4943912284dab97752312e589e9e2",
+        "embedded": "9f462be5d04b7185",
+        "model": "3281a289d46d4bb1877be1eabd090e13"
+      },
+      {
+        "code": "C21190",
+        "mpn": "0603WAF1001T5E",
+        "refs": [
+          "R40",
+          "R41",
+          "R42"
+        ],
+        "url": "https://atta.szlcsc.com/upload/public/pdf/source/20200306/C422600_1E6D84923E4A46A82E41ADD87F860B5C.pdf",
+        "sha256": "11cd644d5d8a34a6d12775afb80bf58d8fc11f0c3b700dbd0f7a59942ceaa5ef",
+        "device": "18db11499a04403ba8c98e2f7a687fbc",
+        "footprint": "50b4943912284dab97752312e589e9e2",
+        "embedded": "9f462be5d04b7185",
+        "model": "3281a289d46d4bb1877be1eabd090e13"
+      },
+      {
+        "code": "C49851",
+        "mpn": "INA226AIDGSR",
+        "refs": [
+          "U13"
+        ],
+        "url": "https://www.ti.com/lit/ds/symlink/ina226.pdf",
+        "sha256": "d47ac326aebaaa45c5502c2a1000c8441e37808e8d3a0c961f8349827e705dcb",
+        "device": "c19abc37bc174e89b3cbd0176ec08490",
+        "footprint": "0410a7744ab64f6b9a8107a9b83504ef",
+        "embedded": "7962393b3da31c11",
+        "model": "b42a31f9e1fa4643bc7ea573b9bba7ed"
+      },
+      {
+        "code": "C97521",
+        "mpn": "W25Q128JVSIQ",
+        "refs": [
+          "U14"
+        ],
+        "url": "https://atta.szlcsc.com/upload/public/pdf/source/20260408/B620936905D454AABCDCC26887628FFB.pdf",
+        "sha256": "b51bb4303e17a17750c9cbcafc9a776dea842a8971d7cdd5edc70ff738efb1fe",
+        "device": "fbdc8044d4b74ca5bf582d0db61383af",
+        "footprint": "6d483e710cad491795538023d8895be1",
+        "embedded": "3503697d830a916d",
+        "model": "f83d990ad74f400caf5ac920b7771508"
+      },
+      {
+        "code": "C7377",
+        "mpn": "MCP6002T-I/SN",
+        "refs": [
+          "U15"
+        ],
+        "url": "https://atta.szlcsc.com/upload/public/pdf/source/20211007/C2652308_16CD27EF1CBBCC5C76CD15A9E54E0A60.pdf",
+        "sha256": "a9b33cface59f4cdd12f6b3a17617237297a8f5d5c543457776861e644342384",
+        "device": "41969e4000bb497b9d08efb730e94134",
+        "footprint": "2e6932429ae745aea190762fe65ff34b",
+        "embedded": "7822cb5a9b000ade",
+        "model": "e81d2f7d937b4a6ab1dca543ff5d56a4"
+      }
+    ],
+    "matched_new_smd_positions": 33,
+    "new_smd_sections": [
+      {
+        "height_um": 2,
+        "matched": 86,
+        "min_coverage": 1.0,
+        "fully_contained": 86
+      },
+      {
+        "height_um": 5,
+        "matched": 86,
+        "min_coverage": 1.0,
+        "fully_contained": 86
+      },
+      {
+        "height_um": 8,
+        "matched": 86,
+        "min_coverage": 1.0,
+        "fully_contained": 86
+      }
+    ]
+  },
+  "project": "ORBIT 60 LAB Rev.C",
+  "units": "mm",
+  "step_schema": "AP214",
+  "reader": "Open CASCADE 7.9.3.1, XCAF",
+  "grid": "Numerical fit review only. No manufactured board, tolerance or process capability validation.",
+  "reopened_project_sha256": "9cb73322029d48d2db4437b63d221139afb5993e3f733318a77ba57de1d258d3",
+  "inputs_sha256": {
+    "Fab/Orbit60_Gerber.zip": "d16a298d64e8bd4694330139eba6fd933528ff7fbdac978a3b34c6bc19106697",
+    "Fab/Orbit60_BOM.csv": "a532d2d7918779e2899bae4a1966e476f719fcff13b43c5527f346a034089749",
+    "Fab/Orbit60_PickAndPlace.csv": "32a2e498687491b61c7cf5e6b0227a6cdd28a590487760ccc55e2d18e6f03633",
+    "Stand/cad/stand-world.step": "ba5e95d2bc1fe03ddce11e01f6dd197563117eb88b116e78fa25f191c79d8508",
+    "Stand/assembly/assembly.json": "06e71eb1b9a1ba8bd3c0740d3ed36b8caec418384e726fd4e3a1588fc69b2347"
+  },
+  "models": [
+    {
+      "file": "Orbit60Lab-PCBA.step",
+      "hash": "7b0eb470c23a1a7064cb8588a31fda0365accc88b76fd6141ef1d43ab9df4038",
+      "refs": 256,
+      "colors": 21,
+      "solids": 772,
+      "faces": 95385,
+      "bounds": [
+        0.0,
+        0.0,
+        -2.941582,
+        150.466307,
+        150.30033,
+        10.158418
+      ],
+      "max_drill_box_delta_mm": 2.842170943040401e-14,
+      "style_errors": [],
+      "collision_checks": {
+        "pairs": 32640,
+        "boolean": 20,
+        "board": 12,
+        "overlap": [],
+        "extra": [
+          [
+            "C108",
+            "D8",
+            0.921482778
+          ],
+          [
+            "C109",
+            "D9",
+            0.921718366
+          ],
+          [
+            "C123",
+            "D23",
+            0.921312818
+          ],
+          [
+            "C124",
+            "D24",
+            0.921718366
+          ],
+          [
+            "C138",
+            "D38",
+            0.921312818
+          ],
+          [
+            "C139",
+            "D39",
+            0.921548406
+          ],
+          [
+            "C153",
+            "D53",
+            0.921482778
+          ],
+          [
+            "C154",
+            "D54",
+            0.921548406
+          ]
+        ]
+      },
+      "model_reference_counts": {
+        "placed": 255,
+        "skus": 49,
+        "engineering_footprints": 37,
+        "source_3d_ids": 35,
+        "repeated_instances": 226,
+        "repeated_max_origin_delta_mm": 0.00140563,
+        "repeated_max_rotation_delta_deg": 0.0
+      },
+      "bytes": 82814253
+    },
+    {
+      "file": "Orbit60Lab-Display.step",
+      "hash": "75daf991f5c07a4587a278f731c4b3640e32f31f2a5ab4d2f426f4e80f434704",
+      "refs": 257,
+      "colors": 27,
+      "solids": 828,
+      "faces": 95846,
+      "bounds": [
+        0.0,
+        0.0,
+        -2.941582,
+        150.466307,
+        150.30033,
+        13.9235
+      ],
+      "max_drill_box_delta_mm": 2.842170943040401e-14,
+      "style_errors": [],
+      "collision_checks": {
+        "pairs": 32896,
+        "boolean": 21,
+        "board": 12,
+        "overlap": [],
+        "extra": [
+          [
+            "C108",
+            "D8",
+            0.921482778
+          ],
+          [
+            "C109",
+            "D9",
+            0.921718366
+          ],
+          [
+            "C123",
+            "D23",
+            0.921312818
+          ],
+          [
+            "C124",
+            "D24",
+            0.921718366
+          ],
+          [
+            "C138",
+            "D38",
+            0.921312818
+          ],
+          [
+            "C139",
+            "D39",
+            0.921548406
+          ],
+          [
+            "C153",
+            "D53",
+            0.921482778
+          ],
+          [
+            "C154",
+            "D54",
+            0.921548406
+          ],
+          [
+            "J2",
+            "OLED",
+            7.51e-07
+          ]
+        ]
+      },
+      "bytes": 84422799
+    },
+    {
+      "file": "Orbit60Lab-Desktop.step",
+      "hash": "a003dc047abe50ffe8538eb771e821414f1bbf9d2be2be94aef128359a59ebd2",
+      "refs": 284,
+      "colors": 35,
+      "bounds": [
+        -74.999975,
+        -39.2,
+        0.0,
+        75.466332,
+        95.2,
+        157.964561
+      ],
+      "solids": 855,
+      "faces": 96175,
+      "panel_sha256": "75daf991f5c07a4587a278f731c4b3640e32f31f2a5ab4d2f426f4e80f434704",
+      "stand_sha256": "ba5e95d2bc1fe03ddce11e01f6dd197563117eb88b116e78fa25f191c79d8508",
+      "transform_panel_to_desk_mm": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          -74.999975
+        ],
+        [
+          0.0,
+          0.258819045103,
+          -0.965925826289,
+          -19.41142191221
+        ],
+        [
+          0.0,
+          0.965925826289,
+          0.258819045103,
+          11.555587176466
+        ]
+      ],
+      "style_errors": [],
+      "mounts": [
+        {
+          "part": "M04",
+          "hole": [
+            27.62377,
+            27.62377
+          ],
+          "dia": 3.19989,
+          "screw": [
+            27.623775,
+            27.623775
+          ],
+          "radial_gap_mm": 0.09993793
+        },
+        {
+          "part": "M05",
+          "hole": [
+            27.62377,
+            122.37618
+          ],
+          "dia": 3.19989,
+          "screw": [
+            27.623775,
+            122.376175
+          ],
+          "radial_gap_mm": 0.09993793
+        },
+        {
+          "part": "M06",
+          "hole": [
+            122.37618,
+            27.62377
+          ],
+          "dia": 3.19989,
+          "screw": [
+            122.376175,
+            27.623775
+          ],
+          "radial_gap_mm": 0.09993793
+        },
+        {
+          "part": "M07",
+          "hole": [
+            122.37618,
+            122.37618
+          ],
+          "dia": 3.19989,
+          "screw": [
+            122.376175,
+            122.376175
+          ],
+          "radial_gap_mm": 0.09993793
+        }
+      ],
+      "collision_checks": {
+        "pairs_additional": 7290,
+        "boolean_additional": 108,
+        "max_volume_mm3": 0,
+        "overlap": [],
+        "clearance": {
+          "fasteners_to_mounted_components": {
+            "pair_count": 5120,
+            "exact": 8,
+            "minimum": [
+              3.249671,
+              "M11",
+              "D9"
+            ]
+          },
+          "frame_and_rod_to_PCB_disk": {
+            "M01": 7.5273534,
+            "M02": 7.5273534,
+            "M03": 10.030087
+          },
+          "OLED_to_nonmating_components": {
+            "pair_count": 255,
+            "exact": 8,
+            "minimum": [
+              3.1013851,
+              "OLED",
+              "PCB"
+            ]
+          }
+        }
+      },
+      "bytes": 86503949
+    }
+  ],
+  "desktop_mechanical_items": {
+    "M01": {
+      "name": "M01 - Twin arc side frame - Left",
+      "bounds_mm": [
+        -53.8762,
+        -39.2,
+        1.0,
+        -40.8762,
+        95.2,
+        133.233485
+      ],
+      "color": "343C42",
+      "volume_difference_mm3": 0.0004887902
+    },
+    "M02": {
+      "name": "M02 - Twin arc side frame - Right",
+      "bounds_mm": [
+        40.8762,
+        -39.2,
+        1.0,
+        53.8762,
+        95.2,
+        133.233485
+      ],
+      "color": "343C42",
+      "volume_difference_mm3": 0.0004887917
+    },
+    "M03": {
+      "name": "M03 - Ballast D10x100 - steel - Optional",
+      "bounds_mm": [
+        -50.0,
+        -9.0,
+        6.0,
+        50.0,
+        1.0,
+        16.0
+      ],
+      "color": "AE6640",
+      "volume_difference_mm3": 0.0
+    },
+    "M04": {
+      "name": "M04 - Socket head M3x25 - Left low",
+      "bounds_mm": [
+        -50.1262,
+        -17.859674,
+        30.851498,
+        -44.6262,
+        10.28623,
+        42.203616
+      ],
+      "color": "735943",
+      "volume_difference_mm3": 0.0
+    },
+    "M05": {
+      "name": "M05 - Socket head M3x25 - Left high",
+      "bounds_mm": [
+        -50.1262,
+        6.664052,
+        122.375289,
+        -44.6262,
+        34.809956,
+        133.727407
+      ],
+      "color": "735943",
+      "volume_difference_mm3": 0.0
+    },
+    "M06": {
+      "name": "M06 - Socket head M3x25 - Right low",
+      "bounds_mm": [
+        44.6262,
+        -17.859674,
+        30.851498,
+        50.1262,
+        10.28623,
+        42.203616
+      ],
+      "color": "735943",
+      "volume_difference_mm3": 0.0
+    },
+    "M07": {
+      "name": "M07 - Socket head M3x25 - Right high",
+      "bounds_mm": [
+        44.6262,
+        6.664052,
+        122.375289,
+        50.1262,
+        34.809956,
+        133.727407
+      ],
+      "color": "735943",
+      "volume_difference_mm3": 0.0
+    },
+    "M08": {
+      "name": "M08 - Insulating washer D7x0.5 - Left low",
+      "bounds_mm": [
+        -50.8762,
+        -15.156011,
+        35.260713,
+        -43.8762,
+        -12.861314,
+        42.151604
+      ],
+      "color": "F0E9D7",
+      "volume_difference_mm3": 0.0
+    },
+    "M09": {
+      "name": "M09 - Insulating washer D7x0.5 - Left high",
+      "bounds_mm": [
+        -50.8762,
+        9.367715,
+        126.784504,
+        -43.8762,
+        11.662411,
+        133.675394
+      ],
+      "color": "F0E9D7",
+      "volume_difference_mm3": 0.0
+    },
+    "M10": {
+      "name": "M10 - Insulating washer D7x0.5 - Right low",
+      "bounds_mm": [
+        43.8762,
+        -15.156011,
+        35.260713,
+        50.8762,
+        -12.861314,
+        42.151604
+      ],
+      "color": "F0E9D7",
+      "volume_difference_mm3": 0.0
+    },
+    "M11": {
+      "name": "M11 - Insulating washer D7x0.5 - Right high",
+      "bounds_mm": [
+        43.8762,
+        9.367715,
+        126.784504,
+        50.8762,
+        11.662411,
+        133.675394
+      ],
+      "color": "F0E9D7",
+      "volume_difference_mm3": 0.0
+    },
+    "M12": {
+      "name": "M12 - Nylon standoff D6x12 - Left low",
+      "bounds_mm": [
+        -50.3762,
+        -13.03832,
+        32.234499,
+        -44.3762,
+        0.105704,
+        41.135882
+      ],
+      "color": "D6D8D2",
+      "volume_difference_mm3": 0.0
+    },
+    "M13": {
+      "name": "M13 - Nylon standoff D6x12 - Left high",
+      "bounds_mm": [
+        -50.3762,
+        11.485406,
+        123.758289,
+        -44.3762,
+        24.62943,
+        132.659673
+      ],
+      "color": "D6D8D2",
+      "volume_difference_mm3": 0.0
+    },
+    "M14": {
+      "name": "M14 - Nylon standoff D6x12 - Right low",
+      "bounds_mm": [
+        44.3762,
+        -13.03832,
+        32.234499,
+        50.3762,
+        0.105704,
+        41.135882
+      ],
+      "color": "D6D8D2",
+      "volume_difference_mm3": 0.0
+    },
+    "M15": {
+      "name": "M15 - Nylon standoff D6x12 - Right high",
+      "bounds_mm": [
+        44.3762,
+        11.485406,
+        123.758289,
+        50.3762,
+        24.62943,
+        132.659673
+      ],
+      "color": "D6D8D2",
+      "volume_difference_mm3": 0.0
+    },
+    "M16": {
+      "name": "M16 - Steel washer D7x0.5 - Left low",
+      "bounds_mm": [
+        -50.8762,
+        5.184861,
+        29.810393,
+        -43.8762,
+        7.479557,
+        36.701283
+      ],
+      "color": "BBC3C5",
+      "volume_difference_mm3": 0.0
+    },
+    "M17": {
+      "name": "M17 - Steel washer D7x0.5 - Left high",
+      "bounds_mm": [
+        -50.8762,
+        29.708587,
+        121.334183,
+        -43.8762,
+        32.003283,
+        128.225074
+      ],
+      "color": "BBC3C5",
+      "volume_difference_mm3": 0.0
+    },
+    "M18": {
+      "name": "M18 - Steel washer D7x0.5 - Right low",
+      "bounds_mm": [
+        43.8762,
+        5.184861,
+        29.810393,
+        50.8762,
+        7.479557,
+        36.701283
+      ],
+      "color": "BBC3C5",
+      "volume_difference_mm3": 0.0
+    },
+    "M19": {
+      "name": "M19 - Steel washer D7x0.5 - Right high",
+      "bounds_mm": [
+        43.8762,
+        29.708587,
+        121.334183,
+        50.8762,
+        32.003283,
+        128.225074
+      ],
+      "color": "BBC3C5",
+      "volume_difference_mm3": 0.0
+    },
+    "M20": {
+      "name": "M20 - Hexagon nut M3 - Left low",
+      "bounds_mm": [
+        -50.551626,
+        5.861938,
+        29.913672,
+        -44.200774,
+        9.603665,
+        35.84743
+      ],
+      "color": "B4B7AC",
+      "volume_difference_mm3": 0.0
+    },
+    "M21": {
+      "name": "M21 - Hexagon nut M3 - Left high",
+      "bounds_mm": [
+        -50.551626,
+        30.385664,
+        121.437462,
+        -44.200774,
+        34.127391,
+        127.37122
+      ],
+      "color": "B4B7AC",
+      "volume_difference_mm3": 0.0
+    },
+    "M22": {
+      "name": "M22 - Hexagon nut M3 - Right low",
+      "bounds_mm": [
+        44.200774,
+        5.861938,
+        29.913672,
+        50.551626,
+        9.603665,
+        35.84743
+      ],
+      "color": "B4B7AC",
+      "volume_difference_mm3": 0.0
+    },
+    "M23": {
+      "name": "M23 - Hexagon nut M3 - Right high",
+      "bounds_mm": [
+        44.200774,
+        30.385664,
+        121.437462,
+        50.551626,
+        34.127391,
+        127.37122
+      ],
+      "color": "B4B7AC",
+      "volume_difference_mm3": 0.0
+    },
+    "M24": {
+      "name": "M24 - Silicone foot 10x14x1 - Left front",
+      "bounds_mm": [
+        -52.3762,
+        -34.0,
+        0.0,
+        -42.3762,
+        -20.0,
+        1.0
+      ],
+      "color": "1C252A",
+      "volume_difference_mm3": 0.0
+    },
+    "M25": {
+      "name": "M25 - Silicone foot 10x14x1 - Left rear",
+      "bounds_mm": [
+        -52.3762,
+        76.0,
+        0.0,
+        -42.3762,
+        90.0,
+        1.0
+      ],
+      "color": "1C252A",
+      "volume_difference_mm3": 0.0
+    },
+    "M26": {
+      "name": "M26 - Silicone foot 10x14x1 - Right front",
+      "bounds_mm": [
+        42.3762,
+        -34.0,
+        0.0,
+        52.3762,
+        -20.0,
+        1.0
+      ],
+      "color": "1C252A",
+      "volume_difference_mm3": 0.0
+    },
+    "M27": {
+      "name": "M27 - Silicone foot 10x14x1 - Right rear",
+      "bounds_mm": [
+        42.3762,
+        76.0,
+        0.0,
+        52.3762,
+        90.0,
+        1.0
+      ],
+      "color": "1C252A",
+      "volume_difference_mm3": 0.0
+    }
+  },
+  "board": {
+    "od_mm": 149.99995,
+    "origin": [
+      74.999975,
+      74.999975,
+      0
+    ],
+    "thickness_model_mm": 1.558418,
+    "thickness_nominal_mm": 1.6,
+    "via": 388,
+    "pth_round": 34,
+    "pth_slot": 8,
+    "npth_location": 4,
+    "npth_mount": 4
+  },
+  "minimum_separation": {
+    "pair": [
+      "R19",
+      "R42",
+      0.56
+    ],
+    "all_pairs": 32385,
+    "narrow_phase": 49
+  },
+  "terminal_registration": {
+    "smd_models": 246,
+    "sections": [
+      {
+        "height_um": 2,
+        "matched": 763,
+        "fully_contained": 734,
+        "minimum_fraction": 0.8921313,
+        "ref": "J1",
+        "pin": "B12"
+      },
+      {
+        "height_um": 5,
+        "matched": 763,
+        "fully_contained": 734,
+        "minimum_fraction": 0.87268325,
+        "ref": "J1",
+        "pin": "B12"
+      },
+      {
+        "height_um": 8,
+        "matched": 763,
+        "fully_contained": 734,
+        "minimum_fraction": 0.85933976,
+        "ref": "J1",
+        "pin": "B12"
+      }
+    ],
+    "through_or_locator": 46,
+    "min_slot_mm": 0.13771087,
+    "min_round_mm": 0.08380111,
+    "min_locator_mm": 0.0383356,
+    "U7_centers": [
+      {
+        "pin": "1",
+        "center": [
+          48.2,
+          107.6375
+        ],
+        "pad_delta_mm": 0.001118
+      },
+      {
+        "pin": "2",
+        "center": [
+          48.7,
+          107.6375
+        ],
+        "pad_delta_mm": 0.001118
+      },
+      {
+        "pin": "3",
+        "center": [
+          49.2125,
+          107.9
+        ],
+        "pad_delta_mm": 0.001118
+      },
+      {
+        "pin": "4",
+        "center": [
+          49.2125,
+          108.4
+        ],
+        "pad_delta_mm": 0.0005
+      },
+      {
+        "pin": "5",
+        "center": [
+          49.2125,
+          108.9
+        ],
+        "pad_delta_mm": 0.0005
+      },
+      {
+        "pin": "6",
+        "center": [
+          48.7,
+          109.1625
+        ],
+        "pad_delta_mm": 0.001118
+      },
+      {
+        "pin": "7",
+        "center": [
+          48.2,
+          109.1625
+        ],
+        "pad_delta_mm": 0.001118
+      },
+      {
+        "pin": "8",
+        "center": [
+          47.6875,
+          108.9
+        ],
+        "pad_delta_mm": 0.0015
+      },
+      {
+        "pin": "9",
+        "center": [
+          47.6875,
+          108.4
+        ],
+        "pad_delta_mm": 0.0015
+      },
+      {
+        "pin": "10",
+        "center": [
+          47.6875,
+          107.9
+        ],
+        "pad_delta_mm": 0.0018028
+      }
+    ]
+  },
+  "register_sha256": {
+    "Component-Fit.csv": "6dbbb1ed7417d7529d0cac87da3d1a27e2d89fa42672a1eb801a1784f4f1bdf8",
+    "Terminal-Fit.csv": "dc7a319c860688ac673aeb672a8c2e9aa96dfe8fbc5ac0c4294d8e3ad68e47e5"
+  }
+}

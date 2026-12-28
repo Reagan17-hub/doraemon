@@ -1,0 +1,30 @@
+{
+  "switch_sensitivity_rows": 36,
+  "frequency_response_rows": 378,
+  "status": "PASS",
+  "method": "simulated only; no hardware measurements",
+  "topology": {
+    "signals": 123,
+    "uniquePins": 766,
+    "physicalPads": 805,
+    "connectedPads": 769,
+    "refs": 255,
+    "codes": 49,
+    "exclusive": 15,
+    "shared": 6
+  },
+  "firmware_sha256": {
+    "board.c": "bc992494badff7610fec5fa00b48e8dc400dec2d1ef9fbe1db035bce842dbae0",
+    "lab.c": "80e4cc3035b91b55c1aa368985dfd7cebefaa8d018d2ee51245cdeaad5e3b20a",
+    "orbit-lab.bin": "b863cd1ef1b9f33881d20ff83d6da9e98d606fbb5204c46eebe3a000dda69479"
+  },
+  "constants_checked": 15,
+  "wave_cases": 61,
+  "adc_pairs": 7808,
+  "matrix_max_delta_V": 7.366995902202689e-12,
+  "signed_power_cases": 61,
+  "converted_windows": 488,
+  "dc_sensitivity_cases": 224,
+  "model_sha256": "232bc3e99d67091f1e4578d94b9e80cbc51402893fe47b2f9b8ee5d93c496cb9",
+  "network_sha256": "c0fb2035748f273e0cc97fa12f4aaad0d5a317f306d5aac637f8823972adb6d8"
+}

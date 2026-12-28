@@ -1,0 +1,574 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>铜面压降 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html" aria-current="page"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>元件与电路<i>/</i><span>11 / 25</span><a href="../Power/README.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab--revc-铜面压降复核">铜面压降复核</h1>
+<p><strong>这是用制造光绘和设计参数求解的直流条件模型。</strong> 尚未得到样板、电阻率试样、孔铜切片或实测电流。结果用于比较路径和安排首件测量，不能据此放行载流、热、USB、安规或量产精度。</p>
+<p>打开 <a href="../Power/index.html">index.html</a> 即可离线查看。场数据、孔位、交互代码都嵌在页面内。推荐使用支持 DecompressionStream 的近期版 Edge 或 Chrome。页面不主动联网，不连接串口，不生成灯环控制帧。厂家和标准资料只在手动访问时联网。</p>
+<ul>
+<li><a href="../Power/index.html#map">铜面分布</a>可切换 L4、L3、L2、L5。输入 V336、U14.8 或 D26 直接定位。选中孔后放大，可查看局部支线和孔口电流。每层色带独立缩放，比较时应看数值。</li>
+<li><a href="../Power/index.html#path">供电路径</a>列出 R29 两端的实际顶铜、进出孔和分段电位差。高阻感测端与大电流焊盘中心存在电位差。</li>
+<li><a href="../Power/index.html#ring">灯环扫描</a>按同一总电流逐一移动三灯负载。可点任一灯作为三灯组的起点，或点曲线切换位置。该页独立于其他工况。</li>
+<li><a href="../Power/index.html#proof">复验记录</a>展示网格、守恒、解析算例和孔铜、焊点接触范围的敏感性。复验表固定在 20 °C。</li>
+</ul>
+<h2 id="1-哪些位置值得优先检查">1　哪些位置值得优先检查</h2>
+<p>以下均取工程叠层、20 °C、标准退火铜、18 µm 假设孔铜。SMD 引流区半径取焊盘短边的 30%，通孔端子在底面孔口接入。用一个 10:08:34 时钟画面的 8 个色通道同时导通作为压力工况，V5P 为 372 mA，V3V3 为 148 mA。具体假设见第 4 节。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>检查位置</th>
+<th style="text-align:right">预测结果</th>
+<th>实板要核对什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U2.6 到 R29.1</td>
+<td style="text-align:right">2.134 mV</td>
+<td>这段 V5_SW 顶铜损耗约 794 µW，压降大于 R29 后到 U3 的正供电路径。先分开测开关本体和这段走线</td>
+</tr>
+<tr>
+<td>R29.2 到两颗进孔</td>
+<td style="text-align:right">V336 约 211.08 mA，V337 约 160.92 mA</td>
+<td>并联分流约 56.7% 与 43.3%。两孔与焊盘、引出颈的相对位置不同</td>
+</tr>
+<tr>
+<td>R29.2 到 U3.1</td>
+<td style="text-align:right">1.547 mV</td>
+<td>其中沿选定 V336 与 V206 两个 L4 孔口观测到的差值约 0.573 mV，不能把总压降都归因于电源面</td>
+</tr>
+<tr>
+<td>U3.5 到 U14.8</td>
+<td style="text-align:right">0.942 mV</td>
+<td>若再考虑 U14.4 相对 U3.2 的地电位差，供电与回流合计约 1.049 mV</td>
+</tr>
+<tr>
+<td>回流到 J1</td>
+<td style="text-align:right">本工况最大带载端为 U1.23，约 0.497 mV</td>
+<td>实物 USB 线、仪器地或连接器外壳可能改变返回路径</td>
+</tr>
+<tr>
+<td>U13 的母线取样</td>
+<td style="text-align:right">与 R29.2 相对 J1 地的电压相比低约 0.843 mV</td>
+<td>约 0.570 mV 来自 V5P 到 U13.8，约 0.273 mV 来自 U13.7 的本地地电位</td>
+</tr>
+<tr>
+<td>两根高阻感测线</td>
+<td style="text-align:right">取样压差相对理想 R29 两端附加约 +6.11 µV</td>
+<td>改变焊点接触范围后差异显著，不应直接把这个数字写入校准参数</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="以-v336-一支为例">以 V336 一支为例</h3>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>观测区间</th>
+<th style="text-align:right">该段差值</th>
+<th style="text-align:right">从 R29.2 累计</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R29.2 → V336 顶面孔口</td>
+<td style="text-align:right">183.08 µV</td>
+<td style="text-align:right">183.08 µV</td>
+</tr>
+<tr>
+<td>V336 从 L1 到 L4</td>
+<td style="text-align:right">182.59 µV</td>
+<td style="text-align:right">365.67 µV</td>
+</tr>
+<tr>
+<td>V336 至 V206，均在 L4</td>
+<td style="text-align:right">573.49 µV</td>
+<td style="text-align:right">939.16 µV</td>
+</tr>
+<tr>
+<td>V206 从 L4 回 L1</td>
+<td style="text-align:right">128.89 µV</td>
+<td style="text-align:right">1,068.05 µV</td>
+</tr>
+<tr>
+<td>V206 顶面孔口 → U3.1</td>
+<td style="text-align:right">479.16 µV</td>
+<td style="text-align:right">1,547.21 µV</td>
+</tr>
+</tbody>
+</table></div>
+<p>选择 V337 会改变前几段差值，两条记录的起终点压差相同。这是标记点间的电位差分解。内层电流在二维铜箔中扩散，不能将 V336 与 V206 看成串接同一电流的两只元件。U3.1 经 V206 取约 149 mA，U3.5 则经 V208 向 L3 提供 148 mA。J2.2 直接以插针镀孔接 L3。BZ1.1 的孔壁旁另有 V251，蜂鸣负载导通时也参与分流。</p>
+<h3 id="如何与电路推演的母线数值对照">如何与电路推演的母线数值对照</h3>
+<p>为了单独比较铜箔影响，暂令 U2.1 对 J1 地恰为 5.000 V，并采用与<a href="../Analysis/index.html#meter">电路推演</a>相同的 U2 导通电阻 135 mΩ 与 R29 标称 100 mΩ。前者来自 <a href="https://www.ti.com/lit/ds/symlink/tps2553.pdf#page=6" rel="noopener noreferrer" target="_blank">TPS2553 DBV 电气表</a>的筛查上限。这里不加入 J1 到 U2.1 的线路和连接器压降。</p>
+<ol>
+<li>只计两只器件，得到 5 − 0.372 × (0.135 + 0.100) = <strong>4.912580 V</strong>。</li>
+<li>再扣掉 V5_SW 顶铜，R29.2 对 J1 地约 <strong>4.910446 V</strong>。</li>
+<li>再分别扣掉各自的正供电和回流差值，U3.1 对 U3.2 约 <strong>4.908578 V</strong>，U13.8 对 U13.7 约 <strong>4.909602 V</strong>，本工况 D9 的 1、3 脚间约 <strong>4.909007 V</strong>。</li>
+</ol>
+<p>这些电压是量化前的静态计算值。未计 U2 自耗对上游的影响、R29 发热与阻差、稳压器动态、INA226 增益及偏差、采样时序或端子接触电阻。</p>
+<h2 id="2-从制造文件恢复的连通关系">2　从制造文件恢复的连通关系</h2>
+<p>直接打开 <a href="../Fab/Orbit60_Gerber.zip">Gerber 制造包</a>。按原始毫米坐标读取 GTL、G1、G2、G3、G4 和 GBL。所有六层均按工程导出的正极性图元求并集，弧段及圆角离散为多段线，再扣除钻带中的实体孔槽。对外层按铜箔连通域关联焊盘与孔口，对内层只取相应网络的连续主铜。与主铜绝缘的异网孔环不能并入电源面。异网孔环数量和每个钻孔到主铜的距离均已核对。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>物理层</th>
+<th>光绘</th>
+<th style="text-align:right">标称铜厚</th>
+<th>相关电气结构</th>
+<th style="text-align:right">主铜面积</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1</td>
+<td>GTL</td>
+<td style="text-align:right">35 µm</td>
+<td>V5_SW 及各电源、地支线，按制造图保留真实焊盘、宽度变化和转角</td>
+<td style="text-align:right">多个独立区域</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>G1</td>
+<td style="text-align:right">15.2 µm</td>
+<td>GND，233 颗过孔、16 个元件镀孔或槽</td>
+<td style="text-align:right">17,030.073 mm²</td>
+</tr>
+<tr>
+<td>L3</td>
+<td>G2</td>
+<td style="text-align:right">15.2 µm</td>
+<td>V3V3，36 颗过孔、4 个元件镀孔</td>
+<td style="text-align:right">16,832.942 mm²</td>
+</tr>
+<tr>
+<td>L4</td>
+<td>G3</td>
+<td style="text-align:right">15.2 µm</td>
+<td>V5P，74 颗过孔</td>
+<td style="text-align:right">16,860.822 mm²</td>
+</tr>
+<tr>
+<td>L5</td>
+<td>G4</td>
+<td style="text-align:right">15.2 µm</td>
+<td>GND，与 L2 分别求解，靠实际孔壁耦合</td>
+<td style="text-align:right">17,030.073 mm²</td>
+</tr>
+<tr>
+<td>L6</td>
+<td>GBL</td>
+<td style="text-align:right">35 µm</td>
+<td>本模型涉及的供电与地没有跨孔连通的背面支线。独立焊环在孔口处等电位</td>
+<td style="text-align:right">无横向传输支路</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../Checks/routed.json">Routed 导出</a> 的 layoutEvidence.stackup 明示 mil 单位。层厚逐项乘 25.4 转为 µm，包含介质和阻焊，用铜层中心面之间的距离作为孔壁段长。L1 到 L4 约 813.7 µm，L1 到 L3 约 689.7 µm。工程厚度需要在下单前向板厂确认，不能用 DRC 规则名称替代。</p>
+<ul>
+<li>镀通孔钻带共 430 个，其中 388 个过孔在独立过孔钻带中再次出现，已作子集核对。其余 42 个为元件镀孔或镀槽。非镀孔另有 8 个，实际扣孔合计 438 个。钻带到布线坐标最大中心偏差约 0.00167 mm。</li>
+<li>V001 至 V388 按过孔专用钻带的 XY 行从 1 起编号。J1 的同号机械脚加 @1 等后缀，按布线导出顺序区分。槽孔的显示坐标为两端点中点。顶视图 +X 向右，+Y 朝 J1。</li>
+<li><a href="../Schematic/Orbit60_NET.net">电气网表</a>独立核对四个分析网络的端点。V336 中心 (56.62099, 136.37001) mm，V337 中心 (57.59900, 136.37001) mm。它们与 R29.2、R31.1 属于同一顶层连通域。U13.8 另经 V338 接 L4。</li>
+<li>只给有直流激励的元件端点、参照点和选定感测点施加边界条件。去耦电容在直流下开路，焊盘与连接支路的几何仍保留。只有一个有效接点、无其他注入的独立铜岛按等电位消元。L6 仍保留必要的通孔负载接口和到达底面的孔壁电阻。</li>
+</ul>
+<h2 id="3-材料方程和电极假设">3　材料、方程和电极假设</h2>
+<p>按 <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/hb/nbshandbook100.pdf#page=9" rel="noopener noreferrer" target="_blank">NBS Handbook 100 第 9 页</a>的标准退火铜数据取 ρ₂₀ = 17.241 nΩ·m，<a href="https://nvlpubs.nist.gov/nistpubs/Legacy/circ/nbscircular31e4.pdf#page=19" rel="noopener noreferrer" target="_blank">NBS Circular 31</a>给出约 0.00393/K 的温度系数。设 ρ(T) = ρ₂₀ [1 + 0.00393 (T − 20)]。在 20 °C 时，15.2 µm 内铜片电阻约 1.13428 mΩ/□，35 µm 外铜约 0.49260 mΩ/□。电镀层也近似为这种材料。所有铜材等温、各负载恒流时，改变温度会同比缩放铜压降和铜损，分流比例保持不变。温度滑块仅作敏感性分析，不求热平衡，也不意味着整板可在相应温度运行。</p>
+<p>设计文件没有给出实测孔壁厚度。主算例参考<a href="https://m.jlc.com/portal/q1i31554.html" rel="noopener noreferrer" target="_blank">嘉立创关于孔铜的公开答复</a>取 18 µm。另用 12 和 25 µm 比较灵敏度。厂家另有<a href="https://jlcpcb.com/blog/pcb-plating-thickness" rel="noopener noreferrer" target="_blank">典型电镀工艺的说明</a>，这些值不构成本订单的承诺。以钻带直径 D 作为假设外径，孔铜向内生长 t，长槽中心线长 ℓ。导电截面是 t[π(D − t) + 2ℓ]。圆孔令 ℓ = 0。段电阻等于 ρ 乘层间中心距离再除以截面。若厂方文件给的是成品内径，应按真实外径重新算。</p>
+<h3 id="边界与有限元">边界与有限元</h3>
+<ul>
+<li>供电网的未知量是从供电参照端到各处的压降，地网的未知量是相对 J1 地的电位上升。V5_SW 在 U2.6、V5P 在 R29.2、V3V3 在 U3.5 各设零压降。GND 把 J1.A12 和 J1.B12 设成同一理想地。R29、U3 的器件行为与铜面分开处理。</li>
+<li>每个片内满足 ∇·[(t/ρ)∇u] = 0。边缘和其他钻孔边界无流。每个端子接触边界收缩成一个电位自由度，再按电流守恒施加总电流。用线性三角形对面积分 (t/ρ)∇Nᵢ·∇Nⱼ 组装刚度矩阵。孔壁在相邻接入的铜层间加入 1/R 的两节点支路。固定参照点后对称稀疏系统用 LDLᵀ 分解求解。</li>
+<li>同一过孔在不同层的孔口可以有不同电位。每个孔口仅在本层按周向等电位。SMD 采用位于真实铜盘中心的圆形理想接触区，半径为焊盘短边乘指定比例。通孔负载假定在底面焊接处注入，另做顶面对照。未模拟焊料体积、引脚与孔桶的并联、周向拥挤、铜箔粗糙度、局部蚀刻、表面处理、屏蔽壳体跨接或接触电阻。</li>
+<li>顶铜支路、过孔和主铜面一起求解。L2、L5 的几何相同，两者的电位分布受孔壁和注入位置影响，并非按电流均分。只对载有同一网络的铜层建立孔壁连接。其余层的异网避让孔或孤立孔环不形成额外跨孔通路。</li>
+<li>全部电流取 mA，电阻取 mΩ，电位取 µV，耗散取 nW。barrels.csv 的 current_down_mA 为真实方向朝更大物理层号时取正。供电路径的端点读数随离开参考端的压降增大，地层读数反映回流电位上升。</li>
+<li>热图以 600 × 600 个像素中心做单元内重心插值，按每层最小与最大值分配 4,095 级，再以高分辨率铜箔轮廓裁剪。边界抗锯齿会借用邻近像素。箭头按三角形重心所在的 17 × 17 分区做面积加权片电流矢量平均，弱流区省略，箭头长度按每层归一化。图中颜色和箭头不能直接作为峰值电流密度。数值表直接取自有限元节点。</li>
+</ul>
+<h3 id="不能混用的两个参照点">不能混用的两个参照点</h3>
+<p>V5P 灯珠回路差值 = R29.2 至 Dn.1 的供电压降 + Dn.3 相对 J1 地的电位。V3V3 外设由 U3 本地稳压，若假设 U3.5 对 U3.2 保持 3.300 V，外设回路差值 = U3.5 到其供电脚的压降 + 该器件地脚电位 − U3.2 电位。母线取样受 U13 自身地脚影响，不应把两类地参考直接相加。</p>
+<h2 id="4-把供电预算放到具体引脚">4　把供电预算放到具体引脚</h2>
+<p>依据随板<a href="budget.html">供电预算</a>和<a href="../Schematic/Orbit60_NET.net">网表</a>逐项分配。<a href="../Power/loads.csv">loads.csv</a>逐工况列出正供电脚、等效回流脚、电流和来源组。芯片内部各电源脚的分流、预留电流的位置和外设动态电流属于工程假设。配置脚、片选脚、使能脚等即使同网也不作为主供电引脚。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>预算项</th>
+<th style="text-align:right">电流</th>
+<th>分配说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U1</td>
+<td style="text-align:right">45 mA</td>
+<td>VDDA 分配 3 mA，三对 VDD/VSS 各 14 mA。VBAT 不承担 MCU 主负载</td>
+</tr>
+<tr>
+<td>U4、J2</td>
+<td style="text-align:right">1 + 40 mA</td>
+<td>U4.2 对 U4.13，J2.2 对 J2.1</td>
+</tr>
+<tr>
+<td>按键、分压、I²C1</td>
+<td style="text-align:right">6 mA</td>
+<td>上拉、开关和分压器合计 2.69 mA。其余 3.31 mA 预留在 U1 一对引脚上</td>
+</tr>
+<tr>
+<td>传感与串口</td>
+<td style="text-align:right">20 mA</td>
+<td>按预算的 9.60 mA 分项落点。另有 10.40 mA 预留，分摊在 U6、U7、U8、U9、U12 的代表性电源、地端点</td>
+</tr>
+<tr>
+<td>计量、台架与存储</td>
+<td style="text-align:right">36 mA</td>
+<td>U14 峰值设 25 mA，U13 与 R45 运放支路各 0.5 mA。其余 10 mA 动态预留借用 U1 两对电源、地脚</td>
+</tr>
+<tr>
+<td>蜂鸣工况</td>
+<td style="text-align:right">另加 40 mA</td>
+<td>从 BZ1.1 到 Q1.2。未求蜂鸣器本体及 BZ_K、开关路径的分压</td>
+</tr>
+<tr>
+<td>U3 与 U5</td>
+<td style="text-align:right">另加 1 + 3 mA</td>
+<td>V5P 向 U3.1 提供 V3V3 总电流加 1 mA 自耗。只有 1 mA 直接回 U3.2，全部下游负载已分别回地。U5.5 对 U5.3 另取 3 mA</td>
+</tr>
+<tr>
+<td>D1–D60</td>
+<td style="text-align:right">每颗 1 mA 底耗，另计活动颜色</td>
+<td>依据 LED00 至 LED59 确认实际灯号顺序。压力工况对活动色通道各加 20 mA，平均工况按颜色字节占比折算</td>
+</tr>
+</tbody>
+</table></div>
+<p>备用电流是代表性端点上的合成注入，不能把 CSV 中某个供电脚的合计当作该器件额定值。移除全部预留的对照工况少 23.71 mA。J4 的 HOST5、外部屏幕内部连线、按键或开漏信号线和各器件本体不在铜箔求解范围。回流脚为等效落点。没有假设 J4 或仪器地提供额外并联回流。</p>
+<h3 id="七组可复算工况">七组可复算工况</h3>
+<p>按<a href="../Firmware/src/ring.c">表盘绘制代码</a>的正常走时逻辑，取 RTC 有效、最高亮度、无编辑反馈的稳定帧。10:08:34 对应 D1 和 D31 各一个蓝色通道，D9、D51 各两个通道，D34、D35 各一个红色通道。共 8 个活动色通道，颜色字节总和 162。平均灯环电流取 60 + 20 × 162 / 255 mA。蜂鸣工况以 6 个活动通道加蜂鸣器预算。位置比较工况是合成负载分布，不代表实机已发出对应帧，也不验证锁存、时序或保护逻辑。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>工况代号</th>
+<th style="text-align:right">V5P / mA</th>
+<th style="text-align:right">V3V3 / mA</th>
+<th style="text-align:right">R29.2 至 U3.1 / mV</th>
+<th style="text-align:right">U3.5 至 U14.8 / mV</th>
+<th style="text-align:right">最大地电位 / mV</th>
+<th>最高灯珠回路差值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>clock · 时钟压力</td>
+<td style="text-align:right">372.00</td>
+<td style="text-align:right">148.00</td>
+<td style="text-align:right">1.547</td>
+<td style="text-align:right">0.942</td>
+<td style="text-align:right">0.497</td>
+<td>D9 · 1.438 mV</td>
+</tr>
+<tr>
+<td>mean · 仅灯环取平均</td>
+<td style="text-align:right">224.71</td>
+<td style="text-align:right">148.00</td>
+<td style="text-align:right">1.233</td>
+<td style="text-align:right">0.942</td>
+<td style="text-align:right">0.357</td>
+<td>D35 · 0.759 mV</td>
+</tr>
+<tr>
+<td>south · D30 至 D32 集中</td>
+<td style="text-align:right">372.00</td>
+<td style="text-align:right">148.00</td>
+<td style="text-align:right">1.556</td>
+<td style="text-align:right">0.942</td>
+<td style="text-align:right">0.573</td>
+<td>D31 · 1.841 mV</td>
+</tr>
+<tr>
+<td>north · D57 至 D59 集中</td>
+<td style="text-align:right">372.00</td>
+<td style="text-align:right">148.00</td>
+<td style="text-align:right">1.481</td>
+<td style="text-align:right">0.942</td>
+<td style="text-align:right">0.463</td>
+<td>D57 · 1.329 mV</td>
+</tr>
+<tr>
+<td>chime · D30、D31 加蜂鸣</td>
+<td style="text-align:right">372.00</td>
+<td style="text-align:right">188.00</td>
+<td style="text-align:right">1.757</td>
+<td style="text-align:right">1.143</td>
+<td style="text-align:right">0.556</td>
+<td>D30 · 1.783 mV</td>
+</tr>
+<tr>
+<td>idle · 仅灯环底耗</td>
+<td style="text-align:right">212.00</td>
+<td style="text-align:right">148.00</td>
+<td style="text-align:right">1.206</td>
+<td style="text-align:right">0.942</td>
+<td style="text-align:right">0.345</td>
+<td>D24 · 0.710 mV</td>
+</tr>
+<tr>
+<td>trim · 移除预留</td>
+<td style="text-align:right">348.29</td>
+<td style="text-align:right">124.29</td>
+<td style="text-align:right">1.377</td>
+<td style="text-align:right">0.820</td>
+<td style="text-align:right">0.444</td>
+<td>D9 · 1.363 mV</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../Power/ring-scan.csv">60 组位置扫描</a>以 idle 为基线，在三颗连续的灯上依次加 60、60、40 mA，并按 D60 后回 D1 循环。利用线性系统的端口响应矩阵叠加，逐组保存全部 60 颗灯的供电加回流差值。D25、D26、D27 加载时，D26 约 1.847 mV，为这 60 组中的最高值。D58、D59、D60 加载时，最高点约为 D59 的 1.312 mV。两者相差约 0.535 mV。该扫描没有遍历所有可能的并行负载。</p>
+<h2 id="5-误差与验证">5　误差与验证</h2>
+<h3 id="本次走线调整的复算范围">本次走线调整的复算范围</h3>
+<p>原生 PCB 与布线导出的 1,043 段线逐段对应。与调整前相比，只有 L1 的 SDA2 在 U1.22 至原过孔之间换了两段线，转角在 X、Y 各移动约 +0.012 mm。六层制造图元逐个比对后，顶层 2,125 个图元中有 2,123 个完全相同，另外五层的图元及三份钻带内容按几何比对均一致。焊盘、过孔、叠层与四网的 799 个接点保持一致。</p>
+<p>全部 722 个电源与地铜区按层和接点配对，718 个归一化轮廓完全相同。5 nm 网格的全图并集受图元顺序和位置影响，其余 4 个顶层铜区的离散边界距离最多约 5 nm。仅重排同一套图元也能复现局部框外微差，关闭网格取整后，框外异或面积低于 10⁻¹² mm²。V376、V385 的两个独立铜岛交换了面积排序编号，接点保持原位。</p>
+<p>已从当前制造包完整复算两轮，12 份输出逐字节一致。与调整前相比，七组工况所列端点的最大电位变化为 0.003887 µV，各工况总铜损的最大变化为 0.713359 nW。60 组扫描中每组压降最大的灯号均保持不变。上述数值反映离散求解差异，不能解释为 SDA2 改线产生了可测的电源变化。原始图元比对、重排对照、铜区差异和结果差值均见 <a href="../Power/checks.json">checks.json</a> 的 reroute_validation。</p>
+<h3 id="几何和网格">几何和网格</h3>
+<p>对制造轮廓使用保拓扑简化和受约束三角剖分。角度质量参数取 25°，圆孔、窄颈和急弯附近网格自然加密。四档网格都重新求解四个网络、七组工况，合计 112 个网格与工况组合。表内电压为 clock 组各网络最大带载端值。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>档位</th>
+<th style="text-align:right">内层最大单元面积 mm²</th>
+<th style="text-align:right">顶层最大单元面积 mm²</th>
+<th style="text-align:right">轮廓简化容差 µm</th>
+<th style="text-align:right">三角形总数</th>
+<th style="text-align:right">V5_SW mV</th>
+<th style="text-align:right">V5P mV</th>
+<th style="text-align:right">V3V3 mV</th>
+<th style="text-align:right">GND mV</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td style="text-align:right">4.000</td>
+<td style="text-align:right">0.02500</td>
+<td style="text-align:right">10.00</td>
+<td style="text-align:right">295,766</td>
+<td style="text-align:right">2.1024</td>
+<td style="text-align:right">1.5151</td>
+<td style="text-align:right">0.9145</td>
+<td style="text-align:right">0.4867</td>
+</tr>
+<tr>
+<td>2</td>
+<td style="text-align:right">1.000</td>
+<td style="text-align:right">0.00625</td>
+<td style="text-align:right">4.00</td>
+<td style="text-align:right">441,139</td>
+<td style="text-align:right">2.1212</td>
+<td style="text-align:right">1.5323</td>
+<td style="text-align:right">0.9301</td>
+<td style="text-align:right">0.4917</td>
+</tr>
+<tr>
+<td>3</td>
+<td style="text-align:right">0.250</td>
+<td style="text-align:right">0.00156</td>
+<td style="text-align:right">1.50</td>
+<td style="text-align:right">1,169,098</td>
+<td style="text-align:right">2.1321</td>
+<td style="text-align:right">1.5433</td>
+<td style="text-align:right">0.9394</td>
+<td style="text-align:right">0.4954</td>
+</tr>
+<tr>
+<td>4</td>
+<td style="text-align:right">0.125</td>
+<td style="text-align:right">0.00078</td>
+<td style="text-align:right">0.65</td>
+<td style="text-align:right">2,352,827</td>
+<td style="text-align:right">2.1344</td>
+<td style="text-align:right">1.5472</td>
+<td style="text-align:right">0.9422</td>
+<td style="text-align:right">0.4971</td>
+</tr>
+</tbody>
+</table></div>
+<p>最后两档中，各工况最大带载端值的最大相对变化约 <strong>0.3815%</strong>，最大绝对变化约 <strong>4.492 µV</strong>。各网络铜损的最大相对变化约 <strong>0.4366%</strong>。这是两档之间的变化量，既没有覆盖每个取样差的小残量，也不能作为实物误差上界。热图和端点表使用第 4 档。每个连通域的原始面积、三角形面积、单元数和自由度见 <a href="../Power/mesh.csv">mesh.csv</a>。</p>
+<h3 id="独立算例与守恒复验">独立算例与守恒复验</h3>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>核对项</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10 mm × 2 mm、15.2 µm 矩形，两端等势，100 mA</td>
+<td>理论 567.138158 µV。数值结果与线性电位分布最大差低于 10⁻¹⁰ µV</td>
+</tr>
+<tr>
+<td>内半径 0.15 mm、外半径 5 mm、15.2 µm 同心圆环，100 mA</td>
+<td>解析解 Iρ ln(ro/ri) / (2πt) 约 63.302376 µV，网格约 63.186519 µV，偏差约 −0.183%</td>
+</tr>
+<tr>
+<td>自由节点 KCL</td>
+<td>最大电流残差约 3.26 × 10⁻¹⁰ mA</td>
+</tr>
+<tr>
+<td>各网络参照端对全部注入</td>
+<td>最大闭合差约 6.07 × 10⁻⁹ mA</td>
+</tr>
+<tr>
+<td>端口功率与各层、孔壁焦耳损耗</td>
+<td>全组最大差低于 2.08 × 10⁻⁶ nW。另从三角形电场梯度独立积分做对照</td>
+</tr>
+<tr>
+<td>灯珠互易性</td>
+<td>分别向 60 个 V5P 和地端子注入单位电流。两套 60 × 60 传递阻抗矩阵的互易残差都低于 2 × 10⁻¹⁴ mΩ</td>
+</tr>
+<tr>
+<td>线性叠加</td>
+<td>以 D30、D57 起始的两组扫描与直接联合求解对照，最大差低于 3.42 × 10⁻¹² µV</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="分开看建模假设">分开看建模假设</h3>
+<p><a href="../Power/sensitivity.csv">敏感性对照</a>固定第 3 档、20 °C 和 clock 工况。SMD 等势接触圆的半径比例对全部被建模的贴片端子同时变化，并非只改 R29。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>接触半径 / 短边</th>
+<th style="text-align:right">孔铜</th>
+<th>通孔引流面</th>
+<th style="text-align:right">R29.2 至 U3.1</th>
+<th style="text-align:right">U3.5 至 U14.8</th>
+<th style="text-align:right">高低取样点合计附加量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30%</td>
+<td style="text-align:right">18 µm</td>
+<td>底面</td>
+<td style="text-align:right">1.5433 mV</td>
+<td style="text-align:right">0.9394 mV</td>
+<td style="text-align:right">6.157 µV</td>
+</tr>
+<tr>
+<td>30%</td>
+<td style="text-align:right">12 µm</td>
+<td>底面</td>
+<td style="text-align:right">1.6804 mV</td>
+<td style="text-align:right">0.9989 mV</td>
+<td style="text-align:right">6.102 µV</td>
+</tr>
+<tr>
+<td>30%</td>
+<td style="text-align:right">25 µm</td>
+<td>底面</td>
+<td style="text-align:right">1.4666 mV</td>
+<td style="text-align:right">0.9062 mV</td>
+<td style="text-align:right">6.199 µV</td>
+</tr>
+<tr>
+<td>30%</td>
+<td style="text-align:right">18 µm</td>
+<td>顶面</td>
+<td style="text-align:right">1.5433 mV</td>
+<td style="text-align:right">0.9394 mV</td>
+<td style="text-align:right">6.157 µV</td>
+</tr>
+<tr>
+<td>20%</td>
+<td style="text-align:right">18 µm</td>
+<td>底面</td>
+<td style="text-align:right">1.5746 mV</td>
+<td style="text-align:right">0.9500 mV</td>
+<td style="text-align:right">19.366 µV</td>
+</tr>
+<tr>
+<td>40%</td>
+<td style="text-align:right">18 µm</td>
+<td>底面</td>
+<td style="text-align:right">1.5142 mV</td>
+<td style="text-align:right">0.9295 mV</td>
+<td style="text-align:right">1.067 µV</td>
+</tr>
+</tbody>
+</table></div>
+<p>感测附加量 = [V(R30.1) − V(R29.1)] + [V(R29.2) − V(R31.1)]。在第 4 档、标称接触条件下两项约为 +0.228 µV 和 +5.884 µV，折合标称 100 mΩ 分流器约 +61.1 µA。高低感测线上的 R30、R31 在高阻输入假设下无直流偏置压降。实际焊锡、元件引脚接触面和热电势均可能改变结果，<strong>不建议按仿真数值直接写入校准偏置</strong>。</p>
+<h2 id="6-首件如何复验">6　首件如何复验</h2>
+<ol>
+<li>按<a href="bench.html">台架验收</a>先断电核对方向、焊接和电源短路。以实物板厂叠层、孔铜记录和实装批次为准。J1 用独立稳压 5 V、额定至少 1 A 的电源。J4 仅用于数据，先确认主机与仪器地的回流关系。</li>
+<li>只用受固件保护的工作状态，记录实际灯环帧、蜂鸣、屏幕和存储器状态。不能把本报告的 372 mA 压力点改作额外外接负载，也不要为复现扫描而强制点亮未经联锁的图案。</li>
+<li>在板卡断电时固定低压差分测量接线。用合适共模范围和分辨率的差分仪器，分别跨 U2.6 与 R29.1、R29.2 与 U3.1、U3.5 与 U14.8 观察。高侧 R29 任一端都不得接普通接地探头地夹。针脚细密或无法固定时应改用有保护的夹具。</li>
+<li>对同一状态分别记录局部地与 J1 地的电位差。母线比较要同时记录 U13.8 与 U13.7。先区分稳态平均与短时波形，再与对应工况比较。用外部参考电流复核分流器，预留仪器零偏和温漂误差。发现不可解释的差异，优先查接触点、实际负载、额外回流和铜厚，再查模型。</li>
+<li>若要验证瞬态压降、纹波、地弹或热行为，需要单独测量并考虑电容 ESR/ESL、走线电感、器件动态、控制环路与散热。本直流模型未求解这些效应。</li>
+</ol>
+<h2 id="7-独立复算">7　独立复算</h2>
+<p>网页、CSV 和 JSON 可直接离线阅读。完整复算需另行准备 <a href="../Power/requirements.txt">requirements.txt</a> 所列 Python 包，本次使用 Python 3.12.14。依赖包和外部缓存没有打入交付目录。求解器离线读相邻目录的数据，不联网，不写入原工程。建议单进程执行。不同平台的几何、三角剖分和稀疏数值实现可能造成末位差异。</p>
+<p>在交付包的 Power 目录内运行，输出到新的 recalc 目录。已存在的目录会被拒绝，避免覆盖既有结果。</p>
+<pre><code class="language-text">python -B -X utf8 recalculate.py --out recalc
+</code></pre>
+<p>命令默认读取上一级目录的 Fab、Checks、Docs、Schematic、Firmware。也可通过 --root 指定另一个完整的同版交付目录。页面数据会根据新结果重建，使用本目录的 index.html 作为界面模板。复算目录内的页面可以单独查看，跳到其他工具的链接按原交付位置设计。程序针对本版的网络名、钻带格式、叠层、器件和负载作了检查，换板后应重新分配端点及电流。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>文件</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../Power/copper.py">copper.py</a></td>
+<td>读取 CAD、制造光绘和钻带，检查坐标、分层、真实连通域及网络归属</td>
+</tr>
+<tr>
+<td><a href="../Power/loads.py">loads.py</a></td>
+<td>负载分解、灯环活动位置、供电与地的流量平衡</td>
+</tr>
+<tr>
+<td><a href="../Power/sheets.py">sheets.py</a></td>
+<td>三角形剖分、孔壁电阻、稀疏求解、功率守恒</td>
+</tr>
+<tr>
+<td><a href="../Power/validation.py">validation.py</a></td>
+<td>矩形、圆环和端口互易性算例</td>
+</tr>
+<tr>
+<td><a href="../Power/surface.py">surface.py</a></td>
+<td>热图重心插值、显示轮廓和压缩编码</td>
+</tr>
+<tr>
+<td><a href="../Power/recalculate.py">recalculate.py</a></td>
+<td>统一入口、四档复算、敏感性、60 个位置扫描和报表</td>
+</tr>
+<tr>
+<td><a href="../Power/loads.csv">loads.csv</a>、<a href="../Power/terminals.csv">terminals.csv</a></td>
+<td>负载来源与有符号端点需求。参照端为负，负载为正。高阻监测端需求为零</td>
+</tr>
+<tr>
+<td><a href="../Power/barrels.csv">barrels.csv</a>、<a href="../Power/paths.csv">paths.csv</a></td>
+<td>按物理孔段给出支路电阻、两端电位符号约定、方向、电流和耗散。路径表列出各观测点累计及分段差值</td>
+</tr>
+<tr>
+<td><a href="../Power/loss.csv">loss.csv</a>、<a href="../Power/ring-scan.csv">ring-scan.csv</a></td>
+<td>分层铜损与 60 × 60 灯珠回路结果</td>
+</tr>
+<tr>
+<td><a href="../Power/mesh.csv">mesh.csv</a>、<a href="../Power/convergence.csv">convergence.csv</a>、<a href="../Power/sensitivity.csv">sensitivity.csv</a></td>
+<td>网格面积和节点数、收敛性、参数敏感性</td>
+</tr>
+<tr>
+<td><a href="../Power/results.json">results.json</a>、<a href="../Power/validation.json">validation.json</a></td>
+<td>完整结构化数值、输入 SHA-256、环境版本、各项复核残差</td>
+</tr>
+<tr>
+<td><a href="../Power/checks.json">checks.json</a></td>
+<td>页面交互复验摘要及交付文件 SHA-256</td>
+</tr>
+</tbody>
+</table></div>
+</article><div class="step"><a href="analysis.html"><small>← 上一章</small>采样与计量推演</a><a href="firmware.html"><small>下一章 →</small>按键与固件</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#1-哪些位置值得优先检查">1 哪些位置值得优先检查</a><a href="#2-从制造文件恢复的连通关系">2 从制造文件恢复的连通关系</a><a href="#3-材料方程和电极假设">3 材料、方程和电极假设</a><a href="#4-把供电预算放到具体引脚">4 把供电预算放到具体引脚</a><a href="#5-误差与验证">5 误差与验证</a><a href="#6-首件如何复验">6 首件如何复验</a><a href="#7-独立复算">7 独立复算</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

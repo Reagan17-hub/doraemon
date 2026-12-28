@@ -1,0 +1,113 @@
+{
+  "project": "ORBIT / 60 LAB Rev.C",
+  "units": "mm",
+  "axes": {
+    "X": "right",
+    "Y": "rear",
+    "Z": "up"
+  },
+  "table_z": 0,
+  "lean_from_vertical_deg": 15.0,
+  "pcb_local_to_world_row_major": [
+    [
+      1,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0.25881904510252074,
+      -0.9659258262890683,
+      0
+    ],
+    [
+      0,
+      0.9659258262890683,
+      0.25881904510252074,
+      84.0
+    ],
+    [
+      0,
+      0,
+      0,
+      1
+    ]
+  ],
+  "pcb_local_bottom_center_mm": [
+    0,
+    0,
+    0
+  ],
+  "pcb_world_bottom_center_mm": [
+    0,
+    0,
+    84.0
+  ],
+  "pcb_local_mount_centers_mm": [
+    [
+      -47.3762,
+      -47.3762
+    ],
+    [
+      -47.3762,
+      47.3762
+    ],
+    [
+      47.3762,
+      -47.3762
+    ],
+    [
+      47.3762,
+      47.3762
+    ]
+  ],
+  "pcb_included": false,
+  "stand_stls_already_in_world_mm": {
+    "legs.stl": 2,
+    "ballast.stl": 1,
+    "screws.stl": 4,
+    "front-washers.stl": 4,
+    "spacers.stl": 4,
+    "rear-washers.stl": 4,
+    "nuts.stl": 4,
+    "feet.stl": 4
+  },
+  "print_stl": [
+    "../print/leg-left.stl",
+    "../print/leg-right.stl"
+  ],
+  "copies_each": 1,
+  "optional_steel_rod": {
+    "stl": "ballast.stl",
+    "center": [
+      0,
+      -4.0,
+      11.0
+    ],
+    "diameter_mm": 10.0,
+    "length_mm": 100.0
+  },
+  "foot_centers_world_mm": [
+    [
+      -47.3762,
+      -27.0,
+      0.5
+    ],
+    [
+      -47.3762,
+      83.0,
+      0.5
+    ],
+    [
+      47.3762,
+      -27.0,
+      0.5
+    ],
+    [
+      47.3762,
+      83.0,
+      0.5
+    ]
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "name": "Orbit60Lab",
+  "friendlyName": "Orbit60Lab",
+  "profile": {
+    "boards": {
+      "fdda503a4f6fdef6": {
+        "uuid": "fdda503a4f6fdef6",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "f055e0acdbf92b83": {
+        "uuid": "f055e0acdbf92b83",
+        "name": "Schematic1",
+        "board": "fdda503a4f6fdef6",
+        "source": "",
+        "version": "1798435194989",
+        "updateTime": 1798435194989
+      }
+    },
+    "sheets": {
+      "18418654ad17cb9d": {
+        "uuid": "18418654ad17cb9d",
+        "title": "P1",
+        "schematic_uuid": "f055e0acdbf92b83",
+        "zIndex": 1,
+        "source": "",
+        "version": "1798360290694",
+        "updateTime": 1798360290694
+      },
+      "b2e3fd94a94e827d": {
+        "uuid": "b2e3fd94a94e827d",
+        "title": "P10",
+        "schematic_uuid": "f055e0acdbf92b83",
+        "zIndex": 10,
+        "source": "",
+        "version": "1798435194989",
+        "updateTime": 1798435194989
+      },
+      "131f027bc95029cd": {
+        "uuid": "131f027bc95029cd",
+        "title": "P2",
+        "schematic_uuid": "f055e0acdbf92b83",
+        "zIndex": 2,
+        "source": "",
+        "version": "1798360415941",
+        "updateTime": 1798360415941
+      },
+      "62b92a4986bad2f7": {
+        "uuid": "62b92a4986bad2f7",
+        "title": "P3",
+        "schematic_uuid": "f055e0acdbf92b83",
+        "zIndex": 3,
+        "source": "",
+        "version": "1798360425003",
+        "updateTime": 1798360425003
+      },
+      "a305ac94aaeb61b3": {
+        "uuid": "a305ac94aaeb61b3",
+        "title": "P4",
+        "schematic_uuid": "f055e0acdbf92b83",
+        "zIndex": 4,
+        "source": "",
+        "version": "1798360431492",
+        "updateTime": 1798360431492
+      },
+      "c191d70cd111efe4": {
+        "uuid": "c191d70cd111efe4",
+        "title": "P5",
+        "schematic_uuid": "f055e0acdbf92b83",
+        "zIndex": 5,
+        "source": "",
+        "version": "1798360437484",
+        "updateTime": 1798360437484
+      },
+      "1b7f25edb66c6de3": {
+        "uuid": "1b7f25edb66c6de3",
+        "title": "P6",
+        "schematic_uuid": "f055e0acdbf92b83",
+        "zIndex": 6,
+        "source": "",
+        "version": "1798360443388",
+        "updateTime": 1798360443388
+      },
+      "143d8ee96d57d94e": {
+        "uuid": "143d8ee96d57d94e",
+        "title": "P7",
+        "schematic_uuid": "f055e0acdbf92b83",
+        "zIndex": 7,
+        "source": "",
+        "version": "1798363211297",
+        "updateTime": 1798363211297
+      },
+      "0498c5fd058e214d": {
+        "uuid": "0498c5fd058e214d",
+        "title": "P8",
+        "schematic_uuid": "f055e0acdbf92b83",
+        "zIndex": 8,
+        "source": "",
+        "version": "1798363223783",
+        "updateTime": 1798363223783
+      },
+      "ae24e7c6165d503e": {
+        "uuid": "ae24e7c6165d503e",
+        "title": "P9",
+        "schematic_uuid": "f055e0acdbf92b83",
+        "zIndex": 9,
+        "source": "",
+        "version": "1798435189731",
+        "updateTime": 1798435189731
+      }
+    },
+    "pcbs": {
+      "e00046e8042e5adb": {
+        "uuid": "e00046e8042e5adb",
+        "title": "PCB1",
+        "board": "fdda503a4f6fdef6",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1798443797517",
+        "updateTime": 1798443797517
+      }
+    },
+    "panels": {
+      "df5c855a82e8cb0a": {
+        "uuid": "df5c855a82e8cb0a",
+        "title": "Panel1",
+        "zIndex": null
+      }
+    },
+    "blockSymbols": {},
+    "owner": {},
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "326096c100d3e6b4",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  },
+  "default_sheet": "326096c100d3e6b4"
+}

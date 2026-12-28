@@ -1,0 +1,255 @@
+{
+  "project": "ORBIT / 60 LAB Rev.C",
+  "basis": "Six-layer Gerber GKO, Excellon NPTH/PTH and pick-and-place checked against routed layout for 255 positions. Independent STEP board outline and drills. See assembly notes for component envelope assumptions.",
+  "matched": {
+    "parts": 255,
+    "drill_records": 438,
+    "plated": {
+      "total": 430,
+      "vias": 388,
+      "through_round_excl_vias": 34,
+      "slots": 8
+    },
+    "nonplated": {
+      "total": 8,
+      "mount": 4,
+      "other": 4
+    },
+    "max_norm_errors_mm_xy_diameter": {
+      "vias": 0.0006792,
+      "holes": 0.0003184,
+      "slot_ends": 0.0003063
+    }
+  },
+  "use": "仅供机械对位，禁止投板或钻孔。A4 纵向，实际大小 100%，不镜像。打印后复测 50 mm 刻线和横纵孔距。",
+  "datum": "元件面正视，板心 (0,0)，向右 +X，向上 +Y。全部尺寸为 mm。",
+  "cad_mm": {
+    "gko_od": 149.99995,
+    "mount_npth": {
+      "diameter": 3.19989,
+      "centers": [
+        [
+          -47.376205,
+          -47.376205
+        ],
+        [
+          -47.376205,
+          47.376205
+        ],
+        [
+          47.376205,
+          -47.376205
+        ],
+        [
+          47.376205,
+          47.376205
+        ]
+      ],
+      "pitch_xy": [
+        94.75241,
+        94.75241
+      ]
+    },
+    "J1_lip_overhang_reference": 0.3,
+    "J4_lip_overhang_reference": 0.47,
+    "J5": {
+      "pins": [
+        [
+          1,
+          -39.35006,
+          -13.0001,
+          1.2,
+          "GND"
+        ],
+        [
+          2,
+          -39.35006,
+          -15.5401,
+          1.2,
+          "PROBE_A"
+        ],
+        [
+          3,
+          -39.35006,
+          -18.0801,
+          1.2,
+          "PROBE_B"
+        ],
+        [
+          4,
+          -39.35006,
+          -20.6201,
+          1.2,
+          "GND"
+        ],
+        [
+          5,
+          -39.35006,
+          -23.1601,
+          1.2,
+          "SQUARE"
+        ],
+        [
+          6,
+          -39.35006,
+          -25.7001,
+          1.2,
+          "SMOOTH"
+        ]
+      ],
+      "first_pin": "upper GND",
+      "pitch": 2.54,
+      "span": 12.7,
+      "PDF_holes": 6,
+      "DXF_holes": 6,
+      "height_from_front": 8.54,
+      "stand_review": {
+        "J5_socket": {
+          "box_board_mm": [
+            -40.95,
+            -27.35,
+            4.09842,
+            -37.75,
+            -11.35,
+            40.0
+          ],
+          "other_body_gap_mm": 0.90026,
+          "closest_body": "BT1",
+          "minimum_table_height_mm": 58.6426778
+        },
+        "J5_access": {
+          "box_board_mm": [
+            -46.85,
+            -31.85,
+            12.0,
+            -31.85,
+            -6.85,
+            50.0
+          ],
+          "other_body_gap_mm": 6.32158,
+          "closest_body": "BT1",
+          "minimum_table_height_mm": 56.34109097
+        }
+      }
+    },
+    "thickness_step": 1.55842,
+    "thickness_nominal": 1.6,
+    "J2_pin1": "left GND",
+    "J3_pin1": "bottom VTREF",
+    "OLED_envelope_xy": [
+      [
+        -13.5,
+        13.5
+      ],
+      [
+        0.5,
+        27.5
+      ]
+    ]
+  },
+  "pdf_readback_mm": {
+    "PyMuPDF": {
+      "page": [
+        210.0,
+        297.0
+      ],
+      "bar": 50.00002,
+      "pitch_xy": [
+        94.75241,
+        94.75241
+      ],
+      "od_xy": [
+        149.99994,
+        149.99997
+      ],
+      "mount_dia": 3.19987,
+      "OLED_wh": [
+        26.99999,
+        27.00002
+      ],
+      "J1_overhang": 0.30033,
+      "J4_overhang": 0.46634
+    },
+    "Poppler_508dpi": {
+      "bar": 50.0,
+      "pitch_xy": [
+        94.75,
+        94.75
+      ],
+      "min_ink_margin": 14.1
+    }
+  },
+  "formed_U10_mm": {
+    "pins_xy": [
+      [
+        25.95994,
+        -34.35007
+      ],
+      [
+        28.49994,
+        -34.35007
+      ],
+      [
+        31.03994,
+        -34.35007
+      ]
+    ],
+    "centerline_radius": 1.5,
+    "design_inner_radius_min": 1.25,
+    "vendor_no_bend": 1.5,
+    "straight_horizontal": 5.025,
+    "stand_off_to_arc": 1.5,
+    "body_center": [
+      28.5,
+      -24.35
+    ],
+    "lens_axis": [
+      28.5,
+      -23.575
+    ],
+    "max_zone_Z_relative_to_front": 6.8,
+    "closest_component": "C36",
+    "closest_xy_gap": 1.16017,
+    "pdf_detail_readback_5to1": {
+      "pin_span": 5.08,
+      "Y_offset_body": 10.0,
+      "Y_offset_optic": 10.775
+    }
+  },
+  "dxf_readback_ezdxf": {
+    "units": "mm",
+    "version": "AC1027",
+    "layers": {
+      "BOARD_OUTLINE": 1,
+      "MOUNT_NPTH": 4,
+      "REF_AXIS": 20,
+      "REF_LED": 60,
+      "REF_PART": 24,
+      "REF_IR": 5,
+      "REF_PIN": 49,
+      "REF_OLED": 1,
+      "NOTES": 44
+    },
+    "outline_mm": 149.99995,
+    "mount_dia_mm": 3.19989,
+    "pitch_mm": 94.75241,
+    "audit_errors": 0,
+    "audit_fixes": 0
+  },
+  "limits": "数字文件通过尺寸核对。未实打，未试装，未验证实物公差、屏幕高度或插拔空间。REF_*、NOTES 图层只作参考。",
+  "sha256": {
+    "Orbit60Lab-PCBA.step": "7b0eb470c23a1a7064cb8588a31fda0365accc88b76fd6141ef1d43ab9df4038",
+    "Orbit60Lab-Fit-A4.pdf": "a31e0688415dbed4a6c66d4ff85d49034b99c06c291e667b9c2a57606f62aca8",
+    "Orbit60Lab-Outline.dxf": "c1ab96fcd3211e9eeb522607b6041d9df1e409c924f08dcf660c90fafd135201",
+    "Orbit60Lab-IR-Form.pdf": "1e6e00f168a198fa8d58e42369c2f2493ff917dc51d9ff4b1603f0b89f546c22",
+    "Gerber_BoardOutlineLayer.GKO": "f721973b6ef84e947d20c8c039f099678d3bafa2b964ca67b0c868dd105e3b1a",
+    "Drill_NPTH_Through.DRL": "1d2638532b596b51a10c7898eb336b8669b414c0d4debd64657729cc53a286b1",
+    "Drill_PTH_Through.DRL": "26b971875c437ec43cc116c77372514664144e1bcbbefd788fca05f782575a0d",
+    "Orbit60_Gerber.zip": "d16a298d64e8bd4694330139eba6fd933528ff7fbdac978a3b34c6bc19106697",
+    "Orbit60_PickAndPlace.csv": "32a2e498687491b61c7cf5e6b0227a6cdd28a590487760ccc55e2d18e6f03633",
+    "reference_STEP": "e3bad777c1e20eb4a38e25a97aa687c08a97c37472ae0b707f3bf20fee465451",
+    "hull": "8573b577c6dcd379fb37129976a6c4969bde60e4b618084cde1909206928fd0c",
+    "routed_placement": "6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45",
+    "GLB": "6bf7a785f692793c8dd22250d59f782f074599ddf4b0af6c51e251e20d83ae8d"
+  }
+}

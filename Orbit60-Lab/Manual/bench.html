@@ -1,0 +1,292 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>首件台架记录 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html" aria-current="page"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>上手与验收<i>/</i><span>03 / 25</span><a href="../Docs/bench.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab-revc--首件台架记录单">首件台架记录单</h1>
+<p>全部为待测项。可用<a href="../Docs/index.html#bench">离线首件工作台</a>逐项记值、附件名和结论，再导出记录。勾选前保留板号、固件摘要、供电器与线缆、环境温度、外壳状态、仪表量程及波形文件。引脚查<a href="pinout.html">器件接线</a>，压力模型查<a href="budget.html">供电预算</a>，折脚和面板核对查<a href="fit.html">机械说明</a>。把未测、通过、失败和无法判断分开记录。</p>
+<h2 id="一断电与首通电">一、断电与首通电</h2>
+<ul>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="" type="checkbox"/>确认<a href="buy.html">钢网记录</a>，注明原生 771 处或壳脚后焊 763 处。查 J1、J4 各四只壳脚的槽内填锡、两面润湿、空洞、虚焊和邻接短路。采用后焊方案时逐脚确认已补焊，再复查表贴端有无移位、连锡和焊料吸入。核对其余直插件的插入深度、孔内填充、背面脚长与支架间隙。SW1–SW3 的四只弹簧脚须在实际成品孔中试插，检查壳体贴平、自由回弹和每个键的导通，不能仅凭未压入的模型判定。</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="" type="checkbox"/>先断开两条 USB 线、纽扣电池、OLED 、调试器和 J5 全部外接线。在放电完成后查短路和极性。J1 VBUS、V5_SW、V5P、V3V3、VBUF、J4 HOST5、USB_V3 分别核对，重点排查两个 5 V 输入口是否误并。考虑 MOSFET 体二极管和电容充电效应，R29 的 100 mΩ 可使 V5_SW 与 V5P 在蜂鸣档中导通，要断电放电后四线复测，不能只凭一次蜂鸣档读数判断反灌。</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="" type="checkbox"/>核对 U6 中心无铜、无开窗、无锡膏。U7 顶孔通气避光，底部无表层走线或过孔，清点十个独立钢网窗。U8 封装下无顶层横穿铜线或过孔。核对 U10 接收面，U11 的 8 脚只有 C38，U12 的 3 脚、7 脚分别属于两侧电源。检查 J4 成对数据焊脚有无虚焊或相邻桥连。</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="" type="checkbox"/>首次只给 J1 接带限流和电流显示的 5 V 电源。记录输入、U2 输出 V5_SW、分流后 V5P、U3 输出、NRST 与故障脚的上电波形。若持续限流、异常升温、反复重启或输出超出器件允许范围，立即停机，断电后定位。J3 的 1 脚只作目标电压参考，不从调试器再次供电。</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="" type="checkbox"/>在主电稳定后通过 J3 确认目标和固件。断电后再接 CR1220 与屏幕。BT1.1 为 RTC_BAT 正极，BT1.2 接地。J2 自 1 脚依次为 GND、3.3 V、SCL、SDA。屏幕为 3.3 V 兼容的 SSD1306 四线模块，先查针序、电平和 0x3C / 0x3D 地址。备用电池只维持 U4，禁止给一次电池充电。先核电池极性、批次和保持结构，远离儿童。</li>
+</ul>
+<h3 id="探头接在哪里">探头接在哪里</h3>
+<p>从正面看，板心为 (0,0)，+Y 朝 J1。四个测试点均在背面，Y = +64.40 mm。将板子沿竖轴翻到背面且 J1 保持在上方时，左右顺序会反转。优先看板上标注。所有点只供高阻探测，禁止从测试点强送电。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>测点</th>
+<th style="text-align:right">正面投影 X / mm</th>
+<th>量什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TP1</td>
+<td style="text-align:right">−10.22</td>
+<td>R29 负载侧 V5P。与 TP3 同步测限制动作、启动和拔线回流</td>
+</tr>
+<tr>
+<td>TP2</td>
+<td style="text-align:right">−7.22</td>
+<td>公共 GND。接探头前核对仪器是否带保护地</td>
+</tr>
+<tr>
+<td>TP3</td>
+<td style="text-align:right">−4.22</td>
+<td>J1 输入 VBUS。给定 5 V，核负载下 4.75–5.25 V 的设计窗口</td>
+</tr>
+<tr>
+<td>TP4</td>
+<td style="text-align:right">−1.22</td>
+<td>U3 输出 V3V3。记录直流、最低瞬态和复位相关性</td>
+</tr>
+<tr>
+<td>C40.1、C38.1</td>
+<td style="text-align:right">元件面</td>
+<td>分别为 HOST5 和 USB_V3，临时夹具要避免短路。小焊盘不宜直接用粗表笔</td>
+</tr>
+<tr>
+<td>C30.1、C31.1</td>
+<td style="text-align:right">元件面</td>
+<td>分别靠近 U7 VDD、VDDIO。与地端成对测量 10% 到 90% 时间</td>
+</tr>
+<tr>
+<td>C2.1、C49.1</td>
+<td style="text-align:right">元件面</td>
+<td>分别为 V5_SW、VBUF。测 R29 两端用隔离差分测量，禁止把接地夹直接接在高侧任一端</td>
+</tr>
+<tr>
+<td>J5.1、J5.4</td>
+<td style="text-align:right">元件面</td>
+<td>公共 GND，先排查仪器地回路。接线前移除外部高压、负压及带电信号</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="二双口供电矩阵">二、双口供电矩阵</h2>
+<p>两个接口共地。确认仪器、调试器和主机地线不会构成额外供电路径。用 USB 测试转接板或限流治具观测未供电端口，先不要把待判定的输出接到电脑。分别测断开后的瞬态和电容放电后的稳态，同时记录未供电轨电压与反向电流。高阻表测到的残压不能单独证明存在持续驱动。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>J1 主板</th>
+<th>J4 串口</th>
+<th>预期现象</th>
+<th>重点判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>断</td>
+<td>断</td>
+<td>主电轨放电，无屏幕或灯环动作</td>
+<td>插有 CR1220 时仅保留 RTC 备份域。主电恢复后查时钟失效标志</td>
+</tr>
+<tr>
+<td>接</td>
+<td>断</td>
+<td>主板功能独立可用</td>
+<td>HOST5 与 USB_V3 不应由主板持续供电。MCU_RX 由 R26 保持本侧空闲高</td>
+</tr>
+<tr>
+<td>断</td>
+<td>接</td>
+<td>U11 应枚举，主板保持关机</td>
+<td>HOST_RX 由 R27 保持高。记录 U12 两侧和 J1 VBUS，不得点亮灯、驱动 MCU 或向 J1 输出持续电源</td>
+</tr>
+<tr>
+<td>接</td>
+<td>接</td>
+<td>两侧通信，主板仍由 J1 供电</td>
+<td>正反插均能枚举，主机侧耗流独立计量。拔任一线后，余下部分回到对应单口状态</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>先 J1 后 J4，再反向操作。两只 Type-C 插头分别翻面，覆盖四种组合。复查快速重插和缓慢跌落。离线端若被维持在中间电压、出现异常串口字符或灯环闪亮，记录过渡波形并排查上拉误接、U12 方向、USB_V3 和仪器回灌。不要把单管脚 Ioff 规格直接当整板反向电流上限。</p>
+</li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>115200、8N1、无硬件流控。先记录空闲电平，再按<a href="serial.html">串口说明</a>逐条发 <code>HELP</code>、<code>STATUS</code> 和 <code>IR</code>，等每条完整应答后再发下一条。核对 TX/RX 方向、记录计数、数据开头与结尾、是否丢字节，重复插拔和主机挂起恢复。枚举成功只能说明 USB 端建立连接。</p>
+</li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>在并发 OLED、灯环刷新和串口输出时，用合适的差分探头复查 D+、D- 边沿与共模。正反插只有一面能识别时，优先排查 J4 的 A6/B6、A7/B7、A5、B5 和 D66。正式接口一致性与 ESD 耐受需专门测试。</p>
+</li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>在电流探头上约定主机或电源流入板内为正。保留两条电流波形与 J1 VBUS、V5P、V3V3、HOST5 的同步记录。对每个拔线瞬间，先记录 0–10 ms 内反向峰值，再查放电后的最终稳态。U2 反向保护有延迟，短时回流和持续供电要分开判定。</p>
+</li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>J1 断开仅 J4 供电时，查 U12.3 与 OE 是否随主板掉电，U12.7 仍由 HOST5 供电，HOST_RX 由 R27 保高。仅 J1 供电时，查 U12.3 与 OE 随 V3V3，U12.7 应回落到 HOST5 的掉电状态。记录低于 100 mV 前后的状态，未供电轨不得被维持在足以运行的电压。</p>
+</li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>两侧供电时，空闲应为本地高电平。发送 <code>HELP</code> 从 U11.6 经 U12.1→4 到 PA10，回包从 PA9 经 U12.5→8 到 U11.7。115200 波特一位约 8.68 µs。查误码、掉电、热插拔和主机睡眠唤醒。主机端工作电流 25 mA 为复核点，超过时先查原因。该值不能替代 USB 规范。</p>
+</li>
+</ul>
+<h2 id="三i²c2-与五个器件">三、I²C2 与五个器件</h2>
+<p>先用被动监测方式采样 SCL2、SDA2，优先在 U6、U7 端观察上升时间，用短地弹簧和低电容探头。记录仪器带宽及探头输入电容。上电后，测 U7 两路供电 10% 到 90% 时间，均应在 10 µs 至 10 ms。若低于 10 µs，不继续反复插拔，先按<a href="budget.html">爬升要求</a>评估改版。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>信号</th>
+<th>台架检查点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>I²C2 时钟</td>
+<td>对照 <a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp581-ds004.pdf#page=11" rel="noopener noreferrer" target="_blank">Bosch 时钟范围</a>及 <a href="https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=44" rel="noopener noreferrer" target="_blank">NXP 快速模式表 11</a>，本板目标 166.67 kHz，100–400 kHz 内。以连续传输的稳定位测量，另记时钟延长、不同步与重试。低期 ≥1.3 µs，高期 ≥0.6 µs，数据建立 ≥100 ns</td>
+</tr>
+<tr>
+<td>I²C2 边沿</td>
+<td>30%→70% 上升 20–300 ns。70%→30% 下降不超过 300 ns，下限按 20 × (VDD / 5.5 V) ns，3.3 V 对应 12 ns。两根线分别记录。2 kΩ ±1% 的 RC 初筛见<a href="budget.html">供电复核</a></td>
+</tr>
+<tr>
+<td>ACK 与高低电平</td>
+<td>逐个区分主机低电平和五个从机 ACK。以 3.3 V 为例，U8 接收需 VIL ≤0.66 V、VIH ≥2.64 V，输出低查 ≤0.33 V。全总线另以 0.4 V 作通用低电平筛查，任意一路超限先按具体器件数据表复核</td>
+</tr>
+<tr>
+<td>I²C1</td>
+<td>PB6、PB7 约 96.8 kHz，标准模式，30%→70% 上升 ≤1 µs。仅板端 4.7 kΩ ±1% 对应约 249 pF。接屏前核对模块上拉所接电源，再算并联阻值和灌电流，确认主时钟、OLED 独立更新</td>
+</tr>
+</tbody>
+</table></div>
+<p>完整波形应能区分下列地址。地址列使用 7 位，括号为逻辑分析仪可能显示的写字节 / 读字节。只观察本板固件时序，避免外加主机同时驱动总线。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>目标</th>
+<th>正常样本</th>
+<th>拒绝或复测条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U6 · 0x44（88 / 89）</td>
+<td><a href="https://sensirion.com/media/documents/33FD6951/6A7C10A0/HT_DS_Datasheet_SHT4x_V7.3.pdf#page=11" rel="noopener noreferrer" target="_blank">SHT4x 第 3、10–12 页</a>给出单次高精度指令 0xFD。供电稳定后等至少 1 ms。本版固件发命令后至少等 12 个毫秒节拍，再取 6 字节。温度和湿度两个 16 位字分别验 CRC-8，初值 0xFF，多项式 0x31</td>
+<td>任一 CRC 失败或短读不得写成有效样本。检查无加热指令。静置后比较开关灯环、OLED 明暗、开合外壳与参考温湿度计的差异</td>
+</tr>
+<tr>
+<td>U7 · 0x46（8C / 8D）</td>
+<td><a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp581-ds004.pdf#page=51" rel="noopener noreferrer" target="_blank">0x01</a>应为 0x50。核 0x28 的 NVM 就绪，再检查复位写 7E B6、0x27 的 POR 和 0x14 的 int_en=0。配置 36 58、37 F2 后，固件等 16 个毫秒节拍再查内部数据就绪。自 0x20 连续读 3 字节，低字节先到。按<a href="https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bmp581-ds004.pdf#page=22" rel="noopener noreferrer" target="_blank">数据寄存器</a>，原码除 64 为 Pa。例 40 F3 62 得 101325 Pa</td>
+<td>检出中断引脚使能、ID 错、复位中断、短读、NVM 错、数据超时或超出 30000–125000 Pa 时不得当成有效的 0 Pa。比较同高度的实际站压，不与海平面修正值混用。遮光和静风下复测</td>
+</tr>
+<tr>
+<td>U8 · 0x18（30 / 31）</td>
+<td><a href="https://www.st.com/resource/en/datasheet/lis3dh.pdf#page=31" rel="noopener noreferrer" target="_blank">0x0F WHO_AM_I</a>应为 0x33。依次让板上 ±X、±Y、±Z 指向上方，各静置后记录三轴均值、噪声和温度</td>
+<td>检查每对相反面是否近似反号，合加速度是否近 1 g。按键、蜂鸣与插线不应触发虚假敲击。水平放置时某些角度没有有效方向，先看原始轴值</td>
+</tr>
+<tr>
+<td>U9 · 0x50（A0 / A1）</td>
+<td>先做只读备份。只在空白器件或明确定义的试验区做页边界写入。写入用两个字节指示目标地址，每次最多取 64 − (地址 mod 64) 字节</td>
+<td><a href="https://ww1.microchip.com/downloads/en/DeviceDoc/AT24C128C-AT24C256C-Data-Sheet-DS20006270B.pdf#page=18" rel="noopener noreferrer" target="_blank">页写和 ACK 轮询</a>要求一笔不跨页，内部写周期上限 5 ms。写后有界轮询，再回读。用试验件验证掉电后不接受半写记录，禁止在用户设置或日志上做破坏性测试</td>
+</tr>
+<tr>
+<td>U13 · 0x40（80 / 81）</td>
+<td>A0、A1 接地，检查 <a href="https://www.ti.com/lit/ds/symlink/ina226.pdf" rel="noopener noreferrer" target="_blank">INA226 寄存器</a> 0xFE 为 0x5449、0xFF 高 12 位为 0x226。比较 <code>LAB</code> 毫伏、微安与差分实测</td>
+<td>负载上升而分流符号反向、量程饱和、失联、异常温升或漂移时停测，查 R29、R30、R31、C43 与焊接</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="" type="checkbox"/>分别模拟缺失一个从机、读出不完整、SDA 受阻，检查设备离线标记、有限重试以及恢复后的更新。先用模拟器或带隔离开关的测试夹具，避免直接将推挽输出短接。若 SCL 可释放而 SDA 卡低，按 <a href="https://www.nxp.com/docs/en/user-guide/UM10204.pdf#page=19" rel="noopener noreferrer" target="_blank">NXP 总线恢复流程</a>检查最多九个开漏时钟。SCL 持续低时停止脉冲尝试，检查供电和硬件。不能让传感器异常拖住主时钟或蜂鸣关断。</li>
+</ul>
+<h2 id="四红外灯环与热">四、红外、灯环与热</h2>
+<ul>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>对准 U10，用经典 NEC 遥控器验证有效键、重复按住、错误反码和未学习键。固件应忽略短重复帧，相同完整帧间隔约 210 ms 以内应受抑制。记录 PA1 的低有效包络、连续触发次数与无操作时的误码。分别在暗室、亮灯、OLED 更新、昼光和蜂鸣期间重复，记录距离和方向。学习操作使用试验配置。</p>
+</li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>在固件限值内按普通显示、最大亮度、告警、模式切换、传感器读写、NOR 写入、J5 内部回环、串口导出、蜂鸣先后组合。同步采 PB0、D1 和 D60 的 DIN、V5P、V3V3、总电流及灯环电流。普通切换检查相邻活动通道并集 ≤8，鸣响前完成降至 ≤6 通道，停顿仍保持，关声后才恢复。无回读的灯珠要用实际波形确认。</p>
+</li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>灯环和其他负载共用 V5P 平面，优先用带独立支路的试验夹具。无法分流时，先独立标定非灯环负载，再按相同状态做差分测量。单纯用亮灯读数减去黑帧读数会扣掉灯珠的逻辑耗流，不能据此判定整圈达标。无法可靠分离时将该项记为无法判断。至少记录滑动平均窗口、峰值、脉宽和测量不确定度。灯环平均应在计入误差后仍 ≤120 mA。</p>
+</li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>对照 <a href="https://www.world-semi.com/downloads/datasheets/en/ws2812b-mini-v6-1.0.pdf#page=4" rel="noopener noreferrer" target="_blank">MINI-V6 时序表</a>，查 0 码高 220–380 ns，其余三段各 580–1000 ns，位周期至少 1.25 µs，复位低电平大于 280 µs。默认 48 MHz 时，62 个计数约 1.292 µs。0 码高/低约 333/958 ns，1 码高/低约 646/646 ns，复位低至少约 387.5 µs。核冷启动黑帧、传输延迟、远端供电、错色与恢复。禁止用满功率全白帧代替测试。</p>
+</li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>在预计最高环境温度和实际外壳中持续运行至热稳定。记录 U2、U3、U6、U7、U14、R29、最靠近灯珠和壳体处温度，同时记录压力和湿度变化。发生反复限流、热关断、RTC 丢时或传感器受热偏移超出产品指标时，停止放行。</p>
+</li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>在试验固件分支或测试夹具上制造灯环 DMA 超时，确认 PB0 停音、不再尝试高电流报警。先将正常固件恢复并核对后再进行整机定时测试。若输入出现持续限流或电源轨跌落，先查电路和实际通道电流，不降低保护门槛。</p>
+</li>
+<li class="task-list-item"><p><input class="task-list-item-checkbox" disabled="" type="checkbox"/>比较遮挡、自然光和模拟灯珠直射三种条件下的 PA0 读数。等灯光和传感器响应稳定后取均值。R19 亮时 ADC 应上升。查自动亮度是否因 LED 自照而振荡，应优先调整遮光结构。</p>
+</li>
+</ul>
+<h2 id="五台架和日志">五、台架和日志</h2>
+<ul>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="" type="checkbox"/>全部断电，先按 <a href="assembly.html">J5 接线与极限</a>确认 1 脚和公共地。外部仪器输出关闭，禁止高压、负压、未知电位、供电反灌或把两路输出短接。先做无接线检查，再断电接 5→2、6→3 两根跳线。确认 J5.1 和 .4 没有误接到 5 或 6。</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="" type="checkbox"/>上电发 <code>LAB</code>，先确认 <code>INA=OK</code>、<code>PWM=OFF</code> 和 NOR 状态。逐行发 <code>PWM 250 50</code>、<code>CAPTURE 10000</code>，轮询 <code>LAB</code> 到 READY，再发 <code>WAVE</code>。签收 128 行及 <code>END 128</code> 后，立即 <code>PWM OFF</code>，确认已停。异常或串口失联先切断电源。两路顺序采样，记录原始波形、频率、占空比及相对触发。</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="" type="checkbox"/>已知电压标定必须先断电移走回环，核公共地和电压范围。先给板上电，稳定后仅给 2、3 脚从零开始施加 0–5 V 低能量信号。按 0、1、2.5、4、5 V 逐点登记实际端电压和 ADC 原码，计入源阻、分压误差和 VDDA。结束先把信号撤至零并断开，再关板。</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="" type="checkbox"/><code>NOR=READY</code> 且 ID 为 EF4018 才考虑写日志。已有数据先备份，异格式、识别错误均停止写入。仅在专用测试介质上验证 <code>STORE ON 60</code>、<code>STORE OFF</code>、<code>HISTORY 120</code>、中止及复位后恢复。核 COUNT、LAST、DROP、时戳和末行。不要用 <code>CSV</code> 检查 NOR。</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="" type="checkbox"/>按<a href="assembly.html">电流与滤波核对</a>比对 R29 差分电压、V5P、仪表及有符号读数。ADC、NOR、PWM 与灯环共用 MCU 和供电，检查并发时的时序、丢包、复位和热稳定。不要依赖慢速数字读数捕捉瞬时峰值。</li>
+</ul>
+<h2 id="六留档">六、留档</h2>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>板号与固件摘要</th>
+<th>场景及接线</th>
+<th>仪表与窗口</th>
+<th>观测值与误差</th>
+<th>波形编号</th>
+<th>结论与复测条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>待填</td>
+<td>双口矩阵</td>
+<td></td>
+<td></td>
+<td></td>
+<td>待测</td>
+</tr>
+<tr>
+<td>待填</td>
+<td>I²C2 五器件</td>
+<td></td>
+<td></td>
+<td></td>
+<td>待测</td>
+</tr>
+<tr>
+<td>待填</td>
+<td>红外与声光并发</td>
+<td></td>
+<td></td>
+<td></td>
+<td>待测</td>
+</tr>
+<tr>
+<td>待填</td>
+<td>外壳和热稳定</td>
+<td></td>
+<td></td>
+<td></td>
+<td>待测</td>
+</tr>
+<tr>
+<td>待填</td>
+<td>分流、母线与能量</td>
+<td></td>
+<td></td>
+<td></td>
+<td>待测</td>
+</tr>
+<tr>
+<td>待填</td>
+<td>J5 回环与两路标定</td>
+<td></td>
+<td></td>
+<td></td>
+<td>待测</td>
+</tr>
+<tr>
+<td>待填</td>
+<td>SPI 存储、导出与恢复</td>
+<td></td>
+<td></td>
+<td></td>
+<td>待测</td>
+</tr>
+</tbody>
+</table></div>
+</article><div class="step"><a href="verify.html"><small>← 上一章</small>制板交接与复验</a><a href="diagnose.html"><small>下一章 →</small>首件诊断</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#一断电与首通电">一、断电与首通电</a><a href="#二双口供电矩阵">二、双口供电矩阵</a><a href="#三i²c2-与五个器件">三、I²C2 与五个器件</a><a href="#四红外灯环与热">四、红外、灯环与热</a><a href="#五台架和日志">五、台架和日志</a><a href="#六留档">六、留档</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

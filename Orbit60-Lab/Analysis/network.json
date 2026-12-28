@@ -1,0 +1,413 @@
+{
+  "sha256": {
+    "net": "9c424bdd6e0825d5464d9b918f3e6472d2be7baed770a8aa9312bb8ee30280aa",
+    "routed": "6cb200e7c6a86717d20d6af07d9a40bc8243b7cf7d8c11bb538d5617e9f0ff45",
+    "catalog": "e6b0bd5ca42aa0acb43fd5956c14c076b5e65e29b535002bad8877747a2a87c4"
+  },
+  "counts": {
+    "signals": 123,
+    "uniquePins": 766,
+    "physicalPads": 805,
+    "connectedPads": 769,
+    "refs": 255,
+    "codes": 49,
+    "exclusive": 15,
+    "shared": 6
+  },
+  "exclusive": {
+    "PROBE_A": [
+      "D69.1",
+      "J5.2",
+      "R36.1"
+    ],
+    "PROBE_B": [
+      "D70.1",
+      "J5.3",
+      "R38.1"
+    ],
+    "DIV_A": [
+      "R36.2",
+      "R37.1",
+      "U15.3"
+    ],
+    "DIV_B": [
+      "R38.2",
+      "R39.1",
+      "U15.5"
+    ],
+    "BUF_A": [
+      "R40.1",
+      "U15.1",
+      "U15.2"
+    ],
+    "BUF_B": [
+      "R41.1",
+      "U15.6",
+      "U15.7"
+    ],
+    "ADC_A": [
+      "C47.1",
+      "R40.2",
+      "U1.12"
+    ],
+    "ADC_B": [
+      "C48.1",
+      "R41.2",
+      "U1.13"
+    ],
+    "VBUF": [
+      "C49.1",
+      "C51.1",
+      "R45.2",
+      "U15.8"
+    ],
+    "LAB_PWM": [
+      "R42.1",
+      "R43.1",
+      "R44.1",
+      "U1.19"
+    ],
+    "SQUARE": [
+      "D71.1",
+      "J5.5",
+      "R42.2"
+    ],
+    "SMOOTH": [
+      "C50.1",
+      "D72.1",
+      "J5.6",
+      "R43.2"
+    ],
+    "V5_SW": [
+      "C2.1",
+      "R29.1",
+      "R30.1",
+      "U2.6"
+    ],
+    "IS_P": [
+      "C43.1",
+      "R30.2",
+      "U13.10"
+    ],
+    "IS_N": [
+      "C43.2",
+      "R31.2",
+      "U13.9"
+    ]
+  },
+  "shared": {
+    "V5P": [
+      "R29.2",
+      "R31.1",
+      "U13.8"
+    ],
+    "V3V3": [
+      "R45.1",
+      "U13.6",
+      "U1.9"
+    ],
+    "VBUS": [
+      "J1.A9",
+      "J1.B9",
+      "U2.1",
+      "U2.3"
+    ],
+    "GND": [
+      "J5.1",
+      "J5.4",
+      "U13.1",
+      "U13.2",
+      "U13.7",
+      "U15.4",
+      "R44.2",
+      "R37.2",
+      "R39.2",
+      "C47.2",
+      "C48.2",
+      "C49.2",
+      "C50.2",
+      "C51.2",
+      "D69.2",
+      "D70.2",
+      "D71.2",
+      "D72.2",
+      "U1.8",
+      "U2.2",
+      "C2.2"
+    ],
+    "SCL2": [
+      "U1.21",
+      "U13.5"
+    ],
+    "SDA2": [
+      "U1.22",
+      "U13.4"
+    ]
+  },
+  "parts": {
+    "J5": {
+      "code": "C124380",
+      "mpn": "B-2100S06P-A110",
+      "footprint": "HDR-TH_6P-P2.54-V_Z-211-0611-0021-001",
+      "catalogPackage": "插件,P=2.54mm",
+      "netPackage": "插件,P=2.54mm",
+      "value": ""
+    },
+    "U1": {
+      "code": "C8734",
+      "mpn": "STM32F103C8T6",
+      "footprint": "LQFP-48_L7.0-W7.0-P0.50-LS9.0-BL",
+      "catalogPackage": "LQFP-48(7x7)",
+      "netPackage": "LQFP-48(7x7)",
+      "value": ""
+    },
+    "U2": {
+      "code": "C55266",
+      "mpn": "TPS2553DBVR",
+      "footprint": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR",
+      "catalogPackage": "SOT-23-6",
+      "netPackage": "SOT-23-6",
+      "value": ""
+    },
+    "U13": {
+      "code": "C49851",
+      "mpn": "INA226AIDGSR",
+      "footprint": "MSOP-10_L3.0-W3.0-P0.50-LS5.0-BL",
+      "catalogPackage": "VSSOP-10",
+      "netPackage": "MSOP-10",
+      "value": ""
+    },
+    "U15": {
+      "code": "C7377",
+      "mpn": "MCP6002T-I/SN",
+      "footprint": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL",
+      "catalogPackage": "SOIC-8",
+      "netPackage": "SOIC-8_150mil",
+      "value": ""
+    },
+    "D69": {
+      "code": "C3712135",
+      "mpn": "TPD1E10B06DYAR",
+      "footprint": "SOD-523_L1.2-W0.8-LS1.6-BI",
+      "catalogPackage": "SOT-5X3",
+      "netPackage": "SOT-5X3",
+      "value": ""
+    },
+    "D70": {
+      "code": "C3712135",
+      "mpn": "TPD1E10B06DYAR",
+      "footprint": "SOD-523_L1.2-W0.8-LS1.6-BI",
+      "catalogPackage": "SOT-5X3",
+      "netPackage": "SOT-5X3",
+      "value": ""
+    },
+    "D71": {
+      "code": "C3712135",
+      "mpn": "TPD1E10B06DYAR",
+      "footprint": "SOD-523_L1.2-W0.8-LS1.6-BI",
+      "catalogPackage": "SOT-5X3",
+      "netPackage": "SOT-5X3",
+      "value": ""
+    },
+    "D72": {
+      "code": "C3712135",
+      "mpn": "TPD1E10B06DYAR",
+      "footprint": "SOD-523_L1.2-W0.8-LS1.6-BI",
+      "catalogPackage": "SOT-5X3",
+      "netPackage": "SOT-5X3",
+      "value": ""
+    },
+    "R29": {
+      "code": "C364357",
+      "mpn": "RL1206FR-070R1L",
+      "footprint": "R1206",
+      "catalogPackage": "1206",
+      "netPackage": "1206",
+      "value": "100mΩ",
+      "tolerance": "±1%"
+    },
+    "R30": {
+      "code": "C22859",
+      "mpn": "0603WAF100JT5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "10Ω",
+      "tolerance": "±1%"
+    },
+    "R31": {
+      "code": "C22859",
+      "mpn": "0603WAF100JT5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "10Ω",
+      "tolerance": "±1%"
+    },
+    "R45": {
+      "code": "C22859",
+      "mpn": "0603WAF100JT5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "10Ω",
+      "tolerance": "±1%"
+    },
+    "R36": {
+      "code": "C25803",
+      "mpn": "0603WAF1003T5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "100kΩ",
+      "tolerance": "±1%"
+    },
+    "R37": {
+      "code": "C25803",
+      "mpn": "0603WAF1003T5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "100kΩ",
+      "tolerance": "±1%"
+    },
+    "R38": {
+      "code": "C25803",
+      "mpn": "0603WAF1003T5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "100kΩ",
+      "tolerance": "±1%"
+    },
+    "R39": {
+      "code": "C25803",
+      "mpn": "0603WAF1003T5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "100kΩ",
+      "tolerance": "±1%"
+    },
+    "R44": {
+      "code": "C25803",
+      "mpn": "0603WAF1003T5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "100kΩ",
+      "tolerance": "±1%"
+    },
+    "R40": {
+      "code": "C21190",
+      "mpn": "0603WAF1001T5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "1kΩ",
+      "tolerance": "±1%"
+    },
+    "R41": {
+      "code": "C21190",
+      "mpn": "0603WAF1001T5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "1kΩ",
+      "tolerance": "±1%"
+    },
+    "R42": {
+      "code": "C21190",
+      "mpn": "0603WAF1001T5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "1kΩ",
+      "tolerance": "±1%"
+    },
+    "R43": {
+      "code": "C25804",
+      "mpn": "0603WAF1002T5E",
+      "footprint": "R0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "10kΩ",
+      "tolerance": "±1%"
+    },
+    "C43": {
+      "code": "C14663",
+      "mpn": "CC0603KRX7R9BB104",
+      "footprint": "C0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "100nF",
+      "tolerance": "±10%"
+    },
+    "C49": {
+      "code": "C14663",
+      "mpn": "CC0603KRX7R9BB104",
+      "footprint": "C0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "100nF",
+      "tolerance": "±10%"
+    },
+    "C50": {
+      "code": "C14663",
+      "mpn": "CC0603KRX7R9BB104",
+      "footprint": "C0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "100nF",
+      "tolerance": "±10%"
+    },
+    "C47": {
+      "code": "C57112",
+      "mpn": "0603B103K500NT",
+      "footprint": "C0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "10nF",
+      "tolerance": "±10%"
+    },
+    "C48": {
+      "code": "C57112",
+      "mpn": "0603B103K500NT",
+      "footprint": "C0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "10nF",
+      "tolerance": "±10%"
+    },
+    "C51": {
+      "code": "C19666",
+      "mpn": "CL10A475KO8NNNC",
+      "footprint": "C0603",
+      "catalogPackage": "0603",
+      "netPackage": "0603",
+      "value": "4.7uF",
+      "tolerance": "±10%"
+    }
+  },
+  "si": {
+    "R29": 0.1,
+    "R30": 10.0,
+    "R31": 10.0,
+    "R45": 10.0,
+    "R36": 100000.0,
+    "R37": 100000.0,
+    "R38": 100000.0,
+    "R39": 100000.0,
+    "R44": 100000.0,
+    "R40": 1000.0,
+    "R41": 1000.0,
+    "R42": 1000.0,
+    "R43": 10000.0,
+    "C43": 1.0000000000000001e-07,
+    "C49": 1.0000000000000001e-07,
+    "C50": 1.0000000000000001e-07,
+    "C47": 1e-08,
+    "C48": 1e-08,
+    "C51": 4.7e-06
+  }
+}

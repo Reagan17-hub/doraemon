@@ -1,0 +1,74 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<link rel="icon" href="../Assets/orbit.svg" type="image/svg+xml"><link rel="stylesheet" href="book.css">
+<title>STEP 与焊端 · ORBIT / 60 LAB 工程手册</title></head>
+<body><header><div class="limit bar"><button id="nav" aria-label="打开章节列表" aria-controls="toc" aria-expanded="false">☰</button><a class="brand" href="../index.html"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="15.2"/><ellipse cx="24" cy="24" rx="25" ry="6.8" transform="rotate(-27 24 24)"/><circle cx="36.3" cy="14.9" r="3.3" fill="#ffb65e" stroke="none"/></svg> <span>ORBIT <i>/</i> 60 LAB</span></a>
+<a class="label" href="index.html">工程手册</a><button id="find" aria-keyshortcuts="/"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>搜索整本手册</span><kbd>/</kbd></button><a class="home" href="../index.html">工程首页 ↗</a></div><div id="progress"></div></header>
+<div class="limit layout"><nav id="toc" aria-label="全部章节"><section><strong>上手与验收</strong><a href="index.html"><span>快速上手</span></a><a href="verify.html"><span>制板交接与复验</span></a><a href="bench.html"><span>首件台架记录</span></a><a href="diagnose.html"><span>首件诊断</span></a></section><section><strong>元件与电路</strong><a href="buy.html"><span>采购与备料</span></a><a href="pinout.html"><span>器件与接线</span></a><a href="assembly.html"><span>新增器件装配</span></a><a href="budget.html"><span>限流与功耗</span></a><a href="stencil.html"><span>钢网开口</span></a><a href="analysis.html"><span>采样与计量推演</span></a><a href="power.html"><span>铜面压降</span></a></section><section><strong>固件与数据</strong><a href="firmware.html"><span>按键与固件</span></a><a href="lab.html"><span>实验接口与回环</span></a><a href="protocol.html"><span>实验串口命令</span></a><a href="serial.html"><span>基础串口与红外</span></a><a href="storage.html"><span>存储与断电恢复</span></a><a href="build.html"><span>编译与测试</span></a></section><section><strong>软件操作</strong><a href="simulator.html"><span>固件模拟器</span></a><a href="console.html"><span>串口工作台</span></a></section><section><strong>机械与工装</strong><a href="fit.html"><span>机械图与弯脚</span></a><a href="cad.html" aria-current="page"><span>STEP 与焊端</span></a><a href="stand.html"><span>桌架装配</span></a><a href="standcheck.html"><span>桌架复算</span></a><a href="fixture.html"><span>测点台座</span></a><a href="fixturecheck.html"><span>台座与纸卡复核</span></a></section></nav><button id="shade" hidden aria-label="关闭目录"></button>
+<main><div class="crumb"><a href="index.html">手册</a><i>/</i>机械与工装<i>/</i><span>21 / 25</span><a href="../Mechanical/CAD/README.md" class="source">Markdown ↗</a></div>
+<article><h1 id="orbit--60-lab-revc-装配-step">装配 STEP</h1>
+<p>本目录用于检查外壳、面板、工装和桌架空间。三套模型共用同一块六层圆板。<strong>板上 255 个采购位号均在 STEP 中保留了位号、型号和立创 C 号。</strong> 打开时请保留装配树、名称和颜色，单位选 mm。只查看一套即可，三套叠放会导致重复实体。</p>
+<div aria-label="可横向滚动的数据表" class="tableBox" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>文件</th>
+<th>适合检查</th>
+<th style="text-align:right">展开后的实体</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../Mechanical/CAD/Orbit60Lab-PCBA.step">PCBA</a></td>
+<td>板框、接口、按键、元件高度、红外预弯</td>
+<td style="text-align:right">772</td>
+</tr>
+<tr>
+<td><a href="../Mechanical/CAD/Orbit60Lab-Display.step">含屏装配</a></td>
+<td>J2 插接、屏幕外廓、屏下器件</td>
+<td style="text-align:right">828</td>
+</tr>
+<tr>
+<td><a href="../Mechanical/CAD/Orbit60Lab-Desktop.step">桌面整机</a></td>
+<td>含屏板、双弧侧架、配重杆、紧固件与脚垫</td>
+<td style="text-align:right">855</td>
+</tr>
+</tbody>
+</table></div>
+<p>采用 STEP AP214。装配树上层按位号找元件，例如 <code>U7 - BMP581 - C5362283</code>。下层是复用的几何体，名称可含系列封装代码。<a href="../Mechanical/CAD/Component-Fit.csv">逐位号核对</a>同时列出立创号、工程封装 ID、库模型 UUID、工程坐标、STEP 原点与包络。<strong>生产贴装请使用<a href="../Fab/Orbit60_PickAndPlace.csv">原始贴片坐标表</a>。</strong> STEP 内部的几何原点或零度方向可能与贴片机基准不同。例如 U2 与 D66 共用一个模型 UUID，两个封装的 1 脚方向相差 90°。</p>
+<h2 id="装配基准">装配基准</h2>
+<ul>
+<li>PCBA 与含屏版采用工程顶视坐标。+X 向右、+Y 朝 J1，+Z 朝观察者。板背 Z = 0，元件面 Z = 1.558418。圆板由最终 Gerber 板框中心线和钻孔文件重建，圆心 (74.999975, 74.999975)，直径 149.99995。50 处装配孔槽加 388 个过孔均已回读。颜色区分板面、板边和孔壁，忽略铜厚变化、焊锡、阻焊与丝印起伏。外壳按名义板厚 1.60 和实物公差另验。</li>
+<li>PCBA 模型最低 Z = −2.9416，最高 Z = 10.1584。含屏版最高 Z = 13.9235。可选屏幕是 27 × 27 插接外形参考件，采用简化的四针、排针座和屏幕层叠。J2 模型与屏幕插座接近贴合，未模拟触片弹性、针脚夹持力或实际屏背焊点。电池、线缆和插头未装入。</li>
+<li>整机使用<a href="stand.html">桌架</a>的桌面坐标。+X 向右、+Y 向后、+Z 向上，桌面 Z = 0，板背圆心 (0, 0, 84)，板面后仰 15°。树中 Display 和 Stand 可分别隐藏。标称总宽 × 深 × 高约 <strong>150.47 × 134.40 × 157.96 mm</strong>，未包含外接线。四个 Ø3.19989 安装孔与 M3 光杆模型的名义径向余量约 0.100。紧固件省略螺纹，配重杆为选装。紧固件到板上元件的最近一对为 M11 正面绝缘垫片与 D9 环灯，名义距离 3.25。用无孔板圆盘保守检查，两侧架离圆盘均约 7.53，配重杆约 10.03。机械零件和选装屏幕另行备料，不计入 255 个板上位号。</li>
+</ul>
+<h2 id="先看哪些位置">先看哪些位置</h2>
+<ol>
+<li><a href="../Footprints/index.html#J4">J4 数据口</a>有两根定位柱。按模型柱径 0.50、设计孔径 0.60 计算，两处最窄侧隙为 0.0383 和 0.0386。板厂孔径、塑胶公差与插脚歪斜可能消耗这点余量。首件先量孔、量柱、试插，再验四个壳脚和正反插。J1、J4 壳槽与厂图示例有差别，详见各自封装页。</li>
+<li><a href="fit.html">U10 红外接收头</a>按预弯装配。库几何名包含 TSOP38236，采购件为 TSOP38238。按本图将接收面转向 +Z，中心线弯曲半径 1.50。模型脚截面 0.70 × 0.45，孔径 1.00，最窄侧隙约 0.084。厚度取 0.50 时理想单侧余量约 0.070。按图留直段，焊前试弯试插。</li>
+<li><a href="../Footprints/index.html#U6">U6</a>保留元件底部中央裸金属外形，工程只有四个信号及供电脚，中央不铺焊盘、不开膏窗。<a href="../Footprints/index.html#U7">U7</a>按 Bosch BMP581 外形图重建 2 × 2 × 0.8 包络、十端子和示意通气孔。保持两处通气。<a href="../Footprints/index.html#U8">U8</a>在选装屏下，装屏前先验焊点和传感数据。</li>
+<li><strong>检查按键自由行程和装配方向。</strong> SW1–SW3 采用插入孔后的直脚包络，实际腿部带弹性弯折。库模型按键顶高约 4.90，规格标称 4.30。先量到货件，再定面板开孔和高度。<a href="fit.html">1:1 机械对位图</a>可辅助检查。</li>
+<li><a href="../Footprints/index.html#BT1">BT1 电池座</a>用 BS-12-B2AA002 专用封装。以孔径不同的两个定位孔辨别方向。正极在右，装入 CR1220 前先查极性和换电池空间。</li>
+</ol>
+<h2 id="p9--p10-重点尺寸">P9 / P10 重点尺寸</h2>
+<p><strong>新增 34 个位置，其中 10 个用厂家尺寸建模。</strong> STEP 装配树中带 <code>FIT -</code> 的下层名称为拟合外形。清单内的 UUID 是工程所指的库模型标识，不能据此推断几何完全来自库导出。制造商图纸、商品编号、实库焊盘见<a href="assembly.html">新增物料核验</a>。新增七份图纸的来源和 SHA-256 见<a href="../Mechanical/CAD/verification.json">复核记录</a>。</p>
+<ul>
+<li><a href="../Footprints/index.html#J5">J5</a> 为 B-2100S06P-A110，六枚 0.64 方针，前端 6、塑高 2.54、焊脚 3，首末脚跨距 12.70。六只孔径 1.20，三维回读的名义最小侧隙约 0.1473。方针按上限 0.66、孔按 1.20、理想居中时单侧约余 0.1333。塑胶柱的切角、端部倒角与底部退让为示意。先核成品孔、歪针、背面焊脚与跳线空间，确认首脚对方盘。J5 不供电。</li>
+<li><a href="../Footprints/index.html#U13">U13</a> 按 TI DGS0010A 的 3.0 × 3.0、外跨距 4.90、脚距 0.50、高 1.10 尺寸建模。库名含 MSOP，商品页列 VSSOP。<a href="../Footprints/index.html#U14">U14</a> 按 Winbond 208 mil 宽体 S 型标称 5.28 × 5.28、脚外跨距 7.90、高 1.95 建模。两者的鸥翼脚、1 脚标记与本体拔模用于检查方向和焊盘对应关系。弯曲半径、倒角及外壳细节为近似。</li>
+<li><a href="../Footprints/index.html#U15">U15</a> 与 U9 的工程库模型 UUID 相同。复用 U9 的 4.90 × 3.90、外跨距 6.00、高 1.70 的窄体 SOIC-8 实体，按 U15 的坐标和方向装配。U15 库描述的长轴约 4.82 mm，本复核按厂家 4.90 mm 外形处理。两款器件的订货号、电路和焊盘 ID 仍分别保留。</li>
+<li><a href="../Footprints/index.html#R29">R29</a> 取国巨 RL1206 标称 3.10 × 1.60 × 0.55，上下端帽分别为 0.45、0.40。R30、R31、R45 与 R40–R42 取厚声 0603 标称 1.60 × 0.80 × 0.45，端帽长 0.30。端帽、陶瓷与保护层按装配包络简化。采购必须区分 C22859 的 10 Ω 与 C21190 的 1 kΩ。R42 距 R19 较近，复查丝印、弯脚和光敏器件偏心。</li>
+<li>另外 23 个新增位置复用与采购件对应的原库实体。原有 221 个位置与角度未变。装配模型省略表面光学定位点 F1–F3，最终位置以本版 Gerber 为准。</li>
+</ul>
+<h2 id="模型修订与复核">模型修订与复核</h2>
+<p>所有修订仅作用于装配模型，未移动工程焊盘。C30、C31 采用最终贴装位置。相对库导出的三维坐标，BT1 依定位柱及焊脚校正 X −0.215、Z −0.680，R19 依孔位校正 X +0.100，J1 依金属脚校正 Z +0.060，J4 以 +0.000013 消除 Z 面舍入交叠。D61 依两端电极中心校正 X +0.115，U11 依两列脚中心校正 X +0.069469、Y +0.009726。U10 采用库塑封本体和单独建模的弯脚。具名几何仅供外形核对，颜色为识别配色。</p>
+<ul>
+<li><a href="../Mechanical/CAD/Terminal-Fit.csv">逐端子对位表</a>有 809 行记录。763 个贴片焊盘、42 个插脚和壳槽、4 根定位柱逐一对应。贴片盘坐标取自工程，孔槽坐标取自钻孔文件。重复脚号如 J1.7 请按坐标区分。</li>
+<li>在元件面上方 2、5、8 µm 分别切取 246 个带贴片端子的装配件。以每个端子截面与本位号铜盘的交叠面积除以端子截面面积，三次均有 763 个端子与 763 块铜盘一一相交。最低值出现在 J1，三个截面分别约为 89.2%、87.3%、85.9%。翼形脚的截面积随切面变化，新增 33 个带贴片端子的器件共 86 个贴片端子，三次截面都完整落在对应焊盘内。这一比例只描述模型对位，不用于判定焊接质量或锡膏覆盖。</li>
+<li>排除的非端子截面包括 D65 绝缘本体、U6 中央裸金属、U8 底部小圆标、定位柱与已按孔槽核验的壳脚。J4 的组合铜盘按库模型的组合端子计数。电气脚号来自<a href="../Footprints/index.html">工程封装</a>，几何相交不代表已验证极性、引脚功能或通电性能。</li>
+<li><a href="../Mechanical/CAD/verification.json">回读记录</a>包含文件摘要、坐标变换、装配核验和外廓。Open CASCADE 重新读取 AP214，检查装配层级、位号、颜色、拓扑、实体数、包络、体积和 438 个孔槽。先筛查包围盒，再对可疑对象求实体交集。整机分解成 284 个对象，共 40,186 对，未检出对象间实体穿插。板上 255 个零件之间最小名义间距约 0.560 mm，出现在 R19 与 R42 之间。未模拟同一封装内部构造、制程公差、夹具、受力变形和操作空间。</li>
+<li>本轮为数字装配复核，未进行实际加工、焊接、插拔或上电测试。先按<a href="../Docs/index.html#bench">首件检查</a>和<a href="stand.html">桌架试装</a>核实实物。</li>
+</ul>
+</article><div class="step"><a href="fit.html"><small>← 上一章</small>机械图与弯脚</a><a href="stand.html"><small>下一章 →</small>桌架装配</a></div>
+<div class="end"><a href="../index.html">← 工程首页</a><a href="#">回到顶部 ↑</a></div></main>
+<aside><b>本章内容</b><a href="#装配基准">装配基准</a><a href="#先看哪些位置">先看哪些位置</a><a href="#p9--p10-重点尺寸">P9 / P10 重点尺寸</a><a href="#模型修订与复核">模型修订与复核</a><a class="sha" href="../Checks/index.html">打开复核视图 ↗</a></aside></div>
+<dialog id="finder" aria-label="检索全部章节"><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="query" autocomplete="off" spellcheck="false" placeholder="查 U14、试装、SDA2 或命令…" aria-label="搜索工程手册"><button id="x" aria-label="关闭">×</button></div>
+<div id="info" role="status"></div><div id="results"></div></dialog><script src="db.js"></script><script src="book.js"></script></body></html>

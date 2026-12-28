@@ -1,0 +1,3 @@
+# Preserve the independent Protel export for its SHA-256 comparison.
+*.net binary
+*.sha256 text eol=lf

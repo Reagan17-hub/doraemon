@@ -2,6 +2,14 @@
 
 All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are documented here.
 
+## [Unreleased]
+
+### Six-layer JLCEDA placement and manufacturing checks
+
+- Compare placed devices with schematic instances and embedded footprints in local v4 projects using `eprj3 inspect --placements`. Add `--netlist` to cross-check pin membership against an independent Protel 2.0 export.
+- Read board outlines consistently across snapshots, routing and copper pours. Count assembly fiducials by face and reject missing outline evidence.
+- Add the [ORBIT / 60 LAB Rev.C example](./examples/orbit60-lab/README.md) with a native project, independent netlist and [multilayer verification guide](./references/29-multilayer-delivery.md). The companion hardware branch includes the firmware, mechanical files, manufacturing data and offline checks.
+
 ## [v10.48.0] - 2026-12-27
 
 ### Series resistor placement, branches and width repairs

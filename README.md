@@ -7,6 +7,12 @@
 
 这个 Skill 可以从中文或英文需求生成硬件设计草案，审查已有的网表、布局和制造文件，也能在副本里试修并复验。连接嘉立创 EDA 专业版或 EasyEDA Pro 后，可在可编辑工程副本上继续绘制、改版、检查和导出。使用说明见 [SKILL.md](./SKILL.md)。
 
+## ORBIT / 60 LAB · 六层板实例
+
+[嘉立创原生工程与复验命令](./examples/orbit60-lab/README.md) · [完整工程 ZIP](https://github.com/Reagan17-hub/doraemon/archive/refs/heads/orbit60-lab-revc.zip) · [配套 Skill ZIP](https://raw.githubusercontent.com/Reagan17-hub/doraemon/orbit60-lab-revc/Doraemon-RevC-Local.zip) · [浏览全部工程文件](https://github.com/Reagan17-hub/doraemon/tree/orbit60-lab-revc)
+
+Rev.C 包含 10 页原理图、255 个器件、49 个立创编号和 805 枚物理焊盘。用 [多层板复核方法](./references/29-multilayer-delivery.md)检查独立网表、实际内层铜和两次 SDA2 转角试修。解压完整包后打开 `Orbit60-Lab/index.html`，可以离线查看六层铜形、试运行固件、查器件或复算波形。已完成数字复验，待实物打样。
+
 ## 离线快速体验
 
 在仓库根目录用 Python 3.10 或更高版本运行。每次生成草案、试修时都使用新的输出目录。

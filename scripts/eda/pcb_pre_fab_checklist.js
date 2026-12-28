@@ -45,12 +45,7 @@ for (const ln of allLines) {
   edge(ln.getState_StartX?.() ?? ln.startX, ln.getState_StartY?.() ?? ln.startY,
        ln.getState_EndX?.() ?? ln.endX, ln.getState_EndY?.() ?? ln.endY);
 }
-const polys = await eda.pcb_PrimitivePolyline?.getAll?.(undefined, 11) || [];
-for (const obj of polys) {
-  if ((obj.getState_Layer?.() ?? obj.layer ?? 11) !== 11) continue;
-  const poly = obj.getState_Polygon?.() ?? obj.polygon;
-  const path = poly?.getSource?.() ?? poly;
-  if (!Array.isArray(path)) { failures.push('Missing outline geometry'); continue; }
+for (const path of (await readPcbOutline(target.call)).paths) {
   let xy;
   if (path[0] === 'R' && !path[5]) {
     const [,x,y,w,h] = path;
@@ -75,13 +70,14 @@ if (outlineSegs.length < 3 || boardWmm <= 0 || boardHmm <= 0) {
 }
 
 // 2. Component Designator Integrity & Fiducial Detection
-const comps = (eda.pcb_PrimitiveComponent && typeof eda.pcb_PrimitiveComponent.getAll === 'function')
-  ? ((await eda.pcb_PrimitiveComponent.getAll()) || [])
-  : [];
+const componentRows = await eda.pcb_PrimitiveComponent?.getAll?.();
+const comps = Array.isArray(componentRows) ? componentRows : [];
 const seenDes = new Set();
 const dupDes = [];
 const unannotated = [];
-let topCount = 0, botCount = 0, fiducialCount = 0;
+let topCount = 0, botCount = 0;
+const componentMarks = new Set();
+const markName = /^(FID|MARK)\d+(?:_[BT][LR])?$/i;
 
 for (const c of comps) {
   const des = String(typeof c.getState_Designator === 'function' ? c.getState_Designator() : (c.designator ?? '')).trim();
@@ -92,24 +88,67 @@ for (const c of comps) {
   } else {
     if (seenDes.has(des)) dupDes.push(des);
     seenDes.add(des);
-    if (/^(FID|MARK)/i.test(des)) fiducialCount++;
+    if (markName.test(des)) componentMarks.add(c);
   }
 }
 if (unannotated.length > 0) failures.push(`Unannotated component designators: ${unannotated.slice(0, 10).join(', ')}`);
 if (dupDes.length > 0) failures.push(`Duplicate PCB component designators: ${dupDes.slice(0, 10).join(', ')}`);
 
-// Also check standalone fiducial pads (no net, ~39mil pad)
-const pads = (eda.pcb_PrimitivePad && typeof eda.pcb_PrimitivePad.getAll === 'function')
-  ? ((await eda.pcb_PrimitivePad.getAll()) || [])
-  : [];
-for (const p of pads) {
-  const net = String(typeof p.getState_Net === 'function' ? p.getState_Net() : (p.net ?? '')).trim();
-  const w = Number(typeof p.getState_Width === 'function' ? p.getState_Width() : (p.width ?? 0));
-  const hole = Number(typeof p.getState_HoleDiameter === 'function' ? p.getState_HoleDiameter() : (p.holeDiameter ?? 0));
-  if (!net && hole === 0 && w >= 35 && w <= 45) fiducialCount++;
+// A free F1 pad and a BGA terminal named F1 can have identical copper.
+// Match ownership using both primitive identity and the physical pad center.
+const idOf = p => p.getState_PrimitiveId?.() ?? p.primitiveId;
+const padNumber = p => String(p.getState_PadNumber?.() ?? p.padNumber ?? p.number ?? '').trim();
+const markNumber = name => /^F\d+$/i.test(name) || markName.test(name);
+const center = p => {
+  const layer = p.getState_Layer?.() ?? p.layer;
+  const x = p.getState_X?.() ?? p.x, y = p.getState_Y?.() ?? p.y;
+  return [layer, x, y].every(Number.isFinite) ? [layer, x.toFixed(3), y.toFixed(3)].join('/') : null;
+};
+const candidates = (await eda.pcb_PrimitivePad?.getAll?.() || []).filter(p => markNumber(padNumber(p)));
+const needsCenters = candidates.some(p => !idOf(p));
+const terminalIds = new Set(), terminalCenters = new Set(), marks = [];
+let ownershipKnown = Array.isArray(componentRows);
+for (const c of comps) {
+  if (!candidates.length && !componentMarks.has(c)) continue;
+  const id = idOf(c);
+  const pins = id && await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId?.(id);
+  if (!Array.isArray(pins)) { ownershipKnown = false; continue; }
+  for (const pin of pins) {
+    const pid = idOf(pin), xy = center(pin);
+    if (pid) terminalIds.add(pid);
+    if (xy) terminalCenters.add(xy);
+    if (!xy && (!pid || needsCenters)) ownershipKnown = false;
+  }
+  if (componentMarks.has(c) && pins.length === 1) {
+    const number = padNumber(pins[0]);
+    if (/^\d*$/.test(number) || markNumber(number)) marks.push(pins[0]);
+  }
 }
-if (fiducialCount < 3) {
-  const msg = `Only ${fiducialCount} SMT optical fiducial(s) detected (< 3 recommended for JLCPCB SMT — run scripts/eda/pcb_add_fiducials.js)`;
+if (ownershipKnown) {
+  for (const p of candidates) if (!terminalIds.has(idOf(p)) && !terminalCenters.has(center(p))) marks.push(p);
+} else if (candidates.length) warnings.push('Cannot verify pad ownership. Standalone fiducials were excluded.');
+
+const markIds = new Set(), markCenters = new Set();
+const fiducialsBySide = { top: 0, bottom: 0 };
+for (const p of marks) {
+  const id = idOf(p), xy = center(p), layer = p.getState_Layer?.() ?? p.layer;
+  if (!xy || ![1, 2].includes(layer) || markIds.has(id) || markCenters.has(xy)) continue;
+  const shape = p.getState_Pad?.() ?? p.pad;
+  if (!Array.isArray(shape) || shape[0] !== 'ELLIPSE' || !Number.isFinite(shape[1]) ||
+      shape[1] !== shape[2] || shape[1] < 35 || shape[1] > 45) continue;
+  const net = p.getState_Net?.() ?? p.net;
+  const hole = p.getState_Hole?.() ?? p.hole;
+  const drill = p.getState_HoleDiameter?.() ?? p.holeDiameter;
+  if ((!p.getState_Net && net === undefined) || String(net ?? '').trim()) continue;
+  const holeKnown = typeof p.getState_Hole === 'function' || hole !== undefined || drill === 0;
+  if (!holeKnown || hole != null || (drill != null && drill !== 0)) continue;
+  if (id) markIds.add(id);
+  markCenters.add(xy);
+  fiducialsBySide[layer === 1 ? 'top' : 'bottom']++;
+}
+const fiducialCount = markCenters.size;
+if (Math.max(fiducialsBySide.top, fiducialsBySide.bottom) < 3) {
+  const msg = `Check SMT optical fiducials (top ${fiducialsBySide.top}, bottom ${fiducialsBySide.bottom}). Verify three marks on one assembly side and review mask and paste artwork.`;
   if (REQUIRE_FIDUCIALS) failures.push(msg); else warnings.push(msg);
 }
 
@@ -158,7 +197,7 @@ return {
   ...target.scope, ok: failures.length === 0,
   board: { widthMm: boardWmm, heightMm: boardHmm, outlineSegments: outlineSegs.length },
   components: { total: comps.length, top: topCount, bottom: botCount, duplicateCount: dupDes.length, unannotatedCount: unannotated.length },
-  fiducials: fiducialCount,
+  fiducials: fiducialCount, fiducialsBySide,
   silkscreen: { totalStrings: strings.length, belowDfmCount: tinySilkCount },
   copperPours: pours.length,
   ratlines,

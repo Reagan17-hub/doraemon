@@ -31,36 +31,8 @@ const absorbPoint = (x, y) => {
   }
 };
 
-const extractPolygonPoints = (poly, absorb = absorbPoint) => {
-  const arr = Array.isArray(poly) ? poly : poly?.getSource?.() ?? poly?.source;
-  if (!Array.isArray(arr)) return;
-  if (arr[0] === 'R') {
-    const [, x, y, w, h, rot = 0] = arr;
-    const a = rot * Math.PI / 180;
-    for (const dx of [0, w]) for (const dy of [0, -h]) {
-      absorb(x + dx * Math.cos(a) - dy * Math.sin(a), y + dx * Math.sin(a) + dy * Math.cos(a));
-    }
-    return;
-  }
-  if (arr[0] === 'CIRCLE') {
-    const [, x, y, r] = arr;
-    absorb(x - r, y - r); absorb(x + r, y + r);
-    return;
-  }
-  for (let i = 0; i < arr.length; i++) {
-    if (Array.isArray(arr[i])) extractPolygonPoints(arr[i], absorb);
-    else if (typeof arr[i] === 'number' && typeof arr[i + 1] === 'number') {
-      absorb(arr[i], arr[++i]);
-    }
-  }
-};
-
-const polylines = (await eda.pcb_PrimitivePolyline?.getAll?.(undefined, 11)) || [];
-for (const pl of polylines) {
-  if (Number(pl.getState_Layer?.() ?? pl.layer ?? 11) !== 11) continue;
-  const poly = typeof pl.getState_Polygon === 'function' ? pl.getState_Polygon() : pl.polygon;
-  extractPolygonPoints(poly);
-}
+const outline = await readPcbOutline(target?.call);
+for (const [x, y] of outline.points) absorbPoint(x, y);
 if (!Number.isFinite(minX) && eda.pcb_PrimitiveLine && typeof eda.pcb_PrimitiveLine.getAll === 'function') {
   const lines = (await eda.pcb_PrimitiveLine.getAll(undefined, 11)) || [];
   for (const ln of lines) {
@@ -111,7 +83,7 @@ try {
 const pours = rawPours.map(p => {
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   const poly = p.getState_ComplexPolygon?.() ?? p.getState_Polygon?.() ?? p.complexPolygon ?? p.polygon;
-  extractPolygonPoints(poly, (x, y) => {
+  visitPcbPolygon(Array.isArray(poly) ? poly : poly?.getSource?.() ?? poly?.source, (x, y) => {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     x1 = Math.min(x1, x); y1 = Math.min(y1, y);
     x2 = Math.max(x2, x); y2 = Math.max(y2, y);
@@ -279,14 +251,10 @@ try {
 const layers = copperLayerIds.size || 2;
 let layoutEvidence;
 if (capture) {
-  const outline = polylines.map(p => {
-    const poly = p.getState_Polygon?.() ?? p.polygon;
-    return poly?.getSource?.() ?? poly;
-  });
   const freePads = allPads.filter(p => !terminalIds.has(p.getState_PrimitiveId?.() ?? p.primitiveId)).map(describe);
   const unsupported = {};
   for (const kind of ['Arc', 'Fill', 'Region', 'Polyline']) {
-    const objects = await eda['pcb_Primitive' + kind].getAll();
+    const objects = kind === 'Polyline' && outline.all ? outline.all : await eda['pcb_Primitive' + kind].getAll();
     const count = objects.filter(o => {
       const layer = o.getState_Layer?.() ?? o.layer;
       return copperLayerIds.has(layer) || layer === 12 || (layer === 11 && kind !== 'Polyline') ||
@@ -305,7 +273,7 @@ if (capture) {
     if (!groups || typeof groups !== 'object') throw new Error('Cannot verify pad-pair groups');
     if (Object.keys(groups).length) rules.padPairGroups = groups;
   }
-  layoutEvidence = { version: 1, pcbUuid: active.uuid, pads: terminalPads, freePads, outline_mil: outline,
+  layoutEvidence = { version: 1, pcbUuid: active.uuid, pads: terminalPads, freePads, outline_mil: outline.paths,
     copperLayers: [...copperLayerIds].sort((a,b) => a - b), stackup: await eda.pcb_Layer.getStackup(),
     rules, unsupported };
   const last = await eda.dmt_SelectControl.getCurrentDocumentInfo();

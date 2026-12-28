@@ -11,7 +11,7 @@ project file and `lceda-pro` CLI:
   - `diff`:      Compares two `.eprj3` archives (before vs after ECO) for sheet/PCB/symbol/component deltas.
 
 Usage:
-  python scripts/eprj3_inspector.py inspect --file board.eprj3 [--out-md EPRJ3_INSPECT.md]
+  python scripts/eprj3_inspector.py inspect --file board.eprj3 [--placements] [--netlist board.net] [--out-md EPRJ3_INSPECT.md]
   python scripts/eprj3_inspector.py bootstrap --file board.eprj3 --out-dir ./workdir
   python scripts/eprj3_inspector.py diff --before v1.eprj3 --after v1_1.eprj3 --out-md EPRJ3_DIFF.md
 """
@@ -107,7 +107,7 @@ def _read_document(path: Path, kind: str, library, *, observe=None):
     return doc, meta, records
 
 
-def _sheet_parts(records, library, page, board, warnings):
+def _sheet_parts(records, library, page, board, warnings, *, placements=False):
     components = {key: dict(row.get("attrs") or {}) for (t, key), row in records.items() if t == "COMPONENT"}
     for (typ, _), row in records.items():
         if typ == "ATTR" and row.get("parentId") in components:
@@ -117,6 +117,9 @@ def _sheet_parts(records, library, page, board, warnings):
         if not ref:
             continue  # sheet borders and net flags
         dev = attrs.get("Device")
+        if placements and dev is None:
+            from layout_support.placement_check import attached_device
+            dev = attached_device(attrs)
         defaults = library["DEVICE"].get(dev, {})
         # Only null/missing fields inherit from the embedded device. Never search arbitrary labels.
         def read(key):
@@ -135,7 +138,12 @@ def _sheet_parts(records, library, page, board, warnings):
                "footprint": footprint, "page": page, "board": board}
 
 
-def inspect_folder(file_path: Path):
+def inspect_folder(file_path: Path, *, placements=False, netlist=None):
+    placements = placements or netlist is not None
+    audit = None
+    if placements:
+        from layout_support.placement_check import PlacementCheck
+        audit = PlacementCheck()
     root = file_path.parent.resolve()
     if file_path.is_symlink():
         raise ValueError("Use the original project index in its project directory")
@@ -155,7 +163,8 @@ def inspect_folder(file_path: Path):
     for path, kind in _folder_files(root):
         file = path.relative_to(root).as_posix()
         library = {"SYMBOL": set(), "FOOTPRINT": set(), "DEVICE": {}}
-        uid, meta, records = _read_document(path, kind, library)
+        observer = audit.begin(file) if audit and kind in ("SCH_PAGE", "PCB") else None
+        uid, meta, records = _read_document(path, kind, library, observe=observer)
         symbols.update(library["SYMBOL"])
         footprints.update(library["FOOTPRINT"])
         if uid in seen[kind]:
@@ -176,8 +185,12 @@ def inspect_folder(file_path: Path):
             if not schematic or meta.get("schematic") != parent:
                 issues.append(f"Schematic association mismatch in {file}")
                 continue
-            inventory.extend(_sheet_parts(records, library, file, schematic.get("board") or parent, warnings))
+            inventory.extend(_sheet_parts(records, library, file, schematic.get("board") or parent, warnings, placements=placements))
+            if audit:
+                audit.add(schematic.get("board") or parent, records)
         elif kind == "PCB":
+            if audit:
+                audit.add(board, records, pcb=True)
             layers = {v["layerId"] for (t, _), v in records.items()
                       if t == "LAYER" and v.get("use") is True and
                       v.get("layerType") in ("TOP", "BOTTOM", "SIGNAL", "PLANE")}
@@ -201,7 +214,11 @@ def inspect_folder(file_path: Path):
         by_ref[key] = code
         if code:
             counts[code] = counts.get(code, 0) + 1
-    return {"passed": not issues, "file": file_path.name, "format": "file-project",
+    extra = {}
+    if audit:
+        extra["placements"] = audit.finish(netlist)
+        issues.extend(audit.issues)
+    return {**extra, "passed": not issues, "file": file_path.name, "format": "file-project",
             "project_name": index.get("friendlyName") or index.get("name") or file_path.stem,
             "total_archive_entries": 1 + sum(map(len, seen.values())),
             "sheets": sorted(seen["SCH_PAGE"].values()), "pcbs": sorted(seen["PCB"].values()),
@@ -210,16 +227,19 @@ def inspect_folder(file_path: Path):
             "lcsc_hits": counts, "components": inventory, "issues": issues, "warnings": warnings}
 
 
-def inspect_eprj3(file_path: Path) -> dict:
+def inspect_eprj3(file_path: Path, *, placements=False, netlist=None) -> dict:
+    placements = placements or netlist is not None
     issues: list[str] = []
     warnings: list[str] = []
 
     if not file_path.is_file():
         return {"passed": False, "file": str(file_path), "issues": [f"File not found: {file_path}"], "warnings": []}
+    if placements and zipfile.is_zipfile(file_path):
+        return {"passed": False, "file": file_path.name, "issues": ["--placements needs a v4 file project and companion folders"], "warnings": []}
     if not zipfile.is_zipfile(file_path):
         try:
-            return inspect_folder(file_path)
-        except (ValueError, OSError, AttributeError, KeyError, TypeError, RecursionError) as exc:
+            return inspect_folder(file_path, placements=placements, netlist=netlist)
+        except (ValueError, OSError, AttributeError, KeyError, TypeError, OverflowError, RecursionError) as exc:
             return {"passed": False, "file": file_path.name, "issues": [f"Check .eprj3 and companions ({exc})"],
                     "warnings": []}
 
@@ -372,6 +392,10 @@ def main() -> int:
     p_i.add_argument("--file", type=Path, required=True)
     p_i.add_argument("--out-md", type=Path, default=None)
     p_i.add_argument("--json", action="store_true")
+    p_i.add_argument("--placements", action="store_true",
+                     help="Strict v4 check of placed LCSC identities, footprint lands and PAD_NET membership against sheets")
+
+    p_i.add_argument("--netlist", type=Path, help="Compare connected endpoints with an independent Protel2 export (implies --placements)")
 
     p_b = sub.add_parser("bootstrap", help="Bootstrap an eda-concept-to-fab workspace directly from .eprj3")
     p_b.add_argument("--file", type=Path, required=True)
@@ -386,7 +410,14 @@ def main() -> int:
 
     args = ap.parse_args()
     if args.cmd == "inspect":
-        res = inspect_eprj3(args.file)
+        args.placements = args.placements or args.netlist is not None
+        res = inspect_eprj3(args.file, placements=args.placements, netlist=args.netlist)
+        if args.out_md and args.placements and not res["passed"]:
+            # An explicit destination must not keep an older PASS after a failed comparison.
+            import html
+            args.out_md.parent.mkdir(parents=True, exist_ok=True)
+            errors = "\n".join("    " + html.escape(str(x)).replace("\n", " ") for x in res["issues"])
+            args.out_md.write_text("# Placement comparison failed\n\n" + errors + "\n", encoding="utf-8")
         if args.out_md and res["passed"]:
             md = [
                 f"# `.eprj3` Project Inspection — {res['project_name']}",
@@ -396,6 +427,24 @@ def main() -> int:
                 f"- **Extracted Designators**: `{len(res['designators'])}` | **Unique LCSC IDs**: `{len(res['unique_lcsc_codes'])}`",
                 "",
             ]
+            if "placements" in res:
+                import html
+                p = res["placements"]
+                md.extend([f"- PCB placements {p['components']} · LCSC {p['lcsc']} · footprint IDs {p['footprint_ids']}",
+                           f"- Physical pads {p['physical_pads']} · logical pins {p['logical_pins']}",
+                           f"- Compared embedded symbol maps {p['compared_symbol_maps']} · inherited footprints {p['inherited_footprints']}",
+                           "- Local comparison only. Check supplier records, manufacturer drawings and actual connectivity separately.",
+                           "- Independent netlist " + (p["netlist_sha256"] or "not supplied"), "",
+                           "| PCB | Sheet | Ref | LCSC | Manufacturer | MPN | Supplier package | Embedded footprint | Pads / pins |",
+                           "|---|---|---|---|---|---|---|---|---|"])
+                def cell(value):
+                    return html.escape(" ".join(str(value).split())).replace("|", "&#124;").replace("[", "&#91;")
+                for part in p["rows"]:
+                    fields = ("pcb", "page", "designator", "lcsc", "manufacturer", "mpn", "supplier_footprint", "footprint_name")
+                    md.append("| " + " | ".join(cell(part[k]) for k in fields) + f" | {part['pads']} / {part['pins']} |")
+                if p["missing_footprint_sources"]:
+                    md.extend(["", "Trace embedded footprint sources for " +
+                               ", ".join(map(cell, p["missing_footprint_sources"]))])
             args.out_md.parent.mkdir(parents=True, exist_ok=True)
             args.out_md.write_text("\n".join(md), encoding="utf-8")
     elif args.cmd == "bootstrap":
@@ -431,6 +480,14 @@ def main() -> int:
                 f"sheets={len(res.get('sheets', []))} | pcbs={len(res.get('pcbs', []))} | "
                 f"lcsc={len(res.get('unique_lcsc_codes', []))} | des={len(res.get('designators', []))}"
             )
+        if "placements" in res:
+            p = res["placements"]
+            print(f"  PCB={p['components']} | packages={p['footprint_ids']} | pads={p['physical_pads']} | "
+                  f"pins={p['logical_pins']} | local comparison only, catalogue and datasheets unchecked")
+            if p["netlist_sha256"]:
+                print(f"  External pin nets match: {p['pin_nets_match']}")
+            if p["missing_footprint_sources"]:
+                print("  Review missing footprint origins: " + ", ".join(p["missing_footprint_sources"]))
         for warning in res.get("warnings", []):
             print(f"  [WARN] {warning}")
         for i in res.get("issues", []):

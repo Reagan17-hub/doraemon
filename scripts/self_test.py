@@ -146,6 +146,7 @@ async function main() {
       getAllPinsByPrimitiveId: () => pins,
     },
     pcb_PrimitivePad: { getAll: () => [...pins, ...blockers] },
+    pcb_PrimitivePolyline: { getAll: () => [] },
     pcb_PrimitiveLine: { getAll: () => tracks, create: (...args) => tracks.push(line(...args)) },
     pcb_PrimitiveVia: {
       getAll: () => vias,
@@ -185,9 +186,8 @@ async function main() {
   const deleted = [];
   let layers = 4, rebuilds = 0, nextId = 0;
   const mil = mm => mm / 0.0254;
-  eda.pcb_PrimitivePolyline = { getAll: (net, layer) => {
-    assert.equal(net, undefined);
-    assert.equal(layer, 11);
+  eda.pcb_PrimitivePolyline = { getAll: (...args) => {
+    assert.deepEqual(args, []);
     return [{ layer: 11, polygon: [0, 0, 'L', mil(60), 0, mil(60), mil(40), 0, mil(40)] }];
   } };
   eda.pcb_MathPolygon = { createPolygon: pts => ({ getSource: () => pts }) };

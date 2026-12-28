@@ -1,3 +1,4 @@
+// @eda-invoke pcb
 /**
  * pcb_route_critical_nets.js - Deterministic Pre-Router for Critical PCB Copper Traces
  * (Crystal, Decoupling Caps, Power Trunks & Diff Pairs) for `lceda-pro invoke`.
@@ -110,19 +111,7 @@ for (const p of liveLines) {
 }
 
 // Use the available outline envelope to keep detours and vias on-board.
-const outlinePoints = [];
-const collectPoints = arr => {
-  if (!Array.isArray(arr)) return;
-  for (let i = 0; i < arr.length; i++) {
-    if (Array.isArray(arr[i])) collectPoints(arr[i]);
-    else if (Number.isFinite(arr[i]) && Number.isFinite(arr[i + 1])) outlinePoints.push([arr[i], arr[++i]]);
-  }
-};
-for (const p of await eda.pcb_PrimitivePolyline?.getAll?.(undefined, 11) || []) {
-  if (Number(read(p, 'Layer', 11)) !== 11) continue;
-  const poly = read(p, 'Polygon');
-  collectPoints(poly?.getSource?.() ?? poly?.source ?? poly);
-}
+const { points: outlinePoints } = await readPcbOutline();
 for (const p of liveLines) {
   if (Number(read(p, 'Layer')) === 11) {
     outlinePoints.push([Number(read(p, 'StartX')), Number(read(p, 'StartY'))],

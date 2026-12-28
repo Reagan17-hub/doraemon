@@ -33,6 +33,7 @@ description: >-
 - **设计评审 / Review checklist**　打开草案内的 `design_review_checklist.html`。按[评审记录与交接](./references/14-design-review.md)核对本版待确认项、依据和评审人。新概念已指定硬件版本时加 `--rev "Rev B"`，已有规格沿用 `project.revision`，未知时留空。
 - **项目交接 / Design handoff**　按[工程交接与收件重建](./references/16-handoff.md)用 `python scripts/eda_skill.py handoff --draft draft --out-dir send --json` 核对工程。收到 `handoff.json` 时用 `handoff --verify handoff.json --out-dir received --json`，有独立摘要加 `--expected-sha256`。只核对时省略 `--out-dir`。允许设计通过后继续协作时加 `--require-handoff`，同时报告 `strictPassed` 和 `strictFailures`。要求设计、评审依据和实物声明都通过才保留时用 `--strict`。
 - **实测记录 / Bench results**　按[实测与复测](./references/15-bench.md)运行 `python scripts/eda_skill.py bench-check --draft draft --record initial.json --json`。多块板用 `--records records --expected-serials B01 B02` 替换 `--record initial.json`。要求实物测量时加 `--require-measured`。核实来源声明、板号、异常和缺项。只需空表时打开 `draft/bench_workbench.html`。不得代填读数、判定或确认来源。
+- **核对已放器件、立创封装和多层板**　按[多层工程复核](./references/29-multilayer-delivery.md)用 `eprj3 inspect --file board.eprj3 --placements --json` 对照原理图、PCB 实例与嵌入焊盘。商城订货号和原厂封装图另查。按实际层序核相邻地铜、钻孔子集与 USB 正反插路径。
 - **贴片交付或收件复核**　要发厂时用 `trial-release`，已收到 ZIP 时用 `release verify`。按[贴片交付与验包](./references/12-release.md)区分整包一致、审核文件匹配、包内复验和实际投板条件。裸板只查 Gerber 时走单项检查。
 - **术语、计算或工具检索**　`python scripts/eda_skill.py find "LDO发烫"` 按中英文症状检索。用 `list` 查看当前命令，`命令名 --help` 查询参数。查找底层脚本、模板或示例时查阅[工具索引](./references/09-tool-index.md)或[命令示例](./references/00-command-cheatsheet.md)。
 

@@ -74,6 +74,172 @@ class FileProject(unittest.TestCase):
             + layer(5, "SIGNAL", False) + layer(6, "SILKSCREEN"),
             encoding="utf-8")
 
+    def placed(self, *, name_only=False, width=51.18):
+        def library(size):
+            pad = {"num": "7", "centerX": 10, "centerY": 20, "layerId": 12,
+                   "hole": {"holeType": "SLOT", "width": 30, "height": 15},
+                   "defaultPad": {"padType": "OVAL", "width": size, "height": 37.4}}
+            return (document("SYMBOL", "symbol", title="USB")
+                    + record("PART", {"title": "USB.1"}, "unit")
+                    + record("PIN", {"partId": "unit"}, "one")
+                    + record("PIN", {"partId": "unit"}, "two")
+                    + record("ATTR", {"parentId": "one", "key": "Pin Number", "value": "7"}, "p7")
+                    + record("ATTR", {"parentId": "two", "key": "Pin Number", "value": "8"}, "p8")
+                    + document("FOOTPRINT", "package", title="USB")
+                    + record("PAD", pad, "a")
+                    + record("PAD", dict(pad, centerX=27), "b")
+                    + record("PAD", dict(pad, num="8"), "c")
+                    + document("DEVICE", "device", attributes={
+                        "Supplier Part": "C910003", "Supplier": "LCSC", "Footprint": "package",
+                        "Symbol": "symbol", "Supplier Footprint": "SMD",
+                        "Manufacturer": "Example", "Manufacturer Part": "USB-A"}))
+
+        def part(serialized=False):
+            data = {"Unique ID": "instance", "DeviceName": json.dumps({"name": "USB-A", "uuid": "device"})}
+            return (record("COMPONENT", {"attrs": data, "partId": "unit"}, "part") + attr("Designator", "J1")
+                    + ("" if serialized else attr("Device", "device")))
+
+        def pin(p, oid):
+            return json.dumps(["PAD_NET", "part", p, oid])
+        self.shell = pin("7", "b")
+        self.sheet.write_text(library(51.18) + document("SCH_PAGE", "page", schematic="group")
+                              + part() + attr("Footprint", None), encoding="utf-8")
+        self.pcb.write_text(library(width) + document("PCB", "layout", board="board")
+                            + layer(1, "TOP") + layer(2, "BOTTOM") + part(name_only)
+                            + record("PAD_NET", {"padNet": "GND"}, pin("7", "a"))
+                            + record("PAD_NET", {"padNet": "GND"}, self.shell)
+                            + record("PAD_NET", {"padNet": ""}, pin("8", "c"))
+                            + record("PAD", {"num": "TP1"}, "free"), encoding="utf-8")
+
+    def placement_report(self):
+        return inspect_eprj3(self.index, placements=True)
+
+    def test_verify_placements_counts_physical_lands_and_resolves_inherited_fp(self):
+        for via_name in (False, True):
+            with self.subTest(via_name=via_name):
+                self.placed(name_only=via_name)
+                report = self.placement_report()
+                self.assertTrue(report["passed"], report["issues"])
+                p = report["placements"]
+                self.assertEqual((p["physical_pads"], p["logical_pins"], p["inherited_footprints"]), (3, 2, 1))
+                self.assertFalse(p["catalogue_verified"])
+                self.assertEqual(p["rows"][0]["lcsc"], "C910003")
+                self.assertEqual(p["rows"][0]["footprint_name"], "USB")
+                self.assertEqual(p["rows"][0]["supplier_footprint"], "SMD")
+                self.assertEqual(p["rows"][0]["pin_numbers"], ["7", "8"])
+                self.assertEqual(p["rows"][0]["page"], "sch/group/main.esch2")
+                self.assertNotIn("placements", inspect_eprj3(self.index))
+
+    def test_strict_symbol_and_supplier_metadata(self):
+        for old, new in [('"value": "8"', '"value": "9"'), ('"partId": "unit"', '"partId": "absent"'),
+                         ('"Symbol": "symbol"', '"Symbol": "missing"'),
+                         ('"Supplier Footprint": "SMD"', '"Supplier Footprint": "TH"')]:
+            with self.subTest(change=new):
+                self.placed()
+                before = self.sheet.read_text(encoding="utf-8")
+                self.assertIn(old, before)
+                self.sheet.write_text(before.replace(old, new), encoding="utf-8")
+                self.assertFalse(self.placement_report()["passed"])
+        self.placed()
+        self.sheet.write_text(self.sheet.read_text(encoding="utf-8") + attr("Supplier Footprint", "DIP"), encoding="utf-8")
+        self.assertIn("Supplier Footprint override", str(self.placement_report()["issues"]))
+
+    def test_same_lcsc_id_on_two_different_parts(self):
+        self.placed()
+        for file, kind in ((self.sheet, "SCH_PAGE"), (self.pcb, "PCB")):
+            old = file.read_text(encoding="utf-8")
+            offset = old.index('{"type": "DOCHEAD"}||{"docType": "' + kind + '"')
+            another = document("DEVICE", "other", attributes={
+                "Supplier Part": "C910003", "Supplier": "LCSC", "Manufacturer Part": "different",
+                "Footprint": "package", "Symbol": "symbol"})
+            old += record("COMPONENT", {"attrs": {"Unique ID": "second", "Designator": "J2", "Device": "other"},
+                                        "partId": "unit"}, "other-part")
+            if kind == "PCB":
+                for num, pid in (("7", "a"), ("7", "b"), ("8", "c")):
+                    old += record("PAD_NET", {"padNet": ""}, json.dumps(["PAD_NET", "other-part", num, pid]))
+            file.write_text(old[:offset] + another + old[offset:], encoding="utf-8")
+        result = self.placement_report()
+        self.assertFalse(result["passed"])
+        self.assertIn("C910003 conflicting mpn", str(result["issues"]))
+
+    def test_explicit_instance_and_attribute_disagreement(self):
+        self.placed()
+        changed = self.pcb.read_text(encoding="utf-8").replace(
+            '"Unique ID": "instance"', '"Unique ID": "instance", "Footprint": "other"')
+        self.pcb.write_text(changed + attr("Footprint", "package"), encoding="utf-8")
+        report = self.placement_report()
+        self.assertFalse(report["passed"])
+        self.assertIn("conflicting inline and ATTR Footprint", str(report["issues"]))
+
+    def test_swapped_pin_numbers_and_external_pin_map(self):
+        self.placed()
+        net = self.root / "board.net"
+        net.write_text("(\nGND\nJ1-7\n)\n", encoding="utf-8")
+        good = inspect_eprj3(self.index, netlist=net)
+        self.assertTrue(good["passed"], good["issues"])
+        self.assertTrue(good["placements"]["pin_nets_match"])
+        for corrupt in ["(\nSIG\nJ1-7\n)", "(\nGND\nJ1-7\nJ1-7\n)", "(\nGND\nJ1-7\nJ1-8\n)"]:
+            net.write_text(corrupt, encoding="utf-8")
+            self.assertFalse(inspect_eprj3(self.index, netlist=net)["passed"])
+        raw = self.sheet.read_text(encoding="utf-8")
+        raw = (raw.replace('"value": "7"', '"value": "X"').replace('"value": "8"', '"value": "7"')
+                  .replace('"value": "X"', '"value": "8"'))
+        self.sheet.write_text(raw, encoding="utf-8")
+        result = self.placement_report()
+        self.assertFalse(result["passed"])
+        self.assertIn("pin IDs", str(result["issues"]))
+
+    def test_same_id_same_name_but_changed_copper(self):
+        self.placed(width=47.4)
+        result = self.placement_report()
+        self.assertFalse(result["passed"])
+        self.assertIn("land_sha256", str(result["issues"]))
+        self.assertTrue(inspect_eprj3(self.index)["passed"])
+
+    def test_blank_identity_and_mismatched_assignments_are_not_inherited(self):
+        for key, value in [("Supplier Part", ""), ("Supplier Part", "C999999"), ("Manufacturer Part", "USB-B"),
+                           ("Footprint", ""), ("Supplier", "other"), ("Unique ID", "other"),
+                           ("Device", ""), ("Designator", "J2")]:
+            with self.subTest(key=key, value=value):
+                self.placed()
+                with self.pcb.open("a", encoding="utf-8") as f:
+                    f.write(attr(key, value))
+                self.assertFalse(self.placement_report()["passed"])
+
+    def test_pad_net_tombstones_duplicates_and_orphans(self):
+        self.placed()
+        extra = json.dumps(["PAD_NET", "part", "8", "other"])
+        for key, val, pattern in [(self.shell, None, "missing PAD_NET"),
+                                  (self.shell, {"padNet": "VBUS"}, "conflicting nets"),
+                                  (extra, {"padNet": "VBUS"}, "orphan PAD_NET"),
+                                  ("malformed", {"padNet": "VBUS"}, "native record")]:
+            with self.subTest(key=key, val=val):
+                self.placed()
+                with self.pcb.open("a", encoding="utf-8") as f:
+                    f.write(record("PAD_NET", val, key))
+                report = self.placement_report()
+                self.assertFalse(report["passed"])
+                self.assertIn(pattern, str(report["issues"]))
+
+    def test_catalogue_text_and_unrelated_sheet_cannot_fill_missing_pcb_library(self):
+        self.placed()
+        raw = self.pcb.read_text(encoding="utf-8")
+        raw = raw[raw.index('{"type": "DOCHEAD"}||{"docType": "PCB"'):]
+        self.pcb.write_text(raw + record("TEXT", {"text": "C910003 USB-A"}, "fake"), encoding="utf-8")
+        report = self.placement_report()
+        self.assertFalse(report["passed"])
+        self.assertIn("missing embedded footprint", str(report["issues"]))
+
+    def test_inspection_requires_opt_in_for_bare_layout_and_rejects_legacy_mode(self):
+        self.assertTrue(inspect_eprj3(self.index)["passed"])
+        self.assertFalse(self.placement_report()["passed"])
+        archive = self.root / "legacy.epro"
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("project.json", "{}")
+        legacy = inspect_eprj3(archive, placements=True)
+        self.assertFalse(legacy["passed"])
+        self.assertIn("v4 file project", str(legacy["issues"]))
+
     def test_only_placed_parts_inherit_device_fields(self):
         result = inspect_eprj3(self.index)
         self.assertTrue(result["passed"], result["issues"])

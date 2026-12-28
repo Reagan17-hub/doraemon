@@ -159,18 +159,7 @@ const getOutlineBbox = async () => {
     minX = Math.min(minX, x); minY = Math.min(minY, y);
     maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
   };
-  const visit = arr => {
-    if (!Array.isArray(arr)) return;
-    for (let i = 0; i < arr.length; i++) {
-      if (Array.isArray(arr[i])) visit(arr[i]);
-      else if (typeof arr[i] === 'number' && typeof arr[i + 1] === 'number') absorb(arr[i], arr[++i]);
-    }
-  };
-  for (const pl of await eda.pcb_PrimitivePolyline?.getAll?.(undefined, 11) || []) {
-    if (Number(pl.getState_Layer?.() ?? pl.layer ?? 11) !== 11) continue;
-    const poly = pl.getState_Polygon?.() ?? pl.polygon;
-    visit(poly?.getSource?.() ?? poly?.source ?? poly);
-  }
+  for (const [x, y] of (await readPcbOutline()).points) absorb(x, y);
   if (!Number.isFinite(minX)) {
     for (const l of await eda.pcb_PrimitiveLine?.getAll?.(undefined, 11) || []) {
       if (Number(l.getState_Layer?.() ?? l.layer ?? 11) !== 11) continue;

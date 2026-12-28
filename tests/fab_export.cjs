@@ -24,6 +24,9 @@ const pnp = 'Designator,Mid X,Mid Y,Layer,Rotation\nR1,10,10,Bottom,90\n';
 const active = {documentType: 3, uuid: 'A', parentProjectUuid: 'P', tabId: 'TA'};
 const board = {
   dmt_SelectControl: {getCurrentDocumentInfo: () => ({...active})},
+  // This fixture's layer 11 contains line segments only. An unavailable
+  // polyline API must not be mistaken for a successful empty enumeration.
+  pcb_PrimitivePolyline: { getAll: () => [] },
   pcb_PrimitiveLine: { getAll: () => [[0,0,100,0],[100,0,100,80],[100,80,0,80],[0,80,0,0]]
     .map(([startX, startY, endX, endY]) => ({layer: 11, startX, startY, endX, endY})) },
   pcb_PrimitiveComponent: { getAll: () => [{designator:'R1', layer:2}] },
@@ -66,6 +69,9 @@ async function checkTabSwitch(script, after, changed = {uuid: 'B', tabId: 'TB'})
 
 (async function run() {
   global.__FAB_CFG__ = {includeOrderUrl: true, includeConnectivity: true};
+  await assert.rejects(preflight({...board, pcb_PrimitivePolyline: undefined}),
+                       /Cannot enumerate PCB outline polylines/);
+  assert.deepEqual(events, []);
   for (const incomplete of [
     {getRatlines: undefined}, {getRatlines: () => null}, {getRatlines: () => [{}]},
     {check: () => false}, {checkDetailed: () => ({})}, {checkDetailed: () => ({totalCount: 2})},

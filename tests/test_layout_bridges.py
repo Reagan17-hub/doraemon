@@ -99,6 +99,30 @@ class LayoutBridgeTests(unittest.TestCase):
                               capture_output=True, timeout=10)
         self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
 
+    def test_lcsc_guard_precedes_every_edit_and_tracks_the_project_footprint(self):
+        self.run_js("""
+            const identity = {supplierId:'C25744', manufacturerId:'0402WGF1002TCE',
+                footprint:{uuid:'project-fp', name:'R0402'}};
+            for (const c of [part, locked]) Object.assign(c, identity);
+            const p = {...move, lcsc:'C25744', mpn:identity.manufacturerId,
+                footprint:'R0402', footprintUuid:'library-fp', footprintSource:'jlceda'};
+            assert.equal((await place([p], {dryRun:true})).ok, true);
+            for (const drift of [{lcsc:'C25741'}, {mpn:'other'}, {footprint:'R0603'}, {footprint:''}]) {
+                const result = await place([p, {...p, designator:'R2', x_mm:0, y_mm:0, ...drift}]);
+                assert.equal(result.ok, false);
+                assert.deepEqual(result.identityConflicts.map(c => c.designator), ['R2']);
+                assert.equal(result.movedCount, 0);
+            }
+            assert.ok(events.every(e => e === 'read'));
+            components.modify = async (id, patch) => {
+                Object.assign(part, patch, {footprint:{uuid:'changed', name:'R0402'}});
+                return true;
+            };
+            await assert.rejects(place([p]), /verification failed for R1/);
+            assert.ok(events.includes('rollback:g'));
+            assert.ok(!events.includes('save'));
+        """)
+
     def test_inventory_waits_for_the_current_project_and_rejects_tab_drift(self):
         body = compose_script(SCRIPTS / "eda/eprj3_project_bootstrap.js", None, None)
         self.run_js("async function inventory() {\n" + body + "\n}\n" + """

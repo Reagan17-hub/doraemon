@@ -24,6 +24,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from draft_support.catalogue import catalogue, resolve
+
 GND_NETS = {"GND", "AGND", "DGND", "PGND", "VSS"}
 
 # Golden JLCPCB SMT IC Pinout Knowledge Base (verified against datasheets & sch_subcircuit_gen.py)
@@ -31,23 +33,23 @@ GND_NETS = {"GND", "AGND", "DGND", "PGND", "VSS"}
 GOLDEN_PINOUTS: dict[str, dict] = {
     "C8734": {"name": "STM32F103C8T6 (LQFP-48)", "pins": 48,
               "gnd": {"8", "23", "35", "47"}, "pwr": {"1", "9", "24", "36", "48"}},
-    "C2909890": {"name": "SHT40-AD1B-R2", "pins": 4, "gnd": {"4"}, "pwr": {"3"}},
+    "C2909890": {"name": "SHT40-AD1B-R2", "pins": 5, "gnd": {"4"}, "pwr": {"3"}},  # original library includes EP5
     "C6186":    {"name": "AMS1117-3.3 (SOT-223)",    "pins": 4,  "gnd": {"1"},      "pwr": {"2", "3", "4"}},
     "C82942":   {"name": "ME6211C33M5G (SOT-23-5)",  "pins": 5,  "gnd": {"2"},      "pwr": {"1", "5"}},
     "C16581":   {"name": "TP4056-42 (ESOP-8)",       "pins": 9,  "gnd": {"3"},      "pwr": {"4", "5"}},
-    "C78989":   {"name": "SY8089AAAC (SOT-23-5)",    "pins": 5,  "gnd": {"2"},      "pwr": {"4"}},
+    "C78988":   {"name": "SY8089AAAC (SOT-23-5)",    "pins": 5,  "gnd": {"2"},      "pwr": {"4"}},
     "C2827654": {"name": "USBLC6-2SC6 (SOT-23-6)",   "pins": 6,  "gnd": {"2"},      "pwr": {"5"}},
     "C84681":   {"name": "CH340C (SOP-16)",          "pins": 16, "gnd": {"1"},      "pwr": {"16"}},
-    "C179171":  {"name": "W25Q64JVSIQ (SOIC-8)",     "pins": 8,  "gnd": {"4"},      "pwr": {"8"}},
+    "C179171":  {"name": "W25Q64JVSSIQ (SOIC-8)",     "pins": 8,  "gnd": {"4"},      "pwr": {"8"}},
     "C20917":   {"name": "AO3400A NMOS (SOT-23)",    "pins": 3,  "gnd": set(),      "pwr": set()},
     "C15127":   {"name": "AO3401A PMOS (SOT-23)",    "pins": 3,  "gnd": set(),      "pwr": set()},
-    "C8545":    {"name": "BSS138 NMOS (SOT-23)",     "pins": 3,  "gnd": set(),      "pwr": set()},
+    "C52895":   {"name": "BSS138 NMOS (SOT-23)",     "pins": 3,  "gnd": set(),      "pwr": set()},
     "C2146":    {"name": "S8050 NPN (SOT-23)",       "pins": 3,  "gnd": set(),      "pwr": set()},
     "C8963":    {"name": "SP3485EN (SOIC-8)",        "pins": 8,  "gnd": {"5"},      "pwr": {"8"}},
     "C38695":   {"name": "TJA1051T/3 (SOIC-8)",      "pins": 8,  "gnd": {"2"},      "pwr": {"3"}},
-    "C50506":   {"name": "DRV8833 (HTSSOP-16)",      "pins": 17, "gnd": {"13"},     "pwr": {"12"}},
-    "C910544":  {"name": "MAX98357A (QFN-16)",       "pins": 17, "gnd": {"3", "11"},"pwr": {"7"}},
-    "C7972":    {"name": "LMV358 (SOIC-8)",          "pins": 8,  "gnd": {"4"},      "pwr": {"8"}},
+    "C50506":   {"name": "DRV8833 (HTSSOP-16)",      "pins": 17, "gnd": {"13", "17"},     "pwr": {"12"}},
+    "C910544":  {"name": "MAX98357A (QFN-16)",       "pins": 17, "gnd": {"3", "11", "15", "17"}, "pwr": {"7", "8"}},
+    "C63813":   {"name": "LMV358 (SOIC-8)",          "pins": 8,  "gnd": {"4"},      "pwr": {"8"}},
     "C2913202": {"name": "ESP32-S3-WROOM-1 (41-pin)","pins": 41, "gnd": {"1", "40", "41"}, "pwr": {"2"}},
     "C165948":  {"name": "TYPE-C-31-M-12 (16-pin)",  "pins": 16, "gnd": {"A1B12", "GND", "SHIELD"}, "pwr": {"A4B9", "VBUS"}},
 }
@@ -87,7 +89,12 @@ def audit_part_pinouts(plan_paths: list[Path]) -> dict:
             if des:
                 if des in comp_meta:
                     errors.append(f"{sheet}: duplicate designator {des}")
-                comp_meta[des] = {"lcsc": str(c.get("lcsc") or "").upper(), "sheet": sheet}
+                try:
+                    identity = resolve(c)
+                except ValueError as exc:
+                    errors.append(f"{sheet}: {exc}")
+                    continue
+                comp_meta[des] = {"lcsc": identity["lcsc"], "sheet": sheet}
         for conn in plan.get("connections") or []:
             net = str(conn.get("net") or "").strip()
             for ek in ("from", "to"):
@@ -114,6 +121,11 @@ def audit_part_pinouts(plan_paths: list[Path]) -> dict:
         lcsc = meta["lcsc"]
         pmap = comp_pins.get(des, {})
         part_warnings = []
+        if lcsc in catalogue():
+            pads = set(catalogue()[lcsc]["padNumbers"])
+            for pin in sorted(pmap):
+                if pin.isdecimal() and pin not in pads:
+                    errors.append(f"{des} ({lcsc}): pin {pin} has no physical pad on the selected footprint")
         is_ic = bool(re.fullmatch(r"(?:U|IC)\d+[A-Z]?", des, re.I))
         if is_ic:
             nets = {n for connected in pmap.values() for n in connected}

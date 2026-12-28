@@ -5,15 +5,18 @@
 ## 从已放器件开始
 
 ~~~powershell
-python -B -X utf8 scripts/eda_skill.py eprj3 inspect --file "board/board.eprj3" --placements --netlist "exports/board.net" --json
+python -B -X utf8 scripts/eda_skill.py eprj3 inspect --file "board/board.eprj3" --require-catalogue --netlist "exports/board.net" --json
 ~~~
 
 用于嘉立创专业版 v4 的本地文件工程，保留同级 sch、pcb、panel 等目录。默认的 inspect 提取原理图器件表和索引状态。加上 --placements 后，按板、位号和 Unique ID 交叉核对原理图与 PCB 上的实例、嵌入器件、立创码、制造商订货号、封装 ID、实际焊盘定义和 PAD_NET 所属关系。有独立 Protel 2.0 原理图网表时，用 --netlist 对单块 PCB 的所有已连接端点和网名做双向比较，可捕捉网数不变的 CC1/CC2 互换。没有独立网表时省去此参数，pin_nets_match 此时为 null。用 --out-md placements.md 保留逐位号结果。读取失败、归属不明确或缺少焊盘证据时，先看 issues。旧版归档、拼板、分立多单元符号、同一板的多份布局和有意不转 PCB 的元件需要单独判读。
 
+- 独立网表有元件段时，逐位号核对其中明示的立创料号和封装名。仅含引脚的网表只提供网络证据，`pin_nets_match` 为 true 时仍要确认总结果 `passed`。
 - 实例属性为 null 或缺失时，从该文档嵌入的 DEVICE 定义继承。显式空串、改过的订货号或不同封装须提示复核。只剩 DeviceName 时仅接受能在同一文档解出的设备 UUID，不能用可见文字猜器件。
 - 除了位号，记录源器件 UUID、原始封装 UUID、所用工程封装 ID 和改盘原因。同一名称可能有多套封装。审查焊盘时保留每枚物理焊盘及其 ID，不能先按脚号去重。坐标核对另检查顶底层镜像、角度等价与局部焊盘旋转。
 - 检查结束后读取 placements.rows。比较原理图符号脚号与所有去重焊盘号。两端都嵌入符号时再按 PART 和图元 ID 核对每个脚号，避免漏掉脚号对调。compared_symbol_maps 是两端符号的实际比对数量。缺少原库来源会列入 missing_footprint_sources，来源空白本身无法证明改动原因。land_sha256 描述工程中这份焊盘定义，包含 ID 和工艺字段，适合识别同一 ID 下的数据漂移。它不能证明两个不同来源的封装可互换。NC 保留空网记录，删除记录按图元 ID 生效。独立 TP、定位点及机械孔不计入采购位置。
-- catalogue_verified 固定为 false。本地指令不查商城库存、数据手册和实际铜连通性。若用户要求商城能对上，再以确切 C 号逐项核对商品链接、订货号、供应商封装、原厂封装图、推荐焊盘和 1 脚方向。分别记录商品可查、实库可用、焊盘改动、库存与起订量。库存快照要标时间。缺货时保留原号，替换方案另开副本复验。
+- `--placements` 自动比对[离线目录](../resources/lcsc_catalogue.json)。已收录的型号、品牌、供应商封装、封装名、来源 UUID、物理焊盘编号与数量或已记录的焊盘摘要冲突时返回失败。未知料号和只有封装图的条目会产生警告。加 `--require-catalogue` 自动启用上述检查，并将这两类警告作为失败。可用 `--catalogue snapshot.json` 指定整份[自备目录](./01-spec-and-sourcing.md)，同时启用严格检查。
+- `placements.catalogue_counts` 按位号统计。仅当工程通过检查且所有位置均为 `matched` 或 `reviewed-local` 时，`catalogue_verified` 才为 true。逐项查看 `rows[].catalogue_status` 和 `land_review`。若封装来源为空，只有已记录的本地名称、焊盘与摘要全部一致才能按工程改盘通过。
+- 本地指令不查库存、起订量、实际铜连通性或器件功能。按需另核原厂封装图、推荐焊盘和 1 脚方向。库存快照要标时间。缺货时保留原号，替换方案另开副本复验。
 
 Rev.C 在 10 页、255 位置上读到 49 个立创编号、37 个工程封装 ID、35 个封装名、805 个器件焊盘和 802 个逻辑脚。J1 壳脚有四个铜盘共用编号 7。U14 和 U15 均继承封装，分别是 208 mil 宽体与 150 mil 窄体。U13 的 VSSOP 和 MSOP 名称差异按 DGS 图确认。对有实质差异的 U6、U7、J4 单列局部封装及钢网。换库后若失去这条证据，应回到改盘副本，重新核图。
 

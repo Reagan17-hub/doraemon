@@ -138,8 +138,8 @@ def _sheet_parts(records, library, page, board, warnings, *, placements=False):
                "footprint": footprint, "page": page, "board": board}
 
 
-def inspect_folder(file_path: Path, *, placements=False, netlist=None):
-    placements = placements or netlist is not None
+def inspect_folder(file_path: Path, *, placements=False, netlist=None, catalogue_path=None, require_catalogue=False):
+    placements = placements or netlist is not None or require_catalogue or catalogue_path is not None
     audit = None
     if placements:
         from layout_support.placement_check import PlacementCheck
@@ -216,7 +216,9 @@ def inspect_folder(file_path: Path, *, placements=False, netlist=None):
             counts[code] = counts.get(code, 0) + 1
     extra = {}
     if audit:
-        extra["placements"] = audit.finish(netlist)
+        from draft_support.catalogue import catalogue, load_catalogue
+        records = load_catalogue(catalogue_path) if catalogue_path else catalogue()
+        extra["placements"] = audit.finish(netlist, records, issues, warnings, require_catalogue or bool(catalogue_path))
         issues.extend(audit.issues)
     return {**extra, "passed": not issues, "file": file_path.name, "format": "file-project",
             "project_name": index.get("friendlyName") or index.get("name") or file_path.stem,
@@ -227,8 +229,8 @@ def inspect_folder(file_path: Path, *, placements=False, netlist=None):
             "lcsc_hits": counts, "components": inventory, "issues": issues, "warnings": warnings}
 
 
-def inspect_eprj3(file_path: Path, *, placements=False, netlist=None) -> dict:
-    placements = placements or netlist is not None
+def inspect_eprj3(file_path: Path, *, placements=False, netlist=None, catalogue_path=None, require_catalogue=False) -> dict:
+    placements = placements or netlist is not None or require_catalogue or catalogue_path is not None
     issues: list[str] = []
     warnings: list[str] = []
 
@@ -238,7 +240,8 @@ def inspect_eprj3(file_path: Path, *, placements=False, netlist=None) -> dict:
         return {"passed": False, "file": file_path.name, "issues": ["--placements needs a v4 file project and companion folders"], "warnings": []}
     if not zipfile.is_zipfile(file_path):
         try:
-            return inspect_folder(file_path, placements=placements, netlist=netlist)
+            return inspect_folder(file_path, placements=placements, netlist=netlist,
+                                  catalogue_path=catalogue_path, require_catalogue=require_catalogue)
         except (ValueError, OSError, AttributeError, KeyError, TypeError, OverflowError, RecursionError) as exc:
             return {"passed": False, "file": file_path.name, "issues": [f"Check .eprj3 and companions ({exc})"],
                     "warnings": []}
@@ -384,6 +387,35 @@ def diff_eprj3(before_path: Path, after_path: Path) -> dict:
     }
 
 
+def write_placement_csv(path: Path, report: dict) -> None:
+    """One line per physical placement, including diagnostics for unverified boards."""
+    labels = {"matched": "原库匹配", "reviewed-local": "工程改盘已核对", "drawing-only": "仅有封装图",
+              "unknown": "目录未收录", "mismatch": "不匹配"}
+    fields = {
+        "位号": "designator", "立创料号": "lcsc", "制造商": "manufacturer", "实放型号": "mpn",
+        "商城型号": "catalogue_mpn", "商城封装": "catalogue_package", "库内封装规格": "supplier_footprint",
+        "实放封装": "footprint_name", "原库封装": "catalogue_footprint", "物理焊盘数": "pads",
+        "逻辑脚数": "pins", "立创商品页": "catalogue_url", "资料采集时间": "catalogue_retrieved",
+        "原理图页": "page", "PCB": "pcb", "实放器件来源 UUID": "device_source",
+        "实放封装来源 UUID": "footprint_source", "原库封装 UUID": "catalogue_footprint_uuid",
+        "工程封装 ID": "footprint", "焊盘 SHA-256": "land_sha256",
+    }
+
+    def cell(value):
+        text = str(value) if value is not None else ""
+        return "'" + text if len(text) > 1 and text.lstrip().startswith(("=", "+", "-", "@")) else text
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8-sig") as output:
+        writer = csv.writer(output)
+        writer.writerow(["工程检查", "目录核对", *fields, "物理焊盘编号", "改盘依据", "改盘说明"])
+        for row in report.get("placements", {}).get("rows", []):
+            review = row.get("land_review", {})
+            writer.writerow(["通过" if report["passed"] else "失败", labels[row["catalogue_status"]],
+                             *(cell(row.get(k)) for k in fields.values()), cell(" ".join(row["pad_numbers"])),
+                             cell(review.get("drawing")), cell(review.get("reason"))])
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="JLCEDA Pro .eprj3 index and archive inspector, workspace bootstrapper & diff tool")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -391,11 +423,15 @@ def main() -> int:
     p_i = sub.add_parser("inspect", help="Inspect a .eprj3 project or .epro archive")
     p_i.add_argument("--file", type=Path, required=True)
     p_i.add_argument("--out-md", type=Path, default=None)
+    p_i.add_argument("--out-csv", type=Path, help="Write a UTF-8 placement comparison (implies --placements)")
     p_i.add_argument("--json", action="store_true")
     p_i.add_argument("--placements", action="store_true",
                      help="Strict v4 check of placed LCSC identities, footprint lands and PAD_NET membership against sheets")
 
     p_i.add_argument("--netlist", type=Path, help="Compare connected endpoints with an independent Protel2 export (implies --placements)")
+    p_i.add_argument("--require-catalogue", action="store_true",
+                     help="Require a reviewed LCSC product and Pro footprint for every placement")
+    p_i.add_argument("--catalogue", type=Path, help="Use a reviewed v1 LCSC JSON snapshot (implies --require-catalogue)")
 
     p_b = sub.add_parser("bootstrap", help="Bootstrap an eda-concept-to-fab workspace directly from .eprj3")
     p_b.add_argument("--file", type=Path, required=True)
@@ -410,8 +446,13 @@ def main() -> int:
 
     args = ap.parse_args()
     if args.cmd == "inspect":
-        args.placements = args.placements or args.netlist is not None
-        res = inspect_eprj3(args.file, placements=args.placements, netlist=args.netlist)
+        if args.out_csv and args.out_csv.suffix.lower() != ".csv":
+            ap.error("--out-csv requires a .csv destination")
+        args.placements = bool(args.placements or args.netlist or args.require_catalogue or args.catalogue or args.out_csv)
+        res = inspect_eprj3(args.file, placements=args.placements, netlist=args.netlist,
+                            catalogue_path=args.catalogue, require_catalogue=args.require_catalogue)
+        if args.out_csv:
+            write_placement_csv(args.out_csv, res)
         if args.out_md and args.placements and not res["passed"]:
             # An explicit destination must not keep an older PASS after a failed comparison.
             import html
@@ -433,18 +474,24 @@ def main() -> int:
                 md.extend([f"- PCB placements {p['components']} · LCSC {p['lcsc']} · footprint IDs {p['footprint_ids']}",
                            f"- Physical pads {p['physical_pads']} · logical pins {p['logical_pins']}",
                            f"- Compared embedded symbol maps {p['compared_symbol_maps']} · inherited footprints {p['inherited_footprints']}",
-                           "- Local comparison only. Check supplier records, manufacturer drawings and actual connectivity separately.",
+                           f"- Offline LCSC catalogue · matched {p['catalogue_matched']}/{p['components']} · "
+                           f"reviewed local land patterns {p['catalogue_counts'].get('reviewed-local', 0)}",
+                           "- Stock, physical fit and actual copper connectivity require separate checks.",
                            "- Independent netlist " + (p["netlist_sha256"] or "not supplied"), "",
-                           "| PCB | Sheet | Ref | LCSC | Manufacturer | MPN | Supplier package | Embedded footprint | Pads / pins |",
-                           "|---|---|---|---|---|---|---|---|---|"])
+                           "| PCB | Sheet | Ref | LCSC | Manufacturer | MPN | Library package | Store package | Embedded footprint | Pads / pins | Match |",
+                           "|---|---|---|---|---|---|---|---|---|---|---|"])
                 def cell(value):
                     return html.escape(" ".join(str(value).split())).replace("|", "&#124;").replace("[", "&#91;")
                 for part in p["rows"]:
-                    fields = ("pcb", "page", "designator", "lcsc", "manufacturer", "mpn", "supplier_footprint", "footprint_name")
-                    md.append("| " + " | ".join(cell(part[k]) for k in fields) + f" | {part['pads']} / {part['pins']} |")
-                if p["missing_footprint_sources"]:
-                    md.extend(["", "Trace embedded footprint sources for " +
-                               ", ".join(map(cell, p["missing_footprint_sources"]))])
+                    fields = ("pcb", "page", "designator", "lcsc", "manufacturer", "mpn", "supplier_footprint",
+                              "catalogue_package", "footprint_name")
+                    values = [cell(part.get(k, "—")) for k in fields]
+                    if part.get("catalogue_url"):
+                        values[3] = f"[{values[3]}](<{cell(part['catalogue_url'])}>)"
+                    md.append("| " + " | ".join(values) + f" | {part['pads']} / {part['pins']} | {part['catalogue_status']} |")
+                for part in p["rows"]:
+                    if review := part.get("land_review"):
+                        md.append(f"\n- {cell(part['designator'])} · {cell(review['drawing'])} · {cell(review['reason'])}")
             args.out_md.parent.mkdir(parents=True, exist_ok=True)
             args.out_md.write_text("\n".join(md), encoding="utf-8")
     elif args.cmd == "bootstrap":
@@ -483,11 +530,14 @@ def main() -> int:
         if "placements" in res:
             p = res["placements"]
             print(f"  PCB={p['components']} | packages={p['footprint_ids']} | pads={p['physical_pads']} | "
-                  f"pins={p['logical_pins']} | local comparison only, catalogue and datasheets unchecked")
+                  f"pins={p['logical_pins']} | offline LCSC={p['catalogue_matched']}/{p['components']} "
+                  f"{p['catalogue_counts']}")
             if p["netlist_sha256"]:
                 print(f"  External pin nets match: {p['pin_nets_match']}")
-            if p["missing_footprint_sources"]:
-                print("  Review missing footprint origins: " + ", ".join(p["missing_footprint_sources"]))
+            missing = [r["designator"] for r in p["rows"]
+                       if not r["footprint_source"] and r["catalogue_status"] != "reviewed-local"]
+            if missing:
+                print("  Review missing footprint origins: " + ", ".join(missing))
         for warning in res.get("warnings", []):
             print(f"  [WARN] {warning}")
         for i in res.get("issues", []):

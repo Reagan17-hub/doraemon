@@ -34,6 +34,20 @@ class PlacementTrial(unittest.TestCase):
             self.assertEqual((self.output / name).exists(), decision == "keep")
         return report
 
+    def test_bound_placement_with_different_netlist_footprint_is_discarded(self):
+        net = self.root / "board.net"
+        net.write_text("[\nR1\nR0603\n10k\nC25744\n]\n(\nGND\nR1-1\nR1-2\n)\n", encoding="utf8")
+        sys.path.insert(0, str(ROOT / "scripts"))
+        try:
+            from draft_support.catalogue import resolve
+        finally:
+            sys.path.pop(0)
+        part = dict(resolve({"lcsc": "C25744"}), designator="R1", x_mm=10, y_mm=10,
+                    w_mm=1.8, h_mm=1.2, rotation=0, layer="Top")
+        report = self.run_case({"board": {"width_mm": 20, "height_mm": 20},
+                                "placements": [part]}, "discard", "--net", str(net))
+        self.assertIn("disagree on footprint", report["reason"])
+
     def test_rechecks_example_and_changes_only_requested_position(self):
         for path in (ROOT / "examples").glob("*/pcb_placement_plan.json"):
             with self.subTest(project=path.parent.name):

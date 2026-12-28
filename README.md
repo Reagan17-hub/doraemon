@@ -13,6 +13,18 @@
 
 Rev.C 包含 10 页原理图、255 个器件、49 个立创编号和 805 枚物理焊盘。用 [多层板复核方法](./references/29-multilayer-delivery.md)检查独立网表、实际内层铜和两次 SDA2 转角试修。解压完整包后打开 `Orbit60-Lab/index.html`，可以离线查看六层铜形、试运行固件、查器件或复算波形。已完成数字复验，待实物打样。
 
+## 按立创料号核对实放封装
+
+原理图、BOM、网表和 PCB 放置计划共用[立创物料目录](./resources/lcsc_catalogue.json)。可按 C 号查制造商、订货型号、商城链接、商城封装、EDA 封装名和物理焊盘编号。初版收录 122 个料号，其中 98 个有专业版器件与封装 UUID，24 个只有商城配套封装图。新料号的收录方法见[目录维护说明](./references/01-spec-and-sourcing.md)。
+
+对嘉立创 EDA 专业版 v4 文件工程，在保留同级工程目录的情况下运行以下命令。可追加 `--netlist board.net` 核对单板的独立网表。
+
+```sh
+python -B -X utf8 scripts/eda_skill.py eprj3 inspect --file board/board.eprj3 --require-catalogue --out-csv placements.csv --out-md placements.md --json
+```
+
+严格模式会拦下型号、封装来源或焊盘不符的位号，也会列出未收录和只有封装图的器件。用[自带实例](./examples/orbit60-lab/README.md)复验可看到 252 处原库匹配和 3 处经复核的工程改盘。结果基于离线资料，库存和交期需下单前另查。
+
 ## 离线快速体验
 
 在仓库根目录用 Python 3.10 或更高版本运行。每次生成草案、试修时都使用新的输出目录。

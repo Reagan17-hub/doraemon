@@ -29,6 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from netlist_audit import parse_protel2  # noqa: E402
 from draft_support.mechanics import board_geometry, checked_holes, hole_conflict  # noqa: E402
+from draft_support.catalogue import resolve  # noqa: E402
 
 # Approximate courtyard (w_mm, h_mm) by designator prefix / known LCSC family
 LCSC_SIZE_MM = {
@@ -43,19 +44,24 @@ LCSC_SIZE_MM = {
     "C16581":   (5.8, 6.6),    # TP4056 ESOP-8
     "C6186":    (7.0, 7.2),    # AMS1117 SOT-223
     "C82942":   (3.4, 3.4),    # ME6211 SOT-23-5
-    "C78989":   (3.4, 3.4),    # SY8089 SOT-23-5
+    "C78988":   (3.4, 3.4),    # SY8089 SOT-23-5
     "C2827654": (3.4, 3.4),    # USBLC6 SOT-23-6
     "C8963":    (5.5, 6.5),    # SP3485 SOP-8
     "C9002":    (4.0, 3.3),    # SMD3225 XTAL
     "C692461":  (5.8, 5.8),    # Tactile switch
     "C2691448": (10.8, 3.2),   # 1x4 2.54mm header
     "C131337":  (6.8, 5.2),    # JST-PH 2P
-    "C131338":  (8.8, 5.2),    # JST-PH 3P
+    "C131339":  (8.8, 5.2),    # JST-PH 3P
     "C8678":    (5.5, 3.2),    # SS34 SMA
-    "C167220":  (4.6, 4.6),    # 2.2uH shielded inductor
+    "C83423":   (4.6, 4.6),    # 2.2uH shielded inductor
+    "C2040":    (8.0, 8.0),    # RP2040 LQFN-56
+    "C179171":  (6.3, 9.0),    # SOIC-8 208 mil
+    "C84681":   (11.0, 7.0),   # CH340C SOP-16
+    "C185866":  (16.5, 11.5),  # HK4100F
+    "C724871":  (18.0, 17.0),  # Ra-01S
     "C883111":  (2.8, 1.9),    # 0805 PPTC
     "C96446":   (2.3, 1.5),    # 0603 10uF
-    "C159801":  (2.8, 2.0),    # 0805 22uF
+    "C159801":  (2.3, 1.5),    # 0603 22uF
 }
 
 PREFIX_DEFAULT_MM = {
@@ -171,8 +177,9 @@ def _load_parts_and_nets(plans: list[Path], net_path: Path | None) -> tuple[dict
             des = str(c.get("designator") or "").strip()
             if not des:
                 continue
-            lcsc = str(c.get("lcsc") or "").strip().upper()
-            parts[des] = {"designator": des, "lcsc": lcsc, "page": data.get("pageName", p.stem)}
+            if des in parts:
+                raise ValueError(f"Duplicate schematic designator {des}")
+            parts[des] = {"designator": des, **resolve(c), "page": data.get("pageName", p.stem)}
 
         def _bind(ref: str, net_name: str) -> None:
             if not net_name:
@@ -201,7 +208,15 @@ def _load_parts_and_nets(plans: list[Path], net_path: Path | None) -> tuple[dict
     if net_path and net_path.exists():
         ndata = parse_protel2(net_path)
         for des, meta in ndata["components"].items():
-            parts.setdefault(des, {"designator": des, "lcsc": meta.get("lcsc", ""), "page": "NET"})
+            part = parts.setdefault(des, {"designator": des, "page": "NET"})
+            for key in ("lcsc", "footprint"):
+                value = meta.get(key)
+                if not value or (key == "footprint" and value == "UNRESOLVED"):
+                    continue
+                if part.get(key) and part[key] != value:
+                    raise ValueError(f"{des}: schematic and netlist disagree on {key}")
+                part[key] = value
+            part.update(resolve(part))
         for net_name, pins in ndata["nets"].items():
             for pin in pins:
                 d = pin.split("-", 1)[0].strip()
@@ -254,7 +269,7 @@ def plan_placement(
         occupied[layer].append((x - rw / 2, y - rh / 2, x + rw / 2, y + rh / 2))
         placements[des] = {
             "designator": des,
-            "lcsc": parts[des].get("lcsc", ""),
+            **resolve(parts[des]),
             "x_mm": round(x, 2),
             "y_mm": round(y, 2),
             "layer": layer,
@@ -470,8 +485,8 @@ def main() -> int:
         return 2
 
     spec = json.loads(args.spec.read_text(encoding="utf-8-sig"))
-    parts, comp_nets = _load_parts_and_nets(args.plans, args.net)
     try:
+        parts, comp_nets = _load_parts_and_nets(args.plans, args.net)
         plan = plan_placement(spec, parts, comp_nets, default_layer=args.default_layer)
     except (TypeError, ValueError, KeyError) as error:
         ap.error(str(error))

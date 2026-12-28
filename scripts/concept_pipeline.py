@@ -36,6 +36,7 @@ import schematic_trial
 from draft_inventory import MANIFEST, draft_assignment, net_rules, policy, recorded, recorded_bytes, regular, seal, snapshot
 from draft_inventory import inspect_draft, is_source, manual_notice, manual_state, revision
 from draft_support import manual_files
+from draft_support.catalogue import FIELDS, catalogue
 from pcb_place_planner import mechanical_issues, render_pcb_plan_svg
 from project_audit import draft_files, draft_status
 from project_portal import build_portal
@@ -145,6 +146,10 @@ def rebuild(args, out_dir):
         if ({p["designator"]: p["lcsc"] for p in parts.values()} !=
                 {ref: c["lcsc"] for ref, c in data["components"].items()}):
             raise ValueError("Placement and schematic designators or LCSC codes disagree")
+        for ref, part in parts.items():
+            if part["lcsc"] in catalogue() and any(
+                    part.get(key) != data["components"][ref].get(key) for key in FIELDS):
+                raise ValueError(f"{ref}: placement and schematic LCSC product or footprint disagree")
         stats = plan["stats"]
         if any(stats[k] != len(parts) for k in ("placedCount", "totalComponents")):
             raise ValueError("Placement counts disagree with parts")

@@ -103,7 +103,7 @@ for (const [ref, prior] of before) {
 }
 for (const c of [...replace, ...addComponents]) {
   const part = after.get(c.designator);
-  if (!part?.footprint || part.supplierPart !== code(c)) errors.push('Verify saved ' + c.designator);
+  if (!sch.matchesPart(part, c)) errors.push('Verify saved ' + c.designator);
 }
 if (after.size !== ids.size) errors.push('Unexpected component count after ECO');
 return { ok: !errors.length && !uidDrift.length, pageName: ctx.pageName, pageUuid: page.uuid,

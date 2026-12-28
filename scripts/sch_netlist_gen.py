@@ -20,6 +20,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from draft_support.catalogue import resolve
+
 
 def compile_plans_to_netlist(plan_paths: list[Path], bom_lut: dict[str, dict] | None = None) -> dict:
     return compile_sheets((json.loads(pp.read_text(encoding="utf-8-sig")) for pp in plan_paths if pp.exists()), bom_lut)
@@ -49,11 +51,16 @@ def compile_sheets(sheets, bom_lut: dict[str, dict] | None = None) -> dict:
                 continue
             lcsc = str(c.get("lcsc") or "").strip()
             bm = (bom_lut or {}).get(des, {})
+            if lcsc and bm.get("lcsc") and lcsc.upper() != bm["lcsc"].strip().upper():
+                raise ValueError(f"{des}: LCSC part differs from BOM")
+            if c.get("footprint") and bm.get("footprint") and c["footprint"] != bm["footprint"]:
+                raise ValueError(f"{des}: footprint differs from BOM")
+            identity = resolve({**bm, **c, "lcsc": lcsc or bm.get("lcsc", "")})
             comps[des] = {
                 "designator": des,
-                "lcsc": lcsc or bm.get("lcsc", ""),
+                **identity,
                 "value": str(c.get("value") or c.get("name") or bm.get("value") or lcsc or des),
-                "footprint": str(c.get("footprint") or bm.get("footprint") or "SMD"),
+                "footprint": identity.get("footprint", ""),
             }
         for conn in plan.get("connections") or []:
             net = str(conn.get("net") or "")
@@ -86,7 +93,7 @@ def render_protel2(data: dict) -> str:
         lines.extend([
             "[",
             des,
-            info.get("footprint") or "SMD",
+            info.get("footprint") or "UNRESOLVED",
             info.get("value") or info.get("lcsc") or des,
             info.get("lcsc") or "",
             "",
@@ -137,7 +144,10 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    data = compile_plans_to_netlist(args.plans)
+    try:
+        data = compile_plans_to_netlist(args.plans)
+    except ValueError as exc:
+        ap.error(str(exc))
     args.out_net.parent.mkdir(parents=True, exist_ok=True)
     args.out_net.write_text(render_protel2(data), encoding="utf-8")
 

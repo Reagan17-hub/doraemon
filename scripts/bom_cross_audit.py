@@ -28,6 +28,7 @@ import re
 from pathlib import Path
 
 from gerber_dfm_audit import read_text_auto, supplier_part
+from draft_support.catalogue import BOM_FIELDS, catalogue, resolve
 from netlist_audit import parse_protel2
 
 DNP_SKIP_RE = re.compile(r"^(TP\d+|FID\d+|MH\d+|H\d+)$", re.IGNORECASE)
@@ -50,7 +51,7 @@ def _pick_col(headers: list[str], candidates: tuple[str, ...]) -> str | None:
     return None
 
 
-def _parse_plans(plan_paths: list[Path]) -> tuple[dict[str, str], list[str]]:
+def _parse_plans(plan_paths: list[Path], footprints=None) -> tuple[dict[str, str], list[str]]:
     des_lcsc: dict[str, str] = {}
     issues: list[str] = []
     for pp in plan_paths:
@@ -69,6 +70,11 @@ def _parse_plans(plan_paths: list[Path]) -> tuple[dict[str, str], list[str]]:
             if des in des_lcsc:
                 issues.append(f"Duplicate designator '{des}' across schematic plans")
             des_lcsc[des] = lcsc
+            if footprints is not None:
+                try:
+                    footprints[des] = resolve(c).get("footprint")
+                except ValueError as exc:
+                    issues.append(str(exc))
     return des_lcsc, issues
 
 
@@ -81,7 +87,7 @@ def _reader(path):
     return csv.DictReader(io.StringIO(text), dialect=dialect)
 
 
-def _parse_bom(bom_path: Path) -> tuple[dict[str, str], list[str]]:
+def _parse_bom(bom_path: Path, footprints=None) -> tuple[dict[str, str], list[str]]:
     des_lcsc: dict[str, str] = {}
     issues: list[str] = []
     reader = _reader(bom_path)
@@ -92,6 +98,7 @@ def _parse_bom(bom_path: Path) -> tuple[dict[str, str], list[str]]:
         if len(normalized) != len(set(normalized)):
             return des_lcsc, [f"{bom_path}:1: duplicate BOM column"]
         c_qty = _pick_col(headers, ("quantity", "qty", "数量"))
+        c_fp = next((h for h in headers if h.strip().casefold() in ("footprint", "封装")), None)
         if not c_des:
             issues.append(f"BOM '{bom_path.name}' missing Designator column")
             return des_lcsc, issues
@@ -107,12 +114,22 @@ def _parse_bom(bom_path: Path) -> tuple[dict[str, str], list[str]]:
                 issues.append(str(exc))
                 lcsc = ""
             quantity = (row.get(c_qty) or "").strip()
+            if lcsc in catalogue() and "LCSC URL" in headers:
+                expected = resolve({"lcsc": lcsc})
+                for label, key in {"Footprint": "footprint", **BOM_FIELDS}.items():
+                    if row.get(label) != expected[key]:
+                        issues.append(f"BOM row {row_idx} {','.join(refs)} {lcsc}: {label} expected {expected[key]}")
             if quantity and (not quantity.isdecimal() or int(quantity) != len(refs)):
                 issues.append(f"BOM row {row_idx}: Quantity={quantity} does not match {len(refs)} designators ({','.join(refs)})")
             for d in des_list:
                 if d in des_lcsc:
                     issues.append(f"Duplicate designator '{d}' in BOM '{bom_path.name}'")
                 des_lcsc[d] = lcsc
+                # Older supplier-only BOMs include an empty Footprint column.
+                # Their missing values provide no evidence either way. The
+                # catalogue export above requires every field, including blanks.
+                if footprints is not None and c_fp and (row.get(c_fp) or "").strip():
+                    footprints[d] = row[c_fp].strip()
     return des_lcsc, issues
 
 
@@ -138,13 +155,6 @@ def _parse_pnp(pnp_path: Path) -> tuple[set[str], list[str]]:
     return seen, issues
 
 
-def _parse_netlist(net_path: Path) -> dict[str, str]:
-    """Parse Protel 2.0 component blocks `[ <DES> ... ]`."""
-    components = parse_protel2(net_path)["components"]
-    return {des.upper(): str(component.get("lcsc") or "").strip().upper()
-            for des, component in components.items() if not DNP_SKIP_RE.match(des)}
-
-
 def run_cross_audit(
     plan_paths: list[Path],
     bom_path: Path | None,
@@ -156,13 +166,14 @@ def run_cross_audit(
     sch_map: dict[str, str] = {}
     bom_map: dict[str, str] = {}
     net_map: dict[str, str] = {}
+    sch_fp, bom_fp = {}, {}
 
     if plan_paths:
-        sch_map, p_iss = _parse_plans(plan_paths)
+        sch_map, p_iss = _parse_plans(plan_paths, sch_fp)
         issues.extend(p_iss)
         sets["schematic"] = set(sch_map.keys())
     if bom_path and bom_path.exists():
-        bom_map, b_iss = _parse_bom(bom_path)
+        bom_map, b_iss = _parse_bom(bom_path, bom_fp)
         issues.extend(b_iss)
         sets["bom"] = set(bom_map.keys())
     if pnp_path and pnp_path.exists():
@@ -170,9 +181,18 @@ def run_cross_audit(
         issues.extend(c_iss)
         sets["pnp"] = pnp_set
     if net_path and net_path.exists():
-        net_map = _parse_netlist(net_path)
+        components = parse_protel2(net_path)["components"]
+        net_map = {ref.upper(): str(c.get("lcsc") or "").strip().upper()
+                   for ref, c in components.items() if not DNP_SKIP_RE.match(ref)}
         sets["netlist"] = set(net_map)
-
+        net_fp = {ref.upper(): c["footprint"] for ref, c in components.items() if c["footprint"]}
+    else:
+        net_fp = {}
+    for ref in sorted(sch_fp.keys() | bom_fp.keys() | net_fp.keys()):
+        names = [(source, values[ref]) for source, values in
+                 (("schematic", sch_fp), ("BOM", bom_fp), ("netlist", net_fp)) if values.get(ref)]
+        if len({fp for _, fp in names}) > 1:
+            issues.append(f"Footprint mismatch on {ref}: " + " vs ".join(f"{k}={v!r}" for k, v in names))
     for path in (bom_path, pnp_path, net_path):
         if path and not path.exists():
             issues.append(f"Missing input: {path}")

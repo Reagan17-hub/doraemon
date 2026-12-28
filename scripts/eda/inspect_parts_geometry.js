@@ -32,10 +32,15 @@ const classifyParity = (vals) => {
   return 'mixed';
 };
 
-const devices = (await eda.lib_Device.getByLcscIds(lcscIds)) || [];
+const ids = lcscIds.map(id => String(id).trim().toUpperCase());
+if (ids.some(id => !/^C(?!99)[1-9][0-9]*$/.test(id)) || new Set(ids).size !== ids.length)
+  return {ok: false, error: 'Expected unique LCSC product numbers'};
+const devices = (await eda.lib_Device.getByLcscIds(ids, undefined, true)) || [];
 const byLcsc = {};
 for (const d of devices) {
   const code = String(d.otherProperty?.['Supplier Part'] || d.attributes?.['Supplier Part'] || d.lcscId || d.supplierPart || d.supplierId || '').trim().toUpperCase();
+  if (code && byLcsc[code] && ['uuid', 'footprintUuid', 'symbolUuid'].some(k => byLcsc[code][k] !== d[k]))
+    return {ok: false, error: 'Ambiguous part ' + code};
   if (code) byLcsc[code] = d;
 }
 
@@ -77,8 +82,13 @@ for (const rawId of lcscIds) {
   if (!pins.length || pins.some(p => !p.pinNumber || !Number.isFinite(p.dx) || !Number.isFinite(p.dy))) {
     issues.push({ lcsc: code, reason: geometryError || 'Missing pin numbers or coordinates' });
   }
-  const footprintUuid = dev.footprintUuid || dev.footprint?.uuid || dev.otherProperty?.Footprint;
-  if (!footprintUuid) issues.push({ lcsc: code, reason: 'Missing footprint binding' });
+  const footprintUuid = dev.footprintUuid || dev.footprint?.uuid;
+  const footprintName = dev.footprintName || dev.footprint?.name || dev.footprint?.displayTitle;
+  const attrs = dev.otherProperty || dev.attributes || {};
+  const mpn = attrs['Manufacturer Part'] || dev.mpn;
+  if (!dev.uuid || !mpn || !footprintUuid || !footprintName ||
+      (dev.footprint?.uuid && dev.footprint.uuid !== footprintUuid))
+    issues.push({ lcsc: code, reason: 'Verify device, MPN and footprint binding' });
   const dxs = pins.map((p) => p.dx);
   const dys = pins.map((p) => p.dy);
   parts.push({
@@ -88,7 +98,10 @@ for (const rawId of lcscIds) {
     libraryUuid: libUuid,
     symbolUuid: symUuid,
     footprintUuid: footprintUuid || '',
-    footprintName: dev.footprintName || dev.footprint?.name || dev.footprint?.displayTitle || dev.otherProperty?.['Supplier Footprint'] || '',
+    footprintName: footprintName || '',
+    mpn: mpn || '',
+    manufacturer: attrs.Manufacturer || '',
+    supplierFootprint: attrs['Supplier Footprint'] || '',
     pinCount: pins.length,
     anchorParityX: classifyParity(dxs),
     anchorParityY: classifyParity(dys),

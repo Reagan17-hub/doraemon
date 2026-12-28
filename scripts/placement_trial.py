@@ -12,6 +12,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from eco_visual_diff import compute_eco_diff, render_diff_html
+from draft_support.catalogue import FIELDS, resolve
 from draft_support.mechanics import checked_holes, hole_conflict, rotated_size
 from lock_diff_guard import check_lock
 from netlist_audit import parse_protel2
@@ -181,6 +182,17 @@ def trial(args, report, stage, *, history=None):
     nets = parse_protel2(args.net) if args.net else None
     if nets and (not nets["nets"] or not set(nets["components"]).intersection(points(parts))):
         raise ValueError("No usable netlist for this placement plan")
+    for ref, part in parts.items():
+        if not part.get("footprintSource"):
+            continue  # Legacy coordinate-only plans have no catalogue binding.
+        identity = resolve(part)
+        if any(identity.get(key) != part.get(key) for key in FIELDS):
+            raise ValueError(f"{ref}: incomplete placement identity")
+        if nets:
+            component = nets["components"].get(ref, {})
+            for key in ("lcsc", "footprint"):
+                if component.get(key) and component[key] != identity.get(key):
+                    raise ValueError(f"{ref}: placement and netlist disagree on {key}")
     locked = {ref for ref, p in parts.items() if p.get("lock") or p.get("primitiveLock")}
     locked.update(c["designator"].upper() for c in lock.get("locked_components", []))
     allowed = {ref.upper() for ref in args.only} if args.only else set(parts)

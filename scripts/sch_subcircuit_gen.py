@@ -15,7 +15,7 @@ building blocks (consuming verified JLC SMT Golden Parts from `references/05-cir
   9. `rs485_can`       SP3485EN transceiver + 120R termination + SM712 TVS ESD + 100nF + 3-pin bus header
  10. `led_matrix`      Parameterized R x C homogeneous 0402 LED matrix on dedicated A3 page (`hideName: true`)
  11. `uart_usb_bridge` CH340C USB-UART bridge + dual S8050 auto-reset (DTR/RTS) + 1k TX/RX isolation + 100nF
- 12. `spi_flash_sd`    W25Q64JVSIQ 8MB SPI NOR Flash + 10k CS/WP/HOLD pull-ups + 33R SCK damping + 100nF
+ 12. `spi_flash_sd`    W25Q64JVSSIQ 8MB SPI NOR Flash + 10k CS/WP/HOLD pull-ups + 33R SCK damping + 100nF
  13. `adc_battery_sense` Low-Iq 100k/100k VBAT voltage divider + 100nF ADC anti-alias filter cap
  14. `level_shifter`   2-ch bidirectional 3V3<->5V BSS138 MOSFET I2C/UART level shifter + 4x 10k pull-ups
  15. `status_leds_keys` Power LED + User LED (1k limiters) + hardware-debounced User Tactile Key (10k + 100nF)
@@ -23,7 +23,7 @@ building blocks (consuming verified JLC SMT Golden Parts from `references/05-cir
  17. `motor_hbridge`   DRV8833 dual H-bridge DC motor driver + VM 100nF/10uF bulk caps + 4-pin motor terminal
  18. `audio_i2s_amp`   MAX98357A Class-D I2S speaker amp + 100k SD pull-up + 100nF/10uF + 2-pin speaker header
  19. `opamp_buffer`    LMV358 rail-to-rail op-amp buffer/sensor front-end + input RC anti-alias filter + 100nF
- 20. `can_transceiver` TJA1051T/3 CAN-FD transceiver + 120R split termination (60R+60R+4.7nF) + TVS + header
+ 20. `can_transceiver` TJA1051T/3 CAN-FD transceiver + 120.8R split termination (60.4R+60.4R+4.7nF) + TVS + header
  21. `sd_card_slot`    MicroSD/TF SPI/SDIO slot (TF-01A C91145) + 4x 10k pull-ups + 100nF/10uF local decoupling
  22. `rtc_battery`     PCF8563/DS3231 I2C RTC + CR1220 backup cell + 32.768kHz XTAL + 100nF + INT pull-up
  23. `sensor_i2c_env`  SHT40/BME280 I2C precision environment sensor + 100nF decoupling + 4-pin Qwiic header
@@ -50,6 +50,8 @@ import json
 import re
 import sys
 from pathlib import Path
+
+from draft_support.catalogue import bind_parts, catalogue
 
 ALL_COMPOSABLE_BLOCKS = [
     "usbc_power",
@@ -233,8 +235,8 @@ def gen_buck_dcdc(bx: int, by: int, refs: RefCounter, vin: str = "5V", vout: str
 
     comps = [
         {"designator": c_in,   "lcsc": "C96446",  "x": bx + 70,  "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": u_buck, "lcsc": "C78989",  "x": bx + 170, "y": by + 240, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": l_sw,   "lcsc": "C167220", "x": bx + 280, "y": by + 280, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_buck, "lcsc": "C78988",  "x": bx + 170, "y": by + 240, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": l_sw,   "lcsc": "C83423", "x": bx + 280, "y": by + 280, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_top,  "lcsc": "C25741",  "x": bx + 340, "y": by + 210, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_bot,  "lcsc": "C25768",  "x": bx + 340, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_out,  "lcsc": "C159801", "x": bx + 420, "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
@@ -410,7 +412,7 @@ def gen_mosfet_driver(bx: int, by: int, refs: RefCounter, ctrl_net: str = "BUZZE
     j_load = refs.next("J")
 
     comps = [
-        {"designator": r_gate, "lcsc": "C25077",  "x": bx + 80,  "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_gate, "lcsc": "C25076",  "x": bx + 80,  "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_pd,   "lcsc": "C25744",  "x": bx + 150, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": q_drv,  "lcsc": "C20917",  "x": bx + 220, "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": d_fly,  "lcsc": "C2128",   "x": bx + 220, "y": by + 280, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
@@ -445,8 +447,8 @@ def gen_rs485_can(bx: int, by: int, refs: RefCounter, bus_name: str = "RS485") -
         {"designator": c_byp,  "lcsc": "C307331", "x": bx + 70,  "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": u_txrx, "lcsc": "C8963",   "x": bx + 160, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_term, "lcsc": "C25079",  "x": bx + 260, "y": by + 220, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": d_tvs,  "lcsc": "C113367", "x": bx + 260, "y": by + 130, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": j_bus,  "lcsc": "C131338", "x": bx + 360, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": d_tvs,  "lcsc": "C12067", "x": bx + 260, "y": by + 130, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_bus,  "lcsc": "C131339", "x": bx + 360, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
     buses = [
         {"net": "3V3",           "axis": "H", "fixed": by + 320, "taps": [f"{c_byp}.1", f"{u_txrx}.8"], "flag": {"type": "Power", "pos": bx + 120, "dir": 1, "stubLen": 30}},
@@ -486,6 +488,12 @@ def _resolve_mcu_info(spec: dict) -> tuple[str, str]:
             if k in up:
                 lcsc = code
                 break
+    if lcsc in catalogue():
+        mpn = catalogue()[lcsc]["mpn"]
+        family = next((k for k, code in MCU_DEFAULT_LCSC.items() if code == lcsc), None)
+        if mcu_name.strip().upper() not in {"MCU", mpn.upper(), family}:
+            raise ValueError(f"MCU model {mcu_name!r} differs from {lcsc} ({mpn})")
+        mcu_name = mpn
     return mcu_name, lcsc
 
 
@@ -712,7 +720,7 @@ def gen_led_matrix_page(rows: int, cols: int, prefix: str, start_ref: int, page_
                 "height": 930,
             }
         ],
-        "components": comps,
+        "components": bind_parts(comps),
         "connections": [],
         "buses": buses,
         "staircases": [],
@@ -771,7 +779,7 @@ def gen_uart_usb_bridge(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -
 
 
 def gen_spi_flash_sd(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> dict:
-    """W25Q64JVSIQ 8MB SPI NOR Flash + 10k CS/WP/HOLD pull-ups + 33R SCK damping + 100nF."""
+    """W25Q64JVSSIQ 8MB SPI NOR Flash + 10k CS/WP/HOLD pull-ups + 33R SCK damping + 100nF."""
     u_fl = refs.next("U")
     c_fl = refs.next("C")
     r_cs = refs.next("R")
@@ -780,7 +788,7 @@ def gen_spi_flash_sd(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> d
         {"designator": u_fl,  "lcsc": "C179171", "x": bx + 200, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_fl,  "lcsc": "C307331", "x": bx + 310, "y": by + 200, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_cs,  "lcsc": "C25744",  "x": bx + 110, "y": by + 280, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": r_sck, "lcsc": "C25104",  "x": bx + 90,  "y": by + 160, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_sck, "lcsc": "C25105",  "x": bx + 90,  "y": by + 160, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
     conns = [
         {"net": "FLASH_CS",  "from": f"{u_fl}.1",  "to": f"{r_cs}.2",  "route": "HV"},
@@ -839,10 +847,10 @@ def gen_level_shifter(bx: int, by: int, refs: RefCounter) -> dict:
     r_h2 = refs.next("R")
     comps = [
         {"designator": r_l1, "lcsc": "C25744", "x": bx + 90,  "y": by + 260, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": q1,   "lcsc": "C8545",  "x": bx + 180, "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": q1,   "lcsc": "C52895",  "x": bx + 180, "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_h1, "lcsc": "C25744", "x": bx + 280, "y": by + 260, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_l2, "lcsc": "C25744", "x": bx + 90,  "y": by + 140, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": q2,   "lcsc": "C8545",  "x": bx + 180, "y": by + 140, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": q2,   "lcsc": "C52895",  "x": bx + 180, "y": by + 140, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_h2, "lcsc": "C25744", "x": bx + 280, "y": by + 140, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
     conns = [
@@ -946,16 +954,16 @@ def gen_motor_hbridge(bx: int, by: int, refs: RefCounter) -> dict:
     conns = [
         {"net": "DRV_NSLEEP", "from": f"{r_slp}.2", "to": f"{u_drv}.1",  "route": "HV"},
         {"net": "MOT_A1",     "from": f"{u_drv}.2", "to": f"{j_mot}.1",  "route": "HV"},
-        {"net": "MOT_A2",     "from": f"{u_drv}.5", "to": f"{j_mot}.2",  "route": "HV"},
+        {"net": "MOT_A2",     "from": f"{u_drv}.4", "to": f"{j_mot}.2",  "route": "HV"},
         {"net": "MOT_B1",     "from": f"{u_drv}.7", "to": f"{j_mot}.3",  "route": "HV"},
-        {"net": "MOT_B2",     "from": f"{u_drv}.10","to": f"{j_mot}.4",  "route": "HV"},
+        {"net": "MOT_B2",     "from": f"{u_drv}.5", "to": f"{j_mot}.4",  "route": "HV"},
     ]
     buses = [
         {"net": "5V",  "axis": "H", "fixed": by + 330, "taps": [f"{c_vm1}.1", f"{c_vm2}.1", f"{r_slp}.1", f"{u_drv}.12"], "flag": {"type": "Power", "pos": bx + 200, "dir": 1, "stubLen": 30}},
-        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{c_vm1}.2", f"{c_vm2}.2", f"{u_drv}.13"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{c_vm1}.2", f"{c_vm2}.2", f"{u_drv}.13", f"{u_drv}.17"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
     ]
     side_stubs = [
-        {"comp": u_drv, "side": "left", "stubLen": 30, "pins": [{"pin": "16", "net": "MOT_AIN1"}, {"pin": "15", "net": "MOT_AIN2"}, {"pin": "9", "net": "MOT_BIN1"}, {"pin": "8", "net": "MOT_BIN2"}]},
+        {"comp": u_drv, "side": "left", "stubLen": 30, "pins": [{"pin": "16", "net": "MOT_AIN1"}, {"pin": "15", "net": "MOT_AIN2"}, {"pin": "9", "net": "MOT_BIN1"}, {"pin": "10", "net": "MOT_BIN2"}]},
     ]
     return {
         "block": {"id": "MOTOR_DRV", "title": "Dual H-Bridge Motor Driver (DRV8833)", "x": bx, "y": by, "width": 440, "height": 390},
@@ -986,8 +994,8 @@ def gen_audio_i2s_amp(bx: int, by: int, refs: RefCounter, rail: str = "5V") -> d
         {"net": "SPK_N",  "from": f"{u_amp}.10","to": f"{j_spk}.2", "route": "HV"},
     ]
     buses = [
-        {"net": rail,  "axis": "H", "fixed": by + 320, "taps": [f"{c_hf}.1", f"{c_blk}.1", f"{r_sd}.1", f"{u_amp}.7"], "flag": {"type": "Power", "pos": bx + 200, "dir": 1, "stubLen": 30}},
-        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{c_hf}.2", f"{c_blk}.2", f"{u_amp}.3", f"{u_amp}.11"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
+        {"net": rail,  "axis": "H", "fixed": by + 320, "taps": [f"{c_hf}.1", f"{c_blk}.1", f"{r_sd}.1", f"{u_amp}.7", f"{u_amp}.8"], "flag": {"type": "Power", "pos": bx + 200, "dir": 1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{c_hf}.2", f"{c_blk}.2", f"{u_amp}.3", f"{u_amp}.11", f"{u_amp}.15", f"{u_amp}.17"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
     ]
     side_stubs = [
         {"comp": u_amp, "side": "left", "stubLen": 30, "pins": [{"pin": "1", "net": "I2S_DIN"}, {"pin": "16", "net": "I2S_BCLK"}, {"pin": "14", "net": "I2S_LRCLK"}]},
@@ -1010,7 +1018,7 @@ def gen_opamp_buffer(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> d
     comps = [
         {"designator": r_in,  "lcsc": "C25744",  "x": bx + 80,  "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_in,  "lcsc": "C307331", "x": bx + 150, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": u_op,  "lcsc": "C7972",   "x": bx + 240, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_op,  "lcsc": "C63813",   "x": bx + 240, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_dec, "lcsc": "C307331", "x": bx + 320, "y": by + 140, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
     conns = [
@@ -1036,7 +1044,7 @@ def gen_opamp_buffer(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> d
 
 
 def gen_can_transceiver(bx: int, by: int, refs: RefCounter, rail: str = "5V") -> dict:
-    """TJA1051T/3 CAN-FD transceiver + 120R split termination (60R+60R+4.7nF) + TVS + 2-pin CAN header."""
+    """TJA1051T/3 CAN-FD transceiver + 120.8R split termination (60.4R+60.4R+4.7nF) + TVS + 2-pin CAN header."""
     u_can = refs.next("U")
     c_dec = refs.next("C")
     r_t1 = refs.next("R")
@@ -1047,10 +1055,10 @@ def gen_can_transceiver(bx: int, by: int, refs: RefCounter, rail: str = "5V") ->
     comps = [
         {"designator": c_dec, "lcsc": "C307331", "x": bx + 70,  "y": by + 180, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": u_can, "lcsc": "C38695",  "x": bx + 160, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": r_t1,  "lcsc": "C25248",  "x": bx + 260, "y": by + 270, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": r_t2,  "lcsc": "C25248",  "x": bx + 260, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_t1,  "lcsc": "C60310",  "x": bx + 260, "y": by + 270, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_t2,  "lcsc": "C60310",  "x": bx + 260, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_sp,  "lcsc": "C1538",   "x": bx + 330, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": d_tvs, "lcsc": "C108498", "x": bx + 330, "y": by + 250, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": d_tvs, "lcsc": "C15771", "x": bx + 330, "y": by + 250, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": j_can, "lcsc": "C131337", "x": bx + 410, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
     conns = [
@@ -1127,7 +1135,7 @@ def gen_rtc_battery(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> di
     c_dec = refs.next("C")
     r_int = refs.next("R")
     comps = [
-        {"designator": bt_rtc, "lcsc": "C70377",  "x": bx + 80,  "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": bt_rtc, "lcsc": "C964721",  "x": bx + 80,  "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": y_rtc,  "lcsc": "C32346",  "x": bx + 150, "y": by + 130, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_dec,  "lcsc": "C307331", "x": bx + 150, "y": by + 240, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": u_rtc,  "lcsc": "C7440",   "x": bx + 260, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
@@ -1197,9 +1205,9 @@ def gen_eth_rmii_phy(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> d
     comps = [
         {"designator": c_dec, "lcsc": "C307331", "x": bx + 70,  "y": by + 180, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": y_25m, "lcsc": "C9006",   "x": bx + 140, "y": by + 120, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": u_phy, "lcsc": "C51478",  "x": bx + 220, "y": by + 210, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": r_txp, "lcsc": "C25093",  "x": bx + 320, "y": by + 260, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": r_txn, "lcsc": "C25093",  "x": bx + 320, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_phy, "lcsc": "C17146",  "x": bx + 220, "y": by + 210, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_txp, "lcsc": "C25120",  "x": bx + 320, "y": by + 260, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_txn, "lcsc": "C25120",  "x": bx + 320, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": j_rj,  "lcsc": "C124378", "x": bx + 410, "y": by + 210, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
     conns = [
@@ -1215,7 +1223,7 @@ def gen_eth_rmii_phy(bx: int, by: int, refs: RefCounter, rail: str = "3V3") -> d
         {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{c_dec}.2", f"{y_25m}.2", f"{y_25m}.4", f"{u_phy}.25"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
     ]
     side_stubs = [
-        {"comp": u_phy, "side": "left", "stubLen": 30, "pins": [{"pin": "11", "net": "RMII_CRS"}, {"pin": "12", "net": "RMII_MDC"}]},
+        {"comp": u_phy, "side": "left", "stubLen": 30, "pins": [{"pin": "11", "net": "RMII_CRS"}, {"pin": "13", "net": "RMII_MDC"}]},
     ]
     return {
         "block": {"id": "ETH_RMII", "title": "LAN8720A RMII Ethernet PHY", "x": bx, "y": by, "width": 470, "height": 390},
@@ -1236,7 +1244,7 @@ def gen_isolated_opto_in(bx: int, by: int, refs: RefCounter, rail: str = "3V3") 
     comps = [
         {"designator": r_in,  "lcsc": "C25900",  "x": bx + 80,  "y": by + 230, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": d_rev, "lcsc": "C2128",   "x": bx + 150, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": u_opt, "lcsc": "C29982",  "x": bx + 230, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_opt, "lcsc": "C29981",  "x": bx + 230, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_pu,  "lcsc": "C25744",  "x": bx + 320, "y": by + 260, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_flt, "lcsc": "C307331", "x": bx + 380, "y": by + 160, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
@@ -1269,7 +1277,7 @@ def gen_current_sense_ina(bx: int, by: int, refs: RefCounter, rail: str = "3V3")
     c_dec = refs.next("C")
     u_ina = refs.next("U")
     comps = [
-        {"designator": r_sh,  "lcsc": "C25264",  "x": bx + 100, "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": r_sh,  "lcsc": "C104926",  "x": bx + 100, "y": by + 260, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_dec, "lcsc": "C307331", "x": bx + 100, "y": by + 150, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": u_ina, "lcsc": "C87469",  "x": bx + 240, "y": by + 210, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
@@ -1302,7 +1310,7 @@ def gen_lora_rf_module(bx: int, by: int, refs: RefCounter, rail: str = "3V3") ->
     comps = [
         {"designator": c_hf,  "lcsc": "C307331", "x": bx + 70,  "y": by + 190, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_blk, "lcsc": "C96446",  "x": bx + 130, "y": by + 190, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": u_rf,  "lcsc": "C2935723","x": bx + 240, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": u_rf,  "lcsc": "C724871","x": bx + 240, "y": by + 200, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": j_ant, "lcsc": "C88374",  "x": bx + 360, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
     conns = [
@@ -1310,10 +1318,10 @@ def gen_lora_rf_module(bx: int, by: int, refs: RefCounter, rail: str = "3V3") ->
     ]
     buses = [
         {"net": rail,  "axis": "H", "fixed": by + 320, "taps": [f"{c_hf}.1", f"{c_blk}.1", f"{u_rf}.3"], "flag": {"type": "Power", "pos": bx + 180, "dir": 1, "stubLen": 30}},
-        {"net": "GND", "axis": "H", "fixed": by + 70,  "taps": [f"{c_hf}.2", f"{c_blk}.2", f"{u_rf}.2", f"{j_ant}.2"], "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 70,  "taps": [f"{c_hf}.2", f"{c_blk}.2", f"{u_rf}.2", f"{u_rf}.9", f"{u_rf}.16", f"{j_ant}.2", f"{j_ant}.3"], "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
     ]
     side_stubs = [
-        {"comp": u_rf, "side": "left", "stubLen": 30, "pins": [{"pin": "4", "net": "LORA_NRST"}, {"pin": "5", "net": "LORA_CS"}, {"pin": "6", "net": "LORA_BUSY"}]},
+        {"comp": u_rf, "side": "left", "stubLen": 30, "pins": [{"pin": "4", "net": "LORA_NRST"}, {"pin": "15", "net": "LORA_CS"}, {"pin": "10", "net": "LORA_BUSY"}]},
     ]
     return {
         "block": {"id": "LORA_RF", "title": "LoRa RF Module & 50R IPEX Antenna", "x": bx, "y": by, "width": 420, "height": 380},
@@ -1337,20 +1345,21 @@ def gen_relay_driver(bx: int, by: int, refs: RefCounter) -> dict:
         {"designator": r_pd,  "lcsc": "C25744", "x": bx + 140, "y": by + 110, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": q_drv, "lcsc": "C20917", "x": bx + 200, "y": by + 150, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": d_fly, "lcsc": "C2128",  "x": bx + 200, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": k_rel, "lcsc": "C11319", "x": bx + 290, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
-        {"designator": j_out, "lcsc": "C131337","x": bx + 390, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": k_rel, "lcsc": "C185866", "x": bx + 290, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": j_out, "lcsc": "C131339","x": bx + 390, "y": by + 220, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
     conns = [
         {"net": "RELAY_GATE", "from": f"{r_g}.2",   "to": f"{q_drv}.1", "route": "HV"},
         {"net": "RELAY_GATE", "from": f"{r_pd}.1",  "to": f"{q_drv}.1", "route": "VH"},
         {"net": "RELAY_COIL", "from": f"{q_drv}.3", "to": f"{d_fly}.1", "route": "VH"},
-        {"net": "RELAY_COIL", "from": f"{d_fly}.1", "to": f"{k_rel}.2", "route": "HV"},
-        {"net": "RELAY_COM",  "from": f"{k_rel}.3", "to": f"{j_out}.1", "route": "HV"},
-        {"net": "RELAY_NO",   "from": f"{k_rel}.4", "to": f"{j_out}.2", "route": "HV"},
-        {"net": "RELAY_NC",   "from": f"{k_rel}.5", "to": f"{j_out}.3", "route": "HV"},
+        {"net": "RELAY_COIL", "from": f"{d_fly}.1", "to": f"{k_rel}.11", "route": "HV"},
+        {"net": "RELAY_COM",  "from": f"{k_rel}.6", "to": f"{j_out}.1", "route": "HV"},
+        {"net": "RELAY_COM",  "from": f"{k_rel}.7", "to": f"{k_rel}.6", "route": "VH"},
+        {"net": "RELAY_NO",   "from": f"{k_rel}.12", "to": f"{j_out}.2", "route": "HV"},
+        {"net": "RELAY_NC",   "from": f"{k_rel}.1", "to": f"{j_out}.3", "route": "HV"},
     ]
     buses = [
-        {"net": "5V",  "axis": "H", "fixed": by + 330, "taps": [f"{d_fly}.2", f"{k_rel}.1"], "flag": {"type": "Power", "pos": bx + 240, "dir": 1, "stubLen": 30}},
+        {"net": "5V",  "axis": "H", "fixed": by + 330, "taps": [f"{d_fly}.2", f"{k_rel}.2"], "flag": {"type": "Power", "pos": bx + 240, "dir": 1, "stubLen": 30}},
         {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{r_pd}.2", f"{q_drv}.2"], "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
     ]
     side_stubs = [
@@ -1373,24 +1382,24 @@ def gen_rotary_encoder(bx: int, by: int, refs: RefCounter, rail: str = "3V3") ->
     c_a = refs.next("C")
     c_b = refs.next("C")
     comps = [
-        {"designator": sw_enc, "lcsc": "C470656", "x": bx + 110, "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
+        {"designator": sw_enc, "lcsc": "C202365", "x": bx + 110, "y": by + 190, "rotation": 0,  "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_a,    "lcsc": "C25744",  "x": bx + 210, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": r_b,    "lcsc": "C25744",  "x": bx + 290, "y": by + 250, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_a,    "lcsc": "C57112",  "x": bx + 210, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
         {"designator": c_b,    "lcsc": "C57112",  "x": bx + 290, "y": by + 130, "rotation": 90, "anchorParityX": "even10", "anchorParityY": "even10"},
     ]
     conns = [
-        {"net": "ENC_A", "from": f"{sw_enc}.1", "to": f"{r_a}.2", "route": "HV"},
+        {"net": "ENC_A", "from": f"{sw_enc}.A", "to": f"{r_a}.2", "route": "HV"},
         {"net": "ENC_A", "from": f"{r_a}.2",    "to": f"{c_a}.1", "route": "VH"},
-        {"net": "ENC_B", "from": f"{sw_enc}.3", "to": f"{r_b}.2", "route": "HV"},
+        {"net": "ENC_B", "from": f"{sw_enc}.B", "to": f"{r_b}.2", "route": "HV"},
         {"net": "ENC_B", "from": f"{r_b}.2",    "to": f"{c_b}.1", "route": "VH"},
     ]
     buses = [
         {"net": rail,  "axis": "H", "fixed": by + 320, "taps": [f"{r_a}.1", f"{r_b}.1"], "flag": {"type": "Power", "pos": bx + 250, "dir": 1, "stubLen": 30}},
-        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{sw_enc}.2", f"{sw_enc}.5", f"{c_a}.2", f"{c_b}.2"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
+        {"net": "GND", "axis": "H", "fixed": by + 60,  "taps": [f"{sw_enc}.C", f"{sw_enc}.E", f"{c_a}.2", f"{c_b}.2"], "flag": {"type": "Ground", "pos": bx + 200, "dir": -1, "stubLen": 30}},
     ]
     side_stubs = [
-        {"comp": sw_enc, "side": "left", "stubLen": 30, "pins": [{"pin": "4", "net": "ENC_SW"}]},
+        {"comp": sw_enc, "side": "left", "stubLen": 30, "pins": [{"pin": "D", "net": "ENC_SW"}]},
     ]
     return {
         "block": {"id": "ROTARY_ENC", "title": "EC11 Rotary Encoder & RC Debounce", "x": bx, "y": by, "width": 360, "height": 380},
@@ -1416,14 +1425,14 @@ def gen_usb_pd_sink(bx: int, by: int, refs: RefCounter) -> dict:
     conns = [
         {"net": "PD_VDD",  "from": f"{r_vdd}.2", "to": f"{c_vdd}.1", "route": "HV"},
         {"net": "PD_VDD",  "from": f"{c_vdd}.1", "to": f"{u_pd}.1",  "route": "HV"},
-        {"net": "PD_CFG1", "from": f"{r_cfg}.1", "to": f"{u_pd}.4",  "route": "HV"},
+        {"net": "PD_CFG1", "from": f"{r_cfg}.1", "to": f"{u_pd}.9",  "route": "HV"},
     ]
     buses = [
         {"net": "VBUS", "axis": "H", "fixed": by + 330, "taps": [f"{r_vdd}.1"], "flag": {"type": "Power", "pos": bx + 120, "dir": 1, "stubLen": 30}},
         {"net": "GND",  "axis": "H", "fixed": by + 60,  "taps": [f"{c_vdd}.2", f"{r_cfg}.2", f"{u_pd}.11"], "flag": {"type": "Ground", "pos": bx + 180, "dir": -1, "stubLen": 30}},
     ]
     side_stubs = [
-        {"comp": u_pd, "side": "right", "stubLen": 30, "pins": [{"pin": "2", "net": "USB_CC1"}, {"pin": "3", "net": "USB_CC2"}, {"pin": "10", "net": "PD_PG"}]},
+        {"comp": u_pd, "side": "right", "stubLen": 30, "pins": [{"pin": "7", "net": "USB_CC1"}, {"pin": "6", "net": "USB_CC2"}, {"pin": "10", "net": "PD_PG"}]},
     ]
     return {
         "block": {"id": "USB_PD_SINK", "title": "CH224K USB-C PD Sink Trigger (5V-20V)", "x": bx, "y": by, "width": 380, "height": 390},
@@ -1646,7 +1655,7 @@ def compose_sheets(
             "pageName": f"{page_prefix}{page_idx}",
             "sheetSize": "A3",
             "blocks": cur_blocks,
-            "components": cur_comps,
+            "components": bind_parts(cur_comps, parts_geom),
             "connections": cur_conns,
             "buses": cur_buses,
             "sideStubs": cur_stubs,

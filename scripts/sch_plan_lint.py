@@ -25,6 +25,8 @@ import math
 import sys
 from pathlib import Path
 
+from draft_support.catalogue import catalogue, resolve, valid_code
+
 SHEETS = {
     "A4": {"width": 1170, "height": 825, "margin": 30, "tbW": 360, "tbH": 120},
     "A3": {"width": 1655, "height": 1170, "margin": 30, "tbW": 380, "tbH": 130},
@@ -59,6 +61,8 @@ def lint_plan(
         for p in (parts_geom.get("parts") or []):
             code = str(p.get("lcsc") or "").upper().strip()
             if code:
+                if code in geom_by_lcsc:
+                    failures.append(f"Duplicate inspected LCSC device {code}")
                 pin_keys: set[str] = set()
                 numbers: set[str] = set()
                 aliases: dict[str, set[str]] = {}
@@ -72,6 +76,7 @@ def lint_plan(
                     if pin.get("pinName"):
                         pin_keys.add(str(pin["pinName"]).upper())
                 geom_by_lcsc[code] = {
+                    "device": p,
                     "pinKeys": pin_keys,
                     "numbers": numbers,
                     "aliases": aliases,
@@ -119,8 +124,12 @@ def lint_plan(
             failures.append(f"Duplicate component designator '{des}' on page")
         comp_map[des] = c
 
-        if not lcsc or not lcsc.startswith("C") or lcsc.startswith("C99"):
+        if not valid_code(lcsc):
             failures.append(f"Component '{des}' has invalid/pseudo LCSC ID '{lcsc}'")
+        try:
+            resolve(c, geom_by_lcsc.get(lcsc, {}).get("device"))
+        except ValueError as error:
+            failures.append(str(error))
         if not (m <= x <= w - m and m <= y <= h - m):
             failures.append(f"Component '{des}' anchor ({x},{y}) outside {sheet_size} safe area")
         if _in_rect(x, y, tb):
@@ -189,6 +198,9 @@ def lint_plan(
                 failures.append(f"{ctx}: ambiguous pin name '{ref}', use a physical pin number")
             elif choices:
                 pin_key = next(iter(choices))
+        if (not symbol and comp_map[des].get("footprintSource") and lcsc in catalogue()
+                and pin_key.isdecimal() and pin_key not in catalogue()[lcsc]["padNumbers"]):
+            failures.append(f"{ctx}: {des}.{pin_key} is absent from the {lcsc} footprint")
         norm_ref = f"{des}.{pin_key}"
         if net_name:
             pin_nets.setdefault(norm_ref, set()).add(net_name)

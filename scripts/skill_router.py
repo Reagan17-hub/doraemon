@@ -287,6 +287,10 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
     compare_layouts = any(word in compact for word in ("布线", "布局", "ai画板", "快照")) and any(
         word in compact for word in ("比较", "对比", "比选", "比对", "选版", "多版", "两版", "几版", "哪版", "哪一版"))
     trace_trial = not compare_layouts and _trace_query(compact)
+    via_trial = any(s in compact for s in (
+        "回流过孔", "换层回流", "回流孔", "伴随地孔", "vialab", "returnvia", "return-via", "stitchingvia"
+    )) or (any(s in compact for s in ("换层", "四层", "过孔", "via")) and
+           any(s in compact for s in ("地孔", "缝合孔", "过孔回流", "跨层回流", "returnpath")))
     series_trial = _series_query(compact)
     plane_trial = _plane_query(compact)
     pair_trial = _pair_query(compact)
@@ -318,6 +322,8 @@ def find_tools(query: str, limit: int = 6) -> list[dict]:
             score += 100
         if name == "trace-trial" and trace_trial:
             score += 235
+        if name == "return-via" and via_trial:
+            score += 355
         if name == "series-trial" and series_trial:
             score += 300
         if name == "plane-trial" and plane_trial:

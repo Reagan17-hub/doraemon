@@ -19,6 +19,7 @@ from . import plane_gerber as gb
 from .bypass_legend import read as read_legend
 
 PRIMARY = {gb.TOP: "TopLayer", gb.BOTTOM: "BottomLayer", gb.OUTLINE: "BoardOutlineLayer"}
+INNER = {gb.INNER[15]: "InnerLayer1", gb.INNER[16]: "InnerLayer2"}
 OPTIONAL = {
     "Gerber_BottomSilkscreenLayer.GBO",
     "Gerber_BottomSolderMaskLayer.GBS",
@@ -63,6 +64,8 @@ def resolve(name, raw):
     )
     if name in PRIMARY:
         gb.artwork(text, PRIMARY[name])
+    elif name in INNER:
+        gb.artwork(text, INNER[name])
     elif name in INK:
         read_legend(text, INK[name])
     lines[1] = "G04 EasyEDA Pro v4.1.126*"
@@ -108,13 +111,16 @@ def resolve(name, raw):
 def inventory(path):
     require(path.stat().st_size <= gb.MAX_ZIP, "Supply two Pro ZIPs of up to 32 MiB")
     blob = path.read_bytes()
-    gb.files(blob, legend=True)  # bounds, member paths, duplicates and required plotting layers
     entries = {}
     with zipfile.ZipFile(io.BytesIO(blob)) as pack:
         names = set(pack.namelist())
+        four = bool(names.intersection(INNER))
+        gb.files(blob, legend=True, four_layer=four)  # bounds, member paths and required plotting layers
+        required = REQUIRED | set(INNER) if four else REQUIRED
+        auxiliary = {gb.CUSTOM} if four else set()
         require(
-            REQUIRED <= names <= REQUIRED | OPTIONAL | OTHER,
-            "Use matching Pro two-layer archives with drills, silk and mask",
+            required <= names <= required | OPTIONAL | OTHER | auxiliary,
+            "Use Pro two- or four-layer archives with drills, silk and mask",
         )
         for obj in pack.infolist():
             require(
@@ -134,6 +140,7 @@ def inventory(path):
 def compare(before, after):
     first, a = inventory(before)
     second, b = inventory(after)
+    require(a.keys() & INNER.keys() == b.keys() & INNER.keys(), "Different layer counts")
     changes = []
     rows = []
     for key in sorted(set(a) | set(b)):

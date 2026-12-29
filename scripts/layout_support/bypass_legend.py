@@ -154,9 +154,9 @@ def check_artwork(first, second, offset_mil):
     require(not any(new.values()), "Unrelated top legend changes")
 
 
-def inspect(archive, minimum):
+def inspect(archive, minimum, *, four_layer=False):
     require(number(minimum) and 0 < minimum <= 1000, "Specify a positive text margin in millimetres")
-    files = gb.files(archive, legend=True)
+    files = gb.files(archive, legend=True, four_layer=four_layer)
     mask = read(files[gb.MASK], "TopSolderMaskLayer")
     silk = read(files[gb.SILK], "TopSilkscreenLayer")
     top = gb.artwork(files[gb.TOP], "TopLayer")

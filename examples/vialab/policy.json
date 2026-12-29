@@ -1,0 +1,11 @@
+{
+  "signal": "OUT_B",
+  "from": "R3.2",
+  "to": "J3.2",
+  "reference": "GND",
+  "maxDistanceMm": 1.2,
+  "viaReliefMm": 0.9,
+  "padReliefMm": 1.45,
+  "marginMm": 0.05,
+  "legendMarginMm": 0.15
+}

@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>换层回流检查</title>
+<style>
+:root{--ink:#112b3b;--paper:#f3f6f6;--line:#dce4e5;--dim:#536b73;--ok:#007551;--warn:#af391b;--blue:#0e5276;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:15px/1.58 system-ui,"Microsoft YaHei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main{max-width:1270px;padding:28px 34px 40px;margin:auto}
+header,.row,.tools,.stat,.cases button,.switch,.legend,footer,.dual{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #cedadb;padding-bottom:15px}
+.mark{display:flex;align-items:center;gap:11px;letter-spacing:.035em}
+.mark b{font-size:18px}.mark span,.sub,footer,small{color:var(--dim);font-size:13px}
+.mark svg{width:35px;height:35px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,3vw,38px);letter-spacing:-.04em;line-height:1.3}
+h2{font-size:19px}h3{font-size:16px}
+.title{padding:23px 0 20px;flex-wrap:wrap}.sub{margin-top:8px;font-size:14px}
+code,.num{font-family:var(--mono)}
+.stat{gap:22px}.stat>div{padding-left:18px;border-left:1px solid #c5d5d7;min-width:88px}.stat b{display:block;font:600 26px/1.25 var(--mono);letter-spacing:-.05em}
+.good{color:var(--ok)}.bad{color:var(--warn)}
+button{color:inherit;font:inherit;background:white;border:1px solid var(--line);border-radius:9px;cursor:pointer}
+button:hover{border-color:#6f97a4}button:focus-visible,summary:focus-visible{outline:3px solid #e79222;outline-offset:3px}
+.cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin-bottom:19px}
+.cases button{min-width:0;text-align:left;font-size:14px;padding:12px 14px;gap:6px}
+.cases b{display:block;overflow-wrap:anywhere}.cases small{display:block;font-size:12px;line-height:1.45}
+.help{margin:-3px 0 14px;font-size:14px;color:var(--dim)}
+.cases button[aria-pressed=true],.switch[aria-pressed=true]{border-color:#207192;background:#f2fbff;box-shadow:inset 0 0 0 1px #207192}
+.cases strong{font:600 18px var(--mono)}
+.grid{display:grid;grid-template-columns:minmax(0,1.92fr) minmax(325px,1fr);gap:15px}
+.map,aside,details{border:1px solid var(--line);border-radius:15px;background:white;overflow:hidden;min-width:0}
+.map{display:flex;flex-direction:column;background:#0a2335;color:#f0fbfa;border-color:#0a2335}
+.tools{padding:15px 17px;flex-wrap:wrap;gap:8px}
+.group{display:flex;align-items:center;background:#153647;border-radius:8px;padding:3px;gap:2px}
+.group button{padding:6px 11px;color:#bfd6df;background:transparent;border:none;border-radius:6px;font-size:13px}
+.group button[aria-pressed=true]{background:#e7f4f2;color:#102f3c;font-weight:650}
+.group button:hover{color:white;background:#395d6c}
+svg#map{display:block;width:100%;height:100%;position:absolute;inset:0}
+.drawing{position:relative;flex:1;min-height:365px;background:radial-gradient(ellipse,#123749 0%,transparent 80%),radial-gradient(#375361 0.7px,transparent 1px) 0 0/16px 16px;border-block:1px solid #254758}
+.legend{padding:15px 19px;font-size:12px;color:#bbd4db;gap:10px;justify-content:flex-start;flex-wrap:wrap}
+.key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+#scale{margin-left:auto;font:12px var(--mono)}aside{padding:21px}
+.flag{border-radius:20px;padding:3px 11px;font-size:12px;font-weight:600;background:#e1f4eb}.flag.bad{background:#ffeee6}
+#switches{display:grid;gap:8px;max-height:300px;overflow:auto;padding:3px;margin:14px -3px 12px}
+.switch{text-align:left;padding:12px;font-size:14px;width:100%}.switch small{display:block}
+.switch b{font-family:var(--mono);font-size:16px}.switch .right{text-align:right}
+.dual{align-items:stretch;margin:15px 0 10px;gap:9px}
+.dual div{flex:1;background:#f2f6f6;border-radius:9px;padding:10px 13px}
+.dual b{display:block;font-size:14px}
+#comment{font-size:14px;min-height:46px;margin:10px 0;color:#314e5c}
+dl{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;font-size:13px;margin:12px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+dt{color:var(--dim)}dd{text-align:right;margin:0;overflow-wrap:anywhere}
+details{margin-top:16px;padding:16px 20px}summary{cursor:pointer;font-size:16px;font-weight:650}
+.evidence{display:grid;grid-template-columns:1fr 1fr;gap:16px 30px;margin-top:15px}
+.evidence>div{min-width:0}.evidence p{font-size:14px;color:var(--dim);margin-top:9px;overflow-wrap:anywhere}
+footer{margin-top:15px;align-items:flex-start;font-size:12px;flex-wrap:wrap}
+footer code{overflow-wrap:anywhere}.point{cursor:pointer}
+@media(max-width:880px){main{padding:16px}.grid{grid-template-columns:1fr}.drawing{min-height:auto;aspect-ratio:1.6}.stat>div:first-child{padding-left:0;border:none}.title{gap:16px}.stat{width:100%;justify-content:flex-start}.mark span{display:none}}
+@media(max-width:540px){main{padding:13px}.tools{padding:10px}.group button{padding:6px 9px}.stat{gap:15px}.stat>div{min-width:70px;padding-left:13px}.cases{grid-template-columns:1fr 1fr}.cases button{padding:9px}.evidence{grid-template-columns:1fr}#scale{margin-left:0}.legend{padding:12px;font-size:11px}.drawing{aspect-ratio:1.36}.mark b{font-size:16px}aside{padding:15px}.title{padding:14px 0}header .num{font-size:11px}}
+@media print{body{background:white}main{padding:0}.grid{grid-template-columns:1.6fr 1fr}details,.map,aside{break-inside:avoid}*{print-color-adjust:exact}}
+</style>
+<main>
+<header>
+  <div class="mark"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#102f40"/><path d="M10 11h8l8 8v6" stroke="#73e2bf" stroke-width="2.4" fill="none"/><circle cx="10" cy="11" r="4" fill="#102f40" stroke="#73e2bf" stroke-width="2.4"/><circle cx="26" cy="25" r="4" fill="#102f40" stroke="#ffbe66" stroke-width="2.4"/></svg>
+  <b id="brand"></b><span>PCB &nbsp;/&nbsp; RETURN PATH</span></div>
+  <small class="num" id="size"></small>
+</header>
+<div class="row title">
+  <div><h1>换层回流检查</h1><p class="sub" id="route"></p></div>
+  <div class="stat"><div><small>DRC 违规</small><b id="drc"></b></div><div><small>剩余飞线</small><b id="wires"></b></div><div><small>回流覆盖</small><b id="cover"></b></div></div>
+</div>
+<nav class="cases" aria-label="切换工程副本" id="cases"></nav>
+<p class="help" id="guide" hidden>左起前三版使用完整地层，后两版保留同一个 L3 缺口。请在各组内比较。选中「缺口下方」并放大 V1，切换 L2 和 L3 可查看同一孔环与地铜的接触。</p>
+<div class="grid">
+<section class="map" aria-label="内层铜和实际钻孔">
+ <div class="tools"><div class="group" id="layer"></div><div class="group" id="zoom"></div></div>
+ <div class="drawing"><svg id="map" role="img" aria-label="选中网络与内层铜的叠加图"></svg></div>
+ <div class="legend"><span><i class="key" style="background:#ffbf65"></i>L1 走线</span><span><i class="key" style="background:#ff886f"></i>L4 走线</span><span><i class="key" style="background:#78e7bd"></i>参考铜</span><span><i class="key" style="background:#091925"></i>孔与空区</span><span id="scale"></span></div>
+</section>
+<aside>
+  <div class="row"><h2>逐孔复核</h2><span class="flag" id="verdict"></span></div>
+  <div id="switches"></div><div id="detail" aria-live="polite"></div>
+</aside>
+</div>
+<details open><summary>重开记录与制造文件</summary><div class="evidence" id="evidence"></div></details>
+<footer><div>视图由嘉立创导出的铜层和钻孔数据生成。距离为孔中心距，图中沿用板坐标。<br>此检查只覆盖指定网络和几何条件。阻抗、EMC、装配和实物功能仍需另行验证。</div><code id="hash"></code></footer>
+</main>
+<script>
+"use strict";
+const data=/*EVIDENCE*/[];
+const el=id=>document.getElementById(id);
+const text=(id,v)=>{el(id).textContent=v};
+const esc=v=>String(v).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const mm=x=>Number(x.toFixed(5)).toString();
+const fmt=p=>p.map(mm).join(' , ');
+const labels={far:'两孔远置',single:'只靠近 V1',paired:'双孔就近',notch:'缺口下方',rescue:'移至完整铜内',shifted:'移孔复验','move-far':'双孔试移','move-notch':'缺口试移'};
+const status={covered:'两层接通','too-far':'超过限值','plane-contact':'缺少接触',blocked:'路径受阻',shared:'缺独立地孔'};
+let selected=Math.max(0,data.findIndex(c=>c.ok)),index=0,layer='L3',zoom='signal';
+function buttons(id,opts,current,change){
+ const parent=el(id);parent.replaceChildren();
+ for(const [key,html] of opts){
+  const button=document.createElement('button');button.type='button';button.innerHTML=html;
+  button.setAttribute('aria-pressed',String(current===key));button.onclick=()=>{change(key);render();parent.children[opts.findIndex(e=>e[0]===key)].focus({preventScroll:true})};
+  parent.appendChild(button);
+ }
+}
+function details(c,t){
+ const p=t.return||t.nearest,limit=c.policy.maxDistanceMm;
+ const notes={
+  covered:'该孔的完整焊环落在两层相连的地铜内，检查范围内未发现额外断口。',
+  'too-far':'最近地孔已超出本工程的距离上限。可在换层点旁另选可接入两层地铜的位置。',
+  'plane-contact':'切换参考层检查地铜边界。仅见圆形焊环，不能证明它已经接入周围的地铜。',
+  blocked:'孔环在铜内，但信号孔到地孔的径向检查遇到了额外缺口或净距不足。',
+  shared:'当前可用地孔已分配给另一处换层。本检查要求每个换层点配独立地孔。'
+ };
+ const contact=['L2','L3'].map(l=>{
+  const yes=p.contacts.includes(l);
+  return '<div><small>'+l+' · '+esc(c.policy.reference)+'</small><b class="'+(yes?'good':'bad')+'">'+(yes?'孔环在铜内':'未证实接地')+'</b></div>';
+ });
+ const line=(a,b)=>'<dt>'+a+'</dt><dd class="num">'+esc(b)+'</dd>';
+ el('detail').innerHTML='<div class="dual">'+contact.join('')+'</div><p id="comment">'+notes[t.status]+'</p><dl>'+
+  line('信号孔中心',fmt(t.center)+' mm')+line(t.return?'配对地孔中心':'最近地孔中心',fmt(p.center)+' mm')+
+  line('本例距离上限',mm(limit)+' mm')+line('半径内地孔',t.nearby.length)+'<\/dl>';
+}
+function board(c,t){
+ const svg=el('map'),bounds=c.bounds, plane=c.planes[layer], limit=c.policy.maxDistanceMm;
+ const [x0,y0,w,h]=[bounds.min_x_mm,bounds.min_y_mm,bounds.width_mm,bounds.height_mm];
+ const target=t.return||t.nearest;
+ let pts=c.runs.flatMap(r=>r.points).concat(c.changes.map(v=>(v.return||v.nearest).center));
+ if(zoom==='all')pts=[[x0,y0],[x0+w,y0+h]];
+ if(zoom==='local')pts=[t.center,target.center];
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+ const x=Math.min(...xs),y=Math.min(...ys),X=Math.max(...xs),Y=Math.max(...ys);
+ const pad=zoom==='all'?Math.max(w,h)*.045:zoom==='signal'?Math.max(limit*1.7,(X-x)*.075):limit*1.32;
+ const box=[x-pad,-Y-pad,X-x+2*pad,Y-y+2*pad];
+ svg.setAttribute('viewBox',box.join(' '));
+ const ratio=svg.clientWidth/Math.max(svg.clientHeight,1);
+ const scale=Math.max(box[2],box[3]*ratio);
+ const unit=scale/Math.max(360,Math.min(680,svg.clientWidth));
+ const sig=c.policy.signal,ref=c.policy.reference;
+ const color=l=>l==='L1'?'#ffbf65':'#ff886f';
+ const path=points=>'M'+points.map(p=>p.join(',')).join('L');
+ const circ=(p,r,fill,stroke='none',width=0,extra='')=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+width+'" '+extra+'/>';
+ const line=(a,b,width,fill,extra='')=>'<path d="'+path([a,b])+'" fill="none" stroke="'+fill+'" stroke-width="'+width+'" '+extra+'/>';
+ let ink='<g transform="scale(1 -1)" stroke-linecap="round" stroke-linejoin="round">';
+ ink+='<rect x="'+x0+'" y="'+y0+'" width="'+w+'" height="'+h+'" fill="#081a28" stroke="#8db4be" stroke-width="'+1.2*unit+'"/>';
+ const paint='#155854';
+ ink+='<path d="'+plane.rings.map(p=>path(p)+'Z').join('')+'" fill="'+paint+'" fill-rule="evenodd"/>';
+ for(const [a,b,r,center,sense] of plane.strokes){
+  if(!center) ink+=line(a,b,2*r,paint);
+  else{
+   const [x,y]=center,angle=p=>Math.atan2(p[1]-y,p[0]-x),tau=Math.PI*2;
+   const big=(sense*(angle(b)-angle(a))+tau)%tau>Math.PI;
+   const radius=Math.hypot(a[0]-x,a[1]-y);
+   ink+='<path d="M'+a+'A'+radius+','+radius+' 0 '+Number(big)+' '+Number(sense>0)+' '+b+'" fill="none" stroke="'+paint+'" stroke-width="'+2*r+'"/>';
+  }
+ }
+ ink+='<g opacity=".26">';
+ for(const [l,a,b,width] of c.tracks)ink+=line(a,b,width,'#92b8c3');
+ for(const [[px,py],[kind,dx,dy]] of c.pads){
+  if(kind==='C')ink+=circ([px,py],dx/2,'#cbe6e5');
+  else ink+='<rect x="'+(px-dx/2)+'" y="'+(py-dy/2)+'" width="'+dx+'" height="'+dy+'" fill="#cbe6e5"/>';
+ }
+ ink+='</g>';
+ for(const run of c.runs){
+  run.widths.forEach((width,i)=>{ink+=line(run.points[i],run.points[i+1],width,color(run.layer))});
+  for(const v of run.edgeRisks.filter(k=>!k.terminal))ink+='<path d="'+path(v.points)+'" stroke="#ff5074" fill="none" stroke-width="'+Math.max(.32,unit*4)+'"/>';
+ }
+ for(const v of c.vias){
+  const fill=v.net===sig?'#ffbe65':v.net!==ref?'#9bacbb':v.contacts.includes(layer)?'#78e7bd':'#ff7051';
+  ink+=circ(v.center,v.radius,fill);
+ }
+ for(const [p,r] of c.drills)ink+=circ(p,r,'#051524');
+ let markers='';
+ // Distances are derived from the registered hole centres, not screen coordinates.
+ if(zoom==='local'){
+  const [a,b]=t.center,[m,n]=target.center, dx=m-a,dy=b-n, dist=Math.hypot(dx,dy);
+  let nx=-dy/dist,ny=dx/dist;
+  if(nx<0 || (!nx && ny>0)){nx=-nx;ny=-ny}
+  const off=Math.min(box[2]*.27,Math.max(1.1,unit*53));
+  const start=[a+nx*off,-b+ny*off],end=[m+nx*off,-n+ny*off];
+  const cx=(start[0]+end[0])/2,cy=(start[1]+end[1])/2;
+  markers+='<g stroke-linecap="round">'+line([a,-b],start,unit,'#c9e1e2')+
+    line([m,-n],end,unit,'#c9e1e2')+line(start,end,1.35*unit,'#e9faed')+
+    circ(start,2.4*unit,'#e9faed')+circ(end,2.4*unit,'#e9faed')+
+    '<rect x="'+(cx-45*unit)+'" y="'+(cy-12*unit)+'" width="'+90*unit+'" height="'+24*unit+'" rx="'+7*unit+'" fill="#0c2638"/>'+
+    '<text text-anchor="middle" font-size="'+13*unit+'" font-weight="600" x="'+cx+'" y="'+(cy+4.5*unit)+'" fill="#fff">'+mm(target.distanceMm)+' mm</text></g>';
+ }
+ for(const v of c.changes){
+  const sel=v.index===t.index;
+  const [i,j]=v.center, dst=(v.return||v.nearest).center;
+  const tone=v.return?'#99f7d5':'#ff9a72';
+  ink+=circ(v.center,limit,'none',sel?'#d9f5ff':'#97b8bd',unit*1.25,'stroke-dasharray="'+4*unit+' '+4*unit+'"');
+  ink+=line(v.center,dst,unit*1.5,tone,'stroke-dasharray="'+unit*2+' '+3*unit+'"');
+  const land=c.vias.find(q=>q.center[0]===dst[0] && q.center[1]===dst[1]);
+  ink+=circ(dst,land.radius+unit*3,'none',tone,unit*1.6);
+  if(zoom==='local' && !sel)continue;
+  const up=dst[1]>=j?1:-1;
+  const posY=-j+up*(Math.min(limit,scale*.08)+16*unit);
+  markers+='<g class="point" data-via="'+(v.index-1)+'"><rect x="'+(i-18*unit)+'" y="'+(posY-11*unit)+'" width="'+36*unit+'" height="'+22*unit+'" rx="'+7*unit+'" stroke="'+tone+'" stroke-width="'+unit+'" fill="'+(sel?tone:'#0d2d37')+'"/>'+
+   '<text text-anchor="middle" font-size="'+13*unit+'" font-weight="700" x="'+i+'" y="'+(posY+4.5*unit)+'" fill="'+(sel?'#0b2937':tone)+'">V'+v.index+'</text></g>';
+ }
+ svg.innerHTML=ink+'</g>'+markers;
+ for(const v of svg.querySelectorAll('[data-via]'))v.onclick=()=>{index=Number(v.dataset.via);zoom='local';render()};
+ text('scale',layer+'   /   '+ref+'    ·    mm');
+}
+function evidence(c){
+ const k=c.checks,s=c.counts,legs=c.runs.map(v=>v.layer+' → '+v.reference+'  '+mm(v.lengthMm)+' mm'+(v.clear?' ✓':' 需检查'));
+ const stack=k.stack.map(l=>mm(l.mm)).join(' / ');
+ const lines=[
+  ['保存重开',s.componentCount+' 个元件，'+k.ipc.pads+' 个焊盘，'+s.netCount+' 个网络。'+k.drcGroups.length+' 组 DRC 全部通过，走线、过孔、焊盘和规则在两次采集间一致。'],
+  ['铜层与钻孔',k.platedHoles+' 个金属化通孔，其中 '+k.viaDrills+' 个为过孔。完整接入参考铜的过孔数为 L2 '+k.reference.L2.connectedVias+' 个，L3 '+k.reference.L3.connectedVias+' 个。'],
+  ['逐段参考面',legs.join('　·　')+'。边缘余量 '+mm(c.policy.marginMm)+' mm。仅对紧连端点的避空区采用有限豁免，过孔 '+mm(c.policy.viaReliefMm)+' mm，通孔焊盘 '+mm(c.policy.padReliefMm)+' mm。'],
+  ['叠层与丝印','从顶层到底层的铜和介质厚度依次为 '+stack+' mm。顶层文字到阻焊开窗的间距下界为 '+mm(k.legend.textToMask.lowerBoundMm)+' mm，到板边为 '+mm(k.legend.textToEdgeMm)+' mm。']
+ ];
+ el('evidence').innerHTML=lines.map(([a,b])=>'<div><h3>'+esc(a)+'</h3><p>'+esc(b)+'</p></div>').join('');
+ text('hash','SHA-256  /  '+c.sha.slice(0,16)+'…');
+}
+function render(){
+ const c=data[selected],p=c.policy,t=c.changes[index];
+ document.title=c.board+' · 换层回流检查';
+ text('brand',c.board);text('size','4L   /   '+mm(c.bounds.width_mm)+' × '+mm(c.bounds.height_mm)+' mm');
+ text('route',p.signal+'　'+p.from+' → '+p.to+'　·　铜线 '+mm(c.length)+' mm');
+ text('drc',c.drc.totalCount);text('wires',c.wires);
+ text('cover',c.covered+' / '+c.total);el('cover').className=c.covered===c.total?'good':'bad';
+ text('verdict',c.ok?'通过':'需复核');el('verdict').className='flag '+(c.ok?'good':'bad');
+ el('guide').hidden=!c.experiment;
+ buttons('cases',data.map((x,i)=>[i,'<div><b>'+esc(x.board==='ViaLab' && Object.hasOwn(labels,x.name)?labels[x.name]:x.name)+'</b><small>'+esc((x.experiment?x.experiment+' · ':'')+x.name)+'</small></div><strong class="'+(x.ok?'good':'bad')+'">'+x.covered+'/'+x.total+'</strong>']),selected,i=>{selected=i;index=Math.min(index,data[i].total-1)});
+ buttons('layer',[['L2','L2 · 内层 1'],['L3','L3 · 内层 2']],layer,x=>layer=x);
+ buttons('zoom',[['all','整板'],['signal','信号路径'],['local','孔位放大']],zoom,x=>zoom=x);
+ buttons('switches',c.changes.map((v,i)=>[i,'<span><b>V'+v.index+'　'+v.source+' → '+v.destination+'</b><small>'+status[v.status]+'</small></span><span class="right"><b class="'+(v.return?'good':'bad')+'">'+mm((v.return||v.nearest).distanceMm)+' mm</b><small>'+(v.return?'配对距离':'最近距离')+'</small></span>']),index,i=>{index=i;zoom='local'});
+ for(const b of el('switches').children)b.className='switch';
+ details(c,t);evidence(c);board(c,t);
+}
+render();
+new ResizeObserver(()=>board(data[selected],data[selected].changes[index])).observe(el('map'));
+</script>
+</html>

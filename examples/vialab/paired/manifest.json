@@ -1,0 +1,29 @@
+{
+  "documents": {
+    "ViaLab.eprj3": "eadcaa7f1b834b8a26c6c025c6aa28066667ea26c4de274ebc6aae9c40a5cd63",
+    "pcb/PCB2.epcb2": "4dad28534aa69b6c427c87237068f0e92c081adf02dd6bbdb7708168ddaec57f",
+    "sch/Schematic2/P1.esch2": "9c8ef41d0eb1f105acb9ca126ff1e129fdbde4df130554883865e3b82544ebcb",
+    "sch/Schematic2/Schematic2.ecfg": "9c0e18d66851510864f00299df4f44d42678e58f87f6668c53f2a4803220d5fd"
+  },
+  "evidence": {
+    "after.json": "681b038f7250134d028559cb5e1afab69181ebb58ce3b25e922abd05dad61b60",
+    "before.json": "fd42bb43a2c5e8a7fa828035e3b70b61c6f53e05cb3a776a92bed9c97869c3e6",
+    "export.json": "310e8008833a110b6154a521bee1ec39136fb95a1eef42ccbc1632669a9f7cb0",
+    "layers.zip": "6411caa0a3fc5d8b66349ca8764fa317c71d4d96f4772ab6e9c6cfa5425cddf0",
+    "schematic.net": "cb640e511f4d6c2fb2419d3810408c2286237a48b9911d67863946d49030fb06",
+    "witness.ipc": "45458ab6db841a854f81e1a941432dbbe6d639a4824e704d0bb6468d82de0d2e"
+  },
+  "policy": {
+    "from": "R3.2",
+    "legendMarginMm": 0.15,
+    "marginMm": 0.05,
+    "maxDistanceMm": 1.2,
+    "padReliefMm": 1.45,
+    "reference": "GND",
+    "signal": "OUT_B",
+    "to": "J3.2",
+    "viaReliefMm": 0.9
+  },
+  "project": "ViaLab.eprj3",
+  "schema": "return-via/1"
+}

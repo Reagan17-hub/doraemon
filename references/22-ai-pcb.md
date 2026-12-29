@@ -69,6 +69,20 @@
 2. 在受支持的双层板上按[嘉立创参考面试验](./25-reference-planes.md)采集铜区和制造层。把“中心有没有铜”和“全线宽还有多少边缘余量”分开，保留每个避空区间的坐标与长度。端点规则须按本板确认。不能把缺口宽度直接当作 `ret-path` 所需的回流绕行长度。
 3. 参考 [Quilter 候选过滤](https://docs.quilter.ai/candidate-review/filtering)和[逐版核对](https://docs.quilter.ai/candidate-review/candidate-details)，先排除触碰硬条件的位置，再对同长度方案检查邻线间距、拐点数和重开证据。记录没选的方案。若只是消掉同一端点的多条提示，先比较所有受影响支路的线长，再决定是否接纳。
 
+### 四层板怎样证明一次换层有就近回流
+
+[ViaLab](./30-return-vias.md)把 2026-12-29 复查的中英文资料转成两组本地对照。以下产品文档说明设计思路，论文是预印本。实画、保存、重开和制造文件均来自嘉立创 EDA 专业版 4.1.126。没有把工程发给第三方 AI 服务。
+
+| 公开方法 | 在本 Skill 中执行的动作 | 可复验的失败条件 |
+| --- | --- | --- |
+| [华秋的需求与模块设计](https://doc.eda.cn/agents/designGeneration)和[嘉立创原生工程工作流](https://github.com/easyeda/easyeda-eprj3-skill/blob/main/SKILL.md) | 把「做一块回流示范板」拆成两条共用输入、分别缓冲的路径，先写[端点表](../examples/vialab/ViaLab.net)，再由原理图独立导出网表，逐脚核对板上连接 | 两个 NC 脚、接口方向或料号不符就停止。固定的输入表不替代原理图导出 |
+| [Flux 的 EMC 检查](https://docs.flux.ai/flux/reference/emc-design-review)和 [Altium 的回流孔距离约束](https://www.altium.com/documentation/altium-designer/pcb/high-speed-design) | 逐个找出物理换层点。按走线层切换相邻参考层，分别记录最近距离、完整孔环接触、径向地铜和沿线避空。距离上限写入本项目的策略 | `single` 仅满足第一处。`notch` 两处都很近，第一处仍缺 L3 接触 |
+| [Quilter 内层铜保留选项](https://docs.quilter.ai/design-parameters/pre-routed-traces)与 [DeepPCB 线路保护](https://docs.deeppcb.com/guides/routing) | 在副本保护器件、走线、层叠、规则和铺铜边界。只允许移动白名单中的空闲地孔。移动后重新铺铜并回读 | 跨组比较会因 L3 边界不同而停止。试移波及第二个图元时不交付 |
+| [PCBWorld](https://arxiv.org/abs/2607.05915) 的编辑器反馈和 [PCBRouteAgent](https://arxiv.org/abs/2611.08175) 的分步执行 | 把选点和画板分开。`plan` 用制造层排除不合适位置，`trial` 调用编辑器试移。重开后再运行 DRC、飞线检查、网表与制造层核对 | 回读中断、会话错板、孔径变化、结果缺组都不能计为成功 |
+| [OmniRouting](https://arxiv.org/abs/2608.04434) 和 [DeepPCB 评测预印本](https://arxiv.org/abs/2612.22897) 的多项评估 | 把能否布通、局部参考铜、几何裕量、装配资料与实物验证分开汇报。保留可重复的反例 | 五版 DRC 和飞线全为零，只有两版满足各自实验组的逐孔条件。换层延迟、串扰及实物信号质量仍未知 |
+
+在嘉立创使用[草图自动布线](https://prodocs.lceda.cn/cn/pcb/route-sketch-auto-routing/)或[缝合孔](https://prodocs.lceda.cn/cn/pcb/place-suture-vias/)时也可以沿用这些验收步骤。区域缝合能自动避让部分 DRC 冲突，仍需按信号逐孔复核。ViaLab 用脚本指定走线和过孔，未把这一结果归给自动布线器。
+
 ### 差分对先配对，再查局部，再查邻网
 
 一个可执行的任务可以写成“只在副本改 PAIR_A。正端从 J1.2 到 J2.2，负端从 J1.3 到 J2.3。保留 B 通道、排针、板框和地铜。按已确认的间距和线长条件比较，交付重开前后的差异”。按[PairLab 的实画样例](./26-pair-trials.md)把数值写进策略，保留失败的原始输入。

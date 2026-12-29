@@ -23,11 +23,13 @@ PTH = "Drill_PTH_Through.DRL"
 VIA = "Drill_PTH_Through_Via.DRL"
 SILK = "Gerber_TopSilkscreenLayer.GTO"
 MASK = "Gerber_TopSolderMaskLayer.GTS"
+INNER = {15: "Gerber_InnerLayer1.G1", 16: "Gerber_InnerLayer2.G2"}
+CUSTOM = "Gerber_CustomLayer1.GCL"
 MAX_ZIP = 32 << 20
 MAX_EDGES = 2_048
 
 
-def files(blob, *, legend=False):
+def files(blob, *, legend=False, four_layer=False):
     require(0 < len(blob) <= MAX_ZIP, "Gerber ZIP empty or over 32 MiB")
     with zipfile.ZipFile(io.BytesIO(blob)) as z:
         entries = z.infolist()
@@ -35,6 +37,12 @@ def files(blob, *, legend=False):
             len(entries) <= 128 and sum(x.file_size for x in entries) <= 128 << 20, "Oversized Gerber set"
         )
         seen, out = set(), {}
+        supported = {TOP, BOTTOM, OUTLINE, PTH, VIA}
+        if legend:
+            supported.update((SILK, MASK))
+        if four_layer:
+            supported.update(INNER.values())
+            supported.add(CUSTOM)  # LeadShapeLayer on the observed C49257 footprint
         for obj in entries:
             name = obj.filename
             require(
@@ -47,7 +55,7 @@ def files(blob, *, legend=False):
                 "Ambiguous Gerber member",
             )
             seen.add(name.casefold())
-            if name not in (TOP, BOTTOM, OUTLINE, PTH, VIA) and not (legend and name in (SILK, MASK)):
+            if name not in supported:
                 require(
                     name.lower().endswith(
                         (".gto", ".gbo", ".gts", ".gbs", ".gtp", ".gbp", ".gdl", ".gdd", ".txt", ".json")
@@ -63,6 +71,10 @@ def files(blob, *, legend=False):
             )
             out[name] = z.read(obj).decode("ascii")
         require({TOP, BOTTOM, OUTLINE} <= out.keys(), "Export GTL, GBL and GKO together")
+        if four_layer:
+            require(set(INNER.values()) <= out.keys(), "Export both positive inner layers")
+            if CUSTOM in out:
+                require(out[CUSTOM].startswith("G04 Layer: CustomLayer1*"), "Unexpected auxiliary layer")
         if legend:
             require({SILK, MASK} <= out.keys(), "Include the top silk and mask GTO/GTS exports")
         return out
@@ -147,6 +159,7 @@ class Artwork:
     vias: list = field(default_factory=list)
     rings: list = field(default_factory=list)
     strokes: list = field(default_factory=list)
+    cutpoints: set = field(default_factory=set)
 
 
 FORMAT = "%FSLAX45Y45*%"
@@ -169,7 +182,7 @@ def artwork(text, layer):
             name, action = m.groups()
             if action == "Start":
                 allowed = {"PolygonModel"} if layer == "BoardOutlineLayer" else {"Pad", "Via", "Track"}
-                if layer == "BottomLayer":
+                if layer in ("BottomLayer", "InnerLayer1", "InnerLayer2"):
                     allowed.add("Copper")
                 require(
                     header == {FORMAT, "%MOMM*%", "G75*"}
@@ -203,11 +216,14 @@ def artwork(text, layer):
             )
             definitions[key] = shape, float(w), float(h or w)
         elif row == "G36*":
-            require(scope == "Copper" and not art.rings and region is None, "Need one bottom pour region")
+            require(scope == "Copper" and not art.rings and region is None, "Need one pour region")
             region, pos = [], None
         elif row == "G37*":
             require(region is not None, "Missing region start")
             art.rings = uncut(region)
+            if layer in ("InnerLayer1", "InnerLayer2"):
+                edges = set(zip(region, region[1:]))
+                art.cutpoints = {mm(a) for a, b in edges if a != b and (b, a) in edges}
             region = pos = None
         elif m := re.fullmatch(r"G54D(\d{2,5})\*", row):
             require(scope and region is None and m[1] in definitions, "Missing aperture definition")

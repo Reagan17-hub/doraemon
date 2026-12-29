@@ -4,6 +4,12 @@ All notable changes to **`eda-concept-to-fab`** (`Reagan17-hub/doraemon`) are do
 
 ## [Unreleased]
 
+### ViaLab four-layer design and return paths
+
+- Add [ViaLab Rev A](./examples/vialab/README.md), a native JLCEDA Pro design with schematic, PCB, assembly exports and five measured controls. Both the accepted and rejected positions pass the editor's DRC and ratline checks.
+- Use [`return-via`](./references/30-return-vias.md) to replay both experiments offline, draw a new local copy, check saved geometry against two reference layers, drills and IPC-D-356A, or preview and trial explicit GND via moves. The offline viewer shows each transition on either plane.
+- Extend `gerber-diff --jlceda-reexport` to compare both positive inner layers and the auxiliary footprint layer on the tested four-layer export. Document the [AI-assisted design methods and their limits](./references/22-ai-pcb.md).
+
 ### Six-layer JLCEDA placement and manufacturing checks
 
 - Compare placed devices with schematic instances and embedded footprints in local v4 projects using `eprj3 inspect --placements`. Add `--netlist` to cross-check pin membership against an independent Protel 2.0 export.

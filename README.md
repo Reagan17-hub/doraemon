@@ -7,6 +7,23 @@
 
 这个 Skill 可以从中文或英文需求生成硬件设计草案，审查已有的网表、布局和制造文件，也能在副本里试修并复验。连接嘉立创 EDA 专业版或 EasyEDA Pro 后，可在可编辑工程副本上继续绘制、改版、检查和导出。使用说明见 [SKILL.md](./SKILL.md)。
 
+## ViaLab Rev A · 四层板换层回流实验
+
+[下载可编辑工程与离线报告](https://raw.githubusercontent.com/Reagan17-hub/doraemon/main/examples/vialab/ViaLab.zip) · [五版工程及接线表](./examples/vialab/README.md) · [嘉立创复画、移孔与验证方法](./references/30-return-vias.md)
+
+在嘉立创 EDA 专业版 4.1.126 里画了一块 50.80 × 33.02 mm 双路缓冲板。A 路走顶层，B 路换层两次。最终版 `paired` 保存重开后，原理图和 PCB 的 DRC 都是 0，飞线 0。两处换层旁各有一颗地孔，中心距均为 1.016 mm，孔环同时接入 L2、L3 地铜。
+
+![嘉立创 EDA 导出的 ViaLab 三维预览](./examples/vialab/ViaLab-3D.png)
+
+**为什么保留五版？** 五版的 DRC 和飞线都为零，逐孔覆盖却有 0/2、1/2、2/2 三种结果。用下面的命令生成离线报告，选中「缺口下方」并放大 V1。切换 L2 和 L3，看看同样近的地孔为何没接上第二层地铜。
+
+```sh
+python scripts/eda_skill.py return-via lab --html vias.html
+python scripts/eda_skill.py return-via audit examples/vialab/paired --json
+```
+
+下载后完整解压，打开 `ViaLab/index.html` 或复制整个 `ViaLab/project/` 再打开其中的 `ViaLab.eprj3`。已核对数字工程和制造输出，尚未打样、上电或验证信号完整性。1.2 mm 是本次实验选定的筛查上限。
+
 ## ORBIT / 60 LAB · 六层板实例
 
 [嘉立创原生工程与复验命令](./examples/orbit60-lab/README.md) · [完整工程 ZIP](https://github.com/Reagan17-hub/doraemon/archive/refs/heads/orbit60-lab-revc.zip) · [配套 Skill ZIP](https://raw.githubusercontent.com/Reagan17-hub/doraemon/orbit60-lab-revc/Doraemon-RevC-Local.zip) · [浏览全部工程文件](https://github.com/Reagan17-hub/doraemon/tree/orbit60-lab-revc)

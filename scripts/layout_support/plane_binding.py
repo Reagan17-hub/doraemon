@@ -64,8 +64,9 @@ def normal(fills):
     return out
 
 
-def native_plane(index, info, layout, plane):
-    pour = layout.data["planeExport"]["pour"]
+def native_plane(index, info, layout, plane, *, layer=2, pour=None):
+    if pour is None:
+        pour = layout.data["planeExport"]["pour"]
     records = {}
 
     def collect(kind, uid, head, value):
@@ -90,7 +91,7 @@ def native_plane(index, info, layout, plane):
         and records.get("POUR")
         and records.get("POURED")
         and records["POUR"]["netName"] == pour["net"]
-        and records["POUR"]["layerId"] == 2
+        and records["POUR"]["layerId"] == layer
         and normal(records["POURED"]["pourFill"]) == normal(pour["fills"]),
         "Saved native fill differs from the export",
     )
@@ -143,6 +144,36 @@ def on_stroke(p, stroke):
     )
 
 
+def rim_chords(ring, rim, cutpoints):
+    """Check a full chord even if a retraced inner cut-in bisects it.
+
+    The exporter can attach a bridge to the interior of a straight chord
+    approximating an arc. Its junction is off the mathematical arc. Remove
+    that vertex for this correspondence test only, never from the artwork.
+    """
+    if not cutpoints:
+        return ring
+    keep = [p for p in ring[:-1] if p not in cutpoints or any(on_stroke(p, s) for s in rim)]
+    require(len(keep) >= 3, "Missing uncut rim")
+    kept = set(keep)
+    start = ring.index(keep[0])
+    pending = []
+    a = keep[0]
+    for b in ring[start+1:-1] + ring[:start+1]:
+        if b not in kept:
+            pending.append(b)
+            continue
+        last = 0
+        for p in pending:
+            reach = math.dist(a, p)
+            require(last < reach < math.dist(a, b) and distance(p, a, b) <= 2 * PITCH,
+                    "Inner cut-in left its chord")
+            last = reach
+        pending.clear()
+        a = b
+    return keep + [keep[0]]
+
+
 def check_fill(pour, bottom):
     """Check the drawn rim and thermal spokes against native fill coordinates."""
     fills = normal(pour["fills"])
@@ -181,6 +212,7 @@ def check_fill(pour, bottom):
     vertices = {x for ring in bottom.rings for x in ring}
     require(all(s[0] in vertices and s[1] in vertices for s in rim), "Missing fill vertices")
     for ring in bottom.rings:
+        ring = rim_chords(ring, rim, bottom.cutpoints)
         for a, b in zip(ring, ring[1:]):
             # The observed export uses chords with at most 5 um of sagitta.
             # Endpoints alone would allow a chord across an entire void.

@@ -49,6 +49,7 @@ def inspect_png(path: Path, min_width: int, min_height: int, min_ink_pct: float)
     width = height = bit_depth = color_type = interlace = 0
     idat_chunks: list[bytes] = []
     palette: bytes = b""
+    transparency = b""
 
     while pos + 8 <= len(raw):
         length, ctype = struct.unpack(">I4s", raw[pos : pos + 8])
@@ -58,6 +59,8 @@ def inspect_png(path: Path, min_width: int, min_height: int, min_ink_pct: float)
             width, height, bit_depth, color_type, _, _, interlace = struct.unpack(">IIBBBBB", cdata)
         elif ctype == b"PLTE":
             palette = cdata
+        elif ctype == b"tRNS":
+            transparency = cdata
         elif ctype == b"IDAT":
             idat_chunks.append(cdata)
         elif ctype == b"IEND":
@@ -82,7 +85,9 @@ def inspect_png(path: Path, min_width: int, min_height: int, min_ink_pct: float)
         except zlib.error as exc:
             return {"file": path.name, "ok": False, "error": f"PNG zlib error: {exc}"}
 
-        # Unfilter scanlines and sample on a coarse grid (~120x90 points) for <0.15s pure-Python speed
+        if len(buf) != (stride + 1) * height:
+            return {"file": path.name, "ok": False, "error": "Unexpected PNG scanline length"}
+        # Unfilter scanlines, then sample the visible image on white paper.
         step_y = max(1, height // 100)
         step_x = max(1, width // 140)
         prev = bytearray(stride)
@@ -92,9 +97,9 @@ def inspect_png(path: Path, min_width: int, min_height: int, min_ink_pct: float)
 
         idx = 0
         for y in range(height):
-            if idx + 1 + stride > len(buf):
-                break
             ftype = buf[idx]
+            if ftype > 4:
+                return {"file": path.name, "ok": False, "error": "Unknown PNG filter"}
             idx += 1
             row = bytearray(buf[idx : idx + stride])
             idx += stride
@@ -126,6 +131,19 @@ def inspect_png(path: Path, min_width: int, min_height: int, min_ink_pct: float)
                     else:  # indexed palette
                         pi = row[o] * 3
                         r, g, b = (palette[pi], palette[pi + 1], palette[pi + 2]) if pi + 3 <= len(palette) else (0, 0, 0)
+                    # Pro exports black sheet graphics over transparent black. Ignoring alpha
+                    # loses the frame and ink, and can count invisible colour noise as content.
+                    alpha = 255
+                    if color_type in (4, 6):
+                        alpha = row[o + bpp - 1]
+                    elif color_type == 3 and row[o] < len(transparency):
+                        alpha = transparency[row[o]]
+                    elif color_type == 0 and transparency and transparency == bytes((0, r)):
+                        alpha = 0
+                    elif color_type == 2 and transparency and transparency == bytes((0, r, 0, g, 0, b)):
+                        alpha = 0
+                    if alpha != 255:
+                        r, g, b = (255 - ((255 - channel) * alpha + 127) // 255 for channel in (r, g, b))
                     buckets[(r >> 4, g >> 4, b >> 4)] += 1
                     luma_sum += 0.299 * r + 0.587 * g + 0.114 * b
                     sample_count += 1

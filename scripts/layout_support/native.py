@@ -102,7 +102,34 @@ def relative_record(typ, key, row, mobile, records):
     return row
 
 
-def check_native(index: Path, layout, info, *, translate=None, strict_lines=False):
+def check_saved_stack(records, layout):
+    """Bind the saved Pro 4.1 layer order to the physical stack used for return-path review."""
+    physical = {}
+    copper = {}
+    for (typ, key), row in records.items():
+        if typ not in ("LAYER_PHYS", "LAYER"):
+            continue
+        kind, uid = json.loads(key)
+        require(kind == typ and type(uid) is int, "Invalid saved layer key")
+        if typ == "LAYER_PHYS":
+            require(uid not in physical, "Duplicate physical layer")
+            physical[uid] = row
+        elif row.get("use") and row.get("layerType") in ("TOP", "BOTTOM", "SIGNAL", "PLANE"):
+            require(uid == row["layerId"] and uid not in copper, "Ambiguous saved copper layer")
+            copper[uid] = row["layerType"]
+    layers = layout.evidence["stackup"]["layers"]
+    require(copper == {l["layerId"]: l["layerType"] for l in layers if l["kind"] == "copper"}
+            and len(physical) == len(layers) == len({l["layerId"] for l in layers})
+            and all(l["layerId"] in physical and physical[l["layerId"]]["zIndex"] == l["zIndex"]
+                    and number(physical[l["layerId"]]["thickness"])
+                    and math.isclose(physical[l["layerId"]]["thickness"], l["thickness"], abs_tol=1e-8)
+                    for l in layers), "Saved copper, thickness or layer order differs from snapshot")
+    template = records.get(("RULE_TEMPLATE", "RULE_TEMPLATE"), {})
+    require(named(template.get("name")) and template["name"] == layout.rules["current"]["name"],
+            "Different saved rule template")
+
+
+def check_native(index: Path, layout, info, *, translate=None, strict_lines=False, via_moves=(), four_layer=False):
     """Bind reopen evidence to native lines and pins. Fingerprint protected records.
 
     Only the PCB index clock, straight copper, document revision and rebuilt fill
@@ -111,6 +138,8 @@ def check_native(index: Path, layout, info, *, translate=None, strict_lines=Fals
     """
     records, embedded = {}, hashlib.sha256()
     mobile = None if translate is None else layout.parts[translate]
+    moves = {m["id"]: m for m in via_moves}
+    require(len(moves) == len(via_moves), "Duplicate return via change")
     copper_key = exact_key if strict_lines else track_key
 
     def collect(kind, uid, head, value):
@@ -136,6 +165,8 @@ def check_native(index: Path, layout, info, *, translate=None, strict_lines=Fals
     uid, _, _ = _read_document(path, "PCB", {"SYMBOL": set(), "FOOTPRINT": set(), "DEVICE": {}},
                                observe=collect)
     require(uid == layout.evidence["pcbUuid"], "Native PCB UUID differs")
+    if four_layer:
+        check_saved_stack(records, layout)
     index_data = decode(index.read_bytes())
     entry = index_data["profile"]["pcbs"][uid]
     for key in ("updateTime", "version"):
@@ -160,7 +191,18 @@ def check_native(index: Path, layout, info, *, translate=None, strict_lines=Fals
                         "Review grouped, partitioned or nonstandard native copper before edits")
             lines[native_line(row, copper_key)] += 1
             continue
-        protected.append([typ, key, relative_record(typ, key, row, mobile, records)])
+        item = relative_record(typ, key, row, mobile, records)
+        if typ == "VIA" and key in moves:
+            move = moves.pop(key)
+            x, y = (round(mm/.00254)/10 for mm in move["toMm"])
+            require(row["centerX"] == x and row["centerY"] == y and row["locked"] is False
+                    and row["netName"] == move["net"] and not row.get("unusedInnerLayers"),
+                    "Check saved return via position, layers, net or lock")
+            # Preserve the actual rows for the snapshot check. Only the two explicitly approved
+            # coordinates are normalized in the comparison with the pre-move file.
+            x, y = (round(mm/.00254)/10 for mm in move["fromMm"])
+            item = dict(item, centerX=int(x) if x.is_integer() else x, centerY=int(y) if y.is_integer() else y)
+        protected.append([typ, key, item])
         if typ == "NET" and row.get("differentialName"):
             label, net = json.loads(key)
             require(label == typ and named(net) and named(row["differentialName"])
@@ -169,6 +211,9 @@ def check_native(index: Path, layout, info, *, translate=None, strict_lines=Fals
         elif typ == "COMPONENT":
             parts[key] = row
         elif typ == "VIA":
+            if four_layer:
+                require(row.get("unusedInnerLayers") == [] and not row.get("partitionId")
+                        and not row.get("groupId"), "Unsupported removed via land, partition or via group")
             vias.append(row)
         elif typ == "POUR":
             require(isinstance(row, dict) and isinstance(row.get("pourType"), dict), "Invalid native pour")
@@ -182,6 +227,7 @@ def check_native(index: Path, layout, info, *, translate=None, strict_lines=Fals
                                      p["fill"], p["preserveSilos"], p.get("rebuilt") is True)
                              for p in layout.data["pours"])
     require(pours == expected_pours, "Native pours or rebuilt fills differ from snapshot")
+    require(not moves, "Missing saved return via")
     check_vias(vias, layout.data["vias"])
     require(lines == Counter(map(copper_key, layout.data["tracks"])), "Native copper differs from snapshot")
     require(len(parts) == len(layout.parts) and all(

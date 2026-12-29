@@ -48,6 +48,8 @@ GOLDEN_PINOUTS: dict[str, dict] = {
     "C50506":   {"name": "DRV8833 (HTSSOP-16)",      "pins": 17, "gnd": {"13"},     "pwr": {"12"}},
     "C910544":  {"name": "MAX98357A (QFN-16)",       "pins": 17, "gnd": {"3", "11"},"pwr": {"7"}},
     "C7972":    {"name": "LMV358 (SOIC-8)",          "pins": 8,  "gnd": {"4"},      "pwr": {"8"}},
+    # TI SN74LVC1G17 Rev Y, DBV pin functions, p. 3. Pin 1 has no internal connection.
+    "C7836":    {"name": "SN74LVC1G17DBVR",           "pins": 5,  "gnd": {"3"},      "pwr": {"5"}},
     "C2913202": {"name": "ESP32-S3-WROOM-1 (41-pin)","pins": 41, "gnd": {"1", "40", "41"}, "pwr": {"2"}},
     "C165948":  {"name": "TYPE-C-31-M-12 (16-pin)",  "pins": 16, "gnd": {"A1B12", "GND", "SHIELD"}, "pwr": {"A4B9", "VBUS"}},
 }
@@ -59,7 +61,7 @@ def _is_gnd_net(net: str) -> bool:
 
 def _is_pwr_net(net: str) -> bool:
     u = (net or "").strip().upper()
-    return bool(re.match(r"^(\+?3V3|\+?3\.3V|\+?5V|\+?1V8|\+?12V|\+?24V|VBUS|VBAT|VIN|VDD|VCC|VSYS|VM|BAT\+)$", u))
+    return bool(re.match(r"^(\+?3V3|V3V3|\+?3\.3V|\+?5V|\+?1V8|\+?12V|\+?24V|VBUS|VBAT|VIN|VDD|VCC|VSYS|VM|BAT\+)$", u))
 
 
 def audit_part_pinouts(plan_paths: list[Path]) -> dict:

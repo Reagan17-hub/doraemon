@@ -2,10 +2,10 @@
 name: eda-concept-to-fab
 description: >-
   嘉立创 EDA 专业版 / EasyEDA Pro 电路板设计、审查与改版。从中英文需求生成原理图、PCB 和固件草案，
-  支持 AI 画板、自动布线、多版比较、源端串阻试位、支线与连续窄段测量、局部改宽、IPC-D-356A 核对、去耦电容摆位与供电回流复验、丝印避让、重开丢线定位、差分对沿途线长差、焊盘路径测量、局部缩线和参考面缺口检测，核对板框、安装孔和接口，按设计锁在副本试修并复验。用于恢复断线、缺页、网表和 BOM，执行 ECO，
+  支持 AI 画板、自动布线、多版比较、四层板换层回流过孔检查与试移、源端串阻试位、支线与连续窄段测量、局部改宽、IPC-D-356A 核对、去耦电容摆位与供电回流复验、丝印避让、重开丢线定位、差分对沿途线长差、焊盘路径测量、局部缩线和参考面缺口检测，核对板框、安装孔和接口，按设计锁在副本试修并复验。用于恢复断线、缺页、网表和 BOM，执行 ECO，
   核对评审依据、板号、实测与复测，离线重建 handoff.json，审查 Gerber 和贴片交付包。
   支持蓝桥杯嵌入式真题、跨卷解题技巧、CT117E / CT117E-M4 引脚核对、STM32 竞赛固件调试与边界复验。
-  Use for EasyEDA Pro / JLCEDA Pro board design, AI PCB layout comparison, series resistor placement, stubs, width excursions, bypass capacitor placement, supply and return routing, mechanical fit, repair trials, bench logs, design handoffs and manufacturing ZIP review.
+  Use for EasyEDA Pro / JLCEDA Pro board design, AI PCB layout comparison, four-layer return vias, series resistor placement, stubs, width excursions, bypass capacitor placement, supply and return routing, mechanical fit, repair trials, bench logs, design handoffs and manufacturing ZIP review.
 ---
 
 # 电路板设计、复验与交付
@@ -19,6 +19,7 @@ description: >-
 - **蓝桥杯嵌入式 / Lanqiao**　讲知识点或解陌生题时，从[关键技巧](./references/21-lanqiao-techniques.md)按现象选方法，或运行 `python scripts/eda_skill.py lanqiao --tips 长按`。先指出题目中改变写法的词，再给最小实现和一组能区分对错的输入与预期。换卷重读等号、触发时机和生效条件。查指定真题用[选卷与复验](./references/18-lanqiao.md)，上板按[板型和跳线](./references/19-ct117e.md)与[实作排障](./references/20-stm32-lab.md)核对。已有板卡练习仅在明确要求新板时进入制板流程。
 
 - **AI 画板、自动布线或比较 PCB / Layout candidates**　从[公开方法与判断依据](./references/22-ai-pcb.md)提取功能块、关键焊盘、回流和不可变项。已有板先在同源副本试画，按[嘉立创实作与选版](./references/23-jlceda-layout.md)用 `layout-compare capture` 采集原生证据。有快照就直接 `layout-compare compare`，优先带原理图网表 `--net` 筛除失败版，再按用户优先级逐项比较。未提供网表时明确只核对了快照之间的连接。给出改善、代价和什么条件会改选。仅凭报告不回写工程。
+- **四层板、换层回流过孔 / Return vias**　按[ViaLab 实画与复验](./references/30-return-vias.md)确认层序、两侧参考网与信号起止脚。用 `return-via capture` 在副本采集重开证据，`audit` 逐孔对照两层实际铜、钻孔及 IPC。即使 DRC 和飞线均为零，也要报告未覆盖换层点、中心距与缺失接触的层号。只移动获准的独立地孔，先 `plan` 再 `trial`，重开复查。用 `return-via lab --html vias.html` 离线重放五版。示例距离只适用于该试验，几何通过不代表信号完整性或 EMC 合格。
 - **源端串阻、支线、窄段与 IPC**　按[SeriesLab 实画与复验](./references/28-series-trials.md)确认驱动方向。`series-trial path` 逐脚量主路与分支，`--window` 查连续和累计越界，`--ipc` 核对实际导出的铜线。多条路径用 `screen` 查同一版能否全部符合。只允许串阻平移时用 `compare`。需要移串阻或单独加宽时先 `plan`，再按允许范围在独立副本 `run`。重开核网表、线宽、邻线、地铜和出图，交付 `verify` 通过的副本。不要从几何改善推断阻抗或波形。
 - **去耦摆位、供电和回流 / Bypass capacitors**　按[LoopLab 实画与复验](./references/27-bypass-trials.md)先对独立网表，点名芯片供电脚、电容两脚和芯片地脚。用 `bypass-trial plan` 比较焊盘净距和两段实际路径，只在已确认的范围 `run`。重开后核对地铜、邻线和丝印，以 `verify` 的决定交付。没有明确回流线时报告未知。需要重做教学板时可从空白文件工程副本 `demo`。
 - **保存后少线、丝印压框或字太小**　用 `layout-compare reopen` 核对保存前与重开后两份快照，按网络和坐标定位缺段。用 `bypass-trial legend` 查顶层文字与阻焊开窗、图形间距。横排单连通字形可加 `--print-profile` 量出图字高和笔画，参照[丢线与丝印反例](./references/27-bypass-trials.md)修正后再导出。

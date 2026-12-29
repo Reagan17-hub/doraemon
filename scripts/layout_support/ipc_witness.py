@@ -21,10 +21,11 @@ POINT = re.compile(r"(?:X([0-9]{1,6}))?(?:Y([0-9]{1,6}))?")
 NAME = re.compile(r"[A-Za-z0-9_+./$-]+")
 
 
-def _body(raw, max_records):
+def _body(raw, max_records, four_layer):
     require(isinstance(raw, bytes) and 0 < len(raw) <= 8 * 1024 * 1024, "Use IPC bytes up to 8 MiB")
     text = raw.decode("utf-8-sig").replace("\r\n", "\n").removesuffix("\n")
-    require(text.count("\n") < max_records + 19, "Too many IPC records for this snapshot")
+    offset = 2 if four_layer else 0
+    require(text.count("\n") < max_records + 19 + offset, "Too many IPC records for this snapshot")
     lines = text.split("\n")
     require(all(s and s.isprintable() and len(s) <= 512 for s in lines), "Malformed IPC lines")
     metadata = ("Project Name:", "Board Name:", "PCB Name:", "Date:", "Time:")
@@ -33,18 +34,19 @@ def _body(raw, max_records):
         "Expected Pro IPC header",
     )
     require(
-        lines[5:10]
+        lines[5:10+offset]
         == [
             "C  --------------- Layer Stackup --------------------",
             "C  Top Layer",
+            *(["C  Inner1", "C  Inner2"] if four_layer else []),
             "C  Bottom Layer",
             "C  ------------- Replace The Group ------------------",
             "C  --------------------------------------------------",
         ],
-        "Expected a two-layer Pro IPC without aliases",
+        "Expected Pro IPC with matching stack and no aliases",
     )
     require(
-        [s.split() for s in lines[10:17]]
+        [s.split() for s in lines[10+offset:17+offset]]
         == [
             ["P", "JOB"],
             ["P", "CODE", "UTF-8"],
@@ -61,7 +63,7 @@ def _body(raw, max_records):
     require(len(border) >= 6 and re.fullmatch(r"X[0-9]+Y[0-9]+", border[1]), "Unknown IPC outline record")
     points = list(_points(border[2:], None))
     require(points[0] == points[-1], "Open IPC outline")
-    return lines[17:-2]
+    return lines[17+offset:-2]
 
 
 def _points(tokens, previous):
@@ -79,7 +81,7 @@ def _segment(a, b):
     return (a, b) if a < b else (b, a)
 
 
-def _tracks(lines):
+def _tracks(lines, four_layer):
     previous = None
     pending = False
     for line in lines:
@@ -91,10 +93,11 @@ def _tracks(lines):
                 NAME.fullmatch(net)
                 and net != "N/C"
                 and len(fields) >= 3
-                and fields[0] == "L01"
+                and (fields[0] == "L01" or (four_layer and fields[0] == "L04"))
                 and re.fullmatch(r"X[1-9][0-9]{0,3}", fields[1]),
-                "Expected top-layer IPC 378 with width and initial point",
+                "Expected supported IPC 378 layer with width and initial point",
             )
+            layer = 1 if fields[0] == "L01" else 2
             width = int(fields[1][1:])
             previous, tokens, pending = None, fields[2:], True
         else:
@@ -103,23 +106,23 @@ def _tracks(lines):
         for pt in _points(tokens, previous):
             if previous:
                 pending = False
-                yield net, width, _segment(previous, pt)
+                yield net, width, _segment(previous, pt), layer
             previous = pt
     require(not pending, "Incomplete IPC 378")
 
 
-def _read(raw, layout):
+def _read(raw, layout, four_layer):
     # At most one record per land or via, and two points per segment,
     # even when every second point begins a continuation.
     lands = len(layout.evidence["pads"]) + len(layout.data["vias"])
-    lines = _body(raw, lands + 2 * len(layout.data["tracks"]))
+    lines = _body(raw, lands + 2 * len(layout.data["tracks"]), four_layer)
     pads, vias = {}, {}
     start = 0
     for line in lines:
         if line.startswith("378"):
             break
         m = LAND.fullmatch(line)
-        require(m, f"Malformed IPC land or unexpected record on line {start + 18}")
+        require(m, f"Malformed IPC land or unexpected record on line {start + (20 if four_layer else 18)}")
         kind, net, ref, pin, drill, layer, x, y, w, h, rotation, mode = m.groups()
         net, ref, pin = net.rstrip(), ref.rstrip(), pin.rstrip()
         pt = int(x), int(y)
@@ -152,7 +155,7 @@ def _read(raw, layout):
             pads[key] = (net, pt, hole, dims)
         start += 1
     require(pads and start < len(lines), "Missing IPC pads or tracks")
-    return pads, vias, _tracks(lines[start:])
+    return pads, vias, _tracks(lines[start:], four_layer)
 
 
 def _position(row):
@@ -206,20 +209,25 @@ def _tick(mm):
     # Trace coordinates and widths retain sub-micrometre resolution in the
     # snapshot. Accept floating point representation noise only.
     n = round(mm / GRID_MM)
-    require(abs(mm - n * GRID_MM) <= math.ulp(mm), "Trace not representable on the IPC grid")
+    # Form the rational tick before conversion. At 5488 ticks, n*.00254 and
+    # the editor's 548.8*.0254 are on opposite sides of the correctly rounded value.
+    require(abs(mm - (n * 254) / 100000) <= math.ulp(mm), "Trace not representable on the IPC grid")
     return n
 
 
-def _check(layout, raw):
+def _check(layout, raw, four_layer):
     require(
-        layout.layers == [1, 2]
+        layout.layers == ([1, 2, 15, 16] if four_layer else [1, 2])
         and all(p["layer"] == 1 for p in layout.parts.values())
         and layout.evidence["freePads"] == []
         and layout.evidence["unsupported"] == {}
         and "N/C" not in layout.data["nets"],
-        "IPC subset requires two layers, top components, no free pads or reserved net names",
+        "IPC subset requires the specified stack, top components, no free pads or reserved net names",
     )
-    pads, vias, tracks = _read(raw, layout)
+    if four_layer:
+        copper = [r["layerId"] for r in layout.evidence["stackup"]["layers"] if r["kind"] == "copper"]
+        require(copper == [1, 15, 16, 2], "Unexpected IPC layer order")
+    pads, vias, tracks = _read(raw, layout, four_layer)
     for row in layout.evidence["pads"]:
         key = row["ref"], row["pin"]
         require(pads.pop(key, None) == _pad(row), f"IPC pad mismatch at {key[0]}.{key[1]}")
@@ -231,9 +239,9 @@ def _check(layout, raw):
     require(not vias, "Extra IPC via")
     expected_tracks = Counter()
     for t in layout.data["tracks"]:
-        require(t["layer"] == 1, "Expected only top-layer IPC tracks")
+        require(t["layer"] == 1 or (four_layer and t["layer"] == 2), "Unexpected IPC trace layer")
         a, b = [(_tick(t[f"x{i}_mm"]), _tick(t[f"y{i}_mm"])) for i in (1, 2)]
-        expected_tracks[t["net"], _tick(t["width_mm"]), _segment(a, b)] += 1
+        expected_tracks[t["net"], _tick(t["width_mm"]), _segment(a, b), t["layer"]] += 1
     for key in tracks:
         require(expected_tracks[key] > 0, f"Unexpected IPC segment on {key[0]} at {key[2]} (0.1 mil)")
         expected_tracks[key] -= 1
@@ -248,17 +256,19 @@ def _check(layout, raw):
         "ipcSha256": digest(raw),
         "gridMm": GRID_MM,
         "limits": [
-            "Pro 4.1.126 CUST 0 subset. Top straight traces, rectangular SMD pads and round-drilled through holes.",
-            "Two layers, nonnegative coordinates and unaliased ASCII names. No free pads.",
+            ("Pro 4.1.126 CUST 0 subset. L01/L04 straight traces, top SMD and round drills." if four_layer else
+             "Pro 4.1.126 CUST 0 subset. Top straight traces, rectangular SMD pads and round-drilled through holes."),
+            ("Four layers, nonnegative coordinates and unaliased ASCII names. No free pads." if four_layer else
+             "Two layers, nonnegative coordinates and unaliased ASCII names. No free pads."),
             "Dimensions resolve to 0.1 mil. Check N/C assignments against the schematic separately.",
             "No outline, pour, mask, MPN, DRC, electrical or physical test verification.",
         ],
     }
 
 
-def audit(layout, raw: bytes) -> dict:
+def audit(layout, raw: bytes, *, four_layer=False) -> dict:
     """Match the entire supported inventory of a Layout to an independent IPC export."""
     try:
-        return _check(layout, raw)
+        return _check(layout, raw, four_layer)
     except (KeyError, TypeError, IndexError, AttributeError, ArithmeticError) as exc:
         raise ValueError("Incomplete PCB or IPC evidence") from exc

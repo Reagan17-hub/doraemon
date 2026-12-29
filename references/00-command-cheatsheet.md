@@ -7,6 +7,9 @@ Replace placeholders with verified session and document IDs. For a file project 
 
 | Phase | Goal | Exact Command |
 | --- | --- | --- |
+| **ViaLab** | Replay five saved four-layer cases and inspect both reference planes offline | `python "$S/eda_skill.py" return-via lab --html vias.html` |
+| **Return vias** | Audit a saved [evidence directory](./30-return-vias.md) from the skill root | `python "$S/eda_skill.py" return-via audit examples/vialab/paired --json` |
+| **Return vias** | Draw, save, reopen and check a new local teaching copy in Pro | `python "$S/eda_skill.py" return-via demo --case paired --out drawn --html drawn.html` |
 | **Lanqiao** | Compare embedded exam variants and practice offline | `python "$S/eda_skill.py" lanqiao --paper 11P2 --detail` |
 | **Lanqiao** | Find a [technique](./21-lanqiao-techniques.md) by number, concept or symptom | `python "$S/eda_skill.py" lanqiao --tips "按键消抖"` |
 | **Lanqiao** | Compare scoped examples across two sessions | `python "$S/eda_skill.py" lanqiao --paper 15P --tips --out-html sessions.html` |

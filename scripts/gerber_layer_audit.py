@@ -28,7 +28,26 @@ from gerber_dfm_audit import parse_gko_bbox_mm  # noqa: E402
 from render_dashboard import load_pnp_points  # noqa: E402
 
 
-def parse_rs274x_metrics(text: str) -> dict:
+def _active_copper(text: str, name: str) -> tuple[str, int]:
+    """Discard unused aperture definitions only after proving the Pro 4.1.126 command subset."""
+    if not name or "G04 EasyEDA Pro v4.1.126," not in text:
+        return text, 0
+    from layout_support import reexport
+    if name not in {**reexport.PRIMARY, **reexport.INNER}:
+        return text, 0
+    try:
+        _, unused = reexport.resolve(name, text.encode("ascii"))
+    except (ValueError, ArithmeticError, KeyError, IndexError):
+        # Unknown dialects retain the original conservative all-definitions check.
+        return text, 0
+    if not unused:
+        return text, 0
+    selected = set(re.findall(r"(?m)^G54D(\d+)\*\r?$", text))
+    return re.sub(r"%ADD(\d+)[^%]*\*%", lambda m: m[0] if m[1] in selected else "", text), unused
+
+
+def parse_rs274x_metrics(text: str, name: str = "") -> dict:
+    text, unused = _active_copper(text, name)
     unit_to_mm = 25.4 if "%MOIN*%" in text else 1.0
     widths_mm: list[float] = []
 
@@ -50,6 +69,7 @@ def parse_rs274x_metrics(text: str) -> dict:
 
     return {
         "apertureCount": len(widths_mm),
+        "unusedDefinitionsIgnored": unused,
         "minFeature_mm": round(min(widths_mm), 4) if widths_mm else None,
         "maxFeature_mm": round(max(widths_mm), 4) if widths_mm else None,
         "drawsD01": d01_draws,
@@ -92,7 +112,7 @@ def audit_gerber_layers(
         for ext in inspect_exts:
             if ext in by_ext:
                 txt = zf.read(by_ext[ext]).decode("utf-8", errors="replace")
-                layer_stats[ext] = parse_rs274x_metrics(txt)
+                layer_stats[ext] = parse_rs274x_metrics(txt, by_ext[ext])
 
         if ".GKO" in by_ext:
             gko_bbox = parse_gko_bbox_mm(zf.read(by_ext[".GKO"]).decode("utf-8", errors="replace"))

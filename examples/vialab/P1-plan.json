@@ -1,0 +1,388 @@
+{
+  "sheetSize": "A4",
+  "pageName": "P1",
+  "createPageIfMissing": false,
+  "titleBlock": {
+    "title": "ViaLab    /    4L   A-B",
+    "revision": "A",
+    "author": "ViaLab"
+  },
+  "autoWireIntraBlock": false,
+  "restoreValueNames": true,
+  "components": [
+    {
+      "designator": "J1",
+      "lcsc": "C49257",
+      "x": 225,
+      "y": 560,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R1",
+      "lcsc": "C25804",
+      "x": 120,
+      "y": 540,
+      "rotation": 270,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C1",
+      "lcsc": "C14663",
+      "x": 180,
+      "y": 340,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "C2",
+      "lcsc": "C14663",
+      "x": 180,
+      "y": 240,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "U1",
+      "lcsc": "C7836",
+      "x": 460,
+      "y": 550,
+      "rotation": 180,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R2",
+      "lcsc": "C23140",
+      "x": 740,
+      "y": 560,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J2",
+      "lcsc": "C49257",
+      "x": 995,
+      "y": 560,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "U2",
+      "lcsc": "C7836",
+      "x": 460,
+      "y": 290,
+      "rotation": 180,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "R3",
+      "lcsc": "C23140",
+      "x": 740,
+      "y": 300,
+      "rotation": 0,
+      "anchorParityX": "even10",
+      "anchorParityY": "even10"
+    },
+    {
+      "designator": "J3",
+      "lcsc": "C49257",
+      "x": 995,
+      "y": 300,
+      "rotation": 0,
+      "anchorParityX": "odd5",
+      "anchorParityY": "even10"
+    }
+  ],
+  "blocks": [
+    {
+      "x": 60,
+      "y": 440,
+      "width": 240,
+      "height": 220,
+      "title": "01   /   INPUT     +     BIAS"
+    },
+    {
+      "x": 60,
+      "y": 160,
+      "width": 240,
+      "height": 260,
+      "title": "02   /   BYPASS"
+    },
+    {
+      "x": 320,
+      "y": 430,
+      "width": 770,
+      "height": 230,
+      "title": "03   /   LANE   A     +     TOP   REFERENCE"
+    },
+    {
+      "x": 320,
+      "y": 170,
+      "width": 770,
+      "height": 230,
+      "title": "04   /   LANE   B     +     TWO   LAYER   CHANGES"
+    }
+  ],
+  "sideStubs": [
+    {
+      "comp": "J1",
+      "dirX": -1,
+      "stubLen": 60,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "3",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "R1",
+      "dirX": 1,
+      "stubLen": 80,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "comp": "U1",
+      "dirX": 1,
+      "stubLen": 100,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "IN"
+        },
+        {
+          "pin": "3",
+          "net": "GND"
+        },
+        {
+          "pin": "5",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "J2",
+      "dirX": -1,
+      "stubLen": 80,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "3",
+          "net": "GND"
+        }
+      ]
+    },
+    {
+      "comp": "U2",
+      "dirX": 1,
+      "stubLen": 100,
+      "pins": [
+        {
+          "pin": "2",
+          "net": "IN"
+        },
+        {
+          "pin": "3",
+          "net": "GND"
+        },
+        {
+          "pin": "5",
+          "net": "V3V3"
+        }
+      ]
+    },
+    {
+      "comp": "J3",
+      "dirX": -1,
+      "stubLen": 80,
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "3",
+          "net": "GND"
+        }
+      ]
+    }
+  ],
+  "buses": [
+    {
+      "net": "V3V3",
+      "axis": "V",
+      "fixed": 100,
+      "taps": [
+        "C1.1",
+        "C2.1"
+      ]
+    },
+    {
+      "net": "GND",
+      "axis": "V",
+      "fixed": 260,
+      "taps": [
+        "C1.2",
+        "C2.2"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "R1.1",
+      "to": "J1.2",
+      "net": "IN"
+    },
+    {
+      "from": "U1.4",
+      "to": "R2.1",
+      "net": "DRV_A"
+    },
+    {
+      "from": "R2.2",
+      "to": "J2.2",
+      "net": "OUT_A"
+    },
+    {
+      "from": "U2.4",
+      "to": "R3.1",
+      "net": "DRV_B"
+    },
+    {
+      "from": "R3.2",
+      "to": "J3.2",
+      "net": "OUT_B"
+    }
+  ],
+  "noConnects": [
+    "U1.1",
+    "U2.1"
+  ],
+  "notes": [
+    {
+      "x": 60,
+      "y": 750,
+      "text": "V I A L A B      /      04        +        RETURN   VIA   COMPARISON"
+    },
+    {
+      "x": 60,
+      "y": 710,
+      "text": "3.3 V     |     DUAL   SCHMITT   BUFFER     |     COMMON   INPUT     |     HIGH   Z   OUTPUTS"
+    },
+    {
+      "x": 80,
+      "y": 610,
+      "text": "J1    /    0 to 3.3 V logic"
+    },
+    {
+      "x": 80,
+      "y": 460,
+      "text": "Idle LOW    /    10k to GND"
+    },
+    {
+      "x": 80,
+      "y": 380,
+      "text": "100 nF at each VCC pin"
+    },
+    {
+      "x": 80,
+      "y": 180,
+      "text": "C1   /   U1.5        C2   /   U2.5"
+    },
+    {
+      "x": 60,
+      "y": 120,
+      "text": "STACK     /     L1 signal     |     L2 GND     |     L3 GND     |     L4 signal"
+    },
+    {
+      "x": 60,
+      "y": 90,
+      "text": "DRIVE     /     Power only at J1.3. Use a common ground and high impedance probes."
+    },
+    {
+      "x": 60,
+      "y": 60,
+      "text": "CHECK    /     R2 and R3 are starting values. No controlled impedance or delay target."
+    },
+    {
+      "x": 350,
+      "y": 610,
+      "text": "U1   /   A to Y    +    pin 1 NC"
+    },
+    {
+      "x": 670,
+      "y": 610,
+      "text": "R2   /   source series"
+    },
+    {
+      "x": 900,
+      "y": 610,
+      "text": "J2   /   G   A   G"
+    },
+    {
+      "x": 350,
+      "y": 475,
+      "text": "IN     >     U1.2     |     U1.4     >     R2.1"
+    },
+    {
+      "x": 670,
+      "y": 475,
+      "text": "OUT_A    /    L1 only"
+    },
+    {
+      "x": 900,
+      "y": 475,
+      "text": "J2.2     /     High Z"
+    },
+    {
+      "x": 350,
+      "y": 350,
+      "text": "U2   /   A to Y    +    pin 1 NC"
+    },
+    {
+      "x": 670,
+      "y": 350,
+      "text": "R3   /   source series"
+    },
+    {
+      "x": 900,
+      "y": 350,
+      "text": "J3   /   G   B   G"
+    },
+    {
+      "x": 350,
+      "y": 215,
+      "text": "IN     >     U2.2     |     U2.4     >     R3.1"
+    },
+    {
+      "x": 670,
+      "y": 215,
+      "text": "OUT_B    /    L1    >    L4    >    L1"
+    },
+    {
+      "x": 900,
+      "y": 215,
+      "text": "J3.2     /     High Z"
+    }
+  ]
+}

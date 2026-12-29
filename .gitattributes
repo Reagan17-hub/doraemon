@@ -9,3 +9,11 @@
 *.zip binary
 # Preserve fixed-width native export records and their evidence hashes.
 examples/serieslab/*.ipc binary
+# Keep native records, IPC data and snapshot hashes identical across platforms.
+examples/vialab/**/*.eprj3 -text whitespace=cr-at-eol
+examples/vialab/**/*.esch2 -text -merge
+examples/vialab/**/*.epcb2 -text -merge
+examples/vialab/**/*.ecfg -text whitespace=cr-at-eol
+examples/vialab/**/*.ipc binary
+examples/vialab/**/*.net -text
+examples/vialab/*/schematic.net binary

@@ -180,6 +180,22 @@ def audit_gerber(
         # Parse DRL drill sizes
         drl_texts = [zf.read(n).decode("utf-8", errors="replace") for n, _ in present.get(".DRL", [])]
         drl_stats = parse_drl_stats(drl_texts)
+        # In this Pro profile the via file is a subset of the plated drill file.
+        # Prove centre AND diameter equality before reporting physical hole counts.
+        from layout_support import plane_gerber as gb
+        drills = {n: txt for (n, _), txt in zip(present[".DRL"], drl_texts)}
+        if set(drills) == {gb.PTH, gb.VIA} and all(
+                ";EasyEDA Pro Client v4.1.126," in txt for txt in drills.values()):
+            try:
+                plated, vias = (gb.drills(drills[n]) for n in (gb.PTH, gb.VIA))
+            except ValueError:
+                warnings.append("Unsupported Pro drill dialect. Counts include all raw drill records.")
+            else:
+                if not vias.items() <= plated.items():
+                    failures.append("Via drill centres or sizes disagree with the plated drill file")
+                else:
+                    drl_stats.update(rawDrillHits=drl_stats["drillHits"], drillHits=len(plated),
+                                     viaDrills=len(vias), viaFileIsSubset=True)
         if drl_stats["minDrill_mm"] is not None and drl_stats["minDrill_mm"] < min_drill_mm:
             failures.append(
                 f"Min drill {drl_stats['minDrill_mm']}mm < fab limit {min_drill_mm}mm"

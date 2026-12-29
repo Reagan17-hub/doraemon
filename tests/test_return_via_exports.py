@@ -1,6 +1,7 @@
 """Regression cases found in the ViaLab Pro 4.1.126 manufacturing and image exports."""
 import json
 from pathlib import Path
+import re
 import struct
 import sys
 import tempfile
@@ -94,6 +95,8 @@ class ViaLabExports(unittest.TestCase):
             self.assertTrue(json.loads(read("verification/schematic-drc.json"))["drc"]["passed"])
             self.assertTrue(json.loads(read("verification/assembly/recheck.json"))["ok"])
             self.assertIn(b"<!doctype html>", read("index.html"))
+            for label in re.findall(r'href="([^"]+)"', read("index.html").decode()):
+                self.assertIn(label, sums)
 
     def test_conservative_fallback_rechecks_definitions_if_dialect_unknown(self):
         with zipfile.ZipFile(SECOND) as z:

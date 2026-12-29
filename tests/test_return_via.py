@@ -290,6 +290,10 @@ class ViaLab(unittest.TestCase):
             self.assertIn("L3 缺口", html)
             self.assertNotIn("/*EVIDENCE*/[]", html)
             self.assertIn("default-src 'none'", html)
+            # The download adds local links. The map controls and rendering code must stay in sync.
+            with zipfile.ZipFile(LAB/"ViaLab.zip") as archive:
+                shipped = archive.read("ViaLab/index.html").decode("utf8")
+            self.assertEqual(shipped.split("const el=id=>", 1)[1], html.split("const el=id=>", 1)[1])
             self.assertEqual(cli("audit", FINAL, "--html", path)[0], 2)
             self.assertEqual(cli("audit", FINAL, "--html", FINAL/"project/pcb/result.html")[0], 2)
             self.assertEqual(cli("capture", self.final.index, "--netlist", FINAL/"schematic.net",

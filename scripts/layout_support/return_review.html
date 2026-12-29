@@ -133,7 +133,9 @@ function board(c,t){
  if(zoom==='local')pts=[t.center,target.center];
  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
  const x=Math.min(...xs),y=Math.min(...ys),X=Math.max(...xs),Y=Math.max(...ys);
- const pad=zoom==='all'?Math.max(w,h)*.045:zoom==='signal'?Math.max(limit*1.7,(X-x)*.075):limit*1.32;
+ // A distant return gives a tall viewBox. Include room for the signal label beyond the limit circle.
+ const localPad=Math.max(limit*1.32,limit+Math.hypot(X-x,Y-y)*.24);
+ const pad=zoom==='all'?Math.max(w,h)*.045:zoom==='signal'?Math.max(limit*1.7,(X-x)*.075):localPad;
  const box=[x-pad,-Y-pad,X-x+2*pad,Y-y+2*pad];
  svg.setAttribute('viewBox',box.join(' '));
  const ratio=svg.clientWidth/Math.max(svg.clientHeight,1);
@@ -198,7 +200,9 @@ function board(c,t){
   ink+=circ(dst,land.radius+unit*3,'none',tone,unit*1.6);
   if(zoom==='local' && !sel)continue;
   const up=dst[1]>=j?1:-1;
-  const posY=-j+up*(Math.min(limit,scale*.08)+16*unit);
+  const labelY=-j+up*(Math.min(limit,scale*.08)+16*unit);
+  const half=Math.max(0,scale/(2*ratio)-15*unit),mid=box[1]+box[3]/2;
+  const posY=ratio>0?Math.min(mid+half,Math.max(mid-half,labelY)):labelY;
   markers+='<g class="point" data-via="'+(v.index-1)+'"><rect x="'+(i-18*unit)+'" y="'+(posY-11*unit)+'" width="'+36*unit+'" height="'+22*unit+'" rx="'+7*unit+'" stroke="'+tone+'" stroke-width="'+unit+'" fill="'+(sel?tone:'#0d2d37')+'"/>'+
    '<text text-anchor="middle" font-size="'+13*unit+'" font-weight="700" x="'+i+'" y="'+(posY+4.5*unit)+'" fill="'+(sel?'#0b2937':tone)+'">V'+v.index+'</text></g>';
  }
